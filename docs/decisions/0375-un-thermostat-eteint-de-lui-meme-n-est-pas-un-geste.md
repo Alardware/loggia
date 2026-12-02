@@ -2,6 +2,8 @@
 
 *18 novembre 2026 — accepté (sa demande du 18/11, choix « A et B »)*
 
+*Complétée par l'ADR [0393](0393-un-thermostat-tenu-eteint-recoit-sa-consigne.md) (01/12).*
+
 *Nuance l'ADR [0177](0177-une-reprise-en-main-dure-jusqu-au-prochain-changement.md) sur un seul point : quand un changement venu d'ailleurs compte comme une reprise en main.*
 
 ## Le problème

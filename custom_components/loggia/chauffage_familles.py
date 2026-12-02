@@ -478,6 +478,27 @@ def deja_assez_chaud(fam: str, cible: dict, etat: Any, attributs: Any, temperatu
     return mesure >= consigne_en_unite(float(t) + decalage, attrs, unite)
 
 
+def consigne_au_repos(fam: str, cible: dict, attributs: Any, temperatures: Any,
+                      unite: str = "C", decalage: float = 0.0) -> float | None:
+    """La consigne a poser, SEULE, sur un thermostat que le planning laisse eteint parce
+    qu'il est deja assez chaud (`deja_assez_chaud`) : sans l'allumer, il affiche celle que
+    le planning veut, et repartira dessus (ADR 0393 : sans elle, l'ecran d'un poele eteint
+    gardait 17 pour un Confort -1 a 19). None : elle y est deja, ou rien a poser."""
+    attrs = attributs if isinstance(attributs, dict) else {}
+    mode, temperature = cible.get("mode"), cible.get("temperature")
+    if fam != "thermostat" or mode == "arret":
+        return None
+    t = temperature if isinstance(temperature, (int, float)) else temperature_du_mode(mode, temperatures)
+    if t is None:
+        return None
+    voulue = consigne_en_unite(float(t) + decalage, attrs, unite)
+    actuelle = _nombre(attrs.get("temperature"))
+    tolerance = max(pas_de_consigne(attrs, unite), 1.0 if unite == "F" else 0.1) / 2
+    if actuelle is not None and abs(actuelle - voulue) <= tolerance:
+        return None
+    return voulue
+
+
 def pas_revele(envoye: Any, lue: Any) -> float | None:
     """Le pas qu'un appareil REVELE en prenant une consigne a sa facon (30/10) : un
     poele MCZ n'annonce pas `target_temp_step`, et 17,5 °C envoyes lui font 17. Une

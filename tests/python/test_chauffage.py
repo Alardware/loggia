@@ -240,7 +240,7 @@ def creer(module, store_module, regles_module):
         # Le pas revele, les ordres defaits, les programmes ecoutes (30/10).
         m._pas, m._defaits, m._programmes = {}, {}, {}
         # Les thermostats eteints d'eux-memes, et ceux deja a leur consigne (ADR 0375).
-        m._extinctions, m._au_chaud = {}, set()
+        m._extinctions, m._au_chaud, m._au_repos = {}, set(), {}
         m._minuteur = m._ecoute = m._au_demarrage = None
         m._arrete = False
         m._depot = FauxStore(None)
@@ -1459,14 +1459,17 @@ def test_un_geste_qui_le_met_la_ou_le_planning_le_veut_n_est_pas_une_reprise(cre
 
 def test_eteint_et_deja_a_sa_consigne_le_planning_ne_l_allume_pas(creer, module):
     """Sa mesure a 30 °C pour un Confort a 20 : l'allumer, c'est un allumage pour rien.
-    Il attend ; sa mesure sous la consigne, le planning l'allume."""
+    Il attend ; sa mesure sous la consigne, le planning l'allume.
+    ASSERTION MODIFIEE (ADR 0393) : en attendant, il recoit la consigne du planning SEULE,
+    une fois — sans `set_hvac_mode`, il reste eteint."""
     table = etats()
     froid = {**ATTRS_POELE, "temperature": 17, "hvac_action": "off"}
     table[POELE] = FauxEtat("off", {**froid, "current_temperature": 30})
     m = creer(config(("id-poele", chauffage(POELE, "thermostat"))), table)
     lancer(m.async_evaluer())
     lancer(m.async_evaluer())
-    assert m.hass.services.appels == []
+    seule = [("climate", "set_temperature", {"entity_id": [POELE], "temperature": 20.0})]
+    assert m.hass.services.appels == seule, "la consigne seule, une fois, meme s'il ne la montre pas encore"
     assert sum(1 for e in journal(m) if e[1:4:2] == ("retenu", module.DEJA_CHAUD)) == 1, f"dit une fois : {journal(m)}"
     poele = next(c for c in lancer(m.async_etat())["chauffages"] if c["cle"] == "id-poele")
     assert "deja_chaud" in poele["avertissements"]
@@ -1474,14 +1477,57 @@ def test_eteint_et_deja_a_sa_consigne_le_planning_ne_l_allume_pas(creer, module)
     m.hass.states.table[POELE] = neuf
     m._sur_etat(Evenement(POELE, vieux, neuf))
     m.hass.executer()
-    assert m.hass.services.appels == [], "20,5 °C : toujours au-dessus"
+    assert m.hass.services.appels == seule, "20,5 °C : toujours au-dessus"
     vieux, neuf = neuf, FauxEtat("off", {**froid, "current_temperature": 19.5})
     m.hass.states.table[POELE] = neuf
     m._sur_etat(Evenement(POELE, vieux, neuf))
     m.hass.executer()
-    assert m.hass.services.appels == [("climate", "set_hvac_mode", {"entity_id": [POELE], "hvac_mode": "heat"}),
+    assert m.hass.services.appels == [*seule,
+                                      ("climate", "set_hvac_mode", {"entity_id": [POELE], "hvac_mode": "heat"}),
                                       ("climate", "set_temperature", {"entity_id": [POELE], "temperature": 20.0})]
     assert m._au_chaud == set()
+
+
+def test_eteint_au_chaud_il_prend_la_consigne_du_planning_sans_s_allumer(creer):
+    """Eteint, sa sonde au-dessus, l'application du poele disait encore 17
+    pour la consigne voulue. Le planning (Confort, 20) lui pose 20 sans l'allumer ; son
+    echo — eteint, il le reste — n'est ni un geste, ni une extinction a attendre ; deja a
+    20, rien de plus ne part."""
+    table = etats()
+    avant = FauxEtat("off", {**ATTRS_POELE, "temperature": 17, "hvac_action": "off", "current_temperature": 21})
+    table[POELE] = avant
+    m = creer(config(("id-poele", chauffage(POELE, "thermostat"))), table)
+    lancer(m.async_evaluer())
+    assert m.hass.services.appels == [("climate", "set_temperature", {"entity_id": [POELE], "temperature": 20.0})]
+    apres = FauxEtat("off", {**ATTRS_POELE, "temperature": 20, "hvac_action": "off", "current_temperature": 21})
+    m.hass.states.table[POELE] = apres
+    m._sur_etat(Evenement(POELE, avant, apres))
+    m.hass.executer()
+    assert m.reprises == {} and m._extinctions == {}
+    lancer(m.async_evaluer())
+    assert len(m.hass.services.appels) == 1, "deja a 20 : rien de plus"
+
+
+def test_une_consigne_changee_ailleurs_sur_un_poele_eteint_n_est_pas_un_geste(creer):
+    """Eteint, il le reste : on a seulement touche a sa consigne (l'application du poele).
+    Ce n'est ni une reprise en main, ni une extinction a attendre."""
+    m = creer(config(("id-poele", chauffage(POELE, "thermostat"))), etats(poele="off", poele_t=17))
+    avant = FauxEtat("off", {**ATTRS_POELE, "temperature": 17, "hvac_action": "off"})
+    apres = FauxEtat("off", {**ATTRS_POELE, "temperature": 22, "hvac_action": "off"})
+    m.hass.states.table[POELE] = apres
+    m._sur_etat(Evenement(POELE, avant, apres))
+    m.hass.executer()
+    assert m.reprises == {} and m._extinctions == {}
+
+
+def test_en_observation_la_consigne_au_repos_ne_part_pas_non_plus(creer):
+    """Observer sans agir (ADR 0004) : rien ne part, la consigne seule non plus."""
+    table = etats()
+    table[POELE] = FauxEtat("off", {**ATTRS_POELE, "temperature": 17, "hvac_action": "off", "current_temperature": 30})
+    m = creer(config(("id-poele", chauffage(POELE, "thermostat"))), table)
+    m.cfg["simulation"] = {"actif": True}
+    lancer(m.async_evaluer())
+    assert m.hass.services.appels == []
 
 
 def test_une_reprise_demandee_a_loggia_allume_meme_deja_au_chaud(creer):
