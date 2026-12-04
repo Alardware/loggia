@@ -579,3 +579,22 @@ def test_ce_qui_n_est_pas_retenu_au_chaud(fam, cas):
     else:
         famille = cas
     assert not fam.deja_assez_chaud(famille, cible, etat, attrs, {"eco": 17})
+
+
+# ── Eteint au chaud, la consigne seule (ADR 0393) ───────────────────────────
+
+def test_la_consigne_au_repos_est_celle_du_planning_et_seulement_si_elle_manque(fam):
+    """Eteint au chaud, son ecran disait 17 pour un Confort -1 a 19.
+    La consigne a poser, au pas de l'appareil et corrigee de son ecart ; rien si elle y est."""
+    temperatures = {"confort": 20, "eco": 17}
+    c1 = {"mode": "confort_1", "temperature": None}
+    eteint = {"hvac_modes": ["off", "heat"], "hvac_action": "off", "temperature": 17, "current_temperature": 21}
+    assert fam.consigne_au_repos("thermostat", c1, eteint, temperatures) == 19.0
+    assert fam.consigne_au_repos("thermostat", c1, {**eteint, "temperature": 19}, temperatures) is None
+    assert fam.consigne_au_repos("thermostat", c1, eteint, temperatures, decalage=-3.5) == 15.5, "son ecart"
+    assert fam.consigne_au_repos("thermostat", {"mode": None, "temperature": 22}, eteint, temperatures) == 22.0
+    assert fam.consigne_au_repos("thermostat", {"mode": "arret", "temperature": None}, eteint, temperatures) is None
+    assert fam.consigne_au_repos("fil_pilote", c1, eteint, temperatures) is None
+    assert fam.consigne_au_repos("vtherm", c1, eteint, temperatures) is None
+    # En °F : 19 °C font 66 °F au degre.
+    assert fam.consigne_au_repos("thermostat", c1, {**eteint, "temperature": 62}, temperatures, unite="F") == 66.0

@@ -56,7 +56,7 @@ from .chauffage_calcul import (JOURS, MINUTES_JOUR, changement_en_cours, changem
                                mode_voulu, prochain_changement)
 from .chauffage_config import (TEMPERATURE_MAX, TEMPERATURE_MIN, config_defaut, lire_config, lire_instant,
                                lire_reprises, nouvelle_reprise, poser_maison, poser_patch)
-from .chauffage_familles import (MUETS, commande, consigne_en_unite, deja, deja_assez_chaud, famille, interrupteurs_du_module,
+from .chauffage_familles import (MUETS, commande, consigne_au_repos, consigne_en_unite, deja, deja_assez_chaud, famille, interrupteurs_du_module,
                                  lire_appareil, PLATEFORME_SCHEDULER, PLATEFORME_VELAIR, PREFIXE_CONSIGNE,
                                  concurrents_scheduler, entites_velair,
                                  historique_resume, mode_applicable, mode_chauffe, modes_permis, options_du_module,
@@ -303,6 +303,8 @@ class LoggiaChauffage:
         self._extinctions: dict[str, dict[str, Any]] = {}
         # Ceux que le planning n'allume pas, leur mesure deja a la consigne : chaque mesure les reevalue.
         self._au_chaud: set[str] = set()
+        # La consigne posee, seule, sur chacun d'eux (ADR 0393) : {cle: consigne}. Une fois par valeur.
+        self._au_repos: dict[str, float] = {}
         self._minuteur = None
         self._ecoute = None
         self._au_demarrage = None
@@ -698,6 +700,9 @@ class LoggiaChauffage:
                 # Eteint, sa mesure a la consigne : chaque mesure dit s'il est temps de l'allumer (ADR 0375).
                 self.hass.async_create_task(self.async_evaluer([cle], raison="mesure"))
             return                                  # la piece se rechauffe : ce n'est pas un geste
+        if fam == "thermostat" and lu["mode"] == "arret" and lire_appareil(fam, vieux.state, vieux.attributes,
+                                                                            unite)["mode"] == "arret":
+            return                                  # eteint, il le reste : sa consigne seule a bouge, pas un geste (ADR 0393)
         if (lu["mode"] != "arret" and self._extinctions.pop(cle, None) is not None
                 and self._ou_le_veut_loggia(cle, c, entite, neuf.state, dict(neuf.attributes or {}))):
             # Eteint de lui-meme, il repart seul (sa veille), la ou Loggia le veut : pas un geste (ADR 0375).
@@ -875,6 +880,7 @@ class LoggiaChauffage:
                                         motif="fin de la reprise en main")
         etat, attrs = self._attributs(entite)
         self._au_chaud.discard(cle)
+        pose = self._au_repos.pop(cle, None)
         ext = self._extinctions.get(cle)
         if ext is not None:
             # Eteint de lui-meme (ADR 0375) : reparti, l'attente tombe ; son temps passe, toujours
@@ -968,6 +974,15 @@ class LoggiaChauffage:
             # Chaque mesure le reevalue (`_sur_etat`) ; sous la consigne, il s'allume. Une
             # reprise en main, elle, demande qu'il chauffe : elle passe.
             self._au_chaud.add(cle)
+            # Sans l'allumer, il prend la consigne du planning : son ecran la dit, et il
+            # repartira dessus (ADR 0393). Une fois par valeur : un appareil qui ne la
+            # garde pas eteint ne la recoit pas a chaque mesure.
+            consigne = consigne_au_repos(c["famille"], cible, self._avec_pas(entite, attrs), c["temperatures"],
+                                         unite, self._decalage(c))
+            if consigne is not None and consigne != pose and not self._simule():
+                await self._poser_au_repos(entite, consigne)
+            if consigne is not None:
+                self._au_repos[cle] = consigne
             if self._notes.get(cle) != ("deja_chaud", cible["mode"]):
                 self._notes[cle] = ("deja_chaud", cible["mode"])
                 await self.regles.noter(MODULE, voulu["source"], "retenu", cibles=[entite], n=0,
@@ -978,6 +993,19 @@ class LoggiaChauffage:
         if not appels:
             return
         await self._commander(cle, c, entite, cible, voulu, appels, maintenant, raison, relance)
+
+    async def _poser_au_repos(self, entite: str, consigne: float) -> None:
+        """La consigne seule, sans `hvac_mode` : il reste eteint (ADR 0393). Sous notre
+        contexte, son echo n'est pas un geste ; une panne n'empeche rien."""
+        ctx = Context()
+        self._miens.append(ctx.id)
+        del self._miens[:-256]
+        try:
+            await asyncio.wait_for(self.hass.services.async_call(
+                "climate", "set_temperature", {"entity_id": [entite], "temperature": consigne},
+                blocking=True, context=ctx), DELAI_APPEL)
+        except Exception:                           # refus ou silence : il s'allumera sur la bonne consigne
+            _LOGGER.debug("Loggia chauffage : la consigne de %s, eteint, n'a pas ete posee", entite, exc_info=True)
 
     def _quoi(self, cible: dict[str, Any]):
         """Le mot du journal : le mode, sinon la consigne d'une reprise a la main."""
