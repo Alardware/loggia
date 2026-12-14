@@ -325,7 +325,8 @@ test('M1 : le chargement ne part que dans une maison qui a une plateforme d’é
   assert.deepEqual(BOOT.PLATEFORMES_ELECTRO, ['home_connect', 'homeconnect_ws', 'miele', 'smartthings', 'lg_thinq', 'whirlpool', 'liebherr', 'matter', 'hon']);
   const avec = lave();
   assert.equal(BOOT.composes(indexOf(avec)), null, 'la première fois : le morceau part');
-  await tick(); await tick(); await tick();
+  // Le morceau arrive par import() : sur une machine lente (la CI), trois tours ne suffisent pas.
+  for (let i = 0; i < 200 && !BOOT.composes(indexOf(avec)); i++) await new Promise(r => setTimeout(r, 10));
   assert.ok(BOOT.composes(indexOf(avec)), 'puis il est là');
 });
 

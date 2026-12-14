@@ -547,7 +547,9 @@ test('texteParle et le rendu lisent la même chose : le texte visible du rendu e
   const decoder = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;/g, '\'').replace(/&amp;/g, '&');
   const visible = (texte) => {
     const sansCode = rendu(texte).replace(/<pre[^>]*>[\s\S]*?<\/pre>/g, '');
-    const lignes = decoder(sansCode.replace(/<br\/>|<\/p>|<\/li>|<\/div>/g, '\n').replace(/<[^>]*>/g, '')).split('\n');
+    let brut = sansCode.replace(/<br\/>|<\/p>|<\/li>|<\/div>/g, '\n'), avant;
+    do { avant = brut; brut = brut.replace(/<[^>]*>/g, ''); } while (brut !== avant);
+    const lignes = decoder(brut).split('\n');
     return lignes.map((l) => l.replace(/[ \t]{2,}/g, ' ').trim()).filter((l) => l !== '').join('\n');
   };
   for (const t of CORPUS) assert.equal(texteParle(t), visible(t), JSON.stringify(t));

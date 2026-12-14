@@ -39,9 +39,12 @@ test('A1 : la liste de l’arrivée arrive d’un bloc, et reste visible quand l
 test('W1 : llms.txt dit ce que le site charge d’ailleurs', () => {
   const l = lire('site', 'llms.txt');
   assert.ok(!/loads nothing from third parties/i.test(l), 'llms.txt promet de nouveau que rien ne vient d’ailleurs');
-  assert.ok(l.includes('`tile.openstreetmap.org`') && l.includes('`brands.home-assistant.io`'), 'llms.txt ne nomme plus les deux exceptions');
+  // Des noms d'hôte cherchés comme des mots du texte (expressions ancrées), pas comme des adresses à filtrer.
+  const OSM = /(^|[^\w.-])tile\.openstreetmap\.org(?![\w.-])/;
+  const MARQUES = /(^|[^\w.-])brands\.home-assistant\.io(?![\w.-])/;
+  assert.ok(/`tile\.openstreetmap\.org`/.test(l) && /`brands\.home-assistant\.io`/.test(l), 'llms.txt ne nomme plus les deux exceptions');
   const politique = lire('site', 'legal', 'confidentialite.html');
-  assert.ok(politique.includes('tile.openstreetmap.org') && politique.includes('brands.home-assistant.io'), 'la politique de confidentialité ne dit plus la même chose');
+  assert.ok(OSM.test(politique) && MARQUES.test(politique), 'la politique de confidentialité ne dit plus la même chose');
 });
 
 function indexGit() {
