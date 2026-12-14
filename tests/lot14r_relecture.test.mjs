@@ -32,5 +32,7 @@ test('la barre latérale dit « Connexion… » partout pendant l’attente, jam
   assert.ok(!corps.includes("ha && !ha.online ? 'var(--o-bad)' : 'var(--o-ok)'"), 'sans `ha`, l’état tombe sur le vert « en ligne »');
   assert.ok(!corps.includes('ha && !ha.online ? tr('), 'sans `ha`, l’état tombe sur le texte « En ligne »');
   assert.equal(corps.split("!ha ? tr('Connexion…')").length - 1, 3, 'les trois textes de l’état disent l’attente');
-  assert.ok(corps.includes("tr('CONNEXION…')"), 'l’en-tête du logo garde son « CONNEXION… »');
+  // ASSERTION MODIFIÉE (audit du 08/12, A15) : la ligne d'état sous le logo est partie — l'état se dit une fois,
+  // en bas de la barre. Elle ne doit pas revenir, avec ou sans son « CONNEXION… ».
+  assert.ok(!corps.includes("tr('CONNEXION…')") && !corps.includes("tr('APPAREILS EN LIGNE')"), 'la ligne d’état sous le logo est revenue');
 });

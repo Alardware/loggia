@@ -54,7 +54,8 @@ test('B12 — la ligne d’une pièce suit le seuil qu’on lui donne ; sans lui
   assert.equal(ambiancePiece({ co2: 1200 }).niveau, 'calme', 'sans seuil, le palier d’avant');
   // Une pièce réglée à 1 800 : à 1 500, la carte criait seule.
   assert.equal(ambiancePiece({ co2: 1500, seuil: 1800 }).niveau, 'calme');
-  assert.equal(phrasePiece({ co2: 1200, seuil: 1000 }).texte, 'CO₂ élevé · pensez à aérer', 'la phrase de la carte standard suit le même seuil');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : deux idées collées : un deux-points.
+  assert.equal(phrasePiece({ co2: 1200, seuil: 1000 }).texte, 'CO₂ élevé : pensez à aérer', 'la phrase de la carte standard suit le même seuil');
   assert.equal(phrasePiece({ co2: 1500, seuil: 1800 }).niveau, 'calme');
   // Un seuil illisible ne fait pas crier la carte : `null` aurait donné `ppm >= 0`.
   for (const s of [null, undefined, 0, -5, 'abc']) assert.equal(ambiancePiece({ co2: 1200, seuil: s }).niveau, 'calme', 'seuil ' + String(s));
@@ -82,7 +83,8 @@ for (const [nom, gabarit] of [['compacte', { chip: true }], ['standard', { compa
 test('B12 — l’Accueil passe aux cartes le seuil de la maison qu’il calculait déjà pour le rail, une seule fois', () => {
   const d = lire('src/accueil/dashboard.jsx');
   assert.equal(fois(d, 'seuilCo2(veillesEtat)'), 1, 'un second calcul du seuil de la maison');
-  assert.ok(d.includes('onOpen={() => onOpenRoom && onOpenRoom(p.name)} seuilCo2={co2Maison} />'), 'la carte ne reçoit plus le seuil de la maison');
+  // ASSERTION MODIFIÉE (13/12) : toutes les tuiles ouvrent leur pièce, Extérieur compris (la fiche météo de C2 est retirée).
+  assert.ok(d.includes("onOpen={() => onOpenRoom && onOpenRoom(p.name)} seuilCo2={co2Maison} />"), 'la carte ne reçoit plus le seuil de la maison');
   assert.ok(d.indexOf('const co2Maison = seuilCo2(veillesEtat);') < d.indexOf('const piecesGrid = ('), 'le seuil est calculé après la grille qui le lit');
   assert.ok(d.includes('a.rooms.filter(r => r.co2Id).map(r => ({ id: r.co2Id, piece: r.name, valeur: r.co2, seuil: r.co2Seuil })) : [], co2Maison);'), 'le rail ne lit plus le même seuil');
   const b = lire('src/accueil/briques.jsx');

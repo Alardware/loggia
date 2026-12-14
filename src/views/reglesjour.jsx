@@ -8,12 +8,18 @@
  * son heure, les jours où elle tourne. Rien d'autre n'est deviné : la
  * veilleuse attend qu'on l'allume, le rappel de collecte un jour de collecte.
  *
+ * Lot F (ADR 0408, C28) : la journée complète. S'y ajoutent le prochain changement du planning de chauffe de chaque chauffage
+ * (« Éco · Planning de chauffe », ce que le serveur annonce : `fin` et `puis`) et les départs des robots prévus à leur heure
+ * (un planning actif, un jour coché). Rien de plus : aucune commande, jamais une couleur pour tout dire — des mots.
+ *
  * Les heures sont celles de l'écran, comme les lignes du journal
  * (`quandCourt`). Deux moments à moins de 36 min se lisent ensemble.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useEtatServeur } from '../ui.jsx';
 import { tr } from '../i18n.js';
+import { useEtatChauffage } from '../chauffageetat.js';
+import { motMode } from '../chauffageecran.js';
 import { mot } from '../journalmots.js';
 import { Panneau, majuscule } from './parcommun.jsx';
 
@@ -34,7 +40,7 @@ const hh = (h) => p2(Math.floor(h)) + ':' + p2(Math.round((h % 1) * 60) % 60);
 const pct = (h) => (Math.max(0, Math.min(24, h)) / 24 * 100).toFixed(2) + '%';
 
 /* Les moments du jour, triés et rapprochés : `{ h, t, k, ico }`. Exportée pour les tests. */
-export function momentsDuJour({ journal = [], volets = {}, nuit = null, maintenant = new Date() } = {}) {
+export function momentsDuJour({ journal = [], volets = {}, nuit = null, chauffages = [], robots = null, nomsRobots = {}, maintenant = new Date() } = {}) {
   const jour = maintenant.toDateString();
   const evts = [];
   journal.forEach(j => {
@@ -59,6 +65,29 @@ export function momentsDuJour({ journal = [], volets = {}, nuit = null, maintena
     const quoi = majuscule(tr(p.sens === 'ouverture' ? 'ouvrir' : 'fermer')) + (p.n > 1 ? ' ' + p.n : '');
     evts.push({ h: p.h, t: quoi + ' · ' + nomModule('volets'), k: 'purple', ico: p.sens === 'ouverture' ? 'blinds-open' : 'blinds' });
   });
+  // Le prochain changement de chaque planning de chauffe, s'il tombe aujourd'hui : rangé par minute et par mode, « Éco 3 ».
+  const chauffes = {};
+  (Array.isArray(chauffages) ? chauffages : []).forEach(c => {
+    if (!c || !c.planning || c.source !== 'planning' || !c.fin || !motMode(c.puis)) return;
+    const d = new Date(c.fin);
+    if (Number.isNaN(d.getTime()) || d.toDateString() !== jour || d <= maintenant) return;
+    const cle = c.puis + '@' + d.getHours() + ':' + d.getMinutes();
+    chauffes[cle] = chauffes[cle] || { h: heureDe(d), mode: c.puis, n: 0 };
+    chauffes[cle].n += 1;
+  });
+  Object.values(chauffes).forEach(p => {
+    evts.push({ h: p.h, t: motMode(p.mode) + (p.n > 1 ? ' ' + p.n : '') + ' · ' + nomModule('chauffage'), k: 'orange', ico: 'flame' });
+  });
+  // Les départs de robot prévus aujourd'hui : un planning actif, un jour coché (lundi vaut 0), une heure qui n'est pas passée.
+  const plannings = robots && robots.config && Array.isArray(robots.config.plannings) ? robots.config.plannings : [];
+  plannings.forEach(p => {
+    const hm = p && p.actif && /^(\d{1,2}):(\d{2})$/.exec(String(p.heure || ''));
+    if (!hm || !Array.isArray(p.jours) || p.jours.indexOf((maintenant.getDay() + 6) % 7) < 0) return;
+    const h = Number(hm[1]) + Number(hm[2]) / 60;
+    if (h <= heureDe(maintenant)) return;
+    const nom = (nomsRobots && nomsRobots[p.robot]) || '';
+    evts.push({ h, t: tr('Départ') + (nom ? ' · ' + nom : ''), k: 'ok', ico: 'broom' });
+  });
   // L'extinction du soir : à son heure, les jours cochés (lundi vaut 0, comme sur le serveur).
   const c = nuit && nuit.config && nuit.config.coucher;
   const m = c && c.actif && /^(\d{1,2}):(\d{2})$/.exec(String(c.heure || ''));
@@ -81,10 +110,23 @@ export function momentsDuJour({ journal = [], volets = {}, nuit = null, maintena
 }
 const libelle = (textes) => textes[0] + (textes.length > 1 ? ' · +' + (textes.length - 1) : '');
 
+/* Le nom que Home Assistant donne à chaque robot ayant un planning : `{ entité: nom }`. */
+function nomsDesRobots(hass, robots) {
+  const out = {};
+  const plannings = robots && robots.config && Array.isArray(robots.config.plannings) ? robots.config.plannings : [];
+  plannings.forEach(p => {
+    const st = p && hass && hass.states && hass.states[p.robot];
+    if (st && st.attributes && st.attributes.friendly_name) out[p.robot] = String(st.attributes.friendly_name);
+  });
+  return out;
+}
+
 export function FriseJour({ hass }) {
   const regles = useEtatServeur(hass, 'loggia/regles/etat', 30000, tr('Journal indisponible.'));
   const volets = useEtatServeur(hass, 'loggia/volets/etat', 60000, tr('Réglages indisponibles.'));
   const nuit = useEtatServeur(hass, 'loggia/nuit/etat', 60000, tr('Réglages indisponibles.'));
+  const chauffage = useEtatChauffage(true);
+  const robots = useEtatServeur(hass, 'loggia/robots/etat', 120000, tr('Réglages indisponibles.'));
   const piste = useRef(null);
   const [largeur, setLargeur] = useState(0);
   useEffect(() => {
@@ -98,7 +140,8 @@ export function FriseJour({ hass }) {
   const evts = momentsDuJour({
     journal: (regles.etat && regles.etat.journal) || [],
     volets: (volets.etat && volets.etat.volets) || {},
-    nuit: nuit.etat, maintenant,
+    nuit: nuit.etat, chauffages: (chauffage && chauffage.chauffages) || [], robots: robots.etat,
+    nomsRobots: nomsDesRobots(hass, robots.etat), maintenant,
   });
   const prochain = evts.find(e => e.h > now);
   const desc = !regles.etat && regles.err ? regles.err
@@ -139,17 +182,17 @@ export function FriseJour({ hass }) {
             <div key={i}>
               <span aria-hidden="true" style={{ position: 'absolute', left: pct(m.h), top: m.haut ? 38 : TT + 14, height: m.haut ? TT - 46 : 14, width: 1, background: 'var(--o-bd1)' }} />
               <div style={{ position: 'absolute', left: pct(m.h), top: m.haut ? 0 : TT + 30, transform: 'translateX(' + m.tx + ')', width: 118, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, textAlign: 'center', lineHeight: 1.25, opacity: m.op }}>
-                <span style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{hh(m.h)}</span>
-                <span style={{ fontSize: 11.5, fontWeight: 800, textWrap: 'balance', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{m.t}</span>
+                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{hh(m.h)}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, textWrap: 'balance', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{m.t}</span>
               </div>
               <span aria-hidden="true" style={{ position: 'absolute', left: pct(m.h), top: TT - 8, width: 22, height: 22, marginLeft: -11, borderRadius: '50%', background: 'var(--o-' + m.k + ')', boxShadow: '0 0 0 3px var(--o-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: m.op }}>
                 <i className={'fi fi-rr-' + m.ico} style={{ fontSize: 10, lineHeight: 1, display: 'inline-flex', color: 'var(--o-bg)' }} />
               </span>
             </div>
           ))}
-          <span aria-hidden="true" style={{ position: 'absolute', left: pct(now), top: 44, height: 60, width: 2, marginLeft: -1, background: 'var(--o-accent)', borderRadius: 1, boxShadow: '0 0 8px var(--o-accent)' }} />
+          <span aria-hidden="true" style={{ position: 'absolute', left: pct(now), top: 44, height: 60, width: 2, marginLeft: -1, background: 'var(--o-accent)', borderRadius: 1 }} />
           {[0, 6, 12, 18, 24].map(h => (
-            <span key={h} style={{ position: 'absolute', bottom: 0, left: pct(h), transform: 'translateX(-50%)', fontSize: 10, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{tr('{n} h', { n: h })}</span>
+            <span key={h} style={{ position: 'absolute', bottom: 0, left: pct(h), transform: 'translateX(-50%)', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{tr('{n} h', { n: h })}</span>
           ))}
         </div>
       </div>

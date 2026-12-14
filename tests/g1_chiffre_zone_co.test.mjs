@@ -1,4 +1,4 @@
-/* Chantier G1 (30/10), défauts D5 et D6 de la comparaison avec Gladys (audit/gladys-integrations-3010.md ; ADR 0300).
+/* Chantier G1 (30/10), défauts D5 et D6 de la revue du 30/10 (ADR 0300).
  *
  * D5 — la zone se jugeait sur la valeur BRUTE, le chiffre s'écrivait ARRONDI : 39,6 % s'affichait « 40 % · Bon » quand 40 est
  *      « Idéal » sur la jauge. La zone se juge sur le chiffre tel qu'il s'écrit, partout où le chiffre et son mot vont ensemble :

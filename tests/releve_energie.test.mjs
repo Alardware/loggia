@@ -117,8 +117,13 @@ test('la vue Énergie fait avancer ses deux séries au même tour, et coupe le m
   assert.notEqual(j, -1, 'useSysHist a disparu');
   const corps = h.slice(j, h.indexOf('\n}', j));
   assert.ok(corps.includes('}, [connecte, key, hours, refreshKey]);'), 'useSysHist ne relit plus quand la clé change');
-  assert.ok(corps.includes('.catch(() => ({ id, arr: null }))') && corps.includes('setData(avant => seriesRelues(avant, rs, (id) => maintenant - (lus.current[id] || 0) < garde));'),
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0398) : les courbes se lisent en UNE requête
+  // (`lireHistoriques`) ; un raté rend toujours `null` — la lecture groupée ratée relit chaque courbe seule, et une
+  // courbe dont la lecture rate vaut `null`.
+  assert.ok(corps.includes('lireHistoriques(hass, start, ids).then(par => ids.map(id => ({ id, arr: par[id] === undefined ? null : par[id] })))')
+    && corps.includes('setData(avant => seriesRelues(avant, rs, (id) => maintenant - (lus.current[id] || 0) < garde));'),
     'un raté redevient un historique vide : la courbe d’avant serait effacée au premier raté du réseau');
+  assert.ok(lire('src', 'historiquegroupe.js').includes(".then(r => rangerParEntite(r, [id])[id], () => null);"), 'une lecture ratée rend null');
   assert.doesNotMatch(lire('src', 'releve.js'), /^import /m, 'releve.js est pur : ni React, ni Home Assistant');
 });
 

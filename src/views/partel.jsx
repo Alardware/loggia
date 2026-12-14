@@ -6,11 +6,11 @@
  * de l'écran. Les mesures sont celles de la maquette ; les couleurs, les
  * jetons du thème.
  */
-import { Fi } from '../ui.jsx';
+import { Fi, RondBascule } from '../ui.jsx';
 import { MarqueIci } from './parcommun.jsx';
 
-const TITRE = { fontSize: 13, fontWeight: 800 };
-const DESC = { fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, lineHeight: 1.4 };
+const TITRE = { fontSize: 13, fontWeight: 700 };
+const DESC = { fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, lineHeight: 1.4 };
 
 /** Une carte : titre, description, une puce d'icône à gauche si `chip`.
  *  `style` : 'tirets' (réglage de secours) ou 'danger'. */
@@ -44,18 +44,18 @@ export function LigneTel({ titre = null, desc = null, ico = null, icoCouleur = '
   const corps = (
     <>
       {ico && <span aria-hidden="true" style={{ display: 'inline-flex' }}><Fi i={ico} size={15} color={icoCouleur} /></span>}
-      {ava != null && <span aria-hidden="true" style={{ width: 36, height: 36, flex: 'none', borderRadius: '50%', background: avaFond, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 800, color: '#fff' }}>{ava}</span>}
+      {ava != null && <span aria-hidden="true" style={{ width: 36, height: 36, flex: 'none', borderRadius: '50%', background: avaFond, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: 'var(--o-text1)' }}>{ava}</span>}
       {(titre || desc) && (
         <span style={{ flex: '1 1 180px', minWidth: 0, lineHeight: 1.3, textAlign: 'left' }}>
-          {titre && <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 800 }}>{titre}{ici && <MarqueIci />}</span>}
-          {desc && <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--o-text2)', marginTop: 1, fontFamily: mono ? 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : 'inherit' }}>{desc}</span>}
+          {titre && <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, fontWeight: 700 }}>{titre}{ici && <MarqueIci />}</span>}
+          {desc && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 1, fontFamily: mono ? 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' : 'inherit' }}>{desc}</span>}
         </span>
       )}
       {children != null && <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', marginLeft: 'auto', maxWidth: '100%' }}>{children}</span>}
       {onClick && <span aria-hidden="true" style={{ display: 'inline-flex' }}><Fi i="angle-small-right" size={14} color="var(--o-text3)" /></span>}
     </>
   );
-  const style = { display: 'flex', alignItems: 'center', gap: '10px 12px', flexWrap: onClick ? 'nowrap' : 'wrap', padding: '10px 0 10px ' + (retrait ? 26 : 0) + 'px', borderTop: '1px solid var(--o-bd3)', opacity: eteint ? .5 : 1, transition: 'opacity .2s', width: '100%', minWidth: 0 };
+  const style = { display: 'flex', alignItems: 'center', gap: '10px 12px', flexWrap: onClick ? 'nowrap' : 'wrap', padding: '10px 0 10px ' + (retrait ? 26 : 0) + 'px', borderTop: '1px solid var(--o-bd3)', opacity: eteint ? .5 : 1, transition: 'opacity var(--o-dur) var(--o-courbe)', width: '100%', minWidth: 0 };
   // `o-ligne-tel` : la rangée que la recherche des réglages allume (reglagesindex.js).
   return onClick
     ? <button type="button" className="o-ligne-tel" onClick={onClick} aria-label={label} style={{ ...style, background: 'none', border: 'none', borderTop: style.borderTop, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>{corps}</button>
@@ -71,10 +71,10 @@ export function ChoixTel({ titre, desc = null, opts, value, onPick = () => {}, o
     <div className="o-choix-tel">
       <div style={TITRE}>{titre}</div>
       {desc && <div style={DESC}>{desc}</div>}
-      <div role="group" aria-label={label || titre} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, opacity: off || eteint ? .45 : 1, transition: 'opacity .2s' }}>
+      <div role="group" aria-label={label || titre} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10, opacity: off || eteint ? .45 : 1, transition: 'opacity var(--o-dur) var(--o-courbe)' }}>
         {opts.map(([v, l]) => {
           const on = String(value) === String(v);
-          const st = { padding: '8px 13px', borderRadius: 10, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, transition: 'background .2s', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' };
+          const st = { padding: '8px 13px', borderRadius: 10, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, transition: 'background var(--o-dur) var(--o-courbe)', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' };
           return lecture
             ? <span key={String(v)} aria-current={on ? 'true' : undefined} style={st}>{l}</span>
             : <button key={String(v)} type="button" aria-pressed={on} disabled={off} onClick={() => onPick(v)} style={{ ...st, cursor: off ? 'not-allowed' : 'pointer' }}>{l}</button>;
@@ -87,14 +87,14 @@ export function ChoixTel({ titre, desc = null, opts, value, onPick = () => {}, o
 /** L'interrupteur du téléphone, 34 × 20 comme la maquette. */
 export const BasculeTel = ({ on, cb, nom, off = false }) => (
   <button type="button" role="switch" aria-checked={!!on} aria-label={nom} disabled={off} onClick={cb}
-    style={{ flex: 'none', width: 34, height: 20, borderRadius: 999, border: 'none', padding: 2, display: 'flex', cursor: off ? 'not-allowed' : 'pointer', transition: 'background .2s', background: on ? 'var(--o-accent-fond)' : 'var(--o-piste, var(--o-bd1))' }}>
-    <span style={{ width: 16, height: 16, borderRadius: '50%', background: '#fff', transform: on ? 'translateX(14px)' : 'translateX(0px)', transition: 'transform .2s cubic-bezier(.3,.7,.3,1)', boxShadow: '0 1px 3px rgba(0,0,0,.3)' }} />
+    style={{ position: 'relative', flex: 'none', width: 34, height: 20, borderRadius: 999, border: 'none', padding: 0, cursor: off ? 'not-allowed' : 'pointer', transition: 'background var(--o-dur) var(--o-courbe)', background: on ? 'var(--o-accent-fond)' : 'var(--o-piste, var(--o-bd1))' }}>
+    <RondBascule on={on} taille="s" />
   </button>
 );
 
 /** Le bouton d'une ligne (« Changer le code », « Oublier »…). */
-export const btnTel = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', background: 'var(--o-s1)', color: 'var(--o-text)', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap' };
+export const btnTel = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', background: 'var(--o-s1)', color: 'var(--o-text)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' };
 /** Un lien d'une ligne : « Ouvrir › », en accent. */
-export const lienTel = { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '4px 0', border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, color: 'var(--o-accent-soft)', whiteSpace: 'nowrap', textDecoration: 'none' };
-/** Une pastille de ligne en capitales (« EN LIGNE »). */
-export const pasTel = (niveau) => ({ padding: '3px 9px', borderRadius: 8, fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', background: niveau ? 'rgba(var(--o-' + niveau + '-rgb),.16)' : 'var(--o-s1)', color: niveau ? 'var(--o-' + niveau + ')' : 'var(--o-text2)' });
+export const lienTel = { display: 'inline-flex', alignItems: 'center', gap: 3, padding: '4px 0', border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, color: 'var(--o-accent-soft)', whiteSpace: 'nowrap', textDecoration: 'none' };
+/** Une pastille de ligne (« En ligne »), en casse de phrase (audit du 08/12, A6). */
+export const pasTel = (niveau) => ({ padding: '3px 9px', borderRadius: 8, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: niveau ? 'rgba(var(--o-' + niveau + '-rgb),.16)' : 'var(--o-s1)', color: niveau ? 'var(--o-' + niveau + ')' : 'var(--o-text2)' });

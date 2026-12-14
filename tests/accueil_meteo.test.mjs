@@ -98,7 +98,8 @@ test('les heures : « Maint. », puis les prochaines heures pleines — six case
   ];
   const cases = heuresMeteo({ etat, previsions, maintenant, soleil });
   assert.deepEqual(cases.map(c => [c.libelle, c.mode, c.temp]), [
-    ['Maint.', 'sun', '16°'], ['15 h', 'sun', '15°'], ['16 h', 'partly', '14°'], ['17 h', 'clouds', '13°'], ['19 h', 'clouds', '12°'], ['20 h', 'partlynight', '12°'],
+    // ASSERTION MODIFIÉE (audit du 10/12, I9) : « Maint. » s’écrit en entier.
+    ['Maintenant', 'sun', '16°'], ['15 h', 'sun', '15°'], ['16 h', 'partly', '14°'], ['17 h', 'clouds', '13°'], ['19 h', 'clouds', '12°'], ['20 h', 'partlynight', '12°'],
   ], 'triees, l’heure en cours et les cases sans temperature ecartees, la nuit tombee a 20 h');
   assert.equal(new Set(cases.map(c => c.cle)).size, 6, 'une cle par case');
   assert.equal(heuresMeteo({ etat, previsions, maintenant, soleil, n: 3 }).length, 3);
@@ -187,7 +188,8 @@ test('la carte : la disposition fournie — le lieu et le chiffre a gauche, le c
   /* Sa maquette « Cartes météo » du 20/10 (cadre 1a) : le nom de la ville et la
    * phrase, l'icône de 64 à droite ; puis le chiffre en grand, le ciel et les
    * extrêmes à droite ; le vent et le soleil ; les heures. */
-  const ordre = ['{nom}</div>', '{phrase.texte}</div>', '<WeatherIco wx={mode} size={64} />', 'className="o-meteo-temp"', '{ciel}</div>', "tr('Max {n}'", '{astre.libelle}', "gridTemplateColumns: 'repeat(' + heures.length", '{h.libelle}</span>', '<WeatherIco wx={h.mode} size={28} anime={false} />', '{h.temp}</span>'];
+  // ASSERTION MODIFIÉE (audit du 10/12, I9) : « Maintenant » prend la largeur de son mot (`colonnesHeures`, meteo.js).
+  const ordre = ['{nom}</div>', '{phrase.texte}</div>', '<WeatherIco wx={mode} size={64} />', 'className="o-meteo-temp"', '{ciel}</div>', "tr('Max {n}'", '{astre.libelle}', 'gridTemplateColumns: colonnesHeures(heures)', '{h.libelle}</span>', '<WeatherIco wx={h.mode} size={28} anime={false} />', '{h.temp}</span>'];
   let curseur = -1;
   for (const morceau of ordre) { const i = rendu.indexOf(morceau); assert.ok(i > curseur, morceau + ' n’est pas a sa place'); curseur = i; }
   // Retour du 17/09 sur le fond bleu de la capture : « applique les memes teintes
@@ -196,7 +198,8 @@ test('la carte : la disposition fournie — le lieu et le chiffre a gauche, le c
   // Depuis la v3.49.0, cette surface vit une fois, dans styles.js : la carte
   // voisine (railPanel) et la meteo l'etalent toutes deux.
   const styles = lire('src', 'styles.js');
-  const voisin = app.slice(app.indexOf('const railPanel = (title, sub, tag, tagCol, rows) => rows.length ? ('));
+  // ASSERTION MODIFIÉE (14/12, ADR 0407) : `railPanel` reçoit un lien d'en-tête facultatif (le journal de la journée, C7) ; la surface ne change pas.
+  const voisin = app.slice(app.indexOf('const railPanel = (title, sub, tag, tagCol, rows, lien = null) => rows.length ? ('));
   assert.ok(voisin.slice(0, 200).includes("<div style={{ ...CARTE_RAIL, padding: '13px 15px' }}>"), 'la carte voisine prend la surface partagee');
   for (const morceau of ["background: 'var(--o-surfA)'", "border: 'var(--o-bw,1px) solid var(--o-bd2)'", "borderRadius: 'var(--o-radius,18px)'", "boxShadow: 'var(--o-shadow)'"]) {
     assert.ok(styles.includes(morceau), morceau + ' : la meme surface que « En ce moment »');

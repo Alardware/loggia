@@ -113,13 +113,17 @@ test('la carte : `unknown` et `unavailable` ne sont pas des repas ; un compteur 
 test('les deux refus du planning de Loggia se disent dans la langue de l’écran', () => {
   const refus = (code, message) => ({ code, message });
   // `RefusNomme("trop_de_repas", "trop de repas, au plus", MAX_REPAS)` : la limite après les deux-points.
-  assert.equal(texteRefus(refus('trop_de_repas', 'trop de repas, au plus : 12')), 'Planning non enregistré — 12 repas au plus');
-  assert.equal(raisonEchec(refus('trop_de_repas', 'trop de repas, au plus : 12')), 'Planning non enregistré — 12 repas au plus');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(refus('trop_de_repas', 'trop de repas, au plus : 12')), 'Planning non enregistré : 12 repas au plus');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(raisonEchec(refus('trop_de_repas', 'trop de repas, au plus : 12')), 'Planning non enregistré : 12 repas au plus');
   // `RefusNomme("ajout_refuse", "ajout de repas refuse", refus)` : la RAISON après les deux-points.
   assert.equal(raisonEchec(refus('ajout_refuse', 'ajout de repas refuse : commande')),
-    'Repas non ajouté — Loggia ne sait pas commander ce distributeur');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Repas non ajouté. Loggia ne sait pas commander ce distributeur.');
   assert.equal(raisonEchec(refus('ajout_refuse', 'ajout de repas refuse : source')),
-    'Repas non ajouté — l’appareil ou vos automatisations programment déjà les repas');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Repas non ajouté. L’appareil ou vos automatisations programment déjà les repas.');
   // Les deux raisons sont celles du serveur, mot pour mot.
   const py = lire('custom_components', 'loggia', 'distributeurs.py');
   assert.match(py, /^REFUS_SOURCE = "source"$/m);
@@ -346,7 +350,8 @@ test('en clair et en sombre : lavis du robot, onglets, lettres des barres, horlo
   const tete = COMMUNE.slice(COMMUNE.indexOf('export function EnteteFiche('), COMMUNE.indexOf('\n}\n', COMMUNE.indexOf('export function EnteteFiche(')));
   assert.ok(!tete.includes('--o-text3'), 'le nom sous « Réglages » en --o-text3');
   // L'horloge native du champ d'heure : dessinée pour le fond de la fiche.
-  assert.ok(CSS.includes('.rb-fiche { color-scheme: dark; }') && CSS.includes('html.loggia-light .rb-fiche { color-scheme: light; }'), 'l’icône d’horloge est noire sur fond sombre');
+  // ASSERTION MODIFIÉE (audit du 10/12, H6) : le schéma de couleurs est posé une fois sur `html`, la correction locale est partie.
+  assert.ok(CSS.includes('html { color-scheme: dark; }') && /^html\.loggia-light \{\n  color-scheme: light;/m.test(CSS) && !CSS.includes('.rb-fiche { color-scheme'), 'l’icône d’horloge est noire sur fond sombre');
   // « Distribuer » en clair : l'orange que la garde de contraste a déjà assombri, pas un brun presque noir.
   // ASSERTION MODIFIÉE (étape 2 IoT, 19/10 ; I8) : la fiche n'a plus d'orange — « Distribuer » est au bleu plein de l'accent, qui porte
   // déjà le blanc dans les deux thèmes, comme dans sa maquette.

@@ -27,7 +27,7 @@ export function ListeVersions({ etat, arme = null, enCours = null, onChoisir = (
   const bouton = (v, style) => (
     <button type="button" disabled={enCours != null} onClick={() => onChoisir(v.id)}
       style={arme === v.id || enCours === v.id ? ARME : style}>
-      {enCours === v.id ? tr('Retour…') : arme === v.id ? tr('Confirmer ?') : tr('Remettre')}
+      {enCours === v.id ? tr('Retour…') : arme === v.id ? tr('{action} ?', { action: tr('Remettre') }) : tr('Remettre')}
     </button>
   );
   /* Au téléphone (maquette v4) : « Sauvegardes », la date en titre, ce qui a suivi dessous. */
@@ -51,7 +51,7 @@ export function ListeVersions({ etat, arme = null, enCours = null, onChoisir = (
         </span>}>
           <button type="button" disabled={enCours != null} onClick={() => onChoisir(v.id)}
             style={arme === v.id || enCours === v.id ? ARME : btnSecondaire}>
-            {enCours === v.id ? tr('Retour…') : arme === v.id ? tr('Confirmer ?') : tr('Remettre')}
+            {enCours === v.id ? tr('Retour…') : arme === v.id ? tr('{action} ?', { action: tr('Remettre') }) : tr('Remettre')}
           </button>
         </Ligne>
       ))}

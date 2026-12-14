@@ -166,8 +166,9 @@ test('C27, § 4.2 : la popup Ouvertures — le mot, la phrase, un conseil seulem
   assert.deepEqual(corps.props.conseils, ['Pensez à la fermer avant de dormir.', 'Séjour : le chauffage attend qu’elle soit fermée.']);
   const rangees = m.trouver(e => e.type === 'button');
   assert.equal(rangees.length, 5, 'une rangée par membre');
-  const dessin = m.trouver(e => e.type === F.BRIQUES_GROUPE.Dessin)[0];
-  assert.deepEqual([dessin.props.ouvert, dessin.props.taille], [true, 28], 'la baie vitrée d’abord, son dessin ouvert, dans sa plaque');
+  // ASSERTION MODIFIÉE (audit du 08/12, C7) : un seul dessin de fenêtre, celui de la fiche Ouvertures (`DessinOuverture`).
+  const dessin = m.trouver(e => e.props && e.props.etat !== undefined && e.props.hauteur !== undefined && e.props.type !== undefined)[0];
+  assert.deepEqual([dessin.props.etat, dessin.props.hauteur], ['ouverte', 28], 'la baie vitrée d’abord, son dessin ouvert, dans sa plaque');
   const bande = m.trouver(e => e.type === J.BandeJour)[0];
   assert.equal(bande.props.resume, 'ouverte une fois aujourd’hui');
   m.appuyer(rangees[0]);
@@ -193,7 +194,8 @@ test('C27 : la popup — une lecture de l’historique pour tous les membres, l�
   assert.deepEqual([entete.props.nom, entete.props.sousNom, entete.props.epingle], ['Ouvertures', '5 capteurs · portes et fenêtres', undefined], 'ni épingle : un groupe n’est pas une entité');
   const i = APP.indexOf('\nfunction FicheGroupe(');
   const coquille = APP.slice(i, APP.indexOf('\n}\n', i));
-  const [feuille, frontiere, contenu] = ['<BottomSheet onClose={onClose}>', '<Suspense fallback={<div style={{ minHeight: 260 }} />}>', '<FicheGroupeContent groupe={groupe}'].map(x => coquille.indexOf(x));
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+  const [feuille, frontiere, contenu] = ['<BottomSheet onClose={onClose}>', '<Suspense fallback={<SqueletteFiche hauteur={260} />}>', '<FicheGroupeContent groupe={groupe}'].map(x => coquille.indexOf(x));
   assert.ok(feuille >= 0 && frontiere > feuille && contenu > frontiere, 'la feuille, puis la frontière, puis le contenu');
   // ASSERTION MODIFIÉE (chantier Capteurs, étapes 2 et 3, tâche 11 ; C32) : la même coquille sert à Piles, où une rangée ouvre la fiche de l'APPAREIL.
   assert.ok(coquille.includes("{membre && (piles ? <FicheAppareil id={membre} hass={H} onClose={() => setMembre(null)} /> : membre.indexOf('sensor.') === 0 ? <FicheCapteur id={membre} hass={H} onClose={() => setMembre(null)} /> : <FicheBinaire id={membre} hass={H} onClose={() => setMembre(null)} />)}"), 'la fiche d’un binaire, par-dessus'); // ASSERTION MODIFIÉE (relecture du lot 3) : un monoxyde chiffré ouvre la fiche d'une mesure.
@@ -211,10 +213,10 @@ test('C24, § 19.3 : Présence — en ce moment, il y a {n} min, rien depuis ; l
   const vue = (S, derniers) => G.vuePresence(ids, S, noms, derniers, t);
   // Le dernier mouvement du journal, il y a 3 min : la pièce, sans préposition ; la forme courte pour la carte étroite.
   const recent = vue(fx.states, { 'binary_sensor.enceinte_mouvement': t - 3 * min });
-  assert.deepEqual([recent.phrase, recent.phraseCourte, recent.ton, recent.accent, recent.regarder], ['Mouvement · Séjour · il y a 3 min', 'Séjour · 3 min', null, false, false]);
+  assert.deepEqual([recent.phrase, recent.phraseCourte, recent.ton, recent.accent, recent.regarder], ['Séjour · mouvement il y a 3 min', 'Séjour · 3 min', null, false, false]);
   // Un mouvement en ce moment : l'accent sur la plaque, la phrase reste neutre.
   const enCours = vue(etat(fx, 'binary_sensor.enceinte_mouvement', 'on'), {});
-  assert.deepEqual([enCours.phrase, enCours.ton, enCours.accent, enCours.regarder], ['Mouvement · Séjour · en ce moment', null, true, false]);
+  assert.deepEqual([enCours.phrase, enCours.ton, enCours.accent, enCours.regarder], ['Séjour · mouvement en ce moment', null, true, false]);
   // La sonnette d'une caméra, en `occupancy` : quelqu'un.
   assert.equal(vue(etat(fx, 'binary_sensor.camera_porte_sonnette', 'on'), {}).phrase, 'Quelqu’un · Caméra porte');
   // Au-delà de l'heure, « Rien depuis 2 h » ; rien dans les 24 h du journal, « Rien depuis plus de 24 h ».
@@ -267,7 +269,7 @@ test('C23, C4 : Sécurité — un détecteur qui sonne en rouge, un muet en ambr
   const vue = (S) => G.vueSecurite(ids, S, G.nomsMembres(ids, S, ctx));
   // Les deux caméras : au calme, le compte, en neutre, et une puce par famille.
   const calme = vue(fx.states);
-  assert.deepEqual([calme.phrase, calme.ton, calme.regarder, calme.glyphe], ['2 détecteurs · rien à signaler', null, false, 'shield-check']);
+  assert.deepEqual([calme.phrase, calme.ton, calme.regarder, calme.glyphe], ['2 détecteurs, rien à signaler', null, false, 'shield-check']); // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule.
   assert.deepEqual(calme.puces, [{ t: 'Monoxyde de carbone · 2', glyphe: 'check', ton: null }]);
   // Une alarme CO : les mots de l'Accueil, la glyphe de la famille, le rouge ; la carte est à regarder.
   const sonne = vue(etat(fx, 'binary_sensor.camera_porte_co', 'on'));
@@ -283,7 +285,7 @@ test('C23, C4 : Sécurité — un détecteur qui sonne en rouge, un muet en ambr
   const S = { 'binary_sensor.a': { state: 'off', attributes: { device_class: 'smoke' } }, 'binary_sensor.b': { state: 'off', attributes: { device_class: 'moisture' } }, 'binary_sensor.c': { state: 'off', attributes: { device_class: 'smoke' } } };
   const noms = new Map([['binary_sensor.a', 'Cuisine'], ['binary_sensor.b', 'Évier'], ['binary_sensor.c', 'Entrée']]);
   assert.deepEqual(G.vueSecurite(Object.keys(S), S, noms).puces.map(p => p.t), ['Fumée · 2', "Fuite d'eau"]);
-  assert.deepEqual(G.vueSecurite(['binary_sensor.b'], S, noms).phrase, '1 détecteur · rien à signaler');
+  assert.deepEqual(G.vueSecurite(['binary_sensor.b'], S, noms).phrase, '1 détecteur, rien à signaler'); // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule.
   const fumee = G.vueSecurite(Object.keys(S), { ...S, 'binary_sensor.c': { state: 'on', attributes: { device_class: 'smoke' } } }, noms);
   assert.deepEqual([fumee.phrase, fumee.glyphe, fumee.puces[0].t], ['Fumée détectée · Entrée', 'fire-smoke', 'Fumée détectée · Entrée']);
   for (const v of [calme, sonne, muet, fumee]) assert.ok(!JSON.stringify(v).includes('Tout va bien'));

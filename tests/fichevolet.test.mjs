@@ -492,7 +492,8 @@ const AUTRE = { orientation: 90, ouverture: 90 };       // celle qu'un AUTRE app
 const CUISINE = (deg) => ({ orientation: deg, ouverture: 90 });
 const facades = (volets) => ({ ...ETAT.config, soleil: { ...ETAT.config.soleil, volets } });
 const etatAvec = (volets) => ({ ...copie(ETAT), config: copie(facades(volets)) });
-const PANNE = 'Enregistrement impossible — le composant ne répond pas.';
+// ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+const PANNE = 'Enregistrement impossible. Le composant ne répond pas.';
 
 async function dans(fn) {
   const h = horlogeFausse(), d = documentFaux();

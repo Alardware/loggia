@@ -23,21 +23,23 @@
  *    échelle est connue : le chiffre, le mot du rang, le lendemain, une barre
  *    des rangs — une information, sans lavis ;
  *  - « Risques » : pluie, neige, gel sur les prochaines heures — lus dans les capteurs de Météo-France de la même ville quand
- *    il y en a (lot 5 Gladys, ADR 0309) ; une case sans valeur connue ne s'affiche pas ;
+ *    il y en a (lot 5 du 31/10, ADR 0309) ; une case sans valeur connue ne s'affiche pas ;
  *  - « Vigilance » : chaque phénomène du capteur et son niveau, en vert au
- *    calme ; sans capteur, rien ;
+ *    calme ; la foudre qui approche (lot E, ADR 0407, M19 : « Foudre à 12 km,
+ *    il y a 4 min ») ; sans capteur ni foudre, rien ;
  *  - « L'appareil ».
  * Tout ce qui se calcule vit dans meteo.js, testé à sec. Ce module n'exporte
  * qu'un CONTENU : sa coquille (`FicheMeteo`, App.jsx) garde la feuille et pose
  * la frontière Suspense dedans — un morceau introuvable se dit dans la feuille,
  * jamais à la place de l'Accueil.
  */
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { tr, locale } from './i18n.js';
 import { Fi } from './ui.jsx';
 import { WeatherIco, haWeatherLabel } from './wxutil.jsx';
-import { typesPrevision, degres, estNuit, modeMeteo, heuresMeteo, extremesDuJour, nomVille, lieuMaison, phraseMeteo, vigilanceWidget, capteursMeteo, pluieDansLheure } from './meteo.js';
-import { semaineMeteo, tuilesMeteo, risquesMeteo } from './meteofiche.js';
+import { typesPrevision, degres, estNuit, modeMeteo, heuresMeteo, colonnesHeures, extremesDuJour, nomVille, lieuMaison, phraseMeteo, vigilanceWidget, capteursMeteo, pluieDansLheure } from './meteo.js';
+import { semaineMeteo, tuilesMeteo, risquesMeteo, pluieDeLheure, motIntensite, premierePression, tendancePression } from './meteofiche.js';
+import { capteursFoudre, useDernierImpact, foudreProche, texteFoudre } from './foudre.js';
 import { airDuDehors, pollensDuDehors } from './airdehors.js';
 import { LOGGIA_INDEX } from './state.js';
 import { usePrevisions, fondTeinte, RGB_TON, ENCRE_TON } from './cartemeteo.jsx';
@@ -45,7 +47,8 @@ import { capteurVigilance, niveauDe } from './vigilance.js';
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
 import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
 
-const PETIT = { fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)' };
+// En casse de phrase (audit du 08/12, A6).
+const PETIT = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' };
 /* Les cinq zones UV de l'OMS, leur largeur sur la barre (0-2, 3-5, 6-7, 8-10, 11+) et leur jeton. */
 const ZONES_UV = [[3, 'var(--o-ok-rgb)'], [3, 'var(--o-gold-rgb)'], [2, 'var(--o-warn-rgb)'], [3, 'var(--o-bad-rgb)'], [2, 'var(--o-purple-rgb)']];
 /* Les barres de la semaine : du froid (--o-cold) au chaud (--o-warn2), mêlés selon la place sur l'échelle. */
@@ -54,6 +57,51 @@ const pc = (q) => (q * 100).toFixed(1) + '%';
 const NIVEAUX = { vert: { mot: () => tr('Vert'), encre: 'var(--o-ok)' }, jaune: { mot: () => tr('Jaune'), encre: 'var(--o-warn)' }, orange: { mot: () => tr('Orange'), encre: 'var(--o-warn2)' }, rouge: { mot: () => tr('Rouge'), encre: 'var(--o-bad)' } };
 const ORDRE_NIVEAUX = ['rouge', 'orange', 'jaune', 'vert'];
 const sansPrefixe = (s) => String(s).replace(/^(data|powered|provided)\s+by\s+/i, '');
+/* Les trois crans de la pluie de l'heure (lot E, ADR 0407, C13) : le froid du thème, de plus en plus plein. */
+const FORCE_PLUIE = [null, 0.38, 0.68, 1];
+const heureDe = (ms) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+
+/* La pluie de l'heure en douze segments de 5 minutes (C13), sous la phrase : chaque segment teinté par son intensité, vide et à
+ * contour quand la tranche ne dit rien, estompé quand il est passé ; l'heure de la prévision et une heure plus tard aux deux bouts.
+ * Le mot d'intensité est dans la phrase : la bande ne parle pas (`aria-hidden`). */
+function PluieDeLheure({ p }) {
+  return (
+    <div aria-hidden="true" style={{ marginTop: 12 }}>
+      <div style={{ display: 'flex', gap: 3, height: 10 }}>
+        {p.segments.map((n, j) => (
+          <span key={j} style={{ flex: 1, borderRadius: 3, opacity: j < p.ici ? 0.4 : 1,
+            background: n == null ? 'transparent' : n > 0 ? 'rgba(var(--o-cold-rgb),' + FORCE_PLUIE[n] + ')' : 'var(--o-s1)',
+            boxShadow: n == null ? 'inset 0 0 0 1px var(--o-bd2)' : j === p.ici ? '0 0 0 2px var(--o-text)' : 'none' }} />
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+        <span>{heureDe(p.ref)}</span><span>{heureDe(p.ref + 3600000)}</span>
+      </div>
+    </div>
+  );
+}
+
+/* La pression d'il y a trois heures (lot E, ADR 0407, C14) : l'attribut `pressure` de l'entité météo dans son historique — tous
+ * ses changements, attributs compris (`significant_changes_only=0`) —, lu à l'ouverture de la fiche, puis au plus tous les quarts
+ * d'heure tant qu'elle reste ouverte ; jamais au démarrage, et seulement si l'entité publie une pression. null sans historique :
+ * la tuile garde la valeur seule. */
+const QUART_HEURE = 900000;
+function usePressionIlYa3h(hass, id, publie) {
+  const [avant, setAvant] = useState(null);
+  const h = useRef(hass);
+  useEffect(() => { h.current = hass; });
+  const quart = Math.floor(Date.now() / QUART_HEURE);
+  useEffect(() => {
+    const x = h.current;
+    if (!publie || !id || !x || typeof x.callApi !== 'function') return undefined;
+    let vivant = true;
+    const debut = new Date(Date.now() - 3 * 3600000).toISOString();
+    Promise.resolve().then(() => x.callApi('GET', 'history/period/' + debut + '?filter_entity_id=' + encodeURIComponent(id) + '&significant_changes_only=0'))
+      .then(r => { if (vivant) setAvant(premierePression(r)); }, () => {});
+    return () => { vivant = false; };
+  }, [id, publie, quart]);
+  return avant;
+}
 
 /* Une colonne d'heure : l'heure, l'icône figée, la température, la pluie dès 20 %. */
 function Heure({ h, pluie }) {
@@ -62,7 +110,7 @@ function Heure({ h, pluie }) {
       <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{h.libelle}</span>
       <span style={{ width: 36, height: 36, margin: '-4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{h.mode && <WeatherIco wx={h.mode} size={36} anime={false} />}</span>
       <span style={{ fontSize: 13.5, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{h.temp}</span>
-      {pluie && <span style={{ minHeight: 13, fontSize: 10.5, fontWeight: 800, lineHeight: '13px', color: h.forte ? 'var(--o-cold)' : 'var(--o-text3)', whiteSpace: 'nowrap' }}>{h.pluie || ''}</span>}
+      {pluie && <span style={{ minHeight: 13, fontSize: 11, fontWeight: 800, lineHeight: '13px', color: h.forte ? 'var(--o-cold)' : 'var(--o-text3)', whiteSpace: 'nowrap' }}>{h.pluie || ''}</span>}
     </div>
   );
 }
@@ -97,10 +145,15 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
   const em = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
   const cm = capteursMeteo(S, id, (x) => (em ? em.get(x) || null : null));
   const proche = pluieDansLheure(cm.pluie_heure ? S[cm.pluie_heure] : null, t);
+  /* La même prévision, segment par segment (C13) : la bande, le mot d'intensité, ou « prévision périmée ». */
+  const pluieHeure = pluieDeLheure(cm.pluie_heure ? S[cm.pluie_heure] : null, t);
+  const segments = pluieHeure && !pluieHeure.perimee && pluieHeure.segments.some(n => n > 0) ? pluieHeure : null;
   const etatDe = (x) => (x && S[x] ? S[x].state : null);
   const probaPluie = etatDe(cm.pluie), probaNeige = etatDe(cm.neige), probaGel = etatDe(cm.gel);
   /* La phrase et le conseil ; une vigilance orange ou rouge prend la phrase, comme sur le widget. */
   const phrase = muette ? null : vigilance && vigilance.widget ? { texte: vigilance.texte, conseil: null, ton: vigilance.ton } : phraseMeteo({ heures: parHeure, jours: parJour, maintenant: t, soleil, etat: st, proche });
+  /* La phrase de la pluie de l'heure dit sa force à sa suite : « Pluie dans 15 min, pendant 20 min environ · modérée » (C13). */
+  const force = phrase && proche && proche.texte && phrase.texte === proche.texte && segments ? motIntensite(segments.intensite) : null;
   const ton = (phrase && phrase.ton) || null;
   /* L'air et les pollens du dehors (chantier G4, A1 et A6) : ce que l'index sait de chaque entité — sa plateforme, son appareil —
    * dit si leur échelle est connue ; sans index, rien. */
@@ -110,6 +163,13 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
     const meta = (x) => (em ? em.get(x) || null : null);
     return { air: airDuDehors(etats || {}, meta), pollens: pollensDuDehors(etats || {}, meta) };
   }, [etats]);
+  /* La tendance de la pression sur trois heures (C14), seulement si l'entité publie une pression. */
+  const pressionAvant = usePressionIlYa3h(hass, id, !muette && a.pressure != null && a.pressure !== '');
+  const pression = tendancePression(pressionAvant, a.pressure, a.pressure_unit || 'hPa');
+  /* La foudre (M19) : les capteurs reconnus à leur plateforme, l'instant du dernier impact lu quand leur compteur monte. */
+  const foudreIds = useMemo(() => capteursFoudre(etats || {}, (x) => (em ? em.get(x) || null : null)), [etats, em]);
+  const impact = useDernierImpact(hass, foudreIds ? foudreIds.compteur : null);
+  const foudre = foudreProche(S, foudreIds, impact, t);
   const { heures, semaine, tuiles, risques } = useMemo(() => ({
     heures: heuresMeteo({ etat: st, previsions: parHeure, maintenant: t, soleil, n: 8 }).map(h => {
       const p = (parHeure || []).find(x => String(Date.parse((x && x.datetime) || '')) === h.cle);
@@ -117,9 +177,9 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
       return { ...h, pluie: !isNaN(proba) && proba >= 20 ? Math.round(proba) + ' %' : null, forte: !isNaN(proba) && proba >= 50 };
     }),
     semaine: semaineMeteo(parJour, a.temperature, t, soleil),
-    tuiles: muette ? [] : tuilesMeteo({ attributs: a, jours: parJour, heures: parHeure, maintenant: t, soleil, air, pollens }),
+    tuiles: muette ? [] : tuilesMeteo({ attributs: a, jours: parJour, heures: parHeure, maintenant: t, soleil, air, pollens, pression }),
     risques: risquesMeteo(parHeure, t, { pluie: probaPluie, neige: probaNeige, gel: probaGel }),
-  }), [st, muette, parHeure, parJour, t, soleil, a, air, pollens, probaPluie, probaNeige, probaGel]);
+  }), [st, muette, parHeure, parJour, t, soleil, a, air, pollens, pression, probaPluie, probaNeige, probaGel]);
   const avecPluie = heures.some(h => h.pluie);
   /* Le capteur de Météo-France : chaque phénomène et son niveau ; MeteoAlarm : l'événement seul. */
   const phenomenes = useMemo(() => {
@@ -142,7 +202,7 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
       {/* Le panneau du haut : la vigilance en bande, le chiffre, le ciel, la phrase et son conseil. */}
       <div className={muette ? 'o-panne' : undefined} style={{ ...PANNEAU, padding: 18, background: ton ? fondTeinte(RGB_TON[ton]) : 'var(--o-s3)' }}>
         {vigilance && vigilance.widget && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, padding: '8px 12px', borderRadius: 10, background: `rgba(${RGB_TON[vigilance.ton]},.14)`, color: ENCRE_TON[vigilance.ton], fontSize: 12.5, fontWeight: 800 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, padding: '8px 12px', borderRadius: 10, background: `rgba(${RGB_TON[vigilance.ton]},.14)`, color: ENCRE_TON[vigilance.ton], fontSize: 12.5, fontWeight: 700 }}>
             <Fi i="triangle-warning" size={13} /><span>{vigilance.texte}</span>
           </div>
         )}
@@ -152,22 +212,25 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
             <span style={{ fontSize: 50, letterSpacing: '-.03em', fontVariantNumeric: 'tabular-nums', color: muette ? 'var(--o-text3)' : 'var(--o-text)' }}>{temperature || '—'}</span>
           </div>
           <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
-            {ciel && <div style={{ fontSize: 15, fontWeight: 800 }}>{ciel}</div>}
+            {ciel && <div style={{ fontSize: 15, fontWeight: 700 }}>{ciel}</div>}
             {(ressenti || extremes) && (
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 3 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 3 }}>
                 {[ressenti && tr('Ressenti {t}', { t: ressenti }), extremes && tr('Max {n}', { n: extremes.max }), extremes && extremes.min && tr('Min {n}', { n: extremes.min })].filter(Boolean).join(' · ')}
               </div>
             )}
           </div>
         </div>
-        {phrase && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 14, color: ton ? ENCRE_TON[ton] : 'var(--o-text)' }}>{phrase.texte}</div>}
-        {phrase && phrase.conseil && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>{phrase.conseil}</div>}
+        {phrase && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 14, color: ton ? ENCRE_TON[ton] : 'var(--o-text)' }}>{force ? phrase.texte + ' · ' + force : phrase.texte}</div>}
+        {phrase && phrase.conseil && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>{phrase.conseil}</div>}
+        {!muette && segments && <PluieDeLheure p={segments} />}
+        {/* Une prévision de plus de 20 minutes ne dit plus l'heure qui vient : la fiche le dit, plutôt que d'affirmer le sec (C13). */}
+        {!muette && pluieHeure && pluieHeure.perimee && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 8 }}>{tr('Pluie de l’heure : prévision périmée ({h})', { h: heureDe(pluieHeure.ref) })}</div>}
       </div>
 
       {heures.length > 0 && (
         <div style={{ ...PANNEAU, padding: '14px 12px 12px' }}>
           <div style={{ ...PETITES_CAPITALES, padding: '0 4px' }}>{tr('Prochaines heures')}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(' + heures.length + ', minmax(0, 1fr))', gap: 2, marginTop: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: colonnesHeures(heures), gap: 2, marginTop: 12 }}>
             {heures.map(h => <Heure key={h.cle} h={h} pluie={avecPluie} />)}
           </div>
         </div>
@@ -201,8 +264,9 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
                 <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{tl.valeur}</span>
                 {tl.fleche != null && <span aria-hidden="true" style={{ display: 'inline-flex', color: 'var(--o-text2)', transform: 'rotate(' + tl.fleche + 'deg)' }}><Fi i="arrow-small-up" size={16} /></span>}
               </div>
-              {tl.sous && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tl.sous}</div>}
-              {tl.ligne && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{tl.ligne}</div>}
+              {tl.sous && <div style={{ fontSize: 12, fontWeight: 500, color: tl.fort && !tl.ligne ? 'var(--o-warn2)' : 'var(--o-text2)', marginTop: 4 }}>{tl.sous}</div>}
+              {/* Le vent fort (C14) : la ligne des rafales prend l'orange du thème, à 50 km/h et plus. */}
+              {tl.ligne && <div style={{ fontSize: 12, fontWeight: tl.fort ? 700 : 500, color: tl.fort ? 'var(--o-warn2)' : 'var(--o-text2)', marginTop: 2 }}>{tl.ligne}</div>}
               {tl.rangs && (
                 <div aria-hidden="true" style={{ display: 'flex', gap: 2, height: 6, marginTop: 10 }}>
                   {tl.rangs.couleurs.map((rgb, i) => <span key={i} style={{ flex: 1, borderRadius: 3, background: `rgba(${rgb},${i === tl.rangs.i ? 1 : 0.28})` }} />)}
@@ -223,29 +287,36 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
 
       {risques.length > 0 && (
         <div style={{ ...PANNEAU, ...RANGEE_SERREE, padding: '12px 14px', borderRadius: 16 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={PETIT}>{tr('Risques')}</div><div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Sur les prochaines heures')}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={PETIT}>{tr('Risques')}</div><div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Sur les prochaines heures')}</div></div>
           {risques.map(r => (
             <div key={r.cle} style={{ minWidth: 52, textAlign: 'center' }}>
-              <div style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: r.valeur >= 50 ? 'var(--o-cold)' : r.valeur > 0 ? 'var(--o-text1)' : 'var(--o-text3)' }}>{r.valeur + ' %'}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: r.valeur >= 50 ? 'var(--o-cold)' : r.valeur > 0 ? 'var(--o-text1)' : 'var(--o-text3)' }}>{r.valeur + '\u00a0%'}</div>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', marginTop: 2 }}>{r.titre}</div>
             </div>
           ))}
         </div>
       )}
 
-      {phenomenes.length > 0 && (
+      {(phenomenes.length > 0 || foudre) && (
         <div style={{ ...PANNEAU, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '12px 16px 8px' }}>
             <span style={PETITES_CAPITALES}>{tr('Vigilance')}</span>
-            {attribution && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{attribution}</span>}
+            {attribution && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{attribution}</span>}
           </div>
           {phenomenes.map(p => (
             <div key={p.nom} style={{ ...RANGEE_SERREE, padding: '10px 16px', borderTop: filet(1) }}>
               <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: NIVEAUX[p.niveau].encre }} />
               <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'break-word' }}>{p.nom}</span>
-              <span style={{ fontSize: 13, fontWeight: 800, color: p.niveau === 'vert' ? 'var(--o-text1)' : NIVEAUX[p.niveau].encre }}>{NIVEAUX[p.niveau].mot()}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: p.niveau === 'vert' ? 'var(--o-text1)' : NIVEAUX[p.niveau].encre }}>{NIVEAUX[p.niveau].mot()}</span>
             </div>
           ))}
+          {/* La foudre (M19) : une ligne d'information, violette comme l'orage ; jamais un point d'attention. */}
+          {foudre && (
+            <div style={{ ...RANGEE_SERREE, padding: '10px 16px', borderTop: filet(1) }}>
+              <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: 'var(--o-purple)' }} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'break-word' }}>{texteFoudre(foudre, t)}</span>
+            </div>
+          )}
         </div>
       )}
 

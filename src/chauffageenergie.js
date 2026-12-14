@@ -1,6 +1,6 @@
 /* ── L'énergie d'un chauffage, dans l'Historique de sa fiche (30/10) ──────────
  *
- * L'idée vient d'une intégration Adax pour Gladys : l'énergie d'aujourd'hui et
+ * La fiche montre l'énergie d'aujourd'hui et
  * d'hier, et les dernières heures en barres. Ici, lue dans les statistiques de
  * Home Assistant — celles du compteur de l'appareil (`change`, en kWh), sinon
  * la puissance moyenne de chaque tranche (`mean`, en W) —, comme la fiche d'une

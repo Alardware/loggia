@@ -380,8 +380,10 @@ test('la veille annonce sa classe, en la posant comme en la retirant', () => {
 
 test('le direct et la vignette dépendent du regard, avec et sans grâce', () => {
   const cam = lire('src', 'camera.jsx');
-  assert.ok(cam.includes('const regardee = useRegard(GRACE_DIRECT);'), 'le direct ne suit plus le regard, ou sans grâce');
-  assert.ok(cam.includes('const regardee = useRegard(0);'), 'la vignette ne suit plus le regard');
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0398, P11b) : le regard ET la place à l'écran — le direct
+  // après la même grâce, la vignette tout de suite (tests/cameras_ecran_1012.test.mjs).
+  assert.ok(cam.includes('const regardee = useRegard(GRACE_DIRECT) && vueDirect;'), 'le direct ne suit plus le regard, ou sans grâce');
+  assert.ok(cam.includes('const regardee = useRegard(0) && actif;'), 'la vignette ne suit plus le regard');
   assert.ok(cam.includes('}, [haid, online, authentifie, conn, regardee]);'));
   assert.ok(cam.includes('}, [haid, authentifie, refreshMs, kind, regardee]);'));
   // Coupé sans démonter `<video>` ni `<img>` : en « off », le rendu est vide

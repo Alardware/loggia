@@ -37,16 +37,22 @@ Quatre precautions
 from __future__ import annotations
 
 import logging
+import re
 import time
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
 
+from . import depart_bilan
 from .const import DOMAIN
 from .lumieres_maison import (a_epargner, async_alimentations, async_interrupteurs_declares, async_veilleuses,
                               attributs_des_lumieres, hors_tension_dans, lumieres_de_la_maison, par_service,
                               registre_de)
-from .regles import demarrer, entites_propres, est_entite, niveau
+from .prises_calcul import CLE as CLE_PRISES
+from .prises_calcul import lire_config as lire_prises
+from .regles import demarrer, entites_propres, est_entite, etiquette, niveau
+from .textes import langue_serveur, traduire
 from .unites import depuis_celsius, unite_temperature
 from .voisins import domaines_voisins
 
@@ -76,11 +82,22 @@ INDICES = {"motion": "mouvement", "occupancy": "mouvement", "presence": "mouveme
 MOTIFS_INDICE = {"mouvement": "mouvement : {nom}", "ouverture": "ouverture : {nom}",
                  "main": "main : {nom}"}
 
+# Le bilan du depart (lot B, ADR 0402, C3) : UNE notification ordinaire, apres le depart confirme, qui dit ce
+# qui est reste ouvert et ce qui est reste allume. Ses gabarits sont des constantes (CLES_TELEPHONE) ; les
+# noms viennent de Home Assistant. Rien d'oublie : aucun message, une ligne au journal.
+MSG_BILAN_OUVERTS = "Restés ouverts : {ouverts}"
+MSG_BILAN_ALLUMES = "Encore allumé : {allumes}"
+MSG_BILAN_TOUT = "Restés ouverts : {ouverts}. Encore allumé : {allumes}"
+# Le bouton « Eteindre » (cle de catalogue, CLES_VOIX) et son identifiant : un seul geste possible.
+BOUTON_ETEINDRE = "Éteindre"
+PREFIXE_BOUTON_DEPART = "LOGGIA_DEPART_"
+ETEINDRE = "eteindre"
+
 DEFAUT: dict[str, Any] = {
     "actif": False,
     "delai_depart": 5,
     "personnes": [],
-    "depart": {"lumieres": True,
+    "depart": {"lumieres": True, "bilan": True,
                "chauffage": {"actif": False, "consigne": 17, "confort": 20},
                "alarme": {"actif": False, "entite": "", "mode": "away"}},
     "retour": {"lumieres": False, "seulement_la_nuit": True,
@@ -89,8 +106,9 @@ DEFAUT: dict[str, Any] = {
     # et les mains. Actif d'emblee — c'est ce qui rend le depart fiable.
     "indices": {"actif": True, "mains": True},
     # Le mode invite (ADR 0016) : un `input_boolean` DESIGNE, qui appartient a
-    # Home Assistant. Allume, la maison n'est jamais vide.
-    "invite": {"entite": ""},
+    # Home Assistant. Allume, la maison n'est jamais vide. `fin` : l'heure ("HH:MM") a laquelle il
+    # se coupe seul ; vide, il ne se coupe pas a l'heure (lot B, ADR 0402, C25).
+    "invite": {"entite": "", "fin": ""},
     # Observer sans agir : la regle note ce qu'elle aurait fait.
     "simulation": {"actif": False},
 }
@@ -98,6 +116,34 @@ DEFAUT: dict[str, Any] = {
 # Le mode invite se coupe seul, trente minutes apres le retour d'un habitant :
 # l'invite est parti ou n'est plus seul, la maison peut se remettre en veille.
 INVITE_COUPURE = 30 * 60
+
+# L'heure de fin choisie pour l'invite (lot B, ADR 0402, C25). « 23:30 » : ce soir ; « 01:00 » : cette nuit, apres minuit
+# — une heure deja passee depuis PLUS de six heures n'est pas celle d'aujourd'hui, c'est la prochaine. Passee depuis
+# moins, elle est echue : le mode se coupe tout de suite (un redemarrage apres l'heure ne laisse pas l'invite allume).
+HEURE_FIN = re.compile(r"(?:[01]?\d|2[0-3]):[0-5]\d")
+FIN_INVITE_GRACE = 6 * 3600
+
+
+def heure_fin_propre(valeur: Any) -> str:
+    """« 9:05 » devient « 09:05 » ; ce qui n'est pas une heure devient « » — jamais ecrit tel quel."""
+    if not isinstance(valeur, str) or not HEURE_FIN.fullmatch(valeur.strip()):
+        return ""
+    h, m = valeur.strip().split(":")
+    return f"{int(h):02d}:{m}"
+
+
+def echeance_fin_invite(maintenant, texte: Any):
+    """Le moment de la coupure : la date et l'heure locales de `texte` ("HH:MM") pour un mode invite allume
+    `maintenant` ; None si l'heure n'en est pas une. Une echeance passee (de moins de six heures) est rendue
+    telle quelle : le delai vaut zero."""
+    propre = heure_fin_propre(texte)
+    if not propre:
+        return None
+    h, m = (int(x) for x in propre.split(":"))
+    ce_jour = maintenant.replace(hour=h, minute=m, second=0, microsecond=0)
+    if ce_jour > maintenant or (maintenant - ce_jour).total_seconds() <= FIN_INVITE_GRACE:
+        return ce_jour
+    return ce_jour + timedelta(days=1)
 
 MODES_ALARME = {"away": "alarm_arm_away", "home": "alarm_arm_home",
                 "night": "alarm_arm_night", "vacation": "alarm_arm_vacation"}
@@ -204,6 +250,15 @@ class LoggiaPresence:
     _defait_registre = None
     _reabonnement = None
     _arrete = False
+    # Le bilan du depart en cours (lot B) : {"ids": [...], "suivre": desabonnement} tant que sa notification
+    # attend ; l'ecoute du bouton « Eteindre ». Poses a la demande, comme les alertes.
+    _bilan: dict | None = None
+    _defait_bouton_depart = None
+    # La fin du mode invite a l'heure choisie (C25) : le minuteur, son echeance (pour l'ecran), et si elle a deja
+    # sonne pour ce sejour (un interrupteur rallume a la main la rend caduque : elle ne se bat pas contre lui).
+    _minuteur_fin_invite = None
+    _fin_invite_a: float | None = None
+    _fin_invite_sonnee = False
 
     def __init__(self, hass: HomeAssistant, store: "LoggiaStore", regles=None) -> None:
         self.hass = hass
@@ -233,6 +288,9 @@ class LoggiaPresence:
         self._defait: list[Any] = []
         # Le rattrapage, une fois Home Assistant demarre (audit du 19/10).
         self._au_demarrage = None
+        # « Eteindre », le bouton du bilan du depart (lot B, ADR 0402).
+        boutons = getattr(regles, "ecouter_boutons", None)
+        self._defait_bouton_depart = boutons(PREFIXE_BOUTON_DEPART, self._sur_bouton_depart) if callable(boutons) else None
         demarrer(hass, self, self._async_demarrer(), "presence")
 
     async def _async_demarrer(self) -> None:
@@ -268,6 +326,8 @@ class LoggiaPresence:
             return
         etats = self._etats()
         invite = self._invite_present()
+        if invite:
+            self._armer_fin_invite()        # un minuteur ne survit pas au redemarrage : on le repose (C25)
         if tous_absents(etats, self.cfg.get("personnes")) and not invite:
             await self._async_evaluer()
             return
@@ -447,6 +507,12 @@ class LoggiaPresence:
             self._armer_coupure_invite()
         elif absents or not invite:
             self._desarmer_invite()
+        # L'heure de fin choisie (C25) : posee tant que le mode est allume, rendue quand il s'eteint.
+        if invite:
+            self._armer_fin_invite()
+        else:
+            self._fin_invite_sonnee = False
+            self._desarmer_fin_invite()
         self._absents_avant = absents
 
     # ── Le mode invite (ADR 0016) ──────────────────────────────────────────
@@ -476,6 +542,51 @@ class LoggiaPresence:
                 annule()
             except Exception:  # noqa: BLE001
                 _LOGGER.debug("Loggia presence : coupure invite deja passee")
+
+    def _maintenant(self):
+        from homeassistant.util import dt as dt_util
+
+        return dt_util.now()
+
+    def _armer_fin_invite(self) -> None:
+        """L'heure de fin choisie pour l'invite (C25). Rien si elle n'est pas choisie, si le minuteur tourne deja,
+        ou si elle a deja sonne pour ce sejour : une main qui rallume l'interrupteur apres la coupure le garde allume."""
+        if self._minuteur_fin_invite is not None or self._fin_invite_sonnee:
+            return
+        echeance = echeance_fin_invite(self._maintenant(), (self.cfg.get("invite") or {}).get("fin"))
+        if echeance is None:
+            return
+        from homeassistant.helpers.event import async_call_later
+
+        delai = max(0.0, (echeance - self._maintenant()).total_seconds())
+
+        @callback
+        def echu(_now):
+            self._minuteur_fin_invite = None
+            self._fin_invite_a = None
+            self._fin_invite_sonnee = True
+            self.hass.async_create_task(self._async_fin_invite())
+
+        self._fin_invite_a = echeance.timestamp()
+        self._minuteur_fin_invite = async_call_later(self.hass, delai, echu)
+
+    def _desarmer_fin_invite(self) -> None:
+        annule, self._minuteur_fin_invite = self._minuteur_fin_invite, None
+        self._fin_invite_a = None
+        if annule:
+            try:
+                annule()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia presence : fin de l'invite deja passee")
+
+    async def _async_fin_invite(self) -> None:
+        """L'heure choisie est la : le mode invite se coupe. Par le socle — une main qui a rallume l'interrupteur
+        le gele et il reste allume —, sans notification : le journal dit pourquoi."""
+        entite = self._invite_entite()
+        if not self.cfg.get("actif") or not entite or not self._invite_present():
+            return
+        await self._async_service("input_boolean", "turn_off", [entite],
+                                  regle="invite", quoi="couper", motif="fin du mode invité (heure choisie)")
 
     async def _async_couper_invite(self) -> None:
         """La demi-heure est passee : l'habitant est toujours la, l'invite ne
@@ -591,6 +702,163 @@ class LoggiaPresence:
             await self._async_service("alarm_control_panel", service, [alarme["entite"]],
                                       regle="depart", quoi="armer", motif="maison vide")
 
+        if d.get("bilan", True):
+            try:
+                await self._async_bilan_depart()
+            except Exception:  # noqa: BLE001
+                # Le bilan ne retient ni l'alarme ni le reste du depart : une panne se dit, rien de plus.
+                _LOGGER.exception("Loggia presence : le bilan du depart n'a pas pu etre fait")
+
+    # ── Le bilan du depart (lot B, ADR 0402, C3) ───────────────────────────
+    def _lecteurs_registre(self):
+        """(plateforme, masque, voisins) tels que `depart_bilan` les attend, lus au registre ; un registre
+        illisible n'ecarte rien."""
+        reg = registre_de(self.hass) or {}
+
+        def masque(haid: str) -> bool:
+            r = reg.get(haid) or {}
+            return bool(r.get("cache") or r.get("desactivee"))
+
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            registre = er.async_get(self.hass)
+
+            def plateforme(haid: str):
+                return getattr(registre.async_get(haid), "platform", None)
+        except Exception:  # noqa: BLE001
+            def plateforme(haid: str):
+                return None
+
+        return plateforme, masque, lambda haid: sorted(domaines_voisins(self.hass, haid))
+
+    def _etats_de(self, domaines) -> dict | None:
+        """Les etats de ces domaines, par entite ; None s'ils ne se lisent pas : un bilan qui ne voit rien ne
+        dit pas « rien d'oublie »."""
+        out: dict = {}
+        try:
+            for domaine in domaines:
+                for st in self.hass.states.async_all(domaine):
+                    out[st.entity_id] = st
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Loggia presence : etats illisibles, pas de bilan du depart", exc_info=True)
+            return None
+        return out
+
+    async def _async_lire_bilan(self) -> tuple[dict, dict] | None:
+        """(ce qui reste ouvert, ce qui reste allume), vus maintenant ; None si les etats ne se lisent pas."""
+        plateforme, masque, voisins = self._lecteurs_registre()
+        etats = self._etats_de(("cover", "binary_sensor", "lock", "media_player", "switch", "light"))
+        if etats is None:
+            return None
+        restes = depart_bilan.restes_avant_depart(etats, plateforme=plateforme, masque=masque, voisins=voisins)
+        prises = lire_prises(await self.store.async_get_shared(CLE_PRISES, None))
+        allumees = await self._async_allumees()
+        allume = depart_bilan.encore_allume(etats, lumieres=allumees, types=prises["types"],
+                                            protegees=set(prises["protegees"]), masque=masque, plateforme=plateforme)
+        return restes, allume
+
+    async def _async_bilan_depart(self) -> None:
+        """Le depart est confirme : ce qui reste ouvert ou allume part en UNE notification ordinaire, jamais
+        critique. Rien d'oublie : rien ne part, le journal le dit."""
+        lu = await self._async_lire_bilan()
+        if lu is None:
+            return
+        restes, allume = lu
+        ouverts = restes["portails"] + restes["ouverts"] + restes["serrures"]
+        allumes = allume["lumieres"] + allume["medias"] + allume["prises"]
+        simule = self._simule()
+        if not ouverts and not allumes:
+            await self.regles.noter("presence", "bilan", "bilan du départ", detail="rien d’oublié", simule=simule)
+            return
+        # Le bouton n'existe que s'il y a quelque chose a eteindre : lumieres, lecteurs, prises qui chauffent.
+        # Il n'accompagne donc que les deux envois qui parlent d'allume.
+        boutons = {"actions": [{"action": PREFIXE_BOUTON_DEPART + ETEINDRE,
+                                "title": traduire(BOUTON_ETEINDRE, langue_serveur(self.hass))}]}
+        marque = etiquette("presence", "bilan", "depart")
+        # Trois envois, une constante chacun : un texte qui part au telephone se nomme dans l'appel.
+        if ouverts and allumes:
+            parti = await self.regles.prevenir("presence", "bilan", (MSG_BILAN_TOUT, {
+                "ouverts": depart_bilan.noms(ouverts), "allumes": depart_bilan.noms(allumes)}),
+                pour="presents", data=boutons, simuler=simule, etiquette=marque)
+        elif ouverts:
+            parti = await self.regles.prevenir("presence", "bilan", (MSG_BILAN_OUVERTS, {
+                "ouverts": depart_bilan.noms(ouverts)}), pour="presents", simuler=simule, etiquette=marque)
+        else:
+            parti = await self.regles.prevenir("presence", "bilan", (MSG_BILAN_ALLUMES, {
+                "allumes": depart_bilan.noms(allumes)}), pour="presents", data=boutons, simuler=simule,
+                etiquette=marque)
+        if parti and not simule:
+            self._suivre_bilan([x["id"] for x in ouverts + allumes])
+
+    def _suivre_bilan(self, ids: list[str]) -> None:
+        """La notification attend : si ce qu'elle liste se regle de lui-meme (une fenetre refermee, un poste
+        eteint a la main), elle se retire. Une ecoute sur ces seules entites."""
+        self._lever_bilan()
+        from homeassistant.helpers.event import async_track_state_change_event
+
+        suivre = async_track_state_change_event(self.hass, sorted(set(ids)), self._sur_reste)
+        self._bilan = {"ids": sorted(set(ids)), "suivre": suivre}
+
+    def _lever_bilan(self) -> None:
+        bilan, self._bilan = self._bilan, None
+        if bilan and bilan.get("suivre"):
+            try:
+                bilan["suivre"]()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia presence : ecoute du bilan deja retiree")
+
+    @callback
+    def _sur_reste(self, _event) -> None:
+        self.hass.async_create_task(self._async_reste())
+
+    async def _async_reste(self) -> None:
+        """Un element du bilan a change : reste-t-il quelque chose de ce qu'on avait liste ?"""
+        if self._bilan is None:
+            return
+        lu = await self._async_lire_bilan()
+        if lu is None:
+            return
+        restes, allume = lu
+        encore = {x["id"] for x in restes["portails"] + restes["ouverts"] + restes["serrures"]
+                  + allume["lumieres"] + allume["medias"] + allume["prises"]}
+        if self._bilan is not None and not encore & set(self._bilan["ids"]):
+            await self._async_fin_bilan("plus rien ne reste")
+
+    async def _async_fin_bilan(self, motif: str) -> None:
+        """La notification du bilan n'a plus lieu d'etre : on la retire."""
+        if self._bilan is None:
+            return
+        self._lever_bilan()
+        await self.regles.effacer("presence", "bilan", etiquette("presence", "bilan", "depart"), motif=motif,
+                                  simuler=self._simule())
+
+    async def _sur_bouton_depart(self, reste: str, user_id: str | None) -> None:
+        """« Eteindre », depuis la notification du bilan : les lumieres, les lecteurs et les prises qui chauffent
+        — jamais une porte, une fenetre, une serrure ni l'eau. Un administrateur seulement, et seulement si la
+        maison est toujours vide : quelqu'un est rentre, le bouton n'a plus d'effet."""
+        if reste != ETEINDRE or self._bilan is None or not self.dehors or self._arrete:
+            return
+        if not tous_absents(self._etats(), self.cfg.get("personnes")) or self._invite_present():
+            return
+        if not await self.regles.est_admin(user_id):
+            return
+        lu = await self._async_lire_bilan()
+        if lu is None:
+            return
+        allume = lu[1]
+        for domaine, service, lot in par_service([x["id"] for x in allume["lumieres"]], False):
+            await self._async_service(domaine, service, lot, regle="bilan", quoi="eteindre", motif="bouton du bilan")
+        medias = [x["id"] for x in allume["medias"]]
+        if medias:
+            await self._async_service("media_player", "turn_off", medias, regle="bilan", quoi="eteindre",
+                                      motif="bouton du bilan")
+        prises = [x["id"] for x in allume["prises"]]
+        if prises:
+            await self._async_service("switch", "turn_off", prises, regle="bilan", quoi="eteindre",
+                                      motif="bouton du bilan")
+        await self._async_fin_bilan("bouton du bilan")
+
     async def _async_allumees(self) -> list:
         """Les lumieres de la maison allumees en ce moment - moins ce qu'on
         epargne : les veilleuses de la regle Nuit, et le groupe qui en contient
@@ -641,6 +909,8 @@ class LoggiaPresence:
     # ── Le retour ──────────────────────────────────────────────────────────
     async def _async_retour(self) -> None:
         r = self.cfg.get("retour") or {}
+        # Quelqu'un est rentre : le bilan du depart n'a plus lieu d'etre (lot B, ADR 0402).
+        await self._async_fin_bilan("retour")
 
         if r.get("lumieres") and self.eteintes:
             # On ne rallume pas en plein jour : rentrer a quinze heures ne doit
@@ -728,6 +998,8 @@ class LoggiaPresence:
         depart suivant n'aurait rien eteint."""
         self._desarmer()
         self._desarmer_invite()
+        self._desarmer_fin_invite()
+        self._lever_bilan()
         self._absents_avant = None
         self.eteintes = {}
         self.consignes = {}
@@ -783,6 +1055,9 @@ class LoggiaPresence:
         abimee se relit propre. Un entier parmi les personnes faisait lever
         l'abonnement, au redemarrage aussi."""
         cfg["personnes"] = entites_propres(cfg.get("personnes"))
+        invite = cfg.get("invite")
+        if isinstance(invite, dict):
+            invite["fin"] = heure_fin_propre(invite.get("fin"))
         for section, cle in (("invite", None), ("depart", "alarme")):
             bloc = cfg.get(section)
             if cle is not None:
@@ -803,7 +1078,9 @@ class LoggiaPresence:
             # Le mode invite (ADR 0016) : l'interrupteur, s'il garde la maison
             # en ce moment, et si sa coupure est programmee.
             "invite": {"entite": self._invite_entite(), "present": self._invite_present(),
-                       "coupure_prevue": self._minuteur_invite is not None},
+                       "coupure_prevue": self._minuteur_invite is not None,
+                       # L'heure choisie et son echeance (secondes epoch), pour « Invité jusqu'à 23:30 ».
+                       "fin": (self.cfg.get("invite") or {}).get("fin") or "", "fin_a": self._fin_invite_a},
             "journal": await self.regles.journal(limite=40, module="presence"),
         }
 
@@ -839,6 +1116,11 @@ class LoggiaPresence:
         self.cfg = cfg
         if bool((cfg.get("simulation") or {}).get("actif")) != simulait:
             self._repartir_de_zero()
+        # Une autre heure de fin (ou plus d'heure) : le minuteur se repose sur la nouvelle (C25).
+        self._desarmer_fin_invite()
+        self._fin_invite_sonnee = False
+        if cfg.get("actif") and self._invite_present():
+            self._armer_fin_invite()
         # Coupee, la regle rend ce qu'elle tenait : ses tenues n'ont plus
         # d'echeance (le depart tient jusqu'au retour), un retour qui ne
         # viendra plus les laisserait jusqu'au redemarrage (03/10).
@@ -862,6 +1144,14 @@ class LoggiaPresence:
                 setattr(self, nom, None)
         self._desarmer()
         self._desarmer_invite()
+        self._desarmer_fin_invite()
+        self._lever_bilan()
+        if self._defait_bouton_depart is not None:
+            try:
+                self._defait_bouton_depart()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia presence : ecoute du bouton deja retiree")
+            self._defait_bouton_depart = None
         annule, self._au_demarrage = getattr(self, "_au_demarrage", None), None
         if annule:
             annule()

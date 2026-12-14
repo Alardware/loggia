@@ -24,7 +24,8 @@ export const OBJ_ORDRE = ['lumieres', 'volets', 'chauffage', 'prises', 'multimed
  * distributeur, ventilateur, humidificateur, vanne. Pas les prises : « une
  * prise c'est une prise » (retour user du 17/09). */
 // La voiture, la litière, la fontaine (A11, A12 ; ADR 0386) : des appareils que la découverte reconnaît, comme la borne.
-export const DOMAINES_IOT = ['vacuum', 'lawn_mower', 'feeder', 'fan', 'humidifier', 'valve', 'borne', 'voiture', 'litiere', 'fontaine'];
+// L'imprimante aussi (lot C, M13 ; ADR 0405) ; la cuve, elle, est une mesure : sous « Capteurs ».
+export const DOMAINES_IOT = ['vacuum', 'lawn_mower', 'feeder', 'fan', 'humidifier', 'valve', 'borne', 'voiture', 'litiere', 'fontaine', 'imprimante', 'electromenager'];
 
 /** Les classes de capteur binaire qui disent une presence : la fiche d'edition
  * les nomme ; sous les filtres, ce sont des capteurs comme les autres. */
@@ -57,7 +58,7 @@ export function filtresObjet({ domaine, type = 'entite', estLumiere = false, est
         : dom === 'switch' && estPrise ? 'prises'
           : dom === 'media_player' ? 'multimedia'
             : DOMAINES_IOT.indexOf(dom) >= 0 || dom === 'switch' || dom === 'input_boolean' || dom === 'device_tracker' ? 'iot'
-              : dom === 'binary_sensor' || dom === 'sensor' || dom === 'plant' || dom === 'groupe' ? 'capteurs'
+              : dom === 'binary_sensor' || dom === 'sensor' || dom === 'plant' || dom === 'groupe' || dom === 'cuve' ? 'capteurs'
                 : null;
   const f = principal ? [principal] : [];
   if (epingle) f.push('favoris');

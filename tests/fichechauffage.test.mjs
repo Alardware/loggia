@@ -853,11 +853,12 @@ test('« Lun – ven », « Toute la semaine » : deux appuis (BoutonConfirme), 
   const nom = 'Copier cette journée sur : Lun – ven';
   const copie = renderToStaticMarkup(createElement(BoutonConfirme, { libelle: 'Lun – ven', nom, onConfirme: () => {} }));
   assert.match(copie, /^<button type="button" aria-label="Copier cette journée sur : Lun – ven" title="Copier cette journée sur : Lun – ven"/);
-  // Armé, « Confirmer ? » se lit, et c'est lui qui se dit.
+  // ASSERTION MODIFIÉE (audit du 10/12, I2) : armé, le bouton dit son libellé suivi de « ? » (« Lun – ven ? »), et son nom
+  // aussi (« Copier cette journée sur : Lun – ven ? ») — plus un « Confirmer ? » qui ne disait pas ce qui partirait.
   const { BoutonConfirme: Arme } = COMMUNE({ useState: () => [true, () => {}], useEffect: () => {} }, '{ BoutonConfirme }');
   const arme = Arme({ libelle: 'Lun – ven', nom, onConfirme: () => {} });
-  assert.equal(arme.props['aria-label'], undefined);
-  assert.equal(arme.props.children, 'Confirmer ?');
+  assert.equal(arme.props['aria-label'], 'Copier cette journée sur : Lun – ven ?');
+  assert.equal(arme.props.children, 'Lun – ven ?');
   // Sans nom ni style, rien ne change : « Supprimer » d'un repas se lit déjà, à son dessin d'avant.
   const repas = renderToStaticMarkup(createElement(BoutonConfirme, { libelle: 'Supprimer', onConfirme: () => {} }));
   assert.equal(repas, '<button type="button" style="padding:9px 14px;border-radius:12px;border:none;cursor:pointer;font-size:12.5px;font-weight:700;background:var(--o-s1);color:var(--o-text1);font-family:inherit">Supprimer</button>');
@@ -1186,7 +1187,8 @@ test('l’en-tête : la plaque de la carte à gauche du nom, « pièce · type �
     return { fond: s.background, encre: s.color, glyphe: m[2], s };
   };
   // ASSERTION MODIFIÉE (passe bis du chantier Mode enfant, 17/10, point 12) : `break-word` et `min-width: 0` — « Schlafzimm / er » se coupait au milieu à 320 px en allemand.
-  const sousNom = (html) => { const m = /<div style="font-size:12px;font-weight:600;color:var\(--o-text2\);margin-top:2px;min-width:0;overflow-wrap:break-word;hyphens:auto">([^<]*)<\/div>/.exec(tete(html)); return m ? m[1] : null; };
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le sous-nom passe de 600 à 500, le poids du texte courant.
+  const sousNom = (html) => { const m = /<div style="font-size:12px;font-weight:500;color:var\(--o-text2\);margin-top:2px;min-width:0;overflow-wrap:break-word;hyphens:auto">([^<]*)<\/div>/.exec(tete(html)); return m ? m[1] : null; };
   // Un fil pilote au planning, en Confort : la plaque de sa carte (son lavis à .16, son encre), le glyphe `heat`.
   const html = rendre({ piece: 'Chambre', epingle: createElement('span', { 'data-epingle': '' }) });
   const p = plaqueDe(html);
@@ -1235,7 +1237,7 @@ test('le haut d’un fil pilote (3b) : le mode en grand à son encre, dessous la
   assert.equal(g.texte, 'Confort');
   assert.deepEqual(g.style, { 'font-size': '28px', 'font-weight': '800', 'line-height': '1.1', 'letter-spacing': '-.01em', color: 'var(--o-warn2)', 'overflow-wrap': 'anywhere', hyphens: 'auto' });
   assert.deepEqual([g.sous, g.encreSous], ['Planning · jusqu’à 23:00', 'var(--o-text2)']);
-  assert.match(rendre(), /<div data-sous="" style="font-size:12.5px;font-weight:600;color:var\(--o-text2\);margin-top:6px">/, '12,5 px, 6 px sous le mode');
+  assert.match(rendre(), /<div data-sous="" style="font-size:12.5px;font-weight:500;color:var\(--o-text2\);margin-top:6px">/, '12,5 px, 6 px sous le mode'); // ASSERTION MODIFIÉE (audit du 09/12, A7) : 600 → 500, texte courant
   // Confort −1 et −2 s'écrivent à l'orange PLEIN (`encreMode`) — à .7 ou .45, le mot ne se lirait plus.
   for (const m of ['confort_1', 'confort_2']) assert.equal(grandDe(rendre({ ch: radiateur({ mode: m }) })).style.color, 'var(--o-warn2)', m);
   assert.equal(grandDe(rendre({ ch: radiateur({ mode: 'hors_gel' }) })).style.color, 'var(--o-cyan)');
@@ -1278,9 +1280,10 @@ test('la température de la pièce : 25 px / 800, un « ° » de 15 px décalé 
   assert.ok(html.includes('<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px"><div style="min-width:0"><div data-grand=""'),
     'le mode à gauche, la pièce à droite, 16 px entre les deux');
   // ASSERTION MODIFIÉE (07/11, étape 10) : les petites capitales suivent la taille du texte (tailletexte.js).
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
   assert.ok(html.includes('<div data-piece="" style="flex-shrink:0;text-align:right"><div style="display:flex;align-items:flex-start;justify-content:flex-end;font-weight:800;line-height:1">'
     + '<span style="font-size:25px;letter-spacing:-.02em">19,5</span><span style="font-size:15px;margin-top:2px">°</span></div>'
-    + '<div style="font-size:calc(10px * var(--o-texte, 1));font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--o-text3);margin-top:6px">Pièce</div></div>'));
+    + '<div style="font-size:calc(12px * var(--o-texte, 1));font-weight:700;line-height:1.2;color:var(--o-text3);margin-top:6px">Pièce</div></div>'));
   // Jamais un chiffre inventé : sans sonde, sans mesure lisible, rien — pas même « PIÈCE ».
   assert.ok(!rendre({ sonde: null }).includes('data-piece'));
   for (const rien of ['unavailable', '', 'abc']) {
@@ -1289,9 +1292,10 @@ test('la température de la pièce : 25 px / 800, un « ° » de 15 px décalé 
   }
   /* Un thermostat se mesure lui-même. ASSERTION MODIFIÉE (17/11) : sa pièce se dit au-dessus de la jauge, centrée — « PIÈCE »
    * en petites capitales, puis la mesure, 17 px / 800. */
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
   assert.ok(rendre({ ch: poele(), sonde: { id: POELE, attribut: 'current_temperature' } }).includes(
     '<div data-piece="" style="display:flex;align-items:baseline;justify-content:center;gap:6px;margin-bottom:2px">'
-    + '<span style="font-size:calc(10px * var(--o-texte, 1));font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--o-text3)">Pièce</span>'
+    + '<span style="font-size:calc(12px * var(--o-texte, 1));font-weight:700;line-height:1.2;color:var(--o-text3)">Pièce</span>'
     + '<span style="font-size:17px;font-weight:800;letter-spacing:-.01em">19,2°</span></div>'));
 });
 
@@ -1301,7 +1305,8 @@ test('une reprise : « Garder ce mode jusqu’à », ses fins en Puces dans le p
   const html = rendre({ ch });
   // 18 px sous ce qui précède, le libellé en petites capitales, qui nomme le groupe des fins.
   // ASSERTION MODIFIÉE (07/11, étape 10) : les petites capitales suivent la taille du texte (tailletexte.js).
-  assert.match(html, /<div data-reprise="" style="margin-top:18px"><div id="[^"]+-fin" style="font-size:calc\(10\.5px \* var\(--o-texte, 1\)\);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var\(--o-text3\)">Garder ce mode jusqu’à<\/div><div style="margin-top:8px"><div role="group" aria-labelledby="[^"]+-fin"/);
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
+  assert.match(html, /<div data-reprise="" style="margin-top:18px"><div id="[^"]+-fin" style="font-size:calc\(12px \* var\(--o-texte, 1\)\);font-weight:700;line-height:1\.2;color:var\(--o-text3\)">Garder ce mode jusqu’à<\/div><div style="margin-top:8px"><div role="group" aria-labelledby="[^"]+-fin"/);
   const f = groupe(html, 'fin');
   assert.equal(f.libelle, 'Garder ce mode jusqu’à');
   // Le prochain changement par son heure — 23:00 —, une, deux, quatre heures, sans limite ; la choisie, celle qu'elle a reçue.
@@ -1393,11 +1398,11 @@ test('la liste : Prochain changement, Fenêtre, Mode de la maison, L’appareil 
   const prochain = /<button type="button" data-rangee="prochain" style="([^"]*)"><span style="display:block;font-size:14px;font-weight:700">Prochain changement<\/span><span style="([^"]*)"><span aria-hidden="true" style="[^"]*background:var\(--o-purple\)[^"]*"><\/span><span style="min-width:0;overflow-wrap:anywhere">23:00 · Éco<\/span><i aria-hidden="true" class="fi fi-rr-angle-small-right" style="font-size:16px;color:var\(--o-text3\)/.exec(html);
   assert.ok(prochain, 'la rangée « Prochain changement »');
   assert.equal(declarations(prochain[1]).padding, '14px 14px 14px 18px');
-  assert.deepEqual([declarations(prochain[2])['font-size'], declarations(prochain[2])['font-weight'], declarations(prochain[2]).gap], ['13px', '800', '7px']);
+  assert.deepEqual([declarations(prochain[2])['font-size'], declarations(prochain[2])['font-weight'], declarations(prochain[2]).gap], ['13px', '700', '7px']); // ASSERTION MODIFIÉE (audit du 09/12, A7) : 800 → 700, un mot et non un chiffre
   // « Mode de la maison » : une rangée fixe, son mot.
   assert.match(html, /<div data-rangee="maison" style="[^"]*padding:14px 18px[^"]*"><span style="display:block;font-size:14px;font-weight:700">Mode de la maison<\/span><span style="font-size:13px;font-weight:800;[^"]*">Planning<\/span><\/div>/);
   // « L’appareil » : son sous-titre, le chevron.
-  assert.match(html, /<button type="button" data-rangee="appareil" style="[^"]*padding:12px 14px 12px 18px[^"]*"><span style="min-width:0"><span style="display:block;font-size:14px;font-weight:700">L’appareil<\/span><span style="display:block;font-size:12px;font-weight:600;color:var\(--o-text2\);margin-top:2px">L’épingle, les commandes et toutes ses entités<\/span><\/span><i aria-hidden="true" class="fi fi-rr-angle-small-right"/);
+  assert.match(html, /<button type="button" data-rangee="appareil" style="[^"]*padding:12px 14px 12px 18px[^"]*"><span style="min-width:0"><span style="display:block;font-size:14px;font-weight:700">L’appareil<\/span><span style="display:block;font-size:12px;font-weight:500;color:var\(--o-text2\);margin-top:2px">L’épingle, les commandes et toutes ses entités<\/span><\/span><i aria-hidden="true" class="fi fi-rr-angle-small-right"/); // ASSERTION MODIFIÉE (audit du 09/12, A7) : `SOUS` 600 → 500
   // Planning éteint : la fenêtre et l'appareil.
   assert.deepEqual(rangeesDe(rendre({ ch: radiateur({ planning: false }) })), ['fenetre', 'appareil']);
   // Une reprise en cours : le prochain changement se dit encore.
@@ -1425,7 +1430,7 @@ test('la fenêtre : « À l’ouverture : … », Ouverte à l’ambre ou Fermé
   // Pliée, pour un administrateur : un bouton, son chevron vers le bas.
   const html = rendre();
   const f = ligne(html);
-  assert.match(f, /^<button type="button" aria-expanded="false" style="([^"]*)"><span style="min-width:0"><span id="[^"]+-fenetre" style="display:block;font-size:14px;font-weight:700">Fenêtre<\/span><span style="display:block;font-size:12px;font-weight:600;color:var\(--o-text2\);margin-top:2px">À l’ouverture : Arrêt<\/span><\/span><span style="[^"]*color:var\(--o-ok\)">Fermée<i aria-hidden="true" class="fi fi-rr-angle-small-down"/);
+  assert.match(f, /^<button type="button" aria-expanded="false" style="([^"]*)"><span style="min-width:0"><span id="[^"]+-fenetre" style="display:block;font-size:14px;font-weight:700">Fenêtre<\/span><span style="display:block;font-size:12px;font-weight:500;color:var\(--o-text2\);margin-top:2px">À l’ouverture : Arrêt<\/span><\/span><span style="[^"]*color:var\(--o-ok\)">Fermée<i aria-hidden="true" class="fi fi-rr-angle-small-down"/); // ASSERTION MODIFIÉE (audit du 09/12, A7) : `SOUS` 600 → 500
   assert.equal(declarations(/^<button type="button" aria-expanded="false" style="([^"]*)"/.exec(f)[1]).padding, '12px 14px 12px 18px');
   assert.ok(!f.includes('role="group"'), 'pliée : pas de puces');
   // Ouverte : à l'ambre ; les trois réglages dits en entier.
@@ -1647,9 +1652,9 @@ test('un thermostat (3e) : Consigne — − et + carrés de 44 px —, En marche
   assert.match(borne, /data-consigne="" style="[^"]*color:var\(--o-text3\)[^"]*">35,0°</);
   assert.ok(!SOURCE.includes('<PasAPas nom={tr(\'Consigne\')}'), 'la consigne garde son dessin local : PasAPas, partagé, ne change pas');
   // « En marche » : son sous-titre, la bascule — hors du planning seulement.
-  assert.match(html, /<div data-rangee="marche" style="[^"]*padding:14px 18px[^"]*"><span style="min-width:0"><span style="display:block;font-size:14px;font-weight:700">En marche<\/span><span style="display:block;font-size:12px;font-weight:600;color:var\(--o-text2\);margin-top:2px">Coupe la zone sans toucher à la consigne<\/span><\/span><button type="button" role="switch" aria-checked="true" aria-label="En marche"/);
+  assert.match(html, /<div data-rangee="marche" style="[^"]*padding:14px 18px[^"]*"><span style="min-width:0"><span style="display:block;font-size:14px;font-weight:700">En marche<\/span><span style="display:block;font-size:12px;font-weight:500;color:var\(--o-text2\);margin-top:2px">Coupe la zone sans toucher à la consigne<\/span><\/span><button type="button" role="switch" aria-checked="true" aria-label="En marche"/); // ASSERTION MODIFIÉE (audit du 09/12, A7) : `SOUS` 600 → 500
   // « Planning » : un bouton vers l'onglet ; « Aucun » sans semaine, « Éteint » planning éteint, « Actif » allumé.
-  const planning = (h) => { const m = /<button type="button" data-rangee="planning" style="([^"]*)"><span style="display:block;font-size:14px;font-weight:700">Planning<\/span><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var\(--o-text2\)">([^<]*)<i aria-hidden="true" class="fi fi-rr-angle-small-right"/.exec(h); return m ? m[2] : null; };
+  const planning = (h) => { const m = /<button type="button" data-rangee="planning" style="([^"]*)"><span style="display:block;font-size:14px;font-weight:700">Planning<\/span><span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var\(--o-text2\)">([^<]*)<i aria-hidden="true" class="fi fi-rr-angle-small-right"/.exec(h); return m ? m[2] : null; }; // ASSERTION MODIFIÉE (audit du 09/12, A7) : la valeur, un mot, 800 → 700
   assert.equal(planning(html), 'Aucun');
   assert.equal(planning(rendre({ ch: poele({ semaine: SEMAINE }), sonde: null })), 'Éteint');
   const allume = rendre({ ch: poele({ planning: true, semaine: SEMAINE, mode: 'eco', source: 'planning', fin: '2026-10-12T23:00:00+02:00' }), sonde: null });
@@ -1786,7 +1791,7 @@ test('« Suivre le planning » en tête du Planning (3c) : la bascule d’un adm
   assert.ok(p, 'le panneau « Suivre le planning »');
   assert.deepEqual(p.style, { ...PANNEAU_MAQUETTE, display: 'flex', 'align-items': 'center', gap: '12px', padding: '14px 18px' });
   assert.ok(p.corps.startsWith('<div style="flex:1;min-width:0"><span style="display:block;font-size:14px;font-weight:700">Suivre le planning</span>'
-    + '<span style="display:block;font-size:12px;font-weight:600;color:var(--o-text2);margin-top:2px">Loggia le commande selon sa semaine, même écran fermé.</span></div>'), p.corps.slice(0, 300));
+    + '<span style="display:block;font-size:12px;font-weight:500;color:var(--o-text2);margin-top:2px">Loggia le commande selon sa semaine, même écran fermé.</span></div>'), p.corps.slice(0, 300)); // ASSERTION MODIFIÉE (audit du 09/12, A7) : `SOUS` 600 → 500
   // À droite, `Bascule`, nommée — et son identifiant : le focus y va après « Créer un planning ».
   assert.match(p.corps, /<\/div><button type="button" id="[^"]+-suivre" role="switch" aria-checked="true" aria-label="Suivre le planning"/);
   // Planning éteint : la bascule le dit.
@@ -1853,7 +1858,8 @@ test('la semaine (3c) : sept rangées-boutons dans l’ordre de la langue — le
     assert.ok(r.caches.every(x => x.style.visibility === 'hidden' && x.style['grid-area'] === '1 / 1'), r.nom);
     const choisi = r.presse === 'true';
     assert.deepEqual([r.etiquette.padding, r.etiquette['border-radius'], r.etiquette['font-size'], r.etiquette['font-weight'], r.etiquette['white-space'], r.etiquette['grid-area'],
-      r.etiquette.background, r.etiquette.color], ['2px 6px', '8px', '11.5px', '800', 'nowrap', '1 / 1', choisi ? 'var(--o-accent-fond)' : 'transparent',
+      // ASSERTION MODIFIÉE (audit du 10/12, H3) : le nom du jour à 12 px (11,5 avant), le plancher d'un libellé.
+      r.etiquette.background, r.etiquette.color], ['2px 6px', '8px', '12px', '700', 'nowrap', '1 / 1', choisi ? 'var(--o-accent-fond)' : 'transparent', // ASSERTION MODIFIÉE (audit du 09/12, A7) : le nom du jour, 800 → 700
       choisi ? '#fff' : r.j === '0' ? 'var(--o-accent-soft)' : 'var(--o-text2)'], r.nom);
   }
   // Un autre jour choisi : sa pastille ; aujourd'hui, non choisi, garde l'accent.
@@ -1874,7 +1880,8 @@ test('la semaine (3c) : sept rangées-boutons dans l’ordre de la langue — le
    * MODIFIÉE (son choix du 12/10) : alignées sur la bande par la MÊME colonne
    * des noms, cachée, et le même écart de 10 px — plus par une marge de 48 px
    * fixes (8 + 30 + 10), la colonne n'ayant plus 30 px. */
-  const heures = /<div aria-hidden="true" data-heures="" style="display:flex;gap:10px;margin:6px 8px 0"><span style="([^"]*)">((?:<span aria-hidden="true" style="[^"]*">[^<]*<\/span>)*)<\/span><div style="position:relative;flex:1;height:14px;font-size:10.5px;font-weight:700;color:var\(--o-text3\)">(.*?)<\/div><\/div>/.exec(s.corps);
+  // ASSERTION MODIFIÉE (audit du 10/12, H3) : les heures à 11 px (10,5 avant), le plancher des repères.
+  const heures = /<div aria-hidden="true" data-heures="" style="display:flex;gap:10px;margin:6px 8px 0"><span style="([^"]*)">((?:<span aria-hidden="true" style="[^"]*">[^<]*<\/span>)*)<\/span><div style="position:relative;flex:1;height:14px;font-size:11px;font-weight:700;color:var\(--o-text3\)">(.*?)<\/div><\/div>/.exec(s.corps);
   assert.ok(heures, 'la rangée des heures');
   assert.deepEqual([declarations(heures[1]).display, declarations(heures[1])['flex-shrink']], ['inline-grid', '0']);
   assert.deepEqual([...heures[2].matchAll(/<span aria-hidden="true" style="[^"]*visibility:hidden">([^<]*)<\/span>/g)].map(m => m[1]), ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
@@ -1902,10 +1909,10 @@ test('choisir un jour : sa rangée garde le focus — le titre, le compte au plu
   // Le titre : « Lundi · aujourd’hui » (15 px / 800), le compte à droite (12 px, le gris tertiaire).
   const html = rendre({ ongletDepart: 'planning' });
   assert.ok(html.includes('<div data-titre-jour="" style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:18px">'
-    + '<div style="font-size:15px;font-weight:800">Lundi · aujourd’hui</div><div style="font-size:12px;color:var(--o-text3)">4 changements</div></div>'));
+    + '<div style="font-size:15px;font-weight:700">Lundi · aujourd’hui</div><div style="font-size:12px;color:var(--o-text3)">4 changements</div></div>')); // ASSERTION MODIFIÉE (audit du 09/12, A7) : le titre du jour, 800 → 700
   // Un autre jour : son nom seul. Un seul changement : le singulier. Aucun : pas de compte.
   const mardi = renderToStaticMarkup(jouerPlanning({}, { etats: { jour: 1 } }).arbre);
-  assert.ok(mardi.includes('<div style="font-size:15px;font-weight:800">Mardi</div>'));
+  assert.ok(mardi.includes('<div style="font-size:15px;font-weight:700">Mardi</div>')); // ASSERTION MODIFIÉE (audit du 09/12, A7) : 800 → 700
   const unSeul = { ...SEMAINE, mar: [c('07:00', 'confort')], mer: [] };
   assert.ok(renderToStaticMarkup(jouerPlanning({ ch: radiateur({ semaine: unSeul }) }, { etats: { jour: 1 } }).arbre).includes('>1 changement<'));
   assert.ok(!/>\d+ changements?</.test(renderToStaticMarkup(jouerPlanning({ ch: radiateur({ semaine: unSeul }) }, { etats: { jour: 2 } }).arbre)), 'un jour vide n’a pas de compte');
@@ -1918,7 +1925,7 @@ test('choisir un jour : sa rangée garde le focus — le titre, le compte au plu
   assert.ok(minuit, '« Depuis minuit · Éco » : la fin du dimanche');
   assert.deepEqual(declarations(minuit[1]), { display: 'flex', 'align-items': 'center', gap: '8px', padding: '12px 18px' });
   assert.deepEqual(declarations(minuit[2]), { flex: '1', 'font-size': '13px', 'font-weight': '700', color: 'var(--o-text3)' });
-  assert.deepEqual(declarations(minuit[3]), { 'font-size': '13px', 'font-weight': '800', color: 'var(--o-text2)' });
+  assert.deepEqual(declarations(minuit[3]), { 'font-size': '13px', 'font-weight': '700', color: 'var(--o-text2)' }); // ASSERTION MODIFIÉE (audit du 09/12, A7) : le mot du mode, 800 → 700
   assert.ok(html.indexOf('data-rangee="minuit"') > html.indexOf('data-panneau="changements"'), 'la première rangée du panneau des changements');
   // Le lundi du bureau commence dans le Hors-gel du vendredi soir.
   assert.ok(/data-rangee="minuit"[\s\S]*?>Hors-gel<\/span><\/div>/.test(rendre({ ongletDepart: 'planning', ch: radiateur({ semaine: BUREAU }) })));
@@ -1947,7 +1954,7 @@ test('un changement par rangée (3c) : l’heure en 17 px, le point et le mode, 
     assert.deepEqual([r.bouton.display, r.bouton['align-items'], r.bouton.gap, r.bouton.width, r.bouton.padding, r.bouton.border, r.bouton.background, r.bouton.color],
       ['flex', 'center', '12px', '100%', '12px 14px 12px 18px', 'none', 'none', 'var(--o-text)'], r.h);
     assert.deepEqual(r.heure, { flex: '1', 'font-size': '17px', 'font-weight': '800' }, r.h);
-    assert.deepEqual([r.mode.display, r.mode['align-items'], r.mode.gap, r.mode['font-size'], r.mode['font-weight']], ['inline-flex', 'center', '7px', '13px', '800'], r.h);
+    assert.deepEqual([r.mode.display, r.mode['align-items'], r.mode.gap, r.mode['font-size'], r.mode['font-weight']], ['inline-flex', 'center', '7px', '13px', '700'], r.h); // ASSERTION MODIFIÉE (audit du 09/12, A7) : le mot du mode, 800 → 700 ; l'heure, un chiffre, garde 800
   }
   assert.deepEqual(rangees.map(r => r.id.slice(-4)), ['-c-0', '-c-1', '-c-2', '-c-3'], 'chacune son identifiant : le focus y revient');
   // La couleur d'un mode n'est qu'un point, ici comme ailleurs ; et jamais une liste native.
@@ -2096,7 +2103,7 @@ test('« Supprimer ce changement » : un appui, au rouge des alertes — le focu
   const s = /<button type="button" style="([^"]*)"><i aria-hidden="true" class="fi fi-rr-trash" style="font-size:13px;[^"]*"><\/i>Supprimer ce changement<\/button>/.exec(ouverte);
   assert.ok(s, '« Supprimer ce changement »');
   assert.deepEqual(declarations(s[1]), { 'align-self': 'flex-start', display: 'inline-flex', 'align-items': 'center', gap: '6px', padding: '12px 0', margin: '-8px 0 -12px', border: 'none',
-    background: 'none', color: 'var(--o-bad)', 'font-family': 'inherit', 'font-size': '12.5px', 'font-weight': '800', cursor: 'pointer' });
+    background: 'none', color: 'var(--o-bad)', 'font-family': 'inherit', 'font-size': '12.5px', 'font-weight': '700', cursor: 'pointer' }); // ASSERTION MODIFIÉE (audit du 09/12, A7) : un bouton, 800 → 700
   // Joué : UN appui — la semaine part sans lui ; la rangée se replie, le focus va à « Ajouter », sinon à l'onglet.
   const j = jouerPlanning({}, { etats: { ouvert: 2 } });
   supprimerDe(j, 2).props.onClick();
@@ -2136,7 +2143,7 @@ test('« Ajouter un changement » (3c) : à l’accent, sous les changements —
   const a = /<button type="button" id="([^"]+)" style="([^"]*)"><i aria-hidden="true" class="fi fi-rr-add" style="font-size:14px;[^"]*"><\/i>Ajouter un changement<\/button>/.exec(html);
   assert.ok(a && a[1].endsWith('-ajouter'), '« Ajouter un changement »');
   assert.deepEqual(declarations(a[2]), { display: 'flex', 'align-items': 'center', gap: '8px', width: '100%', padding: '14px 18px', border: 'none', 'border-top': FILET_ATTENDU,
-    background: 'none', 'box-sizing': 'border-box', color: 'var(--o-accent-soft)', 'font-family': 'inherit', 'font-size': '13px', 'font-weight': '800', cursor: 'pointer', 'text-align': 'left' });
+    background: 'none', 'box-sizing': 'border-box', color: 'var(--o-accent-soft)', 'font-family': 'inherit', 'font-size': '13px', 'font-weight': '700', cursor: 'pointer', 'text-align': 'left' }); // ASSERTION MODIFIÉE (audit du 09/12, A7) : un bouton, 800 → 700
   assert.ok(html.indexOf('>Ajouter un changement<') > html.indexOf('data-changement="23:00"'), 'après le dernier changement');
   /* Joué : au mode qui change quelque chose (gesteSemaine) ; il s'ouvre et
    * prend le focus. ASSERTIONS MODIFIÉES (son choix du 12/10) : au MILIEU du
@@ -2217,7 +2224,7 @@ test('« Pas de planning » (3f) : la plaque, le titre, ce que le chauffage gard
   assert.deepEqual(p.style, { ...PANNEAU_MAQUETTE, display: 'flex', 'flex-direction': 'column', 'align-items': 'flex-start', gap: '10px', padding: '22px 18px' });
   assert.ok(p.corps.startsWith('<span aria-hidden="true" style="width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--o-s1);color:var(--o-text2)">'
     + '<i aria-hidden="true" class="fi fi-rr-calendar-clock" style="font-size:17px;'), p.corps.slice(0, 300));
-  assert.ok(p.corps.includes('<div style="font-size:15px;font-weight:800">Pas de planning</div>'
+  assert.ok(p.corps.includes('<div style="font-size:15px;font-weight:700">Pas de planning</div>' // ASSERTION MODIFIÉE (audit du 09/12, A7) : un titre, 800 → 700
     + '<div style="font-size:13px;color:var(--o-text2);line-height:1.45;text-wrap:pretty">Ce chauffage garde sa consigne de 20,5° jusqu’à ce que vous la changiez.</div>'));
   const b = /<div style="margin-top:4px"><button type="button" id="([^"]+)" style="([^"]*)"><i aria-hidden="true" class="fi fi-rr-add" style="font-size:13px;[^"]*"><\/i><span>Créer un planning<\/span><\/button><\/div>/.exec(p.corps);
   assert.ok(b && b[1].endsWith('-creer'), '« Créer un planning »');
@@ -2292,7 +2299,8 @@ test('Températures des modes (thermostat), sous les changements : − / + carr�
   const html = rendre({ ongletDepart: 'planning', ch: poeleRegle, sonde: null });
   assert.ok(html.indexOf('>Températures des modes<') > html.indexOf('data-rangee="copier"'), 'sous les changements');
   // ASSERTION MODIFIÉE (07/11, étape 10) : les petites capitales suivent la taille du texte (tailletexte.js).
-  assert.match(html, /<div style="margin-top:18px"><div id="([^"]+)-temperatures" style="font-size:calc\(10\.5px \* var\(--o-texte, 1\)\);font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var\(--o-text3\)">Températures des modes<\/div><div role="group" aria-labelledby="\1-temperatures" data-panneau="temperatures"/);
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
+  assert.match(html, /<div style="margin-top:18px"><div id="([^"]+)-temperatures" style="font-size:calc\(12px \* var\(--o-texte, 1\)\);font-weight:700;line-height:1\.2;color:var\(--o-text3\)">Températures des modes<\/div><div role="group" aria-labelledby="\1-temperatures" data-panneau="temperatures"/);
   const p = panneau(html, 'temperatures');
   assert.deepEqual(p.style, { ...PANNEAU_MAQUETTE, 'margin-top': '10px', overflow: 'hidden' });
   for (const nom of ['Confort', 'Éco', 'Hors-gel']) {
@@ -2569,12 +2577,14 @@ test('Historique (3d) : la courbe de la pièce — « Température », min · ma
   assert.ok(c, 'le panneau de la courbe');
   assert.deepEqual(c.style, { ...PANNEAU_MAQUETTE, padding: '16px 16px 14px' });
   // ASSERTION MODIFIÉE (07/11, étape 10) : les petites capitales suivent la taille du texte (tailletexte.js).
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
   assert.ok(c.corps.startsWith('<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">'
-    + '<div style="font-size:calc(10.5px * var(--o-texte, 1));font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--o-text3)">Température</div>'
+    + '<div style="font-size:calc(12px * var(--o-texte, 1));font-weight:700;line-height:1.2;color:var(--o-text3)">Température</div>'
     + '<div style="font-size:11.5px;font-weight:700;color:var(--o-text2)">min 19,4° · max 21,2°</div></div>'), c.corps.slice(0, 400));
   // 14 px plus bas, 34 px à gauche : les repères — haut, milieu, bas — dans une colonne de 28 px, alignés à droite.
+  // ASSERTION MODIFIÉE (audit du 10/12, H3) : les repères à 11 px (10,5 avant), le plancher des axes.
   assert.ok(c.corps.includes('<div style="position:relative;margin-top:14px;padding-left:34px">'
-    + '<div aria-hidden="true" style="position:absolute;left:0;top:0;height:120px;width:28px;font-size:10.5px;font-weight:700;color:var(--o-text3)">'
+    + '<div aria-hidden="true" style="position:absolute;left:0;top:0;height:120px;width:28px;font-size:11px;font-weight:700;color:var(--o-text3)">'
     + '<span style="position:absolute;right:0;top:-7px">23°</span><span style="position:absolute;right:0;top:53px">21°</span><span style="position:absolute;right:0;top:113px">19°</span></div>'));
   // Le SVG, étiré ; trois filets ; l'aire ; la mesure.
   const svg = /<svg aria-hidden="true" viewBox="0 0 400 120" preserveAspectRatio="none" style="display:block;width:100%;height:120px;overflow:visible">([\s\S]*?)<\/svg>/.exec(c.corps);
@@ -2625,8 +2635,9 @@ test('Historique (3d) : le temps par mode — « sur 24 h », la barre de 10 px 
   assert.deepEqual(t.style, { ...PANNEAU_MAQUETTE, padding: '16px 18px' });
   assert.ok(html.indexOf('data-panneau="courbe"') < html.indexOf('data-panneau="temps"'), 'sous la courbe');
   // ASSERTION MODIFIÉE (07/11, étape 10) : les petites capitales suivent la taille du texte (tailletexte.js).
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
   assert.ok(t.corps.startsWith('<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">'
-    + '<div style="font-size:calc(10.5px * var(--o-texte, 1));font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--o-text3)">Temps par mode</div>'
+    + '<div style="font-size:calc(12px * var(--o-texte, 1));font-weight:700;line-height:1.2;color:var(--o-text3)">Temps par mode</div>'
     + '<div style="font-size:11.5px;font-weight:700;color:var(--o-text2)">sur 24 h</div></div>'), t.corps.slice(0, 300));
   // La barre : 10 px, écart 2, arrondi 5, débord caché ; une part par mode vu, de l'Arrêt au Confort, puis « à la main ».
   const barre = /<div aria-hidden="true" style="display:flex;gap:2px;height:10px;margin-top:12px;border-radius:5px;overflow:hidden">((?:<span style="[^"]*"><\/span>)+)<\/div>/.exec(t.corps);
@@ -2722,7 +2733,7 @@ test('Historique : un trou reste un trou — pas encore lu, illisible, vide, san
     assert.ok(!h.includes('<svg') && !h.includes('>min ') && !h.includes('data-trait') && !h.includes('il y a 24 h'), mot);
   }
   assert.deepEqual(declarations(/<div data-vide="" style="([^"]*)">/.exec(vide(null))[1]),
-    { height: '120px', display: 'flex', 'align-items': 'center', 'justify-content': 'center', 'text-align': 'center', 'font-size': '13px', 'font-weight': '600', color: 'var(--o-text2)', 'line-height': '1.5' },
+    { height: '120px', display: 'flex', 'align-items': 'center', 'justify-content': 'center', 'text-align': 'center', 'font-size': '13px', 'font-weight': '500', color: 'var(--o-text2)', 'line-height': '1.5' }, // ASSERTION MODIFIÉE (audit du 09/12, A7) : texte courant, 600 → 500
     'à la hauteur de la courbe');
   // L'appareil illisible se dit dans son panneau ; pas encore lu, son panneau attend.
   assert.ok(/data-panneau="temps"[\s\S]*>Historique indisponible pour le moment</.test(vide('erreur')), 'l’échec de l’appareil, dit');
@@ -2926,7 +2937,7 @@ test('un thermostat qui ne dit jamais ce qu’il fait (`hvac_action`) : pas de t
 });
 
 /* ── L'énergie dans l'Historique (30/10) ─────────────────────────────────────
- * L'idée de l'intégration Adax pour Gladys : aujourd'hui, hier, et les barres
+ * Aujourd'hui, hier, et les barres
  * de la période. Les statistiques sont doublées (`useStatsEnergie`) : ce que
  * rendrait Home Assistant, à l'heure de la maison. */
 function rendreEnergie(lu, props = {}, h = maison()) {

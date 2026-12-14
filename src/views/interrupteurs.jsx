@@ -50,10 +50,10 @@ const GESTES = () => [
   { id: 'off', nom: tr('Éteindre'), service: 'homeassistant.turn_off' },
   { id: 'plus', nom: tr('Monter la luminosité'), service: 'light.turn_on',
     extra: { brightness_step_pct: 10 }, domaines: ['light'],
-    aide: tr('Par pas de 10 % — pour la molette d’un variateur') },
+    aide: tr('Par pas de 10 % (pour la molette d’un variateur)') },
   { id: 'moins', nom: tr('Baisser la luminosité'), service: 'light.turn_on',
     extra: { brightness_step_pct: -10 }, domaines: ['light'],
-    aide: tr('Par pas de 10 % — pour la molette d’un variateur') },
+    aide: tr('Par pas de 10 % (pour la molette d’un variateur)') },
   { id: 'scene', nom: tr('Lancer une scène'), service: 'scene.turn_on', domaines: ['scene'] },
   { id: 'script', nom: tr('Lancer un script'), service: 'script.turn_on', domaines: ['script'] },
   { id: 'libre', nom: tr('Service libre'), service: '', libre: true,
@@ -236,7 +236,7 @@ export function InterrupteursSection({ hass, onCompte = null }) {
     const lib = libelleGeste(code);
     return grand
       ? <>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-text)' }}>{lib || code}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text)' }}>{lib || code}</div>
           {lib && <div style={{ ...MONO, fontSize: 11, color: 'var(--o-text3)', marginTop: 1 }}>{code}</div>}
         </>
       : <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
@@ -246,7 +246,7 @@ export function InterrupteursSection({ hass, onCompte = null }) {
   };
   const puce = (nom, ok, pourquoi) => (
     <span key={nom} title={ok ? '' : pourquoi}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 800, background: ok ? 'rgba(var(--o-ok-rgb),.12)' : 'var(--o-s1)', color: ok ? 'var(--o-ok)' : 'var(--o-text3)' }}>
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 8, fontSize: 12, fontWeight: 700, background: ok ? 'rgba(var(--o-ok-rgb),.12)' : 'var(--o-s1)', color: ok ? 'var(--o-ok)' : 'var(--o-text3)' }}>
       <span style={{ width: 5, height: 5, borderRadius: '50%', background: ok ? 'var(--o-ok)' : 'var(--o-text3)' }} />
       {nom}
     </span>
@@ -269,7 +269,7 @@ export function InterrupteursSection({ hass, onCompte = null }) {
           * personne n'appuyait ou si personne n'ecoutait (retour 03/09). */}
         {sources && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 22px 16px', marginTop: -4 }}>
-            {puce('Zigbee2MQTT', sources.z2m, sources.mqtt_present ? tr('MQTT est là, mais l’abonnement a échoué — regardez le journal de Home Assistant') : tr('Pas d’intégration MQTT sur cette installation'))}
+            {puce('Zigbee2MQTT', sources.z2m, sources.mqtt_present ? tr('MQTT est là, mais l’abonnement a échoué. Regardez le journal de Home Assistant.') : tr('Pas d’intégration MQTT sur cette installation'))}
             {puce('ZHA', sources.zha, '')}
             {puce('deCONZ', sources.deconz, '')}
           </div>
@@ -278,24 +278,24 @@ export function InterrupteursSection({ hass, onCompte = null }) {
         {ecoute && <>
         <Intertitre>{tr('Derniers appuis')}</Intertitre>
         {derniers.length === 0 && !err && (
-          <div style={{ fontSize: 12.5, color: 'var(--o-text3)', fontWeight: 600, padding: '4px 22px 16px' }}>
+          <div style={{ fontSize: 12.5, color: 'var(--o-text3)', fontWeight: 500, padding: '4px 22px 16px' }}>
             {tr('Rien encore. Appuyez sur un bouton de votre télécommande : il se montrera ici.')}
           </div>
         )}
         {derniers.slice(0, 8).map(v => (
           <div key={v.cle} className="o-optrow" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '9px 22px', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.nom}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{geste(v.action)}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.nom}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{geste(v.action)}</div>
             </div>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap', marginLeft: 'auto' }}>{depuis(v.ts)}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', marginLeft: 'auto' }}>{depuis(v.ts)}</span>
             <button onClick={() => setCible({ cle: v.cle, nom: v.nom, action: v.action })} style={btnDiscret}>
               {((affectations[v.cle] || {}).actions || {})[v.action] ? tr('Modifier') : tr('Affecter')}
             </button>
           </div>
         ))}
         {derniers.length > 0 && (
-          <div style={{ padding: '8px 22px 18px', fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Un même bouton n’apparaît qu’une fois, à son dernier appui.')}</div>
+          <div style={{ padding: '8px 22px 18px', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Un même bouton n’apparaît qu’une fois, à son dernier appui.')}</div>
         )}
         </>}
       </Panneau>
@@ -309,14 +309,14 @@ export function InterrupteursSection({ hass, onCompte = null }) {
         const bTxt = trN(boutons.length, '{n} bouton', '{n} boutons');
         return (
           <Panneau key={ap.cle} titre={ap.nom} desc={SOURCES[ap.source] || ap.source}
-            titreStyle={{ fontFamily: 'var(--o-font)', fontStyle: 'normal', fontSize: 15, fontWeight: 800, letterSpacing: 0 }}
-            droite={<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{tr('{a} sur {n}', { a: gTxt, n: bTxt })}</span>}>
+            titreStyle={{ fontFamily: 'var(--o-font)', fontStyle: 'normal', fontSize: 15, fontWeight: 700, letterSpacing: 0 }}
+            droite={<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{tr('{a} sur {n}', { a: gTxt, n: bTxt })}</span>}>
             {boutons.map(btn => {
               const gestes = posees[btn] || [];
               return (
                 <div key={btn} className="o-optrow" style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '10px 22px', borderTop: FILET, flexWrap: 'wrap' }}>
                   <div style={{ width: 160, flexShrink: 0, minWidth: 0 }}>{geste(btn, true)}</div>
-                  <div style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, fontWeight: 800, color: gestes.length ? 'var(--o-accent-soft)' : 'var(--o-text3)' }}>
+                  <div style={{ flex: '1 1 160px', minWidth: 0, fontSize: 12.5, fontWeight: 700, color: gestes.length ? 'var(--o-accent-soft)' : 'var(--o-text3)' }}>
                     {gestes.length ? resume(gestes, hass) : tr('libre')}
                   </div>
                   <span style={{ display: 'flex', gap: 8, flexShrink: 0, marginLeft: 'auto' }}>
@@ -410,7 +410,7 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
     onValider([Object.keys(data).length ? { service, data } : { service }]);
   };
 
-  const champ = { width: '100%', padding: '10px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600, boxSizing: 'border-box' };
+  const champ = { width: '100%', padding: '10px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500, boxSizing: 'border-box' };
   // La puce partagée (styles.js) ; `puce` nomme déjà, plus haut, la pastille
   // d'une source (lot 15 de l’audit du 03/10).
   const puce = puceHaute;
@@ -420,8 +420,8 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
     <BottomSheet onClose={onFermer} title={cible.nom}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '2px 0 8px' }}>
         <div>
-          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600 }}>{tr('Quand ce bouton est actionné')}</div>
-          <code style={{ display: 'inline-block', marginTop: 5, fontSize: 13, fontWeight: 800, padding: '5px 11px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', color: 'var(--o-accent-soft)' }}>{cible.action}</code>
+          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500 }}>{tr('Quand ce bouton est actionné')}</div>
+          <code style={{ display: 'inline-block', marginTop: 5, fontSize: 13, fontWeight: 700, padding: '5px 11px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', color: 'var(--o-accent-soft)' }}>{cible.action}</code>
         </div>
 
         <div>
@@ -431,7 +431,7 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
               <button key={x.id} onClick={() => setGeste(x.id)} style={puce(x.id === geste)}>{x.nom}</button>
             ))}
           </div>
-          {g.aide && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 7 }}>{g.aide}</div>}
+          {g.aide && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 7 }}>{g.aide}</div>}
         </div>
 
         {g.libre && (
@@ -449,7 +449,7 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
           {entite && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 5 }}>
               <code style={{ fontSize: 11, color: 'var(--o-text3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entite}</code>
-              <button onClick={() => setEntite('')} style={{ flexShrink: 0, padding: '4px 9px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, background: 'var(--o-s1)', color: 'var(--o-text2)' }}>{tr('Effacer')}</button>
+              <button onClick={() => setEntite('')} style={{ flexShrink: 0, padding: '4px 9px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', color: 'var(--o-text2)' }}>{tr('Effacer')}</button>
             </div>
           )}
         </div>
@@ -458,7 +458,7 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
         {enPlus && (
           <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', paddingTop: 13 }}>
             <div style={label}>{tr('À l’allumage')}</div>
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 9 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 9 }}>
               {tr('Facultatif. Sans rien ici, la lampe reprend son dernier état.')}
             </div>
             {peutLum && (
@@ -468,7 +468,7 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
                   <>
                     <input aria-label={tr('Luminosité, en pourcentage')} type="range" min={1} max={100} value={lum} onChange={e => setLum(Number(e.target.value))}
                       style={{ flex: 1, minWidth: 120, accentColor: 'var(--o-accent)' }} />
-                    <span style={{ width: 46, textAlign: 'right', fontSize: 12, fontWeight: 800 }}>{lum} %</span>
+                    <span style={{ width: 46, textAlign: 'right', fontSize: 12, fontWeight: 800 }}>{lum + '\u00a0%'}</span>
                   </>
                 )}
               </div>

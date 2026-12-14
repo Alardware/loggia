@@ -64,7 +64,8 @@ test('la démo reconnaît ce que l’écran envoie, et répond dans sa langue', 
     assert.equal(reponseDemo(tr(l, 'Chauffage')), p.chauffage[l], l + ' · chauffage');
     // Les trois autres suggestions n'ont pas de réponse écrite : la phrase
     // de la démo — dans la langue, et plus en français.
-    for (const cle of ['Fais-moi le briefing.', 'Fais le point sur la maison.', 'Résume-moi la journée.']) {
+    // ASSERTION MODIFIÉE (audit du 09/12, W19).
+    for (const cle of ['Fais-moi le point du matin.', 'Fais le point sur la maison.', 'Résume-moi la journée.']) {
       assert.equal(reponseDemo(tr(l, cle)), p.autre[l], l + ' · ' + cle);
     }
   }

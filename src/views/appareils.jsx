@@ -15,8 +15,9 @@ import { useState, useEffect } from 'react';
 import { tr } from '../i18n.js';
 import { Panneau, Ligne, Pastille, GrilleCartes, CarteGens, btnSecondaire, btnDanger, quandCourt } from './parcommun.jsx';
 import { CarteTel, LignesTel, LigneTel, ChoixTel, BasculeTel, btnTel, pasTel } from './partel.jsx';
-import { Bascule, BottomSheet, TitreFeuille } from '../ui.jsx';
-import { appareilId, appareilsConnus, poserFiche, nomAutoAppareil } from '../state.js';
+import { Bascule, BottomSheet, TitreFeuille, ListeChoix } from '../ui.jsx';
+import { appareilId, appareilsConnus, poserFiche, nomAutoAppareil, normRooms, cfgVal } from '../state.js';
+import { pieceDeCetEcran } from '../pieceecran.js';
 import { formatEcran } from '../disposition.js';
 
 /** Le type de CET écran, comme l'éditeur le calcule : la souris fait
@@ -53,10 +54,16 @@ const cEst = (f) => (f === 'tablette' ? tr('Une tablette') : f === 'mobile' ? tr
 // « Oublier » armé : le rouge plein de la feuille d'un profil (parametres.jsx), par-dessus le dessin du bouton au repos.
 const OUBLI_ARME = { background: 'var(--o-bad)', color: '#fff' };
 
+/* « Cet écran est dans… » (lot F, ADR 0408, C27) : la pièce où cet écran est accroché, sur SA fiche d'appareil — jamais dans un
+ * réglage partagé, la tablette de la cuisine n'est pas celle du bureau. Elle sert à l'assistant (une suggestion, et la pièce en
+ * tête de la phrase pour un agent qui sait la lire), à la veille (le nom, discret) et au retour après inactivité, si on le demande. */
+const RETOUR_PIECE = 'loggia-retour-piece';
+const lireRetourPiece = () => { try { return localStorage.getItem(RETOUR_PIECE) === '1'; } catch { return false; } };
+
 export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Famille', tel = false, profils = [] }) {
   const [, relire] = useState(0);
   /* Oublier un écran partait d'un seul toucher (audit du 12/11, lot 4, I2 ; ADR 0370) : sa fiche s'efface, avec son nom et le
-   * profil qu'il retient. Deux appuis, comme la feuille d'un profil : le premier arme le bouton — rouge plein, « Confirmer ? » —,
+   * profil qu'il retient. Deux appuis, comme la feuille d'un profil : le premier arme le bouton — rouge plein, « Oublier ? » (audit du 10/12, I2) —,
    * le second oublie ; sans second appui, il se désarme seul au bout de 4 s. `arme` : l'écran dont le bouton est armé. */
   const [arme, setArme] = useState(null);
   useEffect(() => { if (!arme) return undefined; const t = setTimeout(() => setArme(null), 4000); return () => clearTimeout(t); }, [arme]);
@@ -75,6 +82,16 @@ export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Fa
   const [nom, setNom] = useState(fiche.nom || '');
 
   const poser = (champs) => { poserFiche(moi, champs); relire(n => n + 1); };
+  // Les pièces que la maison connaît ; celle de la fiche, tant qu'elle y est (une pièce supprimée depuis ne compte plus).
+  const noms = normRooms(cfgVal('loggia_rooms', null)).map(r => r.room);
+  const piece = pieceDeCetEcran(fiche, noms);
+  const retourPiece = lireRetourPiece();
+  const basculerRetour = () => { try { localStorage.setItem(RETOUR_PIECE, retourPiece ? '0' : '1'); } catch { /* sans stockage : rien à retenir */ } relire(n => n + 1); };
+  const choixPiece = (
+    <ListeChoix label={tr('Cet écran est dans')} value={piece} onChange={v => poser({ piece: v })}
+      options={[{ id: '', label: tr('Aucune pièce') }, ...noms.map(n => ({ id: n, label: n }))]}
+      style={{ padding: '9px 14px', borderRadius: 14, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 13, fontWeight: 700, minWidth: 200, maxWidth: '100%' }} />
+  );
   const basculer = () => {
     if (fiche.propre) { poser({ propre: false }); return; }
     // Un nom AUTOMATIQUE au premier choix, numéroté s'il est pris.
@@ -121,6 +138,18 @@ export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Fa
           </LigneTel>
         </LignesTel>
       </CarteTel>
+      {noms.length > 0 && (
+        <CarteTel titre={tr('Avancé')} desc={tr('Rarement utile : où cet écran est accroché.')}>
+          <LignesTel>
+            <LigneTel titre={tr('Cet écran est dans')} desc={tr('L’assistant le sait, et la veille le dit.')}>{choixPiece}</LigneTel>
+            {piece && (
+              <LigneTel titre={tr('Revenir dans cette pièce')} desc={tr('Après son délai d’inactivité, l’écran revient dans sa pièce plutôt qu’à l’Accueil.')}>
+                <BasculeTel on={retourPiece} cb={basculerRetour} nom={tr('Revenir dans cette pièce')} />
+              </LigneTel>
+            )}
+          </LignesTel>
+        </CarteTel>
+      )}
       {autres.length > 0 && (
         <CarteTel titre={tr('Les autres écrans')} desc={tr('Ceux qui ont déjà ouvert Loggia dans la maison.')}>
           <LignesTel>
@@ -128,9 +157,9 @@ export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Fa
               const f = tous[id] || {};
               return (
                 <LigneTel key={id} ico={iconeDuFormat(f.format)} titre={nomDe(f)}
-                  desc={[nomDuFormat(f.format), f.propre ? tr('mise en page à part') : null, f.vu ? tr('vu {quand}', { quand: quandCourt(f.vu / 1000) }) : null].filter(Boolean).join(' · ')}>
+                  desc={[nomDuFormat(f.format), f.propre ? tr('mise en page à part') : null, f.vu ? tr('vu {quand}', { quand: quandCourt(f.vu / 1000) }) : null].filter(Boolean).join(', ') /* des virgules au-delà de deux (audit du 10/12, H4) */}>
                   {enLigne(f) && <span style={pasTel('ok')}>{tr('En ligne')}</span>}
-                  {peutOublier && <button type="button" onClick={() => oublier(id)} style={{ ...btnTel, ...(arme === id ? OUBLI_ARME : null) }}>{arme === id ? tr('Confirmer ?') : tr('Oublier')}</button>}
+                  {peutOublier && <button type="button" onClick={() => oublier(id)} style={{ ...btnTel, ...(arme === id ? OUBLI_ARME : null) }}>{arme === id ? tr('{action} ?', { action: tr('Oublier') }) : tr('Oublier')}</button>}
                 </LigneTel>
               );
             })}
@@ -180,9 +209,20 @@ export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Fa
         </Ligne>
       </Panneau>
 
+      {noms.length > 0 && (
+        <Panneau titre={tr('Avancé')} desc={tr('Rarement utile : où cet écran est accroché.')}>
+          <Ligne titre={tr('Cet écran est dans')} desc={tr('L’assistant le sait, et la veille le dit.')}>{choixPiece}</Ligne>
+          {piece && (
+            <Ligne titre={tr('Revenir dans cette pièce')} desc={tr('Après son délai d’inactivité, l’écran revient dans sa pièce plutôt qu’à l’Accueil.')}>
+              <Bascule on={retourPiece} cb={basculerRetour} nom={tr('Revenir dans cette pièce')} />
+            </Ligne>
+          )}
+        </Panneau>
+      )}
+
       {fo && (
         <BottomSheet onClose={() => setOuvert(null)} title={nomDe(fo)}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginBottom: 6 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginBottom: 6 }}>
             {[nomDuFormat(fo.format), fo.vu ? tr('vu {quand}', { quand: quandCourt(fo.vu / 1000) }) : null].filter(Boolean).join(' · ')}
           </div>
           <Ligne titre={tr('En ligne')} style={{ padding: '14px 0', borderTop: 'none' }}>
@@ -192,8 +232,8 @@ export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Fa
           {/* Oublier un autre écran reste un geste d'administrateur. */}
           {peutOublier && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 10 }}>
-              <span style={{ flex: '1 1 200px', fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Il réapparaîtra s’il rouvre Loggia.')}</span>
-              <button type="button" onClick={() => oublier(ouvert, () => setOuvert(null))} style={{ ...btnDanger, ...(arme === ouvert ? OUBLI_ARME : null) }}>{arme === ouvert ? tr('Confirmer ?') : tr('Oublier cet écran')}</button>
+              <span style={{ flex: '1 1 200px', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Il réapparaîtra s’il rouvre Loggia.')}</span>
+              <button type="button" onClick={() => oublier(ouvert, () => setOuvert(null))} style={{ ...btnDanger, ...(arme === ouvert ? OUBLI_ARME : null) }}>{arme === ouvert ? tr('{action} ?', { action: tr('Oublier cet écran') }) : tr('Oublier cet écran')}</button>
             </div>
           )}
         </BottomSheet>
@@ -208,15 +248,15 @@ export function AppareilsReglages({ peutOublier = false, profil = '', role = 'Fa
 export function QuestionAppareil({ candidats, onChoisir, onNouveau }) {
   return (
     <BottomSheet onClose={onNouveau}>
-      <TitreFeuille marge={6}><span style={{ fontSize: 17, fontWeight: 800 }}>{tr('Cet écran est-il l’un de ceux-ci ?')}</span></TitreFeuille>
-      <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 600, lineHeight: 1.45, marginBottom: 12 }}>
+      <TitreFeuille marge={6}><span style={{ fontSize: 17, fontWeight: 700 }}>{tr('Cet écran est-il l’un de ceux-ci ?')}</span></TitreFeuille>
+      <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, lineHeight: 1.45, marginBottom: 12 }}>
         {tr('Loggia ne le reconnaît pas : son cache a été vidé, ou il passe par une autre adresse.')}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {candidats.map(([id, f]) => (
           <button key={id} onClick={() => onChoisir(id)} style={{ ...btnSecondaire, justifyContent: 'space-between' }}>
             <span>{nomDe(f)}</span>
-            {f.vu ? <span style={{ fontSize: 11.5, color: 'var(--o-text2)' }}>{tr('vu {quand}', { quand: quandCourt(f.vu / 1000) })}</span> : null}
+            {f.vu ? <span style={{ fontSize: 12, color: 'var(--o-text2)' }}>{tr('vu {quand}', { quand: quandCourt(f.vu / 1000) })}</span> : null}
           </button>
         ))}
         <button onClick={onNouveau} style={{ ...btnSecondaire, background: 'transparent' }}>{tr('Non, c’est un nouvel appareil')}</button>

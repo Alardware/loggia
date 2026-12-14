@@ -3,7 +3,7 @@
 import { cloneElement, useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
 import { lazyRecharge } from '../recharge.js';
 import { cfgSet, getHass } from '../state.js';
-import { REDUCE_MOTION, useTilt, nomCarte, Fi, FlipText, Surface, cvEstTpl, cvId, cvKey, cvName } from '../ui.jsx';
+import { REDUCE_MOTION, useTilt, nomCarte, Fi, FlipText, Surface, cvEstTpl, cvId, cvKey, cvName, RondBascule } from '../ui.jsx';
 import { NOMS_PRISE } from '../prises.js';
 import { useOptimiste, OUBLIER_OPTIMISTES } from '../optimiste.js';
 import { bloquerDefilement, defileurAuto, useRangerLibre } from '../glisser.js';
@@ -50,7 +50,8 @@ const field = (n, mk) => Array.from({ length: n }, (_, i) => {
 // ── Effet météo du bandeau (suit `weather`) ──
 function WeatherFx({ weather }) {
   // fondu croisé (opacity) au lieu d'un switch sec ; les couches inactives restent en DOM mais invisibles/inertes
-  const show = on => ({ position: 'absolute', inset: 0, opacity: on ? 1 : 0, transition: REDUCE_MOTION ? 'none' : 'opacity 1.1s ease', pointerEvents: 'none', visibility: on ? 'visible' : 'hidden', transitionProperty: 'opacity, visibility', transitionDelay: on ? '0s' : '0s, 1.1s' });
+  // 1,1 s : un ciel qui change est un décor, pas un geste — hors de la charte du mouvement (voulu), sur sa courbe commune.
+  const show = on => ({ position: 'absolute', inset: 0, opacity: on ? 1 : 0, transition: REDUCE_MOTION ? 'none' : 'opacity 1.1s var(--o-courbe)', pointerEvents: 'none', visibility: on ? 'visible' : 'hidden', transitionProperty: 'opacity, visibility', transitionDelay: on ? '0s' : '0s, 1.1s' });
   const sunOn = weather === 'sun' || weather === 'partly';
   const rain = field(22, (i, r) => <span key={i} style={{ position: 'absolute', top: '-14px', left: (r(1) * 100).toFixed(1) + '%', width: 2, height: (9 + r(2) * 8), borderRadius: 4, background: 'linear-gradient(transparent,rgba(196,216,255,.7))', animation: `brain ${(0.5 + r(3) * 0.4).toFixed(2)}s linear ${(-r(4) * 1.3).toFixed(2)}s infinite` }} />);
   const snow = field(20, (i, r) => <span key={i} style={{ position: 'absolute', top: '-10px', left: (r(1) * 100).toFixed(1) + '%', width: (4 + r(2) * 3), height: (4 + r(2) * 3), borderRadius: '50%', background: 'rgba(255,255,255,.9)', animation: `bsnow ${(2.4 + r(3) * 1.8).toFixed(2)}s linear ${(-r(4) * 3).toFixed(2)}s infinite` }} />);
@@ -228,7 +229,7 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
           /* Le fond, le liseré et l'ombre seulement (lot 7 de l'audit du 28/10, V9) : `all` animait aussi la couleur du texte,
            * héritée. Au chargement en thème clair, le nom passait par le blanc du thème sombre — et restait figé là dans un
            * onglet en arrière-plan (1,08:1 mesuré). */
-          boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'background .25s, border-color .25s, box-shadow .25s' }}>
+          boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         <span ref={flashRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'var(--o-radius,18px)', pointerEvents: 'none' }} />
         {/* Le bouton de surface : il couvre la pastille et passe sous
           * l'interrupteur, qui est positionne et donc peint apres lui. */}
@@ -246,16 +247,16 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
             <span role="switch" aria-checked={on} aria-label={tr('Lumières') + ' ' + p.name} tabIndex={0} {...inerte}
               onClick={e => { e.stopPropagation(); doToggle(); }}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); doToggle(); } }}
-              style={{ width: 44, height: 25, borderRadius: 14, position: 'relative', zIndex: 1, cursor: 'pointer', flexShrink: 0, background: on ? 'var(--o-bascule-lampe)' : 'var(--o-bd1)', transition: 'background .25s', ...(attente ? { cursor: 'default', opacity: .5 } : null) }}>
-              <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 19, height: 19, borderRadius: '50%', background: '#fff', transition: 'left .32s cubic-bezier(.34,1.56,.64,1)', boxShadow: '0 2px 5px rgba(0,0,0,.3)' }} />
+              style={{ width: 44, height: 25, borderRadius: 14, position: 'relative', zIndex: 1, cursor: 'pointer', flexShrink: 0, background: on ? 'var(--o-bascule-lampe)' : 'var(--o-bd1)', transition: 'background var(--o-dur) var(--o-courbe)', ...(attente ? { cursor: 'default', opacity: .5 } : null) }}>
+              <RondBascule on={on} taille="m" />
             </span>
           )}
         </div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
           {/* `o-chip-etat` : sous 340 px, cette ligne passe à 11 px et la carte serre ses bords (index.css, lot 7 de l'audit
             * du 28/10, V6) — « 22,8° · Tout est éteint » se coupait à 320 px, il lui manquait 10 px. */}
-          <div className="o-chip-etat" style={{ fontSize: 12, fontWeight: 600, color: amb ? amb.couleur : 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div className="o-chip-etat" style={{ fontSize: 12, fontWeight: 500, color: amb ? amb.couleur : 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {temp && <><span style={{ color: p.tc, fontWeight: 800 }}>{temp}</span> · </>}{amb && amb.icone ? <Fi i={amb.icone} size={11} style={{ marginRight: 4 }} /> : null}{etat}
           </div>
         </div>
@@ -296,8 +297,7 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
         // déjà que la pièce est éclairée.
         background: lavisPiece(p, on),
         border: bordPiece(p, on, amb),
-        boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.36))',
-        transition: 'box-shadow .3s ease, background .3s ease' }}>
+        boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.36))' }}>
         {/* Le bouton de surface : il couvre la carte, passe SOUS les contrôles
           * du pied (positionnés, donc peints après lui) et porte le nom de
           * la carte. `inset: 0` plutôt qu'un `onClick` sur la carte : un bouton
@@ -311,8 +311,8 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, minHeight: 49, maxHeight: 'calc(50px * var(--o-texte, 1))' }}>
           <span style={{ width: 42, height: 42, borderRadius: 'calc(var(--o-radius,18px) * .72)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: rgb ? 'rgba(' + rgb + ',.18)' : 'var(--o-s1)' }}>{cloneElement(p.icon, { size: 22 })}</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, minWidth: 0 }}>
-            <span style={{ fontSize: 30, fontWeight: 800, color: 'var(--o-text)', lineHeight: 1 }}>{p.live ? (p.live.temp != null ? <Num v={p.live.temp} d={1} suffix="°" /> : '—') : <Skel w={60} h={26} />}</span>
-            {hum && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 28, fontWeight: 800, color: 'var(--o-text)', lineHeight: 1 }}>{p.live ? (p.live.temp != null ? <Num v={p.live.temp} d={1} suffix="°" /> : '—') : <Skel w={60} h={26} />}</span>
+            {hum && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>
               <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 3s7 6.4 7 11.4a7 7 0 0 1-14 0C5 9.4 12 3 12 3Z" /></svg>
               <span className="o-piece-hum-long">{tr('{h} d’humidité', { h: hum })}</span><span className="o-piece-hum-court">{hum}</span>
             </span>}
@@ -324,9 +324,9 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
             </span>}
           </div>
         </div>
-        <div style={{ fontSize: 15, fontWeight: 800, marginTop: 18 }}>{p.name}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginTop: 18 }}>{p.name}</div>
         {/* Deux lignes au plus : « 4 lumières allumées · Musique en cours » ne se coupe plus d'un « … ». */}
-        <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 3, lineHeight: 1.35, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}>
+        <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 3, lineHeight: 1.35, display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' }}>
           {phrase ? <span style={{ color: phrase.couleur }}><FlipText text={phrase.texte} /></span> : <Skel w={92} h={12} />}
         </div>
         {/* Pied : minis d'action (volets violet, clim ROUGE — des `button`, le
@@ -344,14 +344,14 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
             {covers && (
               <button type="button" aria-label={tr('Volets') + ' ' + p.name} title={covers.open ? tr('Fermer les volets') : tr('Ouvrir les volets')}
                 onClick={e => { e.stopPropagation(); flash('var(--o-purple)'); covers.onToggle(); }}
-                style={{ ...MINI_PIECE, ...(covers.open ? { background: 'rgba(var(--o-purple-rgb),.18)', color: 'var(--o-purple)' } : null), transition: 'background .2s, color .2s' }}>
+                style={{ ...MINI_PIECE, ...(covers.open ? { background: 'rgba(var(--o-purple-rgb),.18)', color: 'var(--o-purple)' } : null), transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)' }}>
                 <Ico name="blinds" size={14} />
               </button>
             )}
             {clim && (
               <button type="button" aria-label={tr('Chauffage') + ' ' + p.name} title={clim.on ? tr('Éteindre le chauffage') : tr('Allumer le chauffage')}
                 onClick={e => { e.stopPropagation(); flash(clim.froid ? 'var(--o-cold)' : 'var(--o-warn2)'); clim.onToggle(); }}
-                style={{ ...MINI_PIECE, ...(clim.on ? (clim.froid ? { background: 'rgba(var(--o-cold-rgb),.16)', color: 'var(--o-cold)' } : { background: 'rgba(var(--o-warn2-rgb),.16)', color: 'var(--o-warn2)' }) : null), transition: 'background .2s, color .2s' }}>
+                style={{ ...MINI_PIECE, ...(clim.on ? (clim.froid ? { background: 'rgba(var(--o-cold-rgb),.16)', color: 'var(--o-cold)' } : { background: 'rgba(var(--o-warn2-rgb),.16)', color: 'var(--o-warn2)' }) : null), transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)' }}>
                 <Ico name={clim.froid ? 'snowflake' : 'flame'} size={14} />
               </button>
             )}
@@ -364,8 +364,8 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
               <span role="switch" aria-checked={on} aria-label={tr('Lumières') + ' ' + p.name} tabIndex={0} {...inerte}
                 onClick={e => { e.stopPropagation(); doToggle(); }}
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); doToggle(); } }}
-                style={{ width: 44, height: 25, borderRadius: 14, position: 'relative', zIndex: 1, cursor: 'pointer', flexShrink: 0, background: on ? 'var(--o-bascule-lampe)' : 'var(--o-bd1)', transition: 'background .25s', ...(attente ? { cursor: 'default', opacity: .5 } : null) }}>
-                <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 19, height: 19, borderRadius: '50%', background: '#fff', transition: 'left .32s cubic-bezier(.34,1.56,.64,1)', boxShadow: '0 2px 5px rgba(0,0,0,.3)' }} />
+                style={{ width: 44, height: 25, borderRadius: 14, position: 'relative', zIndex: 1, cursor: 'pointer', flexShrink: 0, background: on ? 'var(--o-bascule-lampe)' : 'var(--o-bd1)', transition: 'background var(--o-dur) var(--o-courbe)', ...(attente ? { cursor: 'default', opacity: .5 } : null) }}>
+                <RondBascule on={on} taille="m" />
               </span>
             </span>
           )}
@@ -373,32 +373,10 @@ function PieceCard({ p, onOpen, compact = false, chip = false, lights = null, ma
       </div>
     );
   }
-  /* La variante d'origine, sans `compact` ni `chip` (lot 13 de l'audit du
-   * 03/10). Plus rien ne la rend — l'Accueil et la bibliothèque passent l'un
-   * ou l'autre —, mais elle suit la règle de nom des cartes : sans commande
-   * dedans, elle reste un bouton, et son nom est ce qu'elle affiche — la pièce,
-   * son état, sa température —, lu dans les MÊMES textes (`statut`). Elle
-   * change de vue, elle n'ouvre pas de fiche : pas d'`aria-haspopup`. */
-  const statut = p.status.kind === 'active' ? trN(p.status.n, '{n} actif', '{n} actifs') : p.status.kind === 'repos' ? tr('Repos') : p.status.kind === 'ext' ? tr('Extérieur') : null;
-  return (
-    <div className="o-piece" onClick={onOpen} role="button" tabIndex={0} aria-label={nomCarte(p.name, statut, p.temp)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen && onOpen(); } }} style={{ ...card, borderRadius: 'var(--o-radius,18px)', padding: 20, boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.36))', cursor: onOpen ? 'pointer' : 'default' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div style={{ width: p.box, height: p.box, borderRadius: p.rad, background: p.bg, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{p.icon}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
-          {p.status.kind === 'active' && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--o-warn)' }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--o-warn)', boxShadow: '0 0 7px rgba(var(--o-warn-rgb),.8)' }} />{statut}</span>}
-          {p.status.kind === 'repos' && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--o-text3)' }} />{statut}</span>}
-          {p.status.kind === 'ext' && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--o-accent-soft)' }}>{statut}</span>}
-          {p.badge && <span className="o-piece-badge-top" style={{ fontSize: 11, fontWeight: 700, color: p.bc, background: p.bbg, padding: '3px 9px', borderRadius: 999 }}>{p.badge}</span>}
-        </div>
-      </div>
-      <div className="o-piece-name" style={{ fontSize: 15, fontWeight: 700, marginTop: 15 }}>{p.name}</div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginTop: 4 }}>
-        <span className="o-piece-temp" style={{ fontSize: 28, fontWeight: 800, color: p.tc }}>{p.temp}</span>
-        <span style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600 }}>💧 {p.hum}</span>
-        {p.badge && <span className="o-piece-badge-inline" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: p.bc, background: p.bbg, padding: '3px 9px', borderRadius: 999 }}>{p.badge}</span>}
-      </div>
-    </div>
-  );
+  /* La variante d'origine, sans `compact` ni `chip`, est partie (audit du 08/12, A12) : plus rien ne la
+   * rendait — l'Accueil et la bibliothèque passent l'un ou l'autre —, et elle gardait une goutte en emoji devant
+   * l'humidité. */
+  return null;
 }
 
 /** Ce qu'on garde de l'historique.
@@ -530,7 +508,7 @@ function ScenariosAccueil({ hass, edit = false, onNav = null }) {
           {/* En édition, la rangée est inerte au clavier aussi : la section ne
             * l'est plus, pour laisser « Gérer les scénarios » joignable
             * (relecture du lot 13 de l'audit du 03/10). */}
-          {liste.map(s => <PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} dataId={s.id} />)}
+          {liste.map(s => <PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} />)}
         </div>
       )}
       {/* La réserve (voir `rangeeVue`) : rien ne s'y dessine, elle part à la
@@ -603,7 +581,7 @@ function CartePieceEdition({ p, compacte, onModifier, onSupprimer, onTaille, reg
   );
   const lavis = lavisCarte(p.rgb);
   if (compacte) {
-    const serre = { padding: '4px 6px', fontSize: 11.5 };
+    const serre = { padding: '4px 6px', fontSize: 12 };
     return (
       <div style={{ ...RM_CARD, minHeight: 0, height: '100%', boxSizing: 'border-box', gap: 6, padding: '8px 10px', background: lavis }}>
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -616,8 +594,8 @@ function CartePieceEdition({ p, compacte, onModifier, onSupprimer, onTaille, reg
         </div>
         {reglable && (
           <div style={{ position: 'relative', display: 'flex', gap: 6 }}>
-            <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier') + ' ' + p.name} style={{ ...boutonEdition(false), ...serre }}>{tr('Modifier')}</button>
-            <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={(confirme ? tr('Confirmer ?') : tr('Supprimer')) + ' ' + p.name} style={{ ...boutonEdition(true), ...serre, ...rouge }}>{confirme ? tr('Confirmer ?') : tr('Supprimer')}</button>
+            <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier {x}', { x: p.name })} style={{ ...boutonEdition(false), ...serre }}>{tr('Modifier')}</button>
+            <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={confirme ? tr('{action} ?', { action: tr('Supprimer {x}', { x: p.name }) }) : tr('Supprimer {x}', { x: p.name })} style={{ ...boutonEdition(true), ...serre, ...rouge }}>{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>
           </div>
         )}
       </div>
@@ -642,8 +620,8 @@ function CartePieceEdition({ p, compacte, onModifier, onSupprimer, onTaille, reg
       </div>
       {reglable && (
         <div style={{ position: 'relative', display: 'flex', gap: 8, marginTop: 12 }}>
-          <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier') + ' ' + p.name} style={boutonEdition(false)}>{tr('Modifier')}</button>
-          <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={(confirme ? tr('Confirmer ?') : tr('Supprimer')) + ' ' + p.name} style={{ ...boutonEdition(true), ...rouge }}>{confirme ? tr('Confirmer ?') : tr('Supprimer')}</button>
+          <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier {x}', { x: p.name })} style={boutonEdition(false)}>{tr('Modifier')}</button>
+          <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={confirme ? tr('{action} ?', { action: tr('Supprimer {x}', { x: p.name }) }) : tr('Supprimer {x}', { x: p.name })} style={{ ...boutonEdition(true), ...rouge }}>{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>
         </div>
       )}
     </div>
@@ -693,8 +671,8 @@ function LigneMoment({ icone, rgb, nom, sous, onOpen = null, fiche = false, acti
       {ouvre && <Surface onClick={ouvre} label={nomCarte(nom, sous)} popup={fiche} />}
       <span style={{ ...RM_ICO('rgba(' + rgb + ',.16)', 'rgb(' + rgb + ')'), width: 34, height: 34, borderRadius: 11 }}>{icone ? <Ico name={icone} size={15} /> : <PlugIcon size={15} />}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div>
       </div>
       {/* Le geste, `position: relative` : peint APRÈS la surface, donc
         * au-dessus d'elle, il reçoit son clic. Son nom commence par son mot et
@@ -785,12 +763,12 @@ function OngletsAccueil({ maison, moment, edit = false, demande = null, onDemand
           <button key={lbl} type="button" aria-label={lbl} aria-pressed={on} title={lbl} onClick={() => va(i)}
             style={{ position: 'relative', zIndex: 1, minWidth: 44, height: 44, margin: '-19px 0', border: 'none', padding: 0, cursor: 'pointer', background: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: i ? 'flex-start' : 'flex-end' }}>
             <span aria-hidden="true" style={{ width: 24, display: 'flex', justifyContent: 'center' }}>
-              <span style={{ display: 'block', width: on ? 18 : 6, height: 6, borderRadius: 999, background: on ? 'var(--o-accent-fond)' : 'var(--o-bd1)', transition: 'width .25s, background .25s' }} />
+              <span style={{ display: 'block', width: on ? 18 : 6, height: 6, borderRadius: 999, background: on ? 'var(--o-accent-fond)' : 'var(--o-bd1)', transition: 'width var(--o-dur) var(--o-courbe), background var(--o-dur) var(--o-courbe)' }} />
             </span>
           </button>
         ); })}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, transform: dx ? 'translateX(' + dx + 'px)' : undefined, transition: dx ? 'none' : 'transform .2s' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, transform: dx ? 'translateX(' + dx + 'px)' : undefined, transition: dx ? 'none' : 'transform var(--o-dur-rapide) var(--o-courbe)' }}>
         {onglet === 0 ? maison : moment}
       </div>
     </div>
@@ -813,7 +791,7 @@ function CarteAttention({ points, onNav = null }) {
         <span style={RM_ICO(`rgba(${rgb},.16)`, col)}><Fi i={niveau === 'danger' ? 'triangle-warning' : 'exclamation'} size={17} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('À surveiller')}</div>
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: col }}>{resumeAttention(points)}</div>
+          <div style={{ fontSize: 12, fontWeight: 500, color: col }}>{resumeAttention(points)}</div>
         </div>
       </div>
       <div style={{ marginTop: 6 }}>
@@ -840,7 +818,9 @@ const ACC_MAIN = ['favoris', 'scenes', 'pieces', 'cameras'];
  * disait la meme semaine, en mieux — « retire-la, du coup elle ne sert plus
  * a rien ». */
 const ACC_RAIL = ['attention', 'heure', 'meteo', 'co2', 'moment', 'rappels', 'agenda'];
-const ACC_AJOUTEES_DEFAUT = ['heure', 'co2'];
+/* L'heure n'est plus posée d'emblée (audit du 08/12, A15) : l'en-tête la donne déjà, avec la date. Elle reste
+ * EN OPTION (`WIDGETS_OPTION`), « Ajouter » la rend en mode édition, et un agencement enregistré qui l'a garde la sienne. */
+const ACC_AJOUTEES_DEFAUT = ['co2'];
 /* L'agenda n'est plus masque par defaut : il REMPLACE le calendrier, qui
  * lui s'affichait. Le masquer reviendrait a retirer une carte que tout le
  * monde avait.
@@ -936,7 +916,7 @@ function FavorisAccueil({ hass, edit = false }) {
            * consacrer un bloc encadre de 91 px, en pleine zone noble, a dire
            * qu'il n'y a rien. L'invitation tient sur la ligne du titre : on
            * garde la decouvrabilite, on rend la place. */
-          : (!edit && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Épinglez un appareil depuis sa fiche')}</span>)}
+          : (!edit && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Épinglez un appareil depuis sa fiche')}</span>)}
       </div>
       {vide && !edit
         ? null
@@ -967,8 +947,9 @@ function FavorisAccueil({ hass, edit = false }) {
               );
             })}
             {edit && (
-              <button onClick={() => setAdding(true)} style={{ flex: '0 0 auto', width: 190, height: 88, borderRadius: 'var(--o-radius,18px)', border: '2px dashed rgba(var(--o-accent-rgb),.45)', background: 'rgba(var(--o-accent-rgb),.06)', color: 'var(--o-accent-soft)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 700, fontSize: 13 }}>
-                <span style={{ fontSize: 19, lineHeight: 1 }}>+</span>{tr('Ajouter une carte')}
+              <button onClick={() => setAdding(true)} style={{ flex: '0 0 auto', width: 190, height: 88, borderRadius: 'var(--o-radius,18px)', border: '2px dashed rgba(var(--o-accent-rgb),.45)', background: 'rgba(var(--o-accent-rgb),.06)', color: 'var(--o-accent-soft)', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 700, fontSize: 14 }}>
+                {/* L'icône de `CarteAjout`, plus un « + » tapé (audit du 08/12, A18). */}
+                <Fi i="plus" size={18} />{tr('Ajouter une carte')}
               </button>
             )}
           </div>}

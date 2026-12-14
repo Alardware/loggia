@@ -33,7 +33,7 @@ from homeassistant.helpers import (
 from .chauffage_familles import PLATEFORME_BT, capteur_poele, commandes_par, famille
 from .meteo import role_meteo
 from .tarifs import role_tarif
-from .voisins import est_rearmement
+from .voisins import bouton_detecteur, est_rearmement, qr_wifi
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -293,6 +293,16 @@ def _entites(hass: HomeAssistant, autorise: Any = None) -> list[dict[str, Any]]:
         elif domaine == "button" and est_rearmement(domaine, getattr(e, "unique_id", None),
                                                     getattr(e, "translation_key", None)):
             entree["rearmer"] = True
+        # Le code a scanner du Wi-Fi invite que la box publie (lot F, ADR 0408, C24) : le drapeau seul.
+        elif domaine == "image" and qr_wifi(domaine, e.platform, getattr(e, "unique_id", None), getattr(e, "translation_key", None)):
+            entree["qr_wifi"] = True
+        # Le test et le silence d'un detecteur (lot C, ADR 0405, M3) : reconnus a
+        # leur cle stable, par integration. Le role seul.
+        elif domaine == "button":
+            role_d = bouton_detecteur(domaine, e.platform, getattr(e, "unique_id", None),
+                                      getattr(e, "translation_key", None))
+            if role_d:
+                entree["detecteur"] = role_d
         sortie.append(entree)
     return sortie
 

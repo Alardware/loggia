@@ -13,10 +13,14 @@ import { ZONE_REGLAGES, CAPITALES, MONO, quandCourt } from './parcommun.jsx';
 import { ChampNombre } from './presence.jsx';
 import { niveauPile, couleurNiveau, SEUIL_CO2 } from '../attention.js';
 import { tr, comparerTextes } from '../i18n.js';
+import { nombre } from '../format.js';
 import { raisonEchec } from '../refus.js';
 import { puce } from '../styles.js';
 import { plateformeDe } from '../state.js';
+import { uniteTemp, deCelsius, versCelsius, signeTemp } from '../unites.js';
 import { sourcesCollecte } from '../collecte.js';
+import { seuilDePiece, seuilDeLaRegle, seuilsApres, SEUIL_CHALEUR_BORNES } from '../chaleurpiece.js';
+import { ConfortReglages } from './confortepisodes.jsx';
 
 /* Au niveau du module, et non dans le composant.
  *
@@ -47,6 +51,12 @@ const Choix = ({ liste, retenues, champNom, section, enregistrer }) => (
 );
 
 
+// La charge à partir de laquelle l'onduleur est « presque vide » : les bornes du serveur (`SEUIL_ONDULEUR_BORNES`), qu'il impose de toute façon.
+const CHARGE_ONDULEUR = { min: 5, max: 90 };
+// La charge du disjoncteur et son maintien : les bornes du serveur (`disjoncteur.SEUIL_BORNES`, `DUREE_BORNES`), qu'il impose de toute façon.
+const CHARGE_DISJONCTEUR = { min: 50, max: 100 };
+const DUREE_DISJONCTEUR = { min: 1, max: 30 };
+
 export function VeillesReglages({ hass, cardSt }) {
   const h = hass && typeof hass.callWS === 'function' ? hass : null;
   const { etat, setEtat, err, setErr, vivant } =
@@ -58,6 +68,11 @@ export function VeillesReglages({ hass, cardSt }) {
   const [pliCr, plierCr] = usePli('veilles:creuses');
   const [pliConso, plierConso] = usePli('veilles:conso');
   const [pliCol, plierCol] = usePli('veilles:collecte');
+  const [pliChal, plierChal] = usePli('veilles:chaleur');
+  const [pliFroid, plierFroid] = usePli('veilles:froid');
+  const [pliOnd, plierOnd] = usePli('veilles:onduleur');
+  const [pliPom, plierPom] = usePli('veilles:pompes');
+  const [pliDisj, plierDisj] = usePli('veilles:disjoncteur');
   // Le sélecteur d'entités des consommables, en feuille (ADR 0006).
   const [picker, setPicker] = useState(false);
 
@@ -134,6 +149,17 @@ export function VeillesReglages({ hass, cardSt }) {
   const cr = cfg.creuses || {};
   const conso = cfg.consommables || {};
   const col = cfg.collecte || {};
+  const chal = cfg.chaleur || {};
+  const froid = cfg.froid || {};
+  const ond = cfg.onduleur || {};
+  const pomp = cfg.pompes || {};
+  const disj = cfg.disjoncteur || {};
+  const pompesDesignees = Object.keys(pomp.pompes || {}).sort((a, b) => comparerTextes(nomDe(a), nomDe(b)));
+  const uT = uniteTemp(null, hass);
+  /* Le seuil d'une pièce (lot B2, ADR 0403) : le sien, sinon celui de la règle ; la carte part ENTIÈRE. */
+  const poserSeuil = (id, n) => enregistrer({ chaleur: { seuils: seuilsApres(chal, id, Math.round(versCelsius(n, uT) * 10) / 10) } });
+  const piecesSuivies = (etat.pieces || []).filter(p => !p.dehors && (chal.exclues || []).indexOf(p.id) < 0);
+  const mesuresFroid = Object.keys(froid.mesures || {}).sort((a, b) => comparerTextes(nomDe(a), nomDe(b)));
   const autoCollecte = collecteSources.auto.map(nomDe).join(', ');
   const designes = (conso.capteurs || []).filter(x => typeof x === 'string');
   const plafond = plafondConso(designes, (hass && hass.states) || {});
@@ -149,7 +175,7 @@ export function VeillesReglages({ hass, cardSt }) {
       <div style={{ margin: '14px -22px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
         <div style={{ ...CAPITALES, padding: '12px 22px 4px' }}>{tr('Derniers signalements')}</div>
         {l.map((j, i) => (
-          <div key={j.ts + '' + i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 22px', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none', fontSize: 12.5, fontWeight: 600 }}>
+          <div key={j.ts + '' + i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 22px', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none', fontSize: 12.5, fontWeight: 500 }}>
             {valeur(j)}
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomSignal(j)}</span>
             <span style={{ marginLeft: 'auto', ...MONO, fontSize: 11.5, color: 'var(--o-text3)', flexShrink: 0 }}>{quandCourt(j.ts)}</span>
@@ -163,11 +189,11 @@ export function VeillesReglages({ hass, cardSt }) {
     const niv = niveauPile(pct);
     return <span style={{ ...MONO, fontWeight: 800, minWidth: 40, color: niv ? couleurNiveau(niv).col : 'var(--o-text2)' }}>{Number.isFinite(pct) ? pct + ' %' : '—'}</span>;
   };
-  const valeurBrute = (j) => <span style={{ ...MONO, fontWeight: 800, color: 'var(--o-text2)', flexShrink: 0 }}>{j.motif || '—'}</span>;
+  const valeurBrute = (j) => <span style={{ ...MONO, fontWeight: 700, color: 'var(--o-text2)', flexShrink: 0 }}>{j.motif || '—'}</span>;
 
   const label = { fontSize: 12, fontWeight: 700 };
   const ligne = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 };
-  const champ = { padding: '8px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 };
+  const champ = { padding: '8px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 };
 
 
 
@@ -178,8 +204,8 @@ export function VeillesReglages({ hass, cardSt }) {
         * parler : autant le dire avant de faire régler des seuils. */}
       {etat.notification === false && (
         <div style={{ ...cardSt, background: 'rgba(var(--o-warn2-rgb),.10)', border: 'var(--o-bw,1px) solid rgba(var(--o-warn2-rgb),.30)' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-warn2)' }}>{tr('Personne n’écoute')}</div>
-          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 3 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-warn2)' }}>{tr('Personne n’écoute')}</div>
+          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 3 }}>
             {tr('Aucun téléphone trouvé, et aucun repli choisi dans Paramètres › Alertes : ces veilles ne diront rien à personne.')}
           </div>
         </div>
@@ -202,7 +228,7 @@ export function VeillesReglages({ hass, cardSt }) {
             </div>
             <div style={{ marginTop: 14 }}>
               <div style={{ ...label, marginBottom: 4 }}>{tr('Quels capteurs')}</div>
-              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 8 }}>
                 {(etat.capteurs_co2 || []).length === 0
                   ? tr('Aucun capteur de CO2 trouvé.')
                   : tr('Sans choix, tous les capteurs de CO2 sont surveillés.')}
@@ -221,6 +247,180 @@ export function VeillesReglages({ hass, cardSt }) {
         )}
       </div>
 
+      {/* ── Une pièce trop chaude (lot B, ADR 0402, C4) : une notification ordinaire, après la durée choisie. ── */}
+      <div style={cardSt}>
+        <RegleEntete ico="temperature-high" nom={tr('Pièce trop chaude')}
+          desc={tr('Une pièce au-dessus du seuil depuis un moment : une notification, retirée quand elle est redescendue. Rien si un climatiseur la refroidit déjà.')}
+          on={chal.actif} cb={() => enregistrer({ chaleur: { actif: !chal.actif } })} plie={pliChal} onPlier={plierChal} zone="veilles-chaleur" />
+        {chal.actif && !pliChal && (
+          <div id="veilles-chaleur" style={ZONE_REGLAGES}>
+            <div style={ligne}>
+              <span style={{ ...label, minWidth: 68 }}>{tr('Au-delà de')}</span>
+              <ChampNombre nom={tr('Seuil de chaleur d’une pièce')} valeur={Math.round(deCelsius(seuilDeLaRegle(chal), uT))}
+                min={Math.round(deCelsius(20, uT))} max={Math.round(deCelsius(40, uT))}
+                onValide={(n) => enregistrer({ chaleur: { seuil: Math.round(versCelsius(n, uT) * 10) / 10 } })} style={{ ...champ, width: 72 }} />
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{signeTemp(uT)}</span>
+              <span style={label}>{tr('pendant')}</span>
+              <ChampNombre nom={tr('Minutes avant de prévenir')} valeur={chal.duree_min != null ? chal.duree_min : 15} min={1} max={240}
+                onValide={(n) => enregistrer({ chaleur: { duree_min: n } })} style={{ ...champ, width: 72 }} />
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('min')}</span>
+            </div>
+            <div style={ligne}>
+              <span style={{ ...label, minWidth: 68, alignSelf: 'flex-start', paddingTop: 8 }}>{tr('Pièces')}</span>
+              {(etat.pieces || []).length === 0
+                ? <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Aucune pièce avec un thermomètre : rangez un capteur de température dans une pièce de Home Assistant.')}</span>
+                : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {(etat.pieces || []).map(p => {
+                      const exclues = chal.exclues || [];
+                      /* Une pièce rangée « du dehors » dans ses réglages ne se suit pas : la puce l'indique, et ne se
+                       * coche pas ici — le réglage vit dans la fiche de la pièce. */
+                      const suivie = exclues.indexOf(p.id) < 0 && !p.dehors;
+                      return (
+                        <button key={p.id} type="button" aria-pressed={suivie} disabled={!!p.dehors} style={puce(suivie)}
+                          onClick={() => enregistrer({ chaleur: { exclues: suivie ? [...exclues, p.id] : exclues.filter(x => x !== p.id) } })}>
+                          {p.t == null ? p.nom : p.nom + ' · ' + Math.round(deCelsius(p.t, uT)) + ' ' + signeTemp(uT)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8 }}>{tr('Une pièce décochée ne dit rien : un garage, un cellier.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 4 }}>{tr('Une pièce rangée « du dehors » dans ses réglages ne dit rien non plus.')}</div>
+            {piecesSuivies.length > 0 && (
+              <div style={ligne}>
+                <span style={{ ...label, minWidth: 68, alignSelf: 'flex-start', paddingTop: 8 }}>{tr('Seuil par pièce')}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}>
+                  {piecesSuivies.map(p => (
+                    <span key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 500 }}>
+                      <span>{p.nom}</span>
+                      <ChampNombre nom={tr('Seuil de chaleur de {piece}', { piece: p.nom })} valeur={Math.round(deCelsius(seuilDePiece(chal, p.id), uT))}
+                        min={Math.round(deCelsius(SEUIL_CHALEUR_BORNES.min, uT))} max={Math.round(deCelsius(SEUIL_CHALEUR_BORNES.max, uT))}
+                        onValide={(n) => poserSeuil(p.id, n)} style={{ ...champ, width: 64 }} />
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{signeTemp(uT)}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {piecesSuivies.length > 0 && (
+              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8 }}>{tr('Sans seuil à elle, une pièce prend celui du dessus : une chambre peut se régler plus bas, un bureau plus haut.')}</div>
+            )}
+            {signaux('surchauffe', valeurBrute)}
+          </div>
+        )}
+      </div>
+
+      {/* ── Le confort par épisodes (lot K, ADR 0413) : cinq familles éteintes d'office, une seule notification. ── */}
+      <ConfortReglages hass={hass} cardSt={cardSt} />
+
+      {/* ── Le froid d'un frigo (lot B, ADR 0402, M2) : les mesures se désignent dans la fiche d'un capteur de température. ── */}
+      <div style={cardSt}>
+        <RegleEntete ico="snowflake" nom={tr('Frigo et congélateur')}
+          desc={tr('Une mesure désignée qui reste trop chaude : une notification. Ordinaire par défaut ; critique si vous le cochez.')}
+          on={froid.actif} cb={() => enregistrer({ froid: { actif: !froid.actif } })} plie={pliFroid} onPlier={plierFroid} zone="veilles-froid" />
+        {froid.actif && !pliFroid && (
+          <div id="veilles-froid" style={ZONE_REGLAGES}>
+            {mesuresFroid.length === 0
+              ? <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 12 }}>{tr('Aucune mesure désignée. Ouvrez la fiche d’un capteur de température et choisissez « Surveiller comme un frigo ».')}</div>
+              : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                  {mesuresFroid.map(id => (
+                    <button key={id} type="button" aria-label={tr('Ne plus surveiller {nom}', { nom: nomDe(id) })} style={puce(true)}
+                      onClick={() => { const { [id]: _retire, ...reste } = froid.mesures; enregistrer({ froid: { mesures: reste } }); }}>
+                      {nomDe(id)} ×
+                    </button>
+                  ))}
+                </div>
+              )}
+            {signaux('froid', valeurBrute)}
+          </div>
+        )}
+      </div>
+
+      {/* ── Un onduleur (lot B, ADR 0402, M5) : la carte n'existe que si la maison en a un. Aucune commande ne lui est envoyée. ── */}
+      {(etat.onduleurs || []).length > 0 && (
+        <div style={cardSt}>
+          <RegleEntete ico="bolt" nom={tr('Onduleur')}
+            desc={tr('Coupure de courant et batterie presque vide : une notification aux administrateurs, retirée quand le courant revient. Aucune commande n’est envoyée à l’onduleur.')}
+            on={ond.actif} cb={() => enregistrer({ onduleur: { actif: !ond.actif } })} plie={pliOnd} onPlier={plierOnd} zone="veilles-onduleur" />
+          {ond.actif && !pliOnd && (
+            <div id="veilles-onduleur" style={ZONE_REGLAGES}>
+              <div style={ligne}>
+                <span style={{ ...label, minWidth: 68 }}>{tr('Dire la coupure après')}</span>
+                <ChampNombre nom={tr('Secondes avant de dire la coupure')} valeur={ond.delai_s != null ? ond.delai_s : 30} min={0} max={600} pas={10}
+                  onValide={(n) => enregistrer({ onduleur: { delai_s: n } })} style={{ ...champ, width: 72 }} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('s')}</span>
+              </div>
+              <div style={ligne}>
+                <span style={{ ...label, minWidth: 68 }}>{tr('Presque vide en dessous de')}</span>
+                <ChampNombre nom={tr('Charge de l’onduleur à partir de laquelle il est presque vide, en %')} valeur={ond.seuil != null ? ond.seuil : 20} min={CHARGE_ONDULEUR.min} max={CHARGE_ONDULEUR.max} pas={5}
+                  onValide={(n) => enregistrer({ onduleur: { seuil: n } })} style={{ ...champ, width: 72 }} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>%</span>
+              </div>
+              <div style={ligne}>
+                <button type="button" aria-pressed={!!ond.critique} style={puce(!!ond.critique)}
+                  onClick={() => enregistrer({ onduleur: { critique: !ond.critique } })}>{tr('Batterie presque vide : alerte critique')}</button>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8 }}>{tr('Passe les heures calmes et le mode silencieux du téléphone. Décochée par défaut.')}</div>
+              {signaux('onduleur', valeurBrute)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── La charge du disjoncteur (lot D, ADR 0406, C17) : la carte n'existe que si la puissance souscrite et la mesure du
+        * réseau sont connues — sans elles, la veille se tait. Aucune commande : qui est là décide quoi éteindre. ── */}
+      {etat.disjoncteur && etat.disjoncteur.kva > 0 && etat.disjoncteur.mesure && (
+        <div style={cardSt}>
+          <RegleEntete ico="bolt" nom={tr('Disjoncteur')}
+            desc={tr('La maison tire presque toute la puissance souscrite ({k} kVA) pendant quelques minutes : une notification aux personnes à la maison, retirée quand la charge redescend. Loggia ne coupe rien.', { k: nombre(etat.disjoncteur.kva, 1, 0) })}
+            on={disj.actif} cb={() => enregistrer({ disjoncteur: { actif: !disj.actif } })} plie={pliDisj} onPlier={plierDisj} zone="veilles-disjoncteur" />
+          {disj.actif && !pliDisj && (
+            <div id="veilles-disjoncteur" style={ZONE_REGLAGES}>
+              <div style={ligne}>
+                <span style={{ ...label, minWidth: 68 }}>{tr('Au-delà de')}</span>
+                <ChampNombre nom={tr('Charge du disjoncteur à partir de laquelle prévenir, en %')} valeur={disj.seuil != null ? disj.seuil : 90} min={CHARGE_DISJONCTEUR.min} max={CHARGE_DISJONCTEUR.max} pas={5}
+                  onValide={(n) => enregistrer({ disjoncteur: { seuil: n } })} style={{ ...champ, width: 72 }} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>%</span>
+              </div>
+              <div style={ligne}>
+                <span style={{ ...label, minWidth: 68 }}>{tr('Après')}</span>
+                <ChampNombre nom={tr('Minutes au-delà du seuil avant de prévenir')} valeur={disj.duree_min != null ? disj.duree_min : 3} min={DUREE_DISJONCTEUR.min} max={DUREE_DISJONCTEUR.max} pas={1}
+                  onValide={(n) => enregistrer({ disjoncteur: { duree_min: n } })} style={{ ...champ, width: 72 }} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('min')}</span>
+              </div>
+              {signaux('disjoncteur', valeurBrute)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Les pompes désignées (lot B, ADR 0402, M11) : elles se désignent dans la fiche d'une prise. Aucune commande. ── */}
+      <div style={cardSt}>
+        <RegleEntete ico="water" nom={tr('Pompes')}
+          desc={tr('Une pompe désignée qui tourne plus longtemps que d’habitude, ou dont le niveau reste haut : une notification. Ordinaire par défaut ; critique si vous le cochez. Aucune commande n’est envoyée à la pompe.')}
+          on={pomp.actif} cb={() => enregistrer({ pompes: { actif: !pomp.actif } })} plie={pliPom} onPlier={plierPom} zone="veilles-pompes" />
+        {pomp.actif && !pliPom && (
+          <div id="veilles-pompes" style={ZONE_REGLAGES}>
+            {pompesDesignees.length === 0
+              ? <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 12 }}>{tr('Aucune pompe désignée. Ouvrez la fiche d’une prise qui mesure sa puissance et choisissez « Surveiller comme une pompe ».')}</div>
+              : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                  {pompesDesignees.map(id => (
+                    <button key={id} type="button" aria-label={tr('Ne plus surveiller {nom}', { nom: nomDe(id) })} style={puce(true)}
+                      onClick={() => { const { [id]: _retire, ...reste } = pomp.pompes; enregistrer({ pompes: { pompes: reste } }); }}>
+                      {nomDe(id)} ×
+                    </button>
+                  ))}
+                </div>
+              )}
+            {signaux('pompe', valeurBrute)}
+          </div>
+        )}
+      </div>
+
       {/* ── Les piles ── */}
       <div style={cardSt}>
         <RegleEntete ico="battery-quarter" nom={tr('Piles faibles')}
@@ -235,7 +435,7 @@ export function VeillesReglages({ hass, cardSt }) {
                 style={{ ...champ, width: 74 }} />
               <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>%</span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 10 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>
               {(etat.capteurs_batterie || []).length > 1
                 ? tr('{n} capteurs de batterie surveillés, vérifiés une fois par heure.', { n: etat.capteurs_batterie.length })
                 : tr('{n} capteur de batterie surveillé, vérifié une fois par heure.', { n: (etat.capteurs_batterie || []).length })}
@@ -266,8 +466,8 @@ export function VeillesReglages({ hass, cardSt }) {
               <div style={{ ...label, marginBottom: 8 }}>{tr('Capteurs désignés')}</div>
               {/* Au vouvoiement (audit du 12/11) : le français de Loggia vouvoie, « pointe » était la seule phrase de l'onglet à tutoyer. */}
               {designes.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 8 }}>
-                  {tr('Aucun capteur désigné : pointez le capteur d’usure d’un filtre, d’une brosse, ou le niveau d’un réservoir — le plus souvent un pourcentage restant.')}
+                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 8 }}>
+                  {tr('Aucun capteur désigné : pointez le capteur d’usure d’un filtre, d’une brosse, ou le niveau d’un réservoir (le plus souvent un pourcentage restant).')}
                 </div>
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
@@ -277,7 +477,7 @@ export function VeillesReglages({ hass, cardSt }) {
                 ))}
                 <button type="button" onClick={() => setPicker(true)} style={{ ...champ, cursor: 'pointer', color: 'var(--o-text3)' }}>{tr('Désigner un capteur…')}</button>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 10 }}>{tr('Vérifiés une fois par heure.')}</div>
+              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>{tr('Vérifiés une fois par heure.')}</div>
             </div>
             {signaux('consommables', valeurBrute)}
           </div>
@@ -311,7 +511,7 @@ export function VeillesReglages({ hass, cardSt }) {
             {commandables.length > 0 && (
               <div style={{ marginTop: 14 }}>
                 <div style={{ ...label, marginBottom: 4 }}>{tr('Et allumer, si vous le souhaitez')}</div>
-                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 8 }}>
+                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 8 }}>
                   {tr('Une prise n’est pas une machine chargée : la notification reste le plus sûr.')}
                 </div>
                 <Choix enregistrer={enregistrer} liste={commandables} retenues={cr.prises} champNom="prises" section="creuses" />
@@ -340,11 +540,11 @@ export function VeillesReglages({ hass, cardSt }) {
             <div style={ligne}>
               <span style={{ ...label, minWidth: 140 }}>{tr('Calendrier ou capteurs')}</span>
               <ListeChoix value={col.source || ''} onChange={v => enregistrer({ collecte: { source: v } })} label={tr('Calendrier ou capteurs')}
-                options={[{ id: '', label: autoCollecte ? tr('Automatique — {nom}', { nom: autoCollecte }) : tr('Automatique') },
+                options={[{ id: '', label: autoCollecte ? tr('Automatique ({nom})', { nom: autoCollecte }) : tr('Automatique') },
                   ...collecteSources.choix.map(x => ({ id: x.id, label: x.nom, sub: x.id }))]}
                 style={{ ...champ, minWidth: 200, maxWidth: 300 }} />
             </div>
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 10 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>
               {!autoCollecte && !col.source
                 ? tr('Aucun calendrier de collecte trouvé : choisissez-en un.')
                 : tr('Sauté si le serveur redémarre plus de trois heures après l’heure ; jamais deux fois pour la même collecte.')}

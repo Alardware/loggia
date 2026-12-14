@@ -131,12 +131,12 @@ function Scene({ vue, onFiltre }) {
         boxShadow: '0 0 0 7px ' + mix(c, on ? 10 : 4) + ', 0 0 50px ' + mix(c, on ? 35 : 8) + ', inset 0 0 36px ' + mix(c, on ? 10 : 4), overflow: 'hidden' }}>
         <Pales idBase={idBase} anime={on} duree={(14 / f).toFixed(2) + 's'} />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 14px', textAlign: 'center' }}>
-          {vue.air && <div style={{ ...PETITES_CAPITALES, color: 'var(--o-text2)' }}>{tr('QUALITÉ DE L’AIR')}</div>}
+          {vue.air && <div style={{ ...PETITES_CAPITALES, color: 'var(--o-text2)' }}>{tr("Qualité de l'air")}</div>}
           <div data-niveau={vue.allume ? vue.niveau || '' : 'eteint'} style={{ fontSize: 'calc(' + taille + 'px * var(--o-texte, 1))', fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.15, color: 'var(--o-text)' }}>{mot}</div>
           {vue.ligne && <div style={{ fontSize: 12.5, fontWeight: 700, color: 'color-mix(in srgb, ' + c + ' 70%, var(--o-text))' }}>{vue.ligne}</div>}
           {filtre && (filtre.pct <= 25
             ? <button type="button" onClick={onFiltre} style={{ marginTop: 6, height: 32, padding: '0 12px', borderRadius: 16, border: '1px solid ' + mix('var(--o-warn)', 45), background: mix('var(--o-warn)', 14),
-                color: 'var(--o-warn)', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                color: 'var(--o-warn)', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <Fi i="triangle-warning" size={12} />{tr('Vérifier le filtre')}</button>
             : <button type="button" onClick={onFiltre} style={{ marginTop: 6, height: 32, padding: '0 10px 0 12px', borderRadius: 16, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)',
                 color: 'var(--o-text1)', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
@@ -159,7 +159,7 @@ function Bandeau({ vue }) {
     </div>
   ) : (
     <div role="status" data-bandeau="" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-      <Fi i="info" size={16} color="var(--o-text2)" /><span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.4, minWidth: 0 }}>{vue.bandeau}</span>
+      <Fi i="info" size={16} color="var(--o-text2)" /><span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4, minWidth: 0 }}>{vue.bandeau}</span>
     </div>
   );
 }
@@ -261,7 +261,7 @@ function OngletAccueil({ hass, id, vue, minuteurs, onOnglet, onFiche }) {
             const on = pilule === p.cle;
             return (
               <button key={p.cle} type="button" aria-pressed={on} aria-disabled={peut ? undefined : true} onClick={() => choisir(p)} style={PUCE(on, peut)}>
-                {p.signe === 'auto' && <span aria-hidden="true" style={{ width: 15, height: 15, borderRadius: '50%', border: '1.5px solid currentColor', fontSize: 9, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box' }}>{p.mot.charAt(0)}</span>}
+                {p.signe === 'auto' && <span aria-hidden="true" style={{ width: 15, height: 15, borderRadius: '50%', border: '1.5px solid currentColor', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box' }}>{p.mot.charAt(0)}</span>}
                 {p.signe === 'nuit' && <Fi i="moon" size={13} />}
                 <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.mot}</span>
               </button>
@@ -327,7 +327,7 @@ function OngletPlanning({ hass, id, vue, t }) {
 
   if (!etat) {
     return erreur
-      ? <div role="status" style={{ ...LISTE, ...RANGEE, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Le planning se règle une fois Home Assistant redémarré avec cette version de Loggia.')}</div>
+      ? <div role="status" style={{ ...LISTE, ...RANGEE, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Le planning se règle une fois Home Assistant redémarré avec cette version de Loggia.')}</div>
       : <div style={{ minHeight: 260 }} />;
   }
   const semaine = (brouillon || (p && p.semaine) || semaineType(modes)).map(journeePropre);
@@ -376,7 +376,7 @@ function OngletPlanning({ hass, id, vue, t }) {
       </div>
 
       <div style={{ ...LISTE, opacity: actif ? 1 : 0.55 }}>
-        <div style={{ ...PETITES_CAPITALES, padding: '14px 18px 6px' }}>{tr('PLAGES · {jour}', { jour: nomLong(jour).toUpperCase() })}</div>
+        <div style={{ ...PETITES_CAPITALES, padding: '14px 18px 6px' }}>{tr('Plages · {jour}', { jour: nomLong(jour) })}</div>
         {plages.map((x, i) => {
           const fin = i + 1 < plages.length ? plages[i + 1].debut : 1440;
           const m = modeDe(modes, x.mode);
@@ -390,7 +390,7 @@ function OngletPlanning({ hass, id, vue, t }) {
                 <span style={{ width: 104, flexShrink: 0, fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{hhmm(x.debut) + ' – ' + (fin === 1440 ? '24:00' : hhmm(fin))}</span>
                 <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, background: m.couleur, flexShrink: 0 }} />
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700 }}>{m.mot}</span>
-                {enCours && <span style={{ height: 22, padding: '0 8px', borderRadius: 11, background: mix('var(--o-ok)', 16), color: 'var(--o-ok)', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>{tr('En cours')}</span>}
+                {enCours && <span style={{ height: 22, padding: '0 8px', borderRadius: 11, background: mix('var(--o-ok)', 16), color: 'var(--o-ok)', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>{tr('En cours')}</span>}
                 {!ordinaire && <Fi i={deplie ? 'angle-small-down' : 'angle-small-right'} size={16} color="var(--o-text3)" />}
               </button>
               {deplie && (
@@ -418,7 +418,7 @@ function OngletPlanning({ hass, id, vue, t }) {
         })}
         {!ordinaire && (
           <button type="button" onClick={() => { const r = ajouterPlage(plages, (modes.find(md => md.cle === 'auto') || modes.find(md => md.cle !== 'arret') || modes[0]).cle); if (r) { setOuverte(r.indice); changerJour(r.jour); } }}
-            style={{ ...RANGEE, ...EN_BOUTON, justifyContent: 'center', minHeight: 54, borderTop: filet(1), color: 'var(--o-accent)', fontSize: 14, fontWeight: 800 }}>
+            style={{ ...RANGEE, ...EN_BOUTON, justifyContent: 'center', minHeight: 54, borderTop: filet(1), color: 'var(--o-accent)', fontSize: 14, fontWeight: 700 }}>
             <Fi i="plus-small" size={16} />{tr('Ajouter une plage')}</button>
         )}
       </div>
@@ -433,7 +433,7 @@ function OngletPlanning({ hass, id, vue, t }) {
       {err && <div role="alert" style={ALERTE}>{err}</div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
         <Fi i="info" size={16} color="var(--o-text2)" />
-        <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.4 }}>{tr('Un réglage à la main tient jusqu’au prochain changement de mode, puis le planning reprend.')}</span>
+        <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}>{tr('Un réglage à la main tient jusqu’au prochain changement de mode, puis le planning reprend.')}</span>
       </div>
     </div>
   );
@@ -450,16 +450,16 @@ function OngletFiltre({ hass, vue }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div data-panneau="filtre" style={{ ...PANNEAU, padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <span style={PETITES_CAPITALES}>{tr('FILTRE')}</span>
+        <span style={PETITES_CAPITALES}>{tr('Filtre')}</span>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
           <span style={{ fontSize: 48, fontWeight: 800, letterSpacing: '-.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{f.pct}</span>
           <span style={{ fontSize: 20, fontWeight: 800 }}>%</span>
-          <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 800, color: c }}>{f.etat}</span>
+          <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 700, color: c }}>{f.etat}</span>
         </div>
         <div aria-hidden="true" style={{ height: 10, borderRadius: 5, background: 'var(--o-well)', overflow: 'hidden' }}>
           <div style={{ height: '100%', width: f.pct + '%', borderRadius: 5, background: c }} />
         </div>
-        <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.5, color: 'var(--o-text2)' }}>
+        <div style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--o-text2)' }}>
           {remise ? tr('Après un remplacement, remettez le compteur à zéro.') : tr('Après un remplacement, remettez son compteur à zéro dans l’application de l’appareil.')}</div>
         {remise && f.pct < 100 && (
           <BoutonConfirme libelle={tr('Filtre remplacé · remettre à 100 %')} onConfirme={() => commanderService(hass, remise, 'button', 'press', { entity_id: remise })}
@@ -478,7 +478,7 @@ function OngletHistorique({ hass, id, vue, t }) {
   const air = vue.ent.air;
   const lu = useHistoriquePeriode(hass, { ids: air ? [air] : [], idsAttributs: [id], jours: 1, cle: String(Math.floor(t / 300000)) });
   if (lu == null) return <div style={{ minHeight: 260 }} />;
-  if (lu === 'erreur') return <div role="status" style={{ ...LISTE, ...RANGEE, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Historique indisponible pour le moment')}</div>;
+  if (lu === 'erreur') return <div role="status" style={{ ...LISTE, ...RANGEE, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Historique indisponible pour le moment')}</div>;
   const listeDe = (eid) => lu.find(l => Array.isArray(l) && l.length && l[0].entity_id === eid) || [];
   const debut = t - 86400000;
   const meta = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta ? LOGGIA_INDEX.entityMeta.get(air) : null;
@@ -502,11 +502,11 @@ function OngletHistorique({ hass, id, vue, t }) {
       {air && (
         <div style={{ ...PANNEAU, padding: '16px 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-            <span style={PETITES_CAPITALES}>{tr('DERNIÈRES 24 H')}</span>
-            {pire >= 0 && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>{tr('pire : {niveau}', { niveau: motNiveau(NIVEAUX[pire]).toLowerCase() })}</span>}
+            <span style={PETITES_CAPITALES}>{tr('24 dernières heures')}</span>
+            {pire >= 0 && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{tr('pire : {niveau}', { niveau: motNiveau(NIVEAUX[pire]).toLowerCase() })}</span>}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <div aria-hidden="true" style={{ width: 58, height: HAUTEUR, flexShrink: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-around', fontSize: 10.5, fontWeight: 700, color: 'var(--o-text2)', textAlign: 'right' }}>
+            <div aria-hidden="true" style={{ width: 58, height: HAUTEUR, flexShrink: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-around', fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', textAlign: 'right' }}>
               {[4, 3, 2, 1, 0].map(n => <span key={n} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{motNiveau(NIVEAUX[n])}</span>)}
             </div>
             <div style={{ position: 'relative', flex: 1, minWidth: 0, height: HAUTEUR }}>
@@ -518,7 +518,7 @@ function OngletHistorique({ hass, id, vue, t }) {
               {dernier >= 0 && <span aria-hidden="true" style={{ position: 'absolute', right: -4, top: yDe(dernier) - 5, width: 10, height: 10, borderRadius: '50%', background: c, boxShadow: '0 0 0 2px var(--o-s3)' }} />}
             </div>
           </div>
-          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', paddingLeft: 66 }}>
+          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', paddingLeft: 66 }}>
             <span>{tr('il y a 24 h')}</span><span>{tr('il y a 12 h')}</span><span>{tr('maintenant')}</span>
           </div>
         </div>
@@ -528,9 +528,9 @@ function OngletHistorique({ hass, id, vue, t }) {
           <div key={i} style={{ ...RANGEE, gap: 14, minHeight: 52, borderTop: filet(i) }}>
             <span style={{ width: 44, flexShrink: 0, fontSize: 13, fontWeight: 700, color: 'var(--o-text2)', fontVariantNumeric: 'tabular-nums' }}>{heure(e.t)}</span>
             <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: e.couleur, flexShrink: 0 }} />
-            <span style={{ fontSize: 14, fontWeight: 600, minWidth: 0 }}>{e.texte}</span>
+            <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0 }}>{e.texte}</span>
           </div>
-        )) : <div style={{ ...RANGEE, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Rien de neuf depuis 24 h.')}</div>}
+        )) : <div style={{ ...RANGEE, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Rien de neuf depuis 24 h.')}</div>}
       </div>
     </div>
   );

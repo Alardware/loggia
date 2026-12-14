@@ -42,7 +42,8 @@ test('l’arrondi d’une carte de la grille est toujours --o-radius : la valeur
   // Sinon, la surface d'une carte muette prendrait un autre arrondi que sa
   // carte, et son anneau de focus le montrerait.
   assert.ok(lire('src', 'styles.js').includes("borderRadius: '" + RAYON + "'"), 'CARTE_MAISON n’arrondit plus par --o-radius');
-  assert.ok(/\bconst RM_CARD = \{ \.\.\.CARTE_MAISON, transition: 'all \.3s' \};/.test(lire('src', 'cartes', 'briques.jsx')), 'RM_CARD ne part plus de CARTE_MAISON');
+  // ASSERTION MODIFIÉE (audit du 09/12, T3) : RM_CARD EST le gabarit ; sa `transition: 'all .3s'`, écrasée par index.css, est partie.
+  assert.ok(/\bconst RM_CARD = CARTE_MAISON;/.test(lire('src', 'cartes', 'briques.jsx')), 'RM_CARD ne part plus de CARTE_MAISON');
   let vues = 0;
   for (const f of fichiers()) {
     for (const m of lire(f).matchAll(/className=\{'[^']*o-rmcard[^']*'[^}]*o-panne[^}]*\}[\s\S]{0,40}?style=\{\{([\s\S]*?)\}\}>/g)) {

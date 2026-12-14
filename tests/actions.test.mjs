@@ -304,7 +304,8 @@ test('le rejet d’une commande atteint le seul canal visible', () => {
   // elle, tous les appels directs échouent en silence.
   assert.match(app, /window\.addEventListener\('unhandledrejection', h\)/,
     'l’écoute globale des rejets a disparu : une commande refusée redevient invisible');
-  assert.match(app, /'Commande non exécutée — Home Assistant a refusé/,
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.match(app, /'Commande non exécutée\. Home Assistant a refusé/,
     'le toast d’échec a disparu');
   // Deux messages, pas un. Un réglage de la maison refusé n'est pas une
   // panne : c'est une règle. Le message générique envoyait chercher du
@@ -323,7 +324,8 @@ test('le rejet d’une commande atteint le seul canal visible', () => {
    * ASSERTION MODIFIÉE (ticket #34, 20/10) : l'envoi d'UN appel vit dans `lancerUn` ; `lancerCommande` découpe un ordre groupé. */
   const i = moteur.indexOf('function lancerUn(');
   const corps = moteur.slice(i, moteur.indexOf('\n}', i));
-  assert.match(corps, /Promise\.reject\(Object\.assign\(new Error\(motif\), \{ code: 'service_error' \}\)\)/,
+  // ASSERTION MODIFIÉE (audit du 10/12, H7) : le rejet porte aussi l'appareil et l'appel à refaire (« Réessayer » sur le bandeau).
+  assert.match(corps, /Promise\.reject\(Object\.assign\(new Error\(motif\), \{ code: 'service_error', entite: id, rejouer: \(\) => lancerUn\(/,
     'commander avale de nouveau le rejet : les commandes qui passent par lui échoueront sans un mot');
   assert.ok(/export function commander\([^)]*\) \{\n  return lancerCommande\([^)]*\)\.valeur;/.test(moteur), 'commander ne passe plus par lancerCommande');
 });

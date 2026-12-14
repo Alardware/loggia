@@ -14,8 +14,9 @@ import { Fi } from '../ui.jsx';
 import { tr, locale } from '../i18n.js';
 
 export const TITRE_PANNEAU = { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: 'var(--o-text)', letterSpacing: '-.005em' };
-const DESC_PANNEAU = { fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 600, lineHeight: 1.45, marginTop: 3 };
-export const CAPITALES = { fontSize: 10.5, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)' };
+const DESC_PANNEAU = { fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, lineHeight: 1.45, marginTop: 3 };
+/* Le repère d'un groupe de lignes. Il garde son nom, mais s'écrit en casse de phrase (audit du 08/12, A6) : 12 px à 700, comme `etiquette` (styles.js). */
+export const CAPITALES = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' };
 export const MONO = { fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' };
 export const FILET = 'var(--o-bw,1px) solid var(--o-bd3)';
 
@@ -60,13 +61,13 @@ export function Panneau({ titre = null, desc = null, droite = null, niveau = nul
  *  sans effet tant que son parent est coupé (il reste lisible, grisé). */
 export function Ligne({ titre = null, desc = null, children = null, retrait = false, eteint = false, style = null, ico = null, icoFond = 'var(--o-s1)', icoCouleur = 'var(--o-text2)', descCouleur = null, ici = false }) {
   return (
-    <div className="o-optrow" data-retrait={retrait ? '' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 22px', paddingLeft: retrait ? 46 : 22, borderTop: FILET, opacity: eteint ? .5 : 1, transition: 'opacity .2s', ...(style || {}) }}>
+    <div className="o-optrow" data-retrait={retrait ? '' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '14px 22px', paddingLeft: retrait ? 46 : 22, borderTop: FILET, opacity: eteint ? .5 : 1, transition: 'opacity var(--o-dur) var(--o-courbe)', ...(style || {}) }}>
       {/* L'icône d'une ligne, dans sa puce de 34 (maquette v3, 02/11). */}
       {ico && <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: icoFond }}><Fi i={ico} size={15} color={icoCouleur} /></span>}
       {(titre || desc) && (
         <div className="o-optrow-texte" style={{ flex: 1, minWidth: 0, maxWidth: '62ch' }}>
           {titre && <div className="o-optrow-titre" style={{ fontSize: 13.5, fontWeight: 700 }}>{titre}</div>}
-          {desc && <div className="o-optrow-desc" style={{ fontSize: 12, color: descCouleur || 'var(--o-text2)', fontWeight: 600, lineHeight: 1.45, marginTop: 2 }}>{desc}</div>}
+          {desc && <div className="o-optrow-desc" style={{ fontSize: 12, color: descCouleur || 'var(--o-text2)', fontWeight: 500, lineHeight: 1.45, marginTop: 2 }}>{desc}</div>}
         </div>
       )}
       {/* À côté du texte, pas dedans : le titre reste ce qu'il dit. */}
@@ -76,7 +77,7 @@ export function Ligne({ titre = null, desc = null, children = null, retrait = fa
   );
 }
 
-/** Le repère en capitales d'un groupe de lignes (« DERNIERS APPUIS »). */
+/** Le repère d'un groupe de lignes (« Derniers appuis »), en casse de phrase (audit du 08/12, A6). */
 export const Intertitre = ({ children, style = null }) => (
   <div style={{ ...CAPITALES, padding: '14px 22px 8px', borderTop: FILET, ...(style || {}) }}>{children}</div>
 );
@@ -94,7 +95,7 @@ export function Pastille({ niveau = 'neutre', point = false, icone = null, capit
   const col = t ? t[0] : 'var(--o-text2)';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: capitales ? '4px 9px' : '6px 12px', borderRadius: capitales ? 8 : 999, flexShrink: 0, whiteSpace: 'nowrap', fontFamily: 'var(--o-font)', fontStyle: 'normal', lineHeight: 1.3,
-      fontSize: capitales ? 10.5 : 12, fontWeight: 800, letterSpacing: capitales ? '.06em' : 0, textTransform: capitales ? 'uppercase' : 'none',
+      fontSize: 12, fontWeight: 700,
       background: t ? 'rgba(' + t[1] + ',.14)' : 'var(--o-s1)', color: col }}>
       {point && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />}
       {icone && <Fi i={icone} size={12} color={col} />}
@@ -103,7 +104,7 @@ export function Pastille({ niveau = 'neutre', point = false, icone = null, capit
   );
 }
 
-export const btnPrimaire = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 800, fontFamily: 'inherit', background: 'var(--o-accent-fond)', color: '#fff', whiteSpace: 'nowrap' };
+export const btnPrimaire = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--o-accent-fond)', color: '#fff', whiteSpace: 'nowrap' };
 export const btnSecondaire = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 16px', borderRadius: 12, cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)', whiteSpace: 'nowrap' };
 export const btnDiscret = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'inherit', background: 'var(--o-s1)', border: 'none', color: 'var(--o-text1)', whiteSpace: 'nowrap' };
 export const btnDanger = { display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 16px', borderRadius: 12, cursor: 'pointer', fontSize: 13, fontWeight: 700, fontFamily: 'inherit', background: 'transparent', border: '1px solid rgba(var(--o-bad-rgb),.6)', color: 'var(--o-bad)', whiteSpace: 'nowrap' };
@@ -147,13 +148,13 @@ export function CarteGens({ ava = null, avaFond = null, ico = null, nom, sous = 
   const blanc = choisi ? 'rgba(255,255,255,.82)' : 'var(--o-text2)';
   const corps = (
     <>
-      {ava != null && <span aria-hidden="true" style={{ width: 52, height: 52, borderRadius: '50%', background: avaFond, color: 'var(--o-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800, flexShrink: 0 }}>{ava}</span>}
+      {ava != null && <span aria-hidden="true" style={{ width: 52, height: 52, borderRadius: '50%', background: avaFond, color: 'var(--o-text1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{ava}</span>}
       {ico && <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 15, background: choisi ? 'rgba(255,255,255,.18)' : 'var(--o-s1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Fi i={ico} size={20} color={choisi ? '#fff' : 'var(--o-text2)'} /></span>}
-      {etiquette && <span style={{ position: 'absolute', top: 16, right: 16, padding: '3px 8px', borderRadius: 7, fontSize: 10, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)' }}>{etiquette}</span>}
+      {etiquette && <span style={{ position: 'absolute', top: 16, right: 16, padding: '3px 8px', borderRadius: 7, fontSize: 12, fontWeight: 700, background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)' }}>{etiquette}</span>}
       <span style={{ display: 'block', marginTop: 'auto', minWidth: 0, width: '100%', lineHeight: 1.3, textAlign: 'left' }}>
-        <span style={{ display: 'block', fontSize: 15, fontWeight: 800, overflowWrap: 'anywhere' }}>{nom}</span>
-        {sous && <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: blanc, marginTop: 2 }}>{sous}</span>}
-        {vu && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: blanc, marginTop: 8 }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 700, overflowWrap: 'anywhere' }}>{nom}</span>
+        {sous && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: blanc, marginTop: 2 }}>{sous}</span>}
+        {vu && <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: blanc, marginTop: 8 }}>
           <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: choisi ? '#fff' : actif ? 'var(--o-ok)' : 'var(--o-text3)' }} />{vu}</span>}
         {children}
       </span>
@@ -165,7 +166,7 @@ export function CarteGens({ ava = null, avaFond = null, ico = null, nom, sous = 
     background: choisi ? 'var(--o-accent-fond)' : ajout ? 'transparent' : 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))',
     border: ajout ? '1.5px dashed var(--o-bd1)' : choisi ? 'none' : 'var(--o-bw,1px) solid var(--o-bd2)',
     boxShadow: ajout ? 'none' : 'var(--o-shadow,0 14px 36px rgba(0,0,0,.34))',
-    color: choisi ? '#fff' : 'var(--o-text)', cursor: onClick ? 'pointer' : 'default', transition: 'background .25s',
+    color: choisi ? '#fff' : 'var(--o-text)', cursor: onClick ? 'pointer' : 'default', transition: 'background var(--o-dur) var(--o-courbe)',
   };
   return (
     <div role="listitem" style={{ display: 'flex', minWidth: 0 }}>

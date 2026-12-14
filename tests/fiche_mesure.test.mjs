@@ -63,7 +63,8 @@ const serie = (l) => l.map(([h, m, v]) => ({ t: A(h, m), v }));
 
 test('§ 6, C9 : le conseil d’une zone hors du bon ; rien pour une zone bonne, ni pour la température, le bruit, le vent et la lumière', () => {
   const c = (cle, v) => M.conseilMesure(cle, zoneMesure(cle, v));
-  assert.equal(c('co2', 1200), 'Pensez à aérer avant la nuit.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W12).
+  assert.equal(c('co2', 1200), 'Aérez avant la nuit.');
   assert.equal(c('co2', 1500), 'Ouvrez la fenêtre 10 minutes.');
   assert.equal(c('co2', 1700), 'Ouvrez la fenêtre 10 minutes.');
   assert.equal(c('hum', 75), 'Aérez : l’air est trop humide.');

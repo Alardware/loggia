@@ -85,7 +85,8 @@ test('la carte d’un robot : ses commandes ne sont plus enfermées dans un bout
   const { b, suite } = racine(c, "className={'o-rmcard o-gabarit' + (v.panne ? ' o-panne' : '')}");
   assert.ok(sansGeste(b), 'la racine ne porte plus le geste : ' + b);
   assert.ok(b.includes("position: 'relative'"), 'la racine borne la surface');
-  assert.ok(suite.startsWith("{onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, v.phrase.texte, pile == null ? null : tr('batterie {p} %', { p: pile }))} />}"),
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre, dans la valeur de la clé.
+  assert.ok(suite.startsWith("{onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, v.phrase.texte, pile == null ? null : tr('batterie {p}\\u00A0%', { p: pile }))} />}"),
     'la surface, premier enfant : la tabulation la prend avant les puces');
   // Le nom lu reprend ce que la carte affiche : la même vue.
   assert.ok(c.includes('{v.nom}</div>') && c.includes('{v.phrase.texte}</div>'), 'le nom affiché et le nom lu viennent de la même vue');
@@ -94,7 +95,8 @@ test('la carte d’un robot : ses commandes ne sont plus enfermées dans un bout
     'la rangée de puces couvre la surface : un appui entre deux puces ne fait plus rien');
   assert.ok(BOUTON_POSE.test(app), 'les boutons ne sont plus positionnés : ils passeraient sous la surface, et « Pause » ouvrirait la fiche');
   assert.ok(/\nconst RM_PUCE_ROBOT = \{ \.\.\.RM_BTN, /.test(app), 'la puce du robot ne tient plus sa position de RM_BTN');
-  assert.ok(c.includes("aria-label={p.mot + ' ' + v.nom} title={p.mot}"), '« Pause Tondeuse » : le geste, puis l’appareil ; l’infobulle dit le geste');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le geste et l’appareil passent par une clé, que chaque langue ordonne.
+  assert.ok(c.includes("aria-label={tr('{geste} {nom}', { geste: p.mot, nom: v.nom })} title={p.mot}"), '« Pause Tondeuse » : le geste, puis l’appareil ; l’infobulle dit le geste');
   assert.ok(c.includes('e.stopPropagation(); p.agir();'), 'la puce garde son arrêt de propagation');
 });
 
@@ -113,7 +115,8 @@ test('la carte du distributeur, compacte et standard : la même structure', () =
     assert.ok(suite.startsWith('{onOpen && <Surface onClick={() => onOpen()} label={label} />}'), 'la surface en premier enfant de ' + classe);
   }
   // Le nom lu reprend ce que la carte affiche : le nom, la phrase, le réservoir — la même vue pour les deux gabarits.
-  assert.ok(c.includes("const label = nomCarte(v.nom, v.phrase.texte, v.pct == null ? null : tr('réservoir {p} %', { p: v.pct }));"), 'le nom lu et la ligne affichée viennent de la même vue');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre, dans la valeur de la clé.
+  assert.ok(c.includes("const label = nomCarte(v.nom, v.phrase.texte, v.pct == null ? null : tr('réservoir {p}\\u00A0%', { p: v.pct }));"), 'le nom lu et la ligne affichée viennent de la même vue');
   assert.equal(compter(c, '{v.phrase.texte}</div>'), 2, 'la phrase affichée, dans les deux gabarits');
   /* L'écart a quitté la ligne pour la feuille (05/10) : la requête de
    * conteneur le resserre quand la carte est étroite, et un style en ligne
@@ -124,7 +127,8 @@ test('la carte du distributeur, compacte et standard : la même structure', () =
     'la rangée de la puce couvre la surface');
   assert.ok(c.includes('puce(RM_PUCE_ROBOT,') && c.includes('puce(RM_MINI_DISTRIBUER,'), 'la puce de la carte et le mini de la compacte');
   assert.ok(/\nconst RM_MINI_DISTRIBUER = \{ position: 'relative', /.test(app) && /\nconst RM_PUCE_ROBOT = \{ \.\.\.RM_BTN, /.test(app), 'positionnés, ils passent au-dessus de la surface');
-  assert.ok(c.includes("aria-label={mot + ' ' + v.nom} title={mot}"), '« Distribuer … » : le texte visible en tête du nom, puis l’appareil');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le geste et l’appareil passent par une clé, que chaque langue ordonne.
+  assert.ok(c.includes("aria-label={tr('{geste} {nom}', { geste: mot, nom: v.nom })} title={mot}"), '« Distribuer … » : le texte visible en tête du nom, puis l’appareil');
   assert.ok(c.includes('e.stopPropagation(); v.distribuer();'), 'la puce garde son arrêt de propagation');
   assert.ok(!c.includes("tr('Rempli')"), '« Rempli » a quitté la carte');
 });

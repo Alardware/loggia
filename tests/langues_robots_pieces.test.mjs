@@ -42,12 +42,13 @@ const CLES = [
   'Les pièces du robot ne sont pas encore associées aux zones de Home Assistant.',
   'Associez les pièces aux zones de Home Assistant pour les nommer comme vos pièces.',
   'La carte du robot a changé : refaites l’association dans Home Assistant.',
-  '{n} pièce sur une autre carte ({carte}) — changez de carte dans les réglages du robot.',
-  '{n} pièces sur une autre carte ({carte}) — changez de carte dans les réglages du robot.',
-  'Départ non lancé — associez d’abord les pièces du robot aux zones dans Home Assistant',
-  'Départ non lancé — cette zone n’a plus de pièce associée',
-  'Départ non lancé — ces pièces sont sur une autre carte du robot',
-  'Départ non lancé — la liste des pièces du robot a changé : rouvrez la fiche',
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  '{n} pièce sur une autre carte ({carte}). Changez de carte dans les réglages du robot.',
+  '{n} pièces sur une autre carte ({carte}). Changez de carte dans les réglages du robot.',
+  'Départ non lancé. Associez d’abord les pièces du robot aux zones dans Home Assistant.',
+  'Départ non lancé. Cette zone n’a plus de pièce associée.',
+  'Départ non lancé. Ces pièces sont sur une autre carte du robot.',
+  'Départ non lancé. La liste des pièces du robot a changé : rouvrez la fiche.',
   'association absente',
   'zone sans pièce associée',
   'autre carte',
@@ -58,13 +59,15 @@ const CLES = [
 const CLES_BIS = [
   'Désignez votre script des pièces sélectionnées dans la roue : les puces de « Où » seront vos interrupteurs.',
   'Votre script des pièces est désigné, mais aucune pièce de la maison n’a d’interrupteur : les puces de « Où » ne peuvent pas être les vôtres.',
-  'Départ non lancé — vos scripts gardent la main pour les pièces',
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  'Départ non lancé. Vos scripts gardent la main pour les pièces.',
   'Scripts de la maison',
   'Désignez vos scripts par rôle : Loggia les lance, et vous gardez la main sur les pièces.',
   'Pièces sélectionnées',
   'Scripts du robot',
   'Autres scripts',
-  'Passage non enregistré — sa forme n’est pas celle que le composant attend.',
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  'Passage non enregistré. Sa forme n’est pas celle que le composant attend.',
 ];
 const TOUTES = [...CLES, ...CLES_BIS];
 
@@ -86,7 +89,8 @@ test('les deux blocs de la tranche sont dans les six catalogues, avec les mêmes
 test('le polonais nouveau se signale à Seba882, et le gabarit de pluriel a ses formes', () => {
   const b = bloc(TEXTE.pl);
   assert.ok(b && b.marque, 'le bloc polonais sans la marque de relecture');
-  const v = CAT.pl['{n} pièces sur une autre carte ({carte}) — changez de carte dans les réglages du robot.'];
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  const v = CAT.pl['{n} pièces sur une autre carte ({carte}). Changez de carte dans les réglages du robot.'];
   assert.ok(v && typeof v === 'object' && ['few', 'many', 'other'].every(f => typeof v[f] === 'string' && v[f].includes('{carte}')), 'few, many et other en polonais, le nom de la carte dans chaque forme');
   assert.equal(b.cles.length, 16, 'seize textes à relire');
   const bis = bloc(TEXTE.pl, TITRE_BIS);

@@ -6,7 +6,7 @@ import { sansAccents } from '../outils.js';
 import { REDUCE_MOTION, Fi, Surface, nomCarte } from '../ui.jsx';
 import { DESSINS_CAT, FONTE_CAT, NOMS_DESSINS } from '../dessins.js';
 import { domaineEdition, identifiantEdition } from '../objets.js';
-import { LISERE } from '../styles.js';
+import { LISERE, etiquette } from '../styles.js';
 import { Ico } from '../icones.jsx';
 import { tr, trN } from '../i18n.js';
 import { cvEstLumiere, lavisCarte } from '../app/noyau.jsx';
@@ -185,7 +185,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
 
   return (
     <>
-      <label htmlFor={id} style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)', display: 'block', margin: '14px 2px 7px' }}>{tr('ICÔNE')}</label>
+      <label htmlFor={id} style={{ ...etiquette(), display: 'block', margin: '14px 2px 7px' }}>{tr('Icône')}</label>
 
       {/* On CHERCHE avant de feuilleter : « lave » trouve le lave-vaisselle,
         * dont la clé est `dishwasher`. La recherche passe devant la famille
@@ -197,7 +197,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
         {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
         <input id={id} value={q} onChange={(e) => setQ(e.target.value)} spellCheck={false} autoComplete="off"
           placeholder={tr('Rechercher : lave, lampe, volet…')}
-          style={{ flex: 1, minWidth: 0, padding: 0, border: 'none', background: 'transparent', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }} />
+          style={{ flex: 1, minWidth: 0, padding: 0, border: 'none', background: 'transparent', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 500 }} />
         {cherche && (
           <button aria-label={tr('Effacer la recherche')} onClick={() => setQ('')}
             style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 24, height: 24, padding: 0, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'var(--o-s2)', color: 'var(--o-text2)' }}><Fi i="cross-small" size={12} /></button>
@@ -218,7 +218,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
                 onClick={() => { setFam(k); setQ(''); }}
                 style={{ flexShrink: 0, minWidth: 64, height: 56, padding: '0 8px', borderRadius: 12, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, fontFamily: 'inherit', border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text2)' }}>
                 <Fi i={ico} size={16} />
-                <span style={{ fontSize: 10.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{noms[k][1]}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{noms[k][1]}</span>
               </button>
             );
           })}
@@ -244,7 +244,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
         ); })}
       </div>
       {liste.length === 0 && (
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', margin: '8px 2px 0' }}>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', margin: '8px 2px 0' }}>
           {cherche ? tr('Aucune icône pour « {q} ».', { q: q.trim() }) : tr('Aucune icône choisie récemment.')}
         </div>
       )}
@@ -252,7 +252,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)' }}>
           {valeur ? nomIcone(valeur) + (legendeIcone(valeur) ? ' · ' + legendeIcone(valeur) : '') : ''}
         </span>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
           {cherche
             ? trN(liste.length, '{n} résultat', '{n} résultats')
             : trN(liste.length, '{n} icône', '{n} icônes') + ' · ' + (fam === 'sug' ? tr('pour cette carte') : noms[fam][0])}
@@ -290,12 +290,12 @@ function BandeauEdition({ ed = null, onAjouter = null, toutes = null, ajouterLab
   return (
     <div className="o-bandeau-edition" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 14, flexWrap: 'wrap', background: 'rgba(var(--o-accent-rgb),.12)', border: '1px dashed rgba(var(--o-accent-rgb),.45)' }}>
       <Fi i="pencil" size={14} color="var(--o-accent-soft)" />
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', flex: 1, minWidth: 200 }}>{texte || tr('Mode édition : attrapez une carte pour la déplacer où vous voulez, ou ajoutez, renommez et retirez une carte.')} <span style={{ color: 'var(--o-text3)' }}>{geste}</span></span>
+      <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', flex: 1, minWidth: 200 }}>{texte || tr('Mode édition : attrapez une carte pour la déplacer où vous voulez, ou ajoutez, renommez et retirez une carte.')} <span style={{ color: 'var(--o-text3)' }}>{geste}</span></span>
       {onAjouter && <button onClick={onAjouter} style={btn(true)}><Fi i="plus" size={12} />{ajouterLabel || tr('Ajouter une carte')}</button>}
       {extra}
       {ouvrirEnt && <button onClick={ouvrirEnt} style={btn(false)}><Fi i="list" size={12} />{entLabel || tr('Entités de la vue')}</button>}
       {montreTout && <button onClick={toutes || (() => ed.reset())} disabled={!peutTout} title={tr('Rétablit la liste automatique : les cartes et leurs noms reviennent partout, l’ordre et les tailles sur ce type d’écran.')} style={{ ...btn(false), opacity: peutTout ? 1 : .5 }}><Fi i="apps" size={12} />{tr('Toutes les cartes')}</button>}
-      {ctx.onToggleEdit && <button onClick={ctx.onToggleEdit} style={btn(false)}><Fi i="cross-small" size={12} />{tr('Terminer')}</button>}
+      {ctx.onToggleEdit && <button onClick={ctx.onToggleEdit} style={btn(false)}><Fi i="check" size={12} />{tr('Terminer')}</button>}
     </div>
   );
 }
@@ -441,7 +441,7 @@ function EditableCard({ ed, id, nom, onEdit, plat = false, hass = null, taille =
     </div>
   ) : null;
   if (compact) {
-    const serre = { padding: '4px 6px', fontSize: 11.5 };
+    const serre = { padding: '4px 6px', fontSize: 12 };
     return (
       <div data-id={id} {...prise} className={classes} title={titre}
         style={{ ...racine, minHeight: 0, height: '100%', boxSizing: 'border-box', gap: 6, padding: '8px 10px' }}>

@@ -1,21 +1,23 @@
-/* ── La feuille Présence : toute la maisonnée (sortie de galerie.jsx au lot 16 du rapport Gladys ; ADR 0321) ──
+/* ── La feuille Présence : toute la maisonnée (sortie de galerie.jsx au lot 16 de la revue du 31/10 ; ADR 0321) ──
  *
  * Chargée à la demande, au premier toucher de la carte Présence (`CvPresence`,
  * galerie.jsx) : elle n'a rien à faire au démarrage. Son texte est celui de
  * galerie.jsx, tel quel, plus « Voir sur la carte » — la carte des personnes et
  * des traceurs (feuillecarte.jsx), chargée à son tour à la demande, Leaflet
  * compris. */
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet, TitreFeuille, editBtn } from '../ui.jsx';
+import { BoutonConfirme } from '../fichecommune.jsx';
 import { relTime } from '../format.js';
 import { tr, locale } from '../i18n.js';
 import { getHass, LOGGIA_INDEX, plateformeDe } from '../state.js';
 import { pickSibling } from '../discovery.js';
 import { lireHistorique } from '../absence.js';
-import { mouvementsDuJour, texteJournee, telephoneDe, chargeDe } from '../journeepresence.js';
+import { mouvementsDuJour, texteJournee, pileDuTelephone } from '../journeepresence.js';
 
 const FeuilleCarte = lazyRecharge(() => import('../feuillecarte.jsx'));
+const FichePersonne = lazyRecharge(() => import('../fichepersonne.jsx'));
 
 const heure = (t) => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 const minuitDe = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
@@ -39,10 +41,49 @@ function useJournees(ids) {
 /* Ce qu'on ajoute sous « zone · depuis » : la journée, puis la pile de son téléphone (P3) ; '' s'il n'y a rien à dire. */
 function ligneJournee(p, series, S) {
   const journee = texteJournee(mouvementsDuJour(series[p.haid], minuitDe()), heure);
-  const tel = telephoneDe(S[p.haid], plateformeDe);
-  const pile = tel ? pickSibling(LOGGIA_INDEX, S, tel, { domain: 'sensor', deviceClass: 'battery' }) : null;
-  const n = pile ? chargeDe(S[pile]) : null;
+  const n = pileDuTelephone(S, p.haid, plateformeDe, (tel) => pickSibling(LOGGIA_INDEX, S, tel, { domain: 'sensor', deviceClass: 'battery' }));
   return [journee, n != null ? tr('téléphone {n} %', { n }) : ''].filter(Boolean).join(' · ');
+}
+
+/* « Où est mon téléphone ? » (lot C, ADR 0405, C22) : les personnes dont un téléphone de l'application est découvert, lues UNE fois
+ * à l'ouverture (`loggia/telephones`) — le bouton n'existe que pour elles, et seulement avec le composant. */
+function useTelephones() {
+  const [personnes, setPersonnes] = useState([]);
+  useEffect(() => {
+    const h = getHass();
+    if (!h || typeof h.callWS !== 'function') return undefined;
+    let vivant = true;
+    Promise.resolve(h.callWS({ type: 'loggia/telephones' })).then((r) => { if (vivant && r && Array.isArray(r.personnes)) setPersonnes(r.personnes); }, () => {});
+    return () => { vivant = false; };
+  }, []);
+  return personnes;
+}
+
+/* « Faire sonner », en deux touchers (`BoutonConfirme`, fichecommune.jsx : armé, il dit « Faire sonner ? »). La réponse se dit 5 s
+ * sous la ligne, avec le rappel des alertes critiques : sans elles, un iPhone reste muet. Le serveur ne sonne qu'une fois toutes
+ * les 30 s par personne ; il le dit, l'écran le répète. Rien ne sonne tout seul. */
+export function BoutonSonner({ person, nom }) {
+  const [issue, setIssue] = useState(null); // null | 'envoi' | 'ok' | 'refus' | { attendre }
+  const minuterie = useRef(null);
+  useEffect(() => () => clearTimeout(minuterie.current), []);
+  const sonner = () => {
+    const h = getHass();
+    if (!h || typeof h.callWS !== 'function' || issue === 'envoi') return;
+    clearTimeout(minuterie.current);
+    setIssue('envoi');
+    Promise.resolve(h.callWS({ type: 'loggia/telephone/sonner', person }))
+      .then((r) => setIssue(r && r.attendre ? { attendre: r.attendre } : r && r.envoye ? 'ok' : 'refus'), () => setIssue('refus'))
+      .then(() => { minuterie.current = setTimeout(() => setIssue(null), 5000); });
+  };
+  const message = issue === 'ok' ? tr('Le téléphone sonne. S’il reste muet, autorisez les alertes critiques de l’application Home Assistant.')
+    : issue === 'refus' ? tr('Le téléphone n’a pas pu être joint.')
+      : issue && issue.attendre ? tr('Il vient de sonner : réessayez dans {n} s.', { n: issue.attendre }) : null;
+  return (<>
+    <BoutonConfirme libelle={tr('Faire sonner')} nom={tr('Faire sonner le téléphone de {nom}', { nom })} onConfirme={sonner} style={{ flexShrink: 0, minHeight: 36 }} />
+    {/* La région est toujours montée (ADR 0107) : remplie à son apparition, elle se tairait. Vide, elle sort du flux. */}
+    <span role="status" data-sonnerie="" className={message ? undefined : 'o-vh'}
+      style={message ? { flexBasis: '100%', fontSize: 12, fontWeight: 500, lineHeight: 1.4, color: issue === 'ok' ? 'var(--o-text2)' : 'var(--o-warn)', paddingLeft: 46 } : undefined}>{message || ''}</span>
+  </>);
 }
 
 /* Toute la maisonnée, sans limite : la carte n'en montre que ce que 184 px
@@ -52,30 +93,36 @@ function ligneJournee(p, series, S) {
 function FeuillePresence({ liste, onClose }) {
   const maison = liste.filter(p => p.home).length;
   const [carte, setCarte] = useState(false);
+  const [fiche, setFiche] = useState(null); // la personne dont on ouvre la fiche (lot J, K1)
   const series = useJournees(liste.map(p => p.haid).filter(Boolean));
+  const sonnables = useTelephones();
   const S = (getHass() && getHass().states) || {};
   return (
     <BottomSheet onClose={onClose}>
       <TitreFeuille marge={12}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
-          <span style={{ fontSize: 17, fontWeight: 800 }}>{tr('Présence')}</span>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>{tr('Présence')}</span>
           <span style={{ fontSize: 12, fontWeight: 800, color: maison ? 'var(--o-ok)' : 'var(--o-text3)' }}>{maison + ' / ' + liste.length}</span>
         </span>
       </TitreFeuille>
       <div role="list">
         {liste.map((p) => (
-          <div key={p.haid} role="listitem" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-            <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: p.img ? `url("${p.img}") center/cover` : 'var(--o-s1)', fontSize: 12, fontWeight: 800, color: p.home ? 'var(--o-text2)' : 'var(--o-text3)', opacity: p.home || !p.img ? 1 : .55 }}>{!p.img && p.name.slice(0, 2).toUpperCase()}</span>
+          <div key={p.haid} role="listitem" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, rowGap: 6, padding: '9px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
+            <button type="button" onClick={() => setFiche(p.haid)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: 0, border: 'none', background: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
+            <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: p.img ? `url("${p.img}") center/cover` : 'var(--o-s1)', fontSize: 12, fontWeight: 700, color: p.home ? 'var(--o-text2)' : 'var(--o-text3)', opacity: p.home || !p.img ? 1 : .55 }}>{!p.img && p.name.slice(0, 2).toUpperCase()}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 14, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-              <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: p.home ? 'var(--o-ok)' : 'var(--o-text3)' }}>{p.mot + (p.lc ? ' · ' + relTime(p.lc).toLowerCase() : '')}</span>
-              {ligneJournee(p, series, S) && <span data-journee="" style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 }}>{ligneJournee(p, series, S)}</span>}
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+              <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: p.home ? 'var(--o-ok)' : 'var(--o-text3)' }}>{p.mot + (p.lc ? ' · ' + relTime(p.lc).toLowerCase() : '')}</span>
+              {ligneJournee(p, series, S) && <span data-journee="" style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 }}>{ligneJournee(p, series, S)}</span>}
             </span>
-            <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: p.home ? 'var(--o-ok)' : 'var(--o-text3)', boxShadow: p.home ? '0 0 6px rgba(var(--o-ok-rgb),.6)' : 'none' }} />
+            </button>
+            <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: p.home ? 'var(--o-ok)' : 'var(--o-text3)' }} />
+            {sonnables.indexOf(p.haid) >= 0 && <BoutonSonner person={p.haid} nom={p.name} />}
           </div>
         ))}
       </div>
       <button type="button" onClick={() => setCarte(true)} style={{ ...editBtn(), marginTop: 12 }}>{tr('Voir sur la carte')}</button>
+      {fiche && <Suspense fallback={null}><FichePersonne id={fiche} hass={getHass()} onClose={() => setFiche(null)} /></Suspense>}
       {carte && <Suspense fallback={null}><FeuilleCarte suivies={liste} onClose={() => setCarte(false)} /></Suspense>}
     </BottomSheet>
   );

@@ -19,7 +19,7 @@ import { useState, useEffect, useRef, useId } from 'react';
 import { tr } from './i18n.js';
 import { weatherEntity, WeatherIco, haWeatherLabel } from './wxutil.jsx';
 import { Fi, nomCarte } from './ui.jsx';
-import { typesPrevision, degres, estNuit, modeMeteo, heuresMeteo, extremesDuJour, pluieEtVent, nomVille, lieuMaison, phraseMeteo, soleilMeteo, vigilanceWidget, capteursMeteo, pluieDansLheure } from './meteo.js';
+import { typesPrevision, degres, estNuit, modeMeteo, heuresMeteo, colonnesHeures, extremesDuJour, pluieEtVent, nomVille, lieuMaison, phraseMeteo, soleilMeteo, vigilanceWidget, capteursMeteo, pluieDansLheure } from './meteo.js';
 import { LOGGIA_INDEX } from './state.js';
 import { CARTE_RAIL } from './styles.js';
 import { capteurVigilance } from './vigilance.js';
@@ -87,7 +87,7 @@ export function CarteMeteo({ hass, onOpen = null }) {
   /* La phrase, et la vigilance qui la prend quand elle est orange ou rouge.
    * Une vigilance jaune reste dans la popup : l'Accueil ne fait pas de bruit. */
   const vigilance = vigilanceWidget(S, capteurVigilance(S, LOGGIA_INDEX)); // l'index : le même capteur que l'Accueil (ADR 0310)
-  /* La pluie dans l'heure de Météo-France (lot 5 Gladys, ADR 0309) : son capteur, rattaché à la même ville, prend la phrase. */
+  /* La pluie dans l'heure de Météo-France (lot 5 du 31/10, ADR 0309) : son capteur, rattaché à la même ville, prend la phrase. */
   const em = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
   const pluieHeure = capteursMeteo(S, id, (x) => (em ? em.get(x) || null : null)).pluie_heure;
   const proche = pluieDansLheure(pluieHeure ? S[pluieHeure] : null, maintenant);
@@ -114,8 +114,8 @@ export function CarteMeteo({ hass, onOpen = null }) {
         * tient sur deux lignes au plus ; sans prévision, elle n'existe pas. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
-          {phrase && <div id={did + '-ph'} style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.35, color: ton ? ENCRE_TON[ton] : DOUX, marginTop: 3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{phrase.texte}</div>}
+          <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
+          {phrase && <div id={did + '-ph'} style={{ fontSize: 12, fontWeight: 500, lineHeight: 1.35, color: ton ? ENCRE_TON[ton] : DOUX, marginTop: 3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{phrase.texte}</div>}
         </div>
         {mode && <span style={{ width: 64, height: 64, margin: '-14px -10px -12px 0', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><WeatherIco wx={mode} size={64} /></span>}
       </div>
@@ -125,9 +125,9 @@ export function CarteMeteo({ hass, onOpen = null }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginTop: 12 }}>
         {temperature && <div className="o-meteo-temp" style={{ flex: '0 0 auto', fontWeight: 800, lineHeight: 1, letterSpacing: '-.03em', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{temperature}</div>}
         <div style={{ flex: '1 1 0', minWidth: 0, textAlign: 'right', paddingBottom: 4 }}>
-          {ciel && <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.2 }}>{ciel}</div>}
-          {extremes && <div id={did + '-ext'} style={{ fontSize: 12, fontWeight: 600, color: DOUX, marginTop: 2 }}>{[tr('Max {n}', { n: extremes.max }), extremes.min && tr('Min {n}', { n: extremes.min })].filter(Boolean).join(' · ')}</div>}
-          {!extremes && parJour === undefined && <div aria-hidden="true" style={{ fontSize: 12, fontWeight: 600, marginTop: 2 }}>{' '}</div>}
+          {ciel && <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>{ciel}</div>}
+          {extremes && <div id={did + '-ext'} style={{ fontSize: 12, fontWeight: 500, color: DOUX, marginTop: 2 }}>{[tr('Max {n}', { n: extremes.max }), extremes.min && tr('Min {n}', { n: extremes.min })].filter(Boolean).join(' · ')}</div>}
+          {!extremes && parJour === undefined && <div aria-hidden="true" style={{ fontSize: 12, fontWeight: 500, marginTop: 2 }}>{' '}</div>}
         </div>
       </div>
       {/* Le vent et le coucher du soleil (le lever, de nuit), sous la température
@@ -150,7 +150,7 @@ export function CarteMeteo({ hass, onOpen = null }) {
         </div>
       )}
       {heures.length > 0 && (
-        <div id={did + '-h'} style={{ display: 'grid', gridTemplateColumns: 'repeat(' + heures.length + ', minmax(0, 1fr))', gap: 2, marginTop: 12, paddingTop: 11, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
+        <div id={did + '-h'} style={{ display: 'grid', gridTemplateColumns: colonnesHeures(heures), gap: 2, marginTop: 12, paddingTop: 11, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
           {heures.map(h => (
             <div key={h.cle} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, minWidth: 0 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{h.libelle}</span>

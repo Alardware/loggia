@@ -61,7 +61,9 @@ export const THEMES_BLEUS = {
         '--o-cold': '#9fc8e6', '--o-cold-rgb': '159,200,230',
         '--o-cyan': '#6cc3ec', '--o-cyan-rgb': '108,195,236',
         '--o-purple': '#8aa6cc', '--o-purple-rgb': '138,166,204',
-        '--o-shadow-hover': '0 22px 48px rgba(36,66,143,.45)',
+        /* Au survol, une ombre NEUTRE, comme Acier (audit du 08/12, T5) : la lueur bleue du roi (rgba(36,66,143,.45))
+         * était la dernière ombre colorée sous une carte depuis que Prisme a perdu la sienne (« C, sans lueur », 16/11). */
+        '--o-shadow-hover': '0 20px 44px rgba(0,0,0,.5)',
       },
     },
     light: {
@@ -87,6 +89,7 @@ export const THEMES_BLEUS = {
         '--o-cyan': '#1f6f9f', '--o-cyan-rgb': '31,111,159',
         '--o-purple': '#3a5c8c', '--o-purple-rgb': '58,92,140',
         '--o-shadow-hover': '0 18px 40px rgba(19,38,59,.14)',
+        '--o-ombre-fiche': 'rgba(19,38,59,.3)', // l'encre de la planche (T13 du 08/12)
       },
     },
   },
@@ -144,6 +147,7 @@ export const THEMES_BLEUS = {
         '--o-cyan': '#2f6380', '--o-cyan-rgb': '47,99,128',
         '--o-purple': '#4e6a83', '--o-purple-rgb': '78,106,131',
         '--o-shadow-hover': '0 18px 40px rgba(31,44,56,.14)',
+        '--o-ombre-fiche': 'rgba(31,44,56,.3)', // l'encre de la planche (T13 du 08/12)
       },
     },
   },

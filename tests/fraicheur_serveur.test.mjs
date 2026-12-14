@@ -1,4 +1,4 @@
-/* La fraîcheur des mesures, jugée au SERVEUR (01/11, ADR 0311 ; lot 7 du rapport Gladys : A4 bis, F1).
+/* La fraîcheur des mesures, jugée au SERVEUR (01/11, ADR 0311 ; lot 7 de la revue du 31/10 : A4 bis, F1).
  *
  * L'écran ne reçoit pas `last_reported` (ADR 0303) : il ne juge pas. L'état des veilles porte `figees` ; la racine le relit avec
  * le seuil des piles (`useSeuilPile`) et le retient (`retenirFigees`). La carte d'une mesure garde son chiffre, perd sa zone et

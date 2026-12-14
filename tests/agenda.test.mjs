@@ -162,16 +162,14 @@ test('supprimer produit une commande WebSocket, pas un service', () => {
   assert.deepEqual(p.data, { entity_id: 'calendar.maison', uid: 'uid-42' });
 });
 
+/* ASSERTION MODIFIÉE (11/12, ADR 0401) : l'exemple portait les clés du SERVICE (`start_date_time`…) ; l'objet `event` de la
+ * commande WebSocket a les clés iCalendar `dtstart` / `dtend`, et Home Assistant refusait l'autre forme. */
 test('modifier imbrique les nouvelles valeurs dans « event »', () => {
   // À plat, le serveur répond « required key not provided at 'event' ».
-  const p = planAction('calendar.maison', 'modifier_evenement', 'uid-42', CTX,
-    { event: { summary: 'Dentiste', start_date_time: '2026-09-10 09:00:00', end_date_time: '2026-09-10 10:00:00' } });
+  const ev = { summary: 'Dentiste', dtstart: '2026-09-10T09:00:00+02:00', dtend: '2026-09-10T10:00:00+02:00' };
+  const p = planAction('calendar.maison', 'modifier_evenement', 'uid-42', CTX, { event: ev });
   assert.equal(p.ws, 'calendar/event/update');
-  assert.deepEqual(p.data, {
-    entity_id: 'calendar.maison',
-    uid: 'uid-42',
-    event: { summary: 'Dentiste', start_date_time: '2026-09-10 09:00:00', end_date_time: '2026-09-10 10:00:00' },
-  });
+  assert.deepEqual(p.data, { entity_id: 'calendar.maison', uid: 'uid-42', event: ev });
 });
 
 test('une occurrence de série emporte son identifiant et sa portée', () => {

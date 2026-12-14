@@ -42,6 +42,9 @@ EPINGLE = {
     'loggia/chauffage/maison': ('ouverte', '?fin mode'),
     'loggia/chauffage/montees': ('ouverte', 'chauffage'),
     'loggia/collecte/sorti': ('ouverte', 'date sorti'),
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : le confort par épisodes - ce qui dure (ouvert), les familles allumées (admin).
+    'loggia/confort/config': ('admin', 'patch'),
+    'loggia/confort/etat': ('ouverte', ''),
     'loggia/config/delete': ('ouverte', ''),
     'loggia/config/get': ('ouverte', ''),
     'loggia/config/set': ('ouverte', 'config ?replace'),
@@ -59,6 +62,9 @@ EPINGLE = {
     'loggia/enfant/repondre': ('code', 'accorder profil'),
     'loggia/fenetres/config': ('admin', 'patch'),
     'loggia/fenetres/etat': ('ouverte', ''),
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : la simulation de presence.
+    'loggia/habitee/config': ('admin', 'patch'),
+    'loggia/habitee/etat': ('ouverte', ''),
     'loggia/interrupteurs/affecter': ('admin', 'action cle gestes ?nom'),
     'loggia/interrupteurs/ecouter': ('admin', 'duree'),
     'loggia/interrupteurs/etat': ('ouverte', ''),
@@ -86,6 +92,13 @@ EPINGLE = {
     'loggia/rappels/annuler': ('ouverte', 'id_rappel'),
     'loggia/rappels/etat': ('ouverte', ''),
     'loggia/rappels/poser': ('ouverte', '?entity_id quand sorte'),
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : les taches qui reviennent (etat, creer, retirer).
+    'loggia/recurrences/creer': ('ouverte', 'entity_id n ?premiere titre unite'),
+    'loggia/recurrences/etat': ('ouverte', ''),
+    'loggia/recurrences/retirer': ('ouverte', 'entity_id uid'),
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : le carnet des remplacements (etat, noter), ouvert, sous les droits de lecture.
+    'loggia/remplacements/etat': ('ouverte', '?pieces'),
+    'loggia/remplacements/noter': ('ouverte', 'nom piece ?pieces remise'),
     'loggia/regles/degeler': ('admin', 'entity_id'),
     'loggia/regles/etat': ('ouverte', '?limite ?module'),
     'loggia/robots/config': ('admin', 'patch'),
@@ -93,12 +106,23 @@ EPINGLE = {
     'loggia/robots/lancer': ('ouverte', '?localiser robot ?role ?script ?zones'),
     'loggia/robots/scripts': ('admin', 'role script'),
     # ASSERTION MODIFIEE (06/11, etape 8) : la capture de la maison telle qu'elle est, pour composer.
+    'loggia/scenarios/arreter': ('ouverte', 'scenario'),
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : l'acces a Home Assistant - lire (comptes, jetons, refus), puis revoquer un jeton
+    # longue duree, designe par une reference opaque. Les deux sont reservees aux administrateurs.
+    'loggia/acces/etat': ('admin', ''),
+    'loggia/acces/revoquer': ('admin', 'jeton'),
+    'loggia/wifi/etat': ('ouverte', ''),
+    'loggia/wifi/lire': ('admin', ''),
+    'loggia/wifi/regler': ('admin', 'reseau'),
     'loggia/scenarios/capturer': ('admin', 'familles ?piece ?portee'),
     'loggia/scenarios/config': ('admin', 'patch'),
     'loggia/scenarios/etat': ('ouverte', ''),
     'loggia/scenarios/lancer': ('ouverte', 'scenario'),
     'loggia/scenarios/ordre': ('ouverte', 'ordre'),
     'loggia/sirene/tester': ('ouverte', 'entity_id'),
+    # ASSERTION MODIFIÉE (13/12, ADR 0405) : faire sonner le telephone d'une personne.
+    'loggia/telephone/sonner': ('ouverte', 'person'),
+    'loggia/telephones': ('ouverte', ''),
     'loggia/veilles/config': ('admin', 'patch'),
     'loggia/veilles/etat': ('ouverte', ''),
     'loggia/versions/liste': ('admin', ''),
@@ -186,7 +210,15 @@ def test_chaque_commande_garde_son_nom_son_niveau_et_ses_champs(inscrites):
     # ASSERTION MODIFIÉE (11/11, ADR 0344) : 64 -> 65, Spotify (l'enceinte, puis la playlist).
     # ASSERTION MODIFIÉE (11/11, ADR 0346) : 65 -> 66, les playlists Spotify, que Spotify joue ou non.
     # ASSERTION MODIFIÉE (21/11, ADR 0387) : 66 -> 68, le planning des purificateurs (etat, regler).
-    assert len(inscrites.commandes) == 68
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : 68 -> 71, les taches qui reviennent.
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : 71 -> 73, la simulation de presence (etat, config).
+    # ASSERTION MODIFIÉE (13/12, ADR 0405) : 73 -> 75, faire sonner un telephone (liste, sonner).
+    # ASSERTION MODIFIÉE (14/12, ADR 0408) : 75 -> 76, arreter le script qu'un scenario lie a lance ; 76 -> 79, le Wi-Fi des
+    # invites (etat, lire, regler).
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : 79 -> 81, l'acces a Home Assistant (etat, revoquer).
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : 81 -> 83, le carnet des remplacements (etat, noter).
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : 83 -> 85, le confort par épisodes (etat, config).
+    assert len(inscrites.commandes) == 85
     for nom, gestionnaire in sorted(inscrites.commandes.items()):
         niveau, champs = EPINGLE[nom]
         assert _niveau(inscrites, gestionnaire, nom) == niveau, nom + " a change de niveau d'acces"

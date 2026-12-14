@@ -39,7 +39,8 @@ test('la tuile Alarme, et elle seule, est en verre', () => {
   const home = DASHBOARD;
   assert.ok(home.includes("<button type=\"button\" key=\"al\" className=\"o-tuile-hero o-tuile-alarme\"") && home.includes("'--al-rgb': alarmeTuile.rgb })}>"), 'la classe et la teinte, sur la tuile « al »');
   assert.equal(home.split('o-tuile-alarme').length - 1, 1, 'aucune autre tuile ne la porte');
-  assert.ok(css.includes('.o-tuile-alarme { background: rgba(var(--al-rgb), .16) !important; -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);'), 'un fond teinte leger et un flou');
+  // ASSERTION MODIFIÉE (audit du 08/12, T12) : le flou est le cran « puce » de l'échelle (12 px), plus 10 px écrits.
+  assert.ok(css.includes('.o-tuile-alarme { background: rgba(var(--al-rgb), .16) !important; -webkit-backdrop-filter: blur(var(--o-flou-puce)) saturate(1.2); backdrop-filter: blur(var(--o-flou-puce)) saturate(1.2);'), 'un fond teinte leger et un flou');
   assert.ok(css.includes('.o-tuile-hero.o-tuile-alarme:hover, .o-tuile-hero.o-tuile-alarme:focus-visible { background: rgba(var(--al-rgb), .26) !important; }'), 'le survol garde la teinte');
   /* Le bloc du survol commencait par `.o-hov`, retiree le 08/10 avec l'ombre
    * qu'elle levait (« enleve s'il te plait ») : on s'ancre sur la premiere

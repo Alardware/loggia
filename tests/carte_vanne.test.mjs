@@ -74,7 +74,8 @@ test('le gabarit des cartes IoT, recopié d’App.jsx, reste le sien', () => {
   const APP = MONOLITHE;
   // Les définitions d'App.jsx que la carte recopie : si l'une change, la copie de cartevanne.jsx (`GABARIT`) change avec elle.
   for (const ligne of [
-    "const RM_CARD = { ...CARTE_MAISON, transition: 'all .3s' };",
+    // ASSERTION MODIFIÉE (audit du 09/12, T3) : `transition: 'all .3s'` est retirée, la règle d'index.css l'écrasait.
+    'const RM_CARD = CARTE_MAISON;',
     'const RM_ICO = (bg, col) => ({ ...ICONE_CARTE, background: bg, color: col });',
     "const RM_BTN = { position: 'relative', flex: 1, padding: '9px 6px', borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)', fontWeight: 700, fontSize: 12, cursor: 'pointer' };",
     "const RM_MILIEU = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'end', marginTop: 'var(--o-milieu-haut, 14px)' };",

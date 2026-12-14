@@ -193,7 +193,7 @@ test('2. la sûreté : la plante assoiffée n’est pas une fuite — mais seule
   assert.equal(pointsAttention({ S }).length, 4, 'sans plantes configurées, tout se dit');
 });
 
-/* ASSERTIONS MODIFIÉES (01/11, ADR 0310 ; lot 6 Gladys) : MeteoAlarm suit la règle de toute vigilance — le ROUGE seul est un point
+/* ASSERTIONS MODIFIÉES (01/11, ADR 0310 ; lot 6 du 31/10) : MeteoAlarm suit la règle de toute vigilance — le ROUGE seul est un point
  * (« Vigilance rouge », un danger), l'orange va au rail, le jaune ne dit plus rien à l'Accueil ; « Severe » est l'orange de
  * MeteoAlarm, plus le rouge, et la couleur de `awareness_level` l'emporte sur la gravité. */
 test('2. la sûreté : MeteoAlarm est une vigilance, un point au rouge seulement', () => {

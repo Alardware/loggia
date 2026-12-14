@@ -23,16 +23,27 @@
  */
 import { comparerTextes } from './i18n.js';
 
+/** Le nom court d'un étage : entier jusqu'à huit lettres (« Étage », « Sous-sol ») ; en trois morceaux
+ * ou plus, ses initiales, les petits mots en minuscule (« Rez-de-chaussée » → « RdC ») ; sinon son
+ * premier mot (« Premier étage » → « Premier »). */
+export function nomCourt(nom) {
+  const n = String(nom || '').trim();
+  if (n.length <= 8) return n;
+  const mots = n.split(/[\s'’-]+/).filter(Boolean);
+  if (mots.length >= 3) return mots.map((m, i) => (i && m.length <= 3 ? m[0].toLowerCase() : m[0].toUpperCase())).join('');
+  return mots[0];
+}
+
 /** Les étages connus, du plus bas au plus haut. */
 export function etagesDe(index) {
   const l = (index && Array.isArray(index.floors)) ? index.floors : [];
   return l
     .filter(f => f && f.id)
     .map(f => ({ id: f.id, nom: (f.name || f.id), niveau: Number.isFinite(f.level) ? f.level : null }))
-    /* Le nom COURT (25/10), pour la ligne du telephone : le niveau, comme un
-     * bouton d'ascenseur (−1, 0, 1) ; sans niveau, les initiales du nom. */
-    .map(e => ({ ...e, court: e.niveau != null ? String(e.niveau).replace('-', '−')
-      : String(e.nom).split(/[\s'’-]+/).filter(Boolean).map(m => m[0]).join('').slice(0, 3).toUpperCase() }))
+    /* Le nom COURT, pour la ligne du telephone : le nom tel que Home Assistant le donne, abrégé
+     * seulement s'il est long (audit du 08/12, A19). C'était le niveau, comme un bouton
+     * d'ascenseur : « 0 » et « 1 » ne disaient pas ce qu'ils filtraient. */
+    .map(e => ({ ...e, court: nomCourt(e.nom) }))
     /* Par NIVEAU, pas par nom : le sous-sol (−1) vient avant le
      * rez-de-chaussée (0), qui vient avant l'étage (1). Un étage sans niveau
      * déclaré passe en dernier plutôt que de se glisser au hasard. */

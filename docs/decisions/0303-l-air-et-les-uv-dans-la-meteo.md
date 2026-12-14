@@ -1,12 +1,12 @@
 # 0303 — L'air et les UV dans la météo, seulement sur une échelle connue
 
-*30 octobre 2026 — appliqué (v3.96.0) (chantier G4, d'après la comparaison des intégrations Gladys du 30/10 : A1 à A6)*
+*30 octobre 2026 — appliqué (v3.96.0) (chantier G4, d'après la revue du 30/10 : A1 à A6)*
 
 *Complète l'ADR [0272](0272-la-meteo-repond-a-la-question-qu-on-se-pose.md) : la fiche météo de sa maquette « Cartes météo ».*
 
 ## Le problème
 
-La comparaison des intégrations Gladys (`audit/gladys-integrations-3010.md`) a relevé six améliorations « Air et météo ». Il a
+La revue du 30/10 a relevé six améliorations « Air et météo ». Il a
 choisi « Air et UV dans la météo ». Il habite en France.
 
 - **A1.** La qualité de l'air du dehors n'apparaissait nulle part. Un `aqi` de Home Assistant ne dit pas son échelle : 62 est

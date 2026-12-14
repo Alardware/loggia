@@ -46,19 +46,24 @@ const refus = (code, message) => ({ code, message });
 
 test('une limite atteinte se dit dans la langue de l’écran, et la limite y est', () => {
   assert.equal(texteRefus(refus('trop_de_scenarios', 'trop de scenarios personnels, au plus : 24')),
-    'Scénario non enregistré — 24 scénarios personnels au plus');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Scénario non enregistré : 24 scénarios personnels au plus');
   assert.equal(texteRefus(refus('trop_d_actions', 'trop d\'actions (13), au plus : 12')),
-    'Scénario non enregistré — 12 actions au plus');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Scénario non enregistré : 12 actions au plus');
   assert.equal(texteRefus(refus('trop_de_plannings', 'trop de plannings, au plus : 24')),
-    'Planning non enregistré — 24 plannings au plus');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Planning non enregistré : 24 plannings au plus');
   // Par `raisonEchec` aussi : la fiche d'un scénario et celle d'un robot y passent.
   assert.equal(raisonEchec(refus('trop_de_scenarios', 'trop de scenarios personnels, au plus : 24')),
-    'Scénario non enregistré — 24 scénarios personnels au plus', 'le motif du serveur revient dans la phrase de dernier recours');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Scénario non enregistré : 24 scénarios personnels au plus', 'le motif du serveur revient dans la phrase de dernier recours');
   // Une limite que le composant ne nomme pas : la phrase aurait un trou à la
   // place du nombre. Rien de juste à dire — le dernier recours garde le motif.
   assert.equal(texteRefus(refus('trop_d_actions', 'trop d\'actions (13 > 12)')), null);
   assert.equal(raisonEchec(refus('trop_d_actions', 'trop d\'actions (13 > 12)')),
-    'Réglage non enregistré — le composant l’a refusé : trop d\'actions (13 > 12)');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Réglage non enregistré. Le composant l’a refusé : trop d\'actions (13 > 12)');
 });
 
 /* TEST AJOUTÉ (chantier IoT, tâche 4, 18/10 ; I3 A) : ce que le serveur
@@ -66,32 +71,41 @@ test('une limite atteinte se dit dans la langue de l’écran, et la limite y es
 test('un départ de robot refusé se dit, sans l’identifiant que le serveur nomme', () => {
   /* ASSERTION MODIFIEE (26/10, petit paquet) : `robot_injoignable` revient aussi pour une pause, une reprise, un retour à la base ou
    * « Localiser » par script (`_async_lancer_script`, robots.py), et le refus ne porte pas le geste : la phrase est neutre. */
-  assert.equal(texteRefus(refus('robot_injoignable', 'robot injoignable : vacuum.robot')), 'Commande non envoyée — le robot ne répond pas');
-  assert.equal(texteRefus(refus('deja_en_route', 'deja en route : vacuum.robot')), 'Départ non lancé — le robot est déjà en route');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(refus('robot_injoignable', 'robot injoignable : vacuum.robot')), 'Commande non envoyée. Le robot ne répond pas.');
+  assert.equal(texteRefus(refus('deja_en_route', 'deja en route : vacuum.robot')), 'Départ non lancé. Le robot est déjà en route.');
   assert.equal(texteRefus(refus('pieces_inconnues', 'pieces inconnues de cette integration : vacuum.robot')),
-    'Départ non lancé — Loggia ne sait pas viser des pièces avec ce robot');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Départ non lancé. Loggia ne sait pas viser des pièces avec ce robot.');
   assert.equal(texteRefus(refus('zone_inconnue', 'zone inconnue de ce robot : switch.voisin_zone')),
-    'Départ non lancé — cette zone n’appartient pas au robot');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Départ non lancé. Cette zone n’appartient pas au robot.');
   assert.equal(texteRefus(refus('commande_refusee', 'commande refusee par Home Assistant : vacuum.robot')),
-    'Départ non lancé — Home Assistant a refusé la commande');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Départ non lancé. Home Assistant a refusé la commande.');
 });
 
 test('le passage refusé vers un profil Admin a son code, et sa phrase', () => {
   assert.equal(texteRefus(refus('code_admin_requis', 'le code administrateur est requis pour ce profil')),
-    'Profil non changé — le code administrateur est requis');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Profil non changé : le code administrateur est requis');
   assert.equal(texteRefus(refus('code_admin_requis', 'le code administrateur n\'a pas pu etre verifie')),
-    'Profil non changé — le code administrateur est requis', 'les deux motifs du composant, une seule phrase');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Profil non changé : le code administrateur est requis', 'les deux motifs du composant, une seule phrase');
 });
 
 test('trop volumineux : la clé que le composant nomme, sinon celle que l’écran écrivait', () => {
   // `_payload_too_big` (websocket_api.py) : la clé après les deux-points.
   assert.equal(texteRefus(refus('payload_too_large', 'valeur trop volumineuse (300000 octets) : loggia_rooms')),
-    '« loggia_rooms » non enregistré — trop volumineux');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    '« loggia_rooms » non enregistré : trop volumineux');
   // Un plafond du commun ne nomme rien : l'écran sait ce qu'il écrivait.
   assert.equal(raisonEchec(refus('payload_too_large', 'stockage commun trop volumineux (1100000 > 1048576 octets)'), 'loggia_volets'),
-    '« loggia_volets » non enregistré — trop volumineux');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    '« loggia_volets » non enregistré : trop volumineux');
   assert.equal(texteRefus(refus('payload_too_large', 'charge totale trop volumineuse (2000000 octets)')),
-    'Réglage non enregistré — trop volumineux');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Réglage non enregistré : trop volumineux');
 });
 
 test('un code que la table ne connaît pas, ou une coupure : le dernier recours, traduit', () => {
@@ -101,7 +115,8 @@ test('un code que la table ne connaît pas, ou une coupure : le dernier recours,
     assert.equal(texteRefus(e), null, String(e));
   }
   assert.equal(raisonEchec(refus('invalid_format', 'famille inconnue : arrosage')),
-    'Réglage non enregistré — le composant l’a refusé : famille inconnue : arrosage');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Réglage non enregistré. Le composant l’a refusé : famille inconnue : arrosage');
 });
 
 test('chaque code que le composant envoie, l’écran sait le dire', () => {
@@ -120,7 +135,8 @@ test('chaque code que le composant envoie, l’écran sait le dire', () => {
 test('le câblage : plus de motif brut à l’écran, plus d’expression sur le français', () => {
   const app = MONOLITHE;
   assert.ok(!app.includes('/code administrateur/i'), 'le toast relit de nouveau le motif français du composant');
-  assert.ok(app.includes(": texteRefus(r) || tr('Commande non exécutée — Home Assistant a refusé ou n’a pas répondu');"),
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(app.includes(": texteRefus(r) || tr('Commande non exécutée. Home Assistant a refusé ou n’a pas répondu.');"),
     'les refus prévisibles ne passent plus par la table au toast');
   // ASSERTION MODIFIÉE (contre-relecture du lot 3 des capteurs) : la fiche d'un scénario est chargée à la demande — fichescenario.jsx.
   const fs = lire('src', 'fichescenario.jsx');

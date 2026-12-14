@@ -11,6 +11,7 @@
  * celle qu'on veut (`enBornes`), la première à défaut.
  */
 import { Suspense, useState } from 'react';
+import { SqueletteFiche } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet } from '../ui.jsx';
 import { enBorne, enBornes, LOGGIA_INDEX } from '../state.js';
@@ -43,7 +44,7 @@ export function FicheEauChaude({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheEauContent id={id} hass={H} onFiche={setFiche} epingle={<BoutonEpingle id={id} />} Glyphe={GlypheCarte} />
         </Suspense>
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}
@@ -71,7 +72,7 @@ export function FicheBorne({ hass, borne = null, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheBorneContent borne={b} hass={H} nom={nomBorne(b)} onFiche={setFiche} epingle={<BoutonEpingle id={b.puissance} />} Glyphe={GlypheCarte} />
         </Suspense>
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}

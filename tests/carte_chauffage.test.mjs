@@ -158,9 +158,10 @@ const LAVIS_FROID = 'linear-gradient(180deg,rgba(var(--o-cold-rgb)';
 
 /** Les déclarations d'un attribut `style`, en table. */
 const styleDe = (s) => Object.fromEntries(s.split(';').filter(Boolean).map(d => { const i = d.indexOf(':'); return [d.slice(0, i), d.slice(i + 1)]; }));
-/** L'état écrit sous le nom, et sa couleur. ASSERTION MODIFIÉE (passe téléphone, tâche 4) : la phrase porte la classe de la grille commune. */
+/** L'état écrit sous le nom, et sa couleur. ASSERTION MODIFIÉE (passe téléphone, tâche 4) : la phrase porte la classe de la grille commune.
+ * ASSERTION MODIFIÉE (audit du 09/12, A7) : la phrase est du texte courant, en 500 (elle était en 600). */
 const etatDe = (html) => {
-  const m = /<div class="o-gab-phrase" style="font-size:12px;font-weight:600;color:([^;"]+);margin-top:2px;[^"]*">([^<]*)<\/div>/.exec(html);
+  const m = /<div class="o-gab-phrase" style="font-size:12px;font-weight:500;color:([^;"]+);margin-top:2px;[^"]*">([^<]*)<\/div>/.exec(html);
   return m ? { texte: m[2], couleur: m[1] } : null;
 };
 /** L'étiquette sous la valeur, et si le lecteur d'écran la lit. ASSERTION MODIFIÉE (passe téléphone, tâche 4) : la classe de la grille commune. */
@@ -301,7 +302,8 @@ test('thermostat au planning : jusqu’à quand, sous l’étiquette PLANNING ; 
   assert.ok(html.indexOf('>jusqu’à 18:00<') < html.indexOf('class="o-rmbtn"'), 'l’état, puis les boutons');
   assert.ok(html.includes('aria-label="Poêle, jusqu’à 18:00"'), 'la surface dit ce que la carte affiche');
   // Ses boutons ne bougent pas : mêmes noms, la consigne entre les deux.
-  assert.deepEqual(boutons(html), [{ nom: 'Baisser la consigne Poêle', inerte: false }, { nom: 'Monter la consigne Poêle', inerte: false }]);
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par une clé avec `{nom}`, que chaque langue ordonne.
+  assert.deepEqual(boutons(html), [{ nom: 'Baisser la consigne de Poêle', inerte: false }, { nom: 'Monter la consigne de Poêle', inerte: false }]);
   assert.deepEqual(entreDeux(html), ['Consigne ', '17,0°']);
   vider();
 });
@@ -363,7 +365,7 @@ test('module sans état du moteur : « — » entre deux boutons inertes, nommé
   vider();
   const html = radiateur(hassModule('eco'));
   assert.deepEqual(entreDeux(html), ['Mode ', '—']);
-  assert.deepEqual(boutons(html), [{ nom: 'Mode plus froid Radiateur Chambre', inerte: true }, { nom: 'Mode plus chaud Radiateur Chambre', inerte: true }]);
+  assert.deepEqual(boutons(html), [{ nom: 'Mode plus froid pour Radiateur Chambre', inerte: true }, { nom: 'Mode plus chaud pour Radiateur Chambre', inerte: true }] /* ASSERTION MODIFIÉE (audit du 10/12, I10) */);
   assert.ok(!html.includes('o-jauge-planning') && !html.includes('>AUTO<'));
   // La bascule reste : par les options de famille, comme avant.
   assert.ok(html.includes('role="switch" aria-checked="true"'));
@@ -456,7 +458,7 @@ test('une zone décrite à la main : rien ne change, même quand le moteur conna
   poser(chModule({ mode: 'confort' }));
   assert.equal(radiateur(hass, ZONE), avant, 'la zone saisie ne lit pas l’état du moteur');
   assert.deepEqual(entreDeux(avant), ['Consigne ', '19,0°']);
-  assert.deepEqual(boutons(avant), [{ nom: 'Baisser la consigne Chambre', inerte: false }, { nom: 'Monter la consigne Chambre', inerte: false }]);
+  assert.deepEqual(boutons(avant), [{ nom: 'Baisser la consigne de Chambre', inerte: false }, { nom: 'Monter la consigne de Chambre', inerte: false }] /* ASSERTION MODIFIÉE (audit du 10/12, I10) */);
   // « Chauffe » se décide sur sa consigne, comme avant : 19,2 °C dans la pièce pour 19 voulus.
   assert.ok(avant.includes('>Au repos<'));
   vider();
@@ -734,8 +736,9 @@ test('l’étiquette sous la valeur : Mode à l’arrêt, Planning, Manuel, Cons
   /* ASSERTION MODIFIÉE (chantier Lumières, 11 bis, R8) : l'étiquette portait `overflow-wrap:anywhere;hyphens:auto`, qui coupaient un mot trop long dans le mot
    * (« CONSIG / NE » à 320 px). Elle passe à la ligne entre deux mots et finit en « … » : `overflow:hidden;text-overflow:ellipsis`. */
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : l'étiquette porte la classe de la grille commune (`o-gab-etiquette`) ; son style de carte large ne change pas.
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : en casse de phrase, la graisse d'un nom — plus de capitales espacées.
   assert.match(radiateur(hassModule('eco')),
-    /class="o-gab-etiquette" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var\(--o-text3\);margin-top:3px;overflow:hidden;text-overflow:ellipsis;--o-taille:10px;--o-n:6">Manuel</);
+    /class="o-gab-etiquette" style="font-weight:700;color:var\(--o-text3\);margin-top:3px;overflow:hidden;text-overflow:ellipsis;--o-taille:10px;--o-n:6">Manuel</);
   vider();
 });
 
@@ -1246,7 +1249,8 @@ test('11 bis, R8 : l’étiquette et le mot du mode ne se coupent plus — pass�
   assert.ok(etiquette, 'l’étiquette');
   assert.ok(!/overflow-wrap|hyphens/.test(etiquette[1]), 'l’étiquette ne se coupe plus dans le mot : ' + etiquette[1]);
   assert.ok(etiquette[1].includes('overflow:hidden;text-overflow:ellipsis'), 'elle finit en « … » : ' + etiquette[1]);
-  assert.ok(etiquette[1].includes('text-transform:uppercase') && etiquette[1].includes('margin-top:3px') && etiquette[1].includes('--o-taille:10px;--o-n:8'), 'le reste de l’étiquette ne bouge pas : ' + etiquette[1]);
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : plus de capitales forcées.
+  assert.ok(!etiquette[1].includes('text-transform:uppercase') && etiquette[1].includes('margin-top:3px') && etiquette[1].includes('--o-taille:10px;--o-n:8'), 'le reste de l’étiquette ne bouge pas : ' + etiquette[1]);
   // Le mot du mode : la consigne d'un thermostat, ou le mode d'un module.
   const mot = MOT_MODE('Ochrona przed zamarzaniem');
   assert.ok(!('overflowWrap' in mot) && !('hyphens' in mot), 'le mot du mode ne se coupe plus : ' + JSON.stringify(mot));

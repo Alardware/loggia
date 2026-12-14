@@ -147,7 +147,8 @@ test('I18 : le Planning de sa maquette — l’heure en 22 / 800, les jours en p
   const jours = tous(o, 'JourPassage');
   assert.equal(jours.length, 14, 'sept jours par passage');
   const jour = monter(jours[0].type, jours[0].props).arbre;
-  assert.deepEqual([jour.props.style.width, jour.props.style.height, jour.props.style.borderRadius, jour.props.style.fontSize, jour.props['aria-label']], ['100%', 34, 10, 11.5, 'Lundi'], 'des puces de 34 px, pleine largeur');
+  // ASSERTION MODIFIÉE (audit du 10/12, H3) : le nom du jour à 12 px, le plancher d'un libellé.
+  assert.deepEqual([jour.props.style.width, jour.props.style.height, jour.props.style.borderRadius, jour.props.style.fontSize, jour.props['aria-label']], ['100%', 34, 10, 12, 'Lundi'], 'des puces de 34 px, pleine largeur');
   assert.equal(tous(o, 'PuceJour').length, 0);
   assert.ok(t.includes('Ne pas déranger') && t.includes('Aucun départ entre 22:00 et 07:00'), 'la plage dite en clair');
   assert.ok(t.includes('Si l’application du fabricant programme aussi des passages, coupez-les : sinon il part deux fois.'), 'dès qu’un passage est actif');
@@ -350,7 +351,8 @@ test('I19 : sans carnet, l’historique d’état — « Nettoyage », ses pièc
 test('I20 : l’Entretien qui alerte — rouge sous 15, ambre sous 35, neutre au-dessus ; la phrase de sa maquette', () => dans(async () => {
   const w = poser();
   const { o } = await onglet(w, 'entretien');
-  const pct = (v) => ecrit(o, v + ' %')[0];
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le pourcentage et son « % » tiennent par une espace insécable.
+  const pct = (v) => ecrit(o, v + '\u00a0%')[0];
   assert.deepEqual([pct(32).props.style.color, pct(12).props.style.color, pct(100).props.style.color], ['var(--o-warn)', 'var(--o-bad)', 'var(--o-text1)']);
   const barres = o.trouver(e => e.props && e.props.style && e.props.style.position === 'absolute' && /%$/.test(String(e.props.style.width)));
   assert.deepEqual(barres.map(b => [b.props.style.width, b.props.style.background]), [['32%', 'var(--o-warn)'], ['12%', 'var(--o-bad)'], ['100%', 'var(--o-text3)']], 'la barre de 6 px, dans la même règle');
@@ -366,29 +368,31 @@ test('I20 : l’Entretien qui alerte — rouge sous 15, ambre sous 35, neutre au
 
 /* TEST AJOUTÉ (passe bis du 18/10, point 15) : tout au-dessus de 35 %, l'Entretien ne dit RIEN — pas de « Tout va bien » permanent ;
  * et chez qui n'a pas activé les boutons de remise à zéro, « Remplacé » ne s'offre pas, et aucune phrase ne le remplace. */
-test('point 15 : l’Entretien sans phrase permanente — rien au-dessus de 35 % ; sans bouton, ni « Remplacé » ni phrase pour lui', () => dans(async () => {
+// ASSERTION MODIFIÉE (14/12, ADR 0412, K18) : sans bouton, « Remplacé » existe désormais (il note le remplacement et dit de remettre le compteur dans l’application) ; la phrase permanente et « Touchez » restent absentes.
+test('point 15 : l’Entretien sans phrase permanente — rien au-dessus de 35 % ; sans bouton, « Remplacé » note sans rien presser', () => dans(async () => {
   const w = poser({ retouche: (c) => { c[FILTRE].state = '80'; c[BROSSE].state = '64'; delete c[RAZ_FILTRE]; delete c[RAZ_LATERALE]; } });
   const { o } = await onglet(w, 'entretien');
   const t = o.texte();
-  assert.ok(!/Tout est en ordre|Touchez|Remplacé/.test(t), t);
+  assert.ok(!/Tout est en ordre|Touchez/.test(t), t);
   assert.equal(o.trouver(e => e.props && e.props.style && e.props.style.fontSize === 12.5 && e.props.style.lineHeight === 1.45).length, 0, 'pas de ligne d’introduction');
-  assert.ok(t.includes('80 %') && t.includes('Surface totale nettoyée'), 'les pièces et les compteurs restent');
+  assert.ok(t.includes('80\u00a0%') && t.includes('Surface totale nettoyée'), 'les pièces et les compteurs restent'); // ASSERTION MODIFIÉE (audit du 10/12, H11)
   // Une pièce sous 35 %, sans bouton : la phrase dit ce qui presse, sans « Touchez « Remplacé » ».
   const w2 = poser({ retouche: (c) => { delete c[RAZ_FILTRE]; delete c[RAZ_LATERALE]; } });
   const { o: o2 } = await onglet(w2, 'entretien');
-  assert.ok(o2.texte().includes('2 pièces à changer bientôt.') && !o2.texte().includes('Touchez') && !o2.texte().includes('Remplacé'), o2.texte());
+  assert.ok(o2.texte().includes('2 pièces à changer bientôt.') && !o2.texte().includes('Touchez'), o2.texte());
 }));
 
-test('I20 : « Remplacé » — seulement si l’appareil a le bouton, et pas à 100 % ; il demande sur sa rangée, et seul « Oui, 100 % » remet à zéro', () => dans(async () => {
+// ASSERTION MODIFIÉE (14/12, ADR 0412, K18) : « Remplacé » n’est plus réservé aux pièces à bouton — la brosse principale, sans bouton, l’a aussi (elle note, ne presse rien) ; la latérale à 100 % ne l’a pas.
+test('I20 : « Remplacé » — pas à 100 % ; il demande sur sa rangée, et seul « Oui, 100 % » remet à zéro', () => dans(async () => {
   const w = poser();
   const { o } = await onglet(w, 'entretien');
   const remplaces = ecrit(o, 'Remplacé');
-  assert.equal(remplaces.length, 1, 'le filtre seul : la brosse principale n’a pas de bouton, la latérale est à 100 %');
+  assert.equal(remplaces.length, 2, 'le filtre et la brosse principale (sans bouton) ; la latérale est à 100 %');
   o.appuyer(remplaces[0]);
   assert.ok(o.texte().includes('Remettre Filtre à 100 % ?'), o.texte());
   assert.deepEqual(w.appels, [], 'demander n’est pas remettre à zéro');
   o.appuyer(ecrit(o, 'Annuler')[0]);
-  assert.ok(!o.texte().includes('Remettre Filtre à 100 % ?') && ecrit(o, 'Remplacé').length === 1, 'annulé : la rangée revient');
+  assert.ok(!o.texte().includes('Remettre Filtre à 100 % ?') && ecrit(o, 'Remplacé').length === 2, 'annulé : la rangée revient');
   assert.deepEqual(w.appels, []);
   o.appuyer(ecrit(o, 'Remplacé')[0]);
   o.appuyer(ecrit(o, 'Oui, 100 %')[0]);
@@ -425,6 +429,7 @@ test('passe bis 2 : le sous-texte d’une pièce — gris sous un pourcentage (�
   const e = monter(FC.OngletEntretien, { hass: null, pieces, compteurs: [], phrase: null });
   const couleur = (texte) => ecrit(e, texte)[0].props.style.color;
   assert.deepEqual([couleur('43 h sur 60 h'), couleur('55 h sur 60 h')], ['var(--o-text2)', 'var(--o-text2)'], 'le sous-texte du robot passait à l’ambre et au rouge : le pourcentage et sa barre disent déjà l’usure');
-  assert.deepEqual([couleur('28 %'), couleur('9 %')], ['var(--o-warn)', 'var(--o-bad)'], 'témoin : le pourcentage garde sa couleur');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le pourcentage et son « % » tiennent par une espace insécable.
+  assert.deepEqual([couleur('28\u00a0%'), couleur('9\u00a0%')], ['var(--o-warn)', 'var(--o-bad)'], 'témoin : le pourcentage garde sa couleur');
   assert.deepEqual([couleur('5 jours restants'), couleur('2 jours restants')], ['var(--o-warn)', 'var(--o-bad)'], 'en jours seuls (le distributeur), le sous-texte est le seul signal : il garde sa couleur');
 }));

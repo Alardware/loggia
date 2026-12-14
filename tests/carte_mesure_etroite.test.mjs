@@ -43,6 +43,7 @@ const CSS = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8').r
 
 const NBSP = '\u00a0';
 const mille = (n) => n.toLocaleString('fr-FR');
+const repere = (n) => mille(n).replace(/\u202F/g, '\u00A0');
 const capteur = (id, state, attributes) => ({ entity_id: id, state: String(state), last_changed: '2026-10-15T20:00:00+02:00', last_updated: '2026-10-15T20:39:00+02:00', attributes });
 function maison() {
   return {
@@ -109,24 +110,35 @@ test('le nom et la phrase prennent les règles de la grille ; une température d
   assert.deepEqual(etroite.map(e => [e.props.className, e.props.children, e.props.style['--o-n']]), [['o-mesure-phrase-courte o-gab-phrase o-seul-etroit', 'Confiné · aérez', 'Confiné · aérez'.length]]);
 }));
 
-test('les chiffres sous la barre : 9,5 px sur une carte étroite ; ceux qui se toucheraient sur la carte la plus serrée (104 px) se taisent sous 120 px de contenu', () => {
-  const gardes = (cle, v, u) => { const b = barreMesure(cle, v, u); const s = F.reperesSerres(b.reperes); return b.reperes.map((r, k) => (s[k] ? '(' + r.t + ')' : r.t)); };
-  assert.deepEqual(gardes('co2', 1659), ['900', mille(1150), mille(1400), '(' + mille(1600) + ')'], 'le CO₂ tait « 1 600 »');
-  assert.deepEqual(gardes('temp', 21.4, 'C'), ['15', '(17)', '23', '26', '29'], 'une température tait « 17 »');
-  assert.deepEqual(gardes('temp', 21.4, 'F'), ['59', '(63)', '73', '79', '84'], 'en °F, « 63 »');
-  assert.deepEqual(gardes('hum', 52), ['15', '30', '40', '50', '60', '70', '(80)'], 'une humidité tait « 80 »');
-  for (const [cle, v, u] of [['bruit', 34], ['lux', 120], ['pm25', 8], ['cov', 182], ['vent', 9, 'km/h']]) assert.ok(!gardes(cle, v, u).some(t => t[0] === '('), cle + ' : tous ses chiffres tiennent');
-  // TEST AJOUTÉ (passe 1 ter, 16/10 ; C15 révisé) : les barres du dehors gardent tous leurs chiffres, en °C comme en °F.
-  const dehors = (cle, v, u) => { const b = barreMesure(cle, v, u, true); const s = F.reperesSerres(b.reperes); return b.reperes.map((r, k) => (s[k] ? '(' + r.t + ')' : r.t)); };
-  assert.deepEqual([dehors('temp', 5, 'C'), dehors('temp', 5, 'F'), dehors('hum', 81, '%')], [['0', '10', '17', '25', '32'], ['32', '50', '63', '77', '90'], ['30', '70', '85']]);
+// ASSERTION MODIFIÉE (audit du 10/12, H3) : les chiffres gardent 11 px ; comptés sur 120 px pour toute carte étroite (les
+// mêmes que comptés avant sur 104 px en 9,5), et sur 104 px sous 120 px de contenu, où il s'en tait davantage.
+test('les chiffres sous la barre : 11 px sur une carte étroite ; ceux qui se toucheraient se taisent, comptés sur 120 px sous 188 px de carte et sur 104 px sous 120 px de contenu', () => {
+  const gardes = (cle, v, u, largeur) => { const b = barreMesure(cle, v, u); const s = F.reperesSerres(b.reperes, largeur); return b.reperes.map((r, k) => (s[k] ? '(' + r.t + ')' : r.t)); };
+  // ASSERTION MODIFIÉE (planche du 11/12, repères) : sous la barre, l'insécable ordinaire remplace l'espace fine des milliers (1 px en Manrope 11 px).
+  assert.deepEqual(gardes('co2', 1659, undefined, 120), ['900', repere(1150), repere(1400), '(' + repere(1600) + ')'], 'le CO₂ tait « 1 600 »');
+  assert.deepEqual(gardes('temp', 21.4, 'C', 120), ['15', '(17)', '23', '26', '29'], 'une température tait « 17 »');
+  assert.deepEqual(gardes('temp', 21.4, 'F', 120), ['59', '(63)', '73', '79', '84'], 'en °F, « 63 »');
+  assert.deepEqual(gardes('hum', 52, undefined, 120), ['15', '30', '40', '50', '60', '70', '(80)'], 'une humidité tait « 80 »');
+  for (const [cle, v, u] of [['bruit', 34], ['lux', 120], ['pm25', 8], ['cov', 182], ['vent', 9, 'km/h']]) assert.ok(!gardes(cle, v, u, 120).some(t => t[0] === '('), cle + ' : tous ses chiffres tiennent');
+  // Sur la carte la plus serrée (104 px), en 11 px.
+  // ASSERTION MODIFIÉE (planche du 11/12, repères) : sous la barre, l'insécable ordinaire remplace l'espace fine des milliers (1 px en Manrope 11 px).
+  assert.deepEqual(gardes('co2', 1659), ['900', '(' + repere(1150) + ')', repere(1400), '(' + repere(1600) + ')']);
+  assert.deepEqual(gardes('hum', 52), ['15', '30', '(40)', '50', '(60)', '70', '(80)']);
+  assert.deepEqual([gardes('bruit', 34), gardes('cov', 182)], [['50', '65', '(70)', '80'], ['150', '(250)']]);
+  for (const [cle, v, u] of [['lux', 120], ['pm25', 8], ['vent', 9, 'km/h']]) assert.ok(!gardes(cle, v, u).some(t => t[0] === '('), cle + ' : tous ses chiffres tiennent');
+  // TEST AJOUTÉ (passe 1 ter, 16/10 ; C15 révisé) : les barres du dehors gardent tous leurs chiffres, en °C comme en °F (sur 120 px).
+  const dehors = (cle, v, u, largeur) => { const b = barreMesure(cle, v, u, true); const s = F.reperesSerres(b.reperes, largeur); return b.reperes.map((r, k) => (s[k] ? '(' + r.t + ')' : r.t)); };
+  assert.deepEqual([dehors('temp', 5, 'C', 120), dehors('temp', 5, 'F', 120), dehors('hum', 81, '%', 120)], [['0', '10', '17', '25', '32'], ['32', '50', '63', '77', '90'], ['30', '70', '85']]);
+  assert.deepEqual([dehors('temp', 5, 'C'), dehors('temp', 5, 'F')], [['0', '10', '(17)', '25', '(32)'], ['32', '50', '(63)', '77', '(90)']], 'sur 104 px, en 11 px');
   const b = monter(F.BarreMesure, { barre: barreMesure('co2', 1659) });
-  assert.deepEqual(b.trouver(e => e.props && e.props.style && e.props.style.transform === 'translateX(-50%)').map(e => [e.props.children, e.props['data-serre']]),
-    [['900', undefined], [mille(1150), undefined], [mille(1400), undefined], [mille(1600), '']], 'la carte pose `data-serre`, la feuille le lit');
-  // ASSERTION MODIFIÉE (07/11, étape 10) : les lignes de 16 px suivent la taille du texte.
-  assert.ok(CSS.includes('@container (width < 188px) {\n  .o-mesure-nom { --o-nom-ligne: calc(16px * var(--o-texte, 1)); }\n  .o-mesure-reperes { font-size: 9.5px !important; }\n}'), 'sur une carte étroite : le nom sur des lignes de 16 px, les chiffres en 9,5 px');
+  assert.deepEqual(b.trouver(e => e.props && e.props.style && e.props.style.transform === 'translateX(-50%)').map(e => [e.props.children, e.props['data-serre-moyen'], e.props['data-serre']]),
+    // ASSERTION MODIFIÉE (planche du 11/12, repères) : sous la barre, l'insécable ordinaire remplace l'espace fine des milliers (1 px en Manrope 11 px).
+    [['900', undefined, undefined], [repere(1150), undefined, ''], [repere(1400), undefined, undefined], [repere(1600), '', '']], 'la carte pose `data-serre-moyen` et `data-serre`, la feuille les lit');
+  assert.ok(CSS.includes('@container (width < 188px) {\n  .o-mesure-nom { --o-nom-ligne: calc(16px * var(--o-texte, 1)); }\n  .o-mesure-reperes { font-size: 11px !important; }\n  .o-mesure-reperes > [data-serre-moyen] { display: none; }\n}'), 'sur une carte étroite : le nom sur des lignes de 16 px, les chiffres en 11 px, les serrés comptés sur 120 px se taisent');
   assert.ok(CSS.includes('@container (width < 120px) { .o-mesure-reperes > [data-serre] { display: none; } }'), 'sous 120 px de contenu, les chiffres serrés se taisent');
+  assert.ok(!/\.o-mesure-reperes \{ font-size: (9|10)/.test(CSS), 'sous le plancher de 11 px');
   // Le bloc vient APRÈS la grille commune : ses règles étroites ne la touchent pas (tests/chiffre_carte_etroite.test.mjs lit la première).
-  assert.ok(CSS.indexOf('.o-mesure-reperes { font-size: 9.5px') > CSS.indexOf('.o-gabarit { container-type: inline-size; }'));
+  assert.ok(CSS.indexOf('.o-mesure-reperes { font-size: 11px') > CSS.indexOf('.o-gabarit { container-type: inline-size; }'));
 });
 
 /* Les chiffres du haut d'une mesure, mesurés dans la démo (Manrope, 16/10) : le nombre en 22 px / 800 (−0,02 em), l'unité

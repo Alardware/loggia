@@ -634,3 +634,60 @@ def test_les_signales_sont_lus_par_l_ecran_sans_changer_d_etat(creer):
     v.signales = {"sauvegarde:" + TENTEE, "fuite:" + COMPTEUR}
     etat = lancer(v.async_etat())
     assert etat["signales"] == sorted(v.signales)
+
+
+# ── Lot B (ADR 0402) : la reussite retire la notification de l'echec ─────────
+
+ETIQUETTE_SAUVEGARDE = "loggia-veilles-sauvegarde-" + TENTEE
+
+
+def noter_retraits(v):
+    retraits = []
+
+    async def effacer(module_, regle, etiquette, **kw):
+        retraits.append((module_, regle, etiquette, kw))
+        return True
+
+    v.regles.effacer = effacer
+    return retraits
+
+
+def test_l_echec_porte_une_etiquette_stable_et_la_reussite_la_retire(creer, monkeypatch):
+    v = creer({})
+    appels = ecouter(v)
+    retraits = noter_retraits(v)
+    sauvegardes(monkeypatch, v, *ECHEC)
+    a_l_heure(v, 2026, 11, 21, 6, 10)
+    lancer(v._async_sauvegarde())
+    assert appels[0][3]["etiquette"] == ETIQUETTE_SAUVEGARDE
+    assert retraits == [], "l'echec dure : rien a retirer"
+    lancer(v._async_sauvegarde())
+    assert retraits == []
+    poser(v, "2026-11-22T03:55:09+00:00", "2026-11-22T03:56:41+00:00")
+    lancer(v._async_sauvegarde())
+    assert [(r[0], r[1], r[2]) for r in retraits] == [("veilles", "sauvegarde", ETIQUETTE_SAUVEGARDE)]
+    lancer(v._async_sauvegarde())
+    assert len(retraits) == 1, "une seule fois : la cle est rearmee"
+
+
+def test_un_etat_muet_ne_retire_pas_la_notification_de_l_echec(creer, monkeypatch):
+    v = creer({})
+    ecouter(v)
+    retraits = noter_retraits(v)
+    sauvegardes(monkeypatch, v, "unavailable", "unavailable", "unavailable")
+    v.signales = {"sauvegarde:" + TENTEE}
+    lancer(v._async_sauvegarde())
+    assert retraits == []
+
+
+def test_en_observation_le_retrait_se_simule(creer, monkeypatch):
+    v = creer({"simulation": {"actif": True}})
+    ecouter(v)
+    retraits = noter_retraits(v)
+    sauvegardes(monkeypatch, v, *ECHEC)
+    a_l_heure(v, 2026, 11, 21, 6, 10)
+    lancer(v._async_sauvegarde())
+    poser(v, "2026-11-22T03:55:09+00:00", "2026-11-22T03:56:41+00:00")
+    lancer(v._async_sauvegarde())
+    assert len(retraits) == 1 and retraits[0][3]["simuler"] is True
+

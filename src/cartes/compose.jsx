@@ -9,6 +9,7 @@
  * pose sous la clé `obj:app:<appareil>`, dans Objets comme dans une pièce ou en favori.
  */
 import { Suspense, useState } from 'react';
+import { SqueletteFiche } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet } from '../ui.jsx';
 import { LOGGIA_INDEX, getHass } from '../state.js';
@@ -24,8 +25,16 @@ const voiture = () => import('../voiture.jsx');
 const animaux = () => import('../animaux.jsx');
 const CarteAnimal = morceau(animaux, 'CarteAnimal');
 const FicheAnimal = morceau(animaux, 'FicheAnimal');
-const CARTES = { voiture: morceau(voiture, 'CarteVoiture'), litiere: CarteAnimal, fontaine: CarteAnimal };
-const FICHES = { voiture: morceau(voiture, 'FicheVoiture'), litiere: FicheAnimal, fontaine: FicheAnimal };
+// La cuve et l'imprimante (lot C, M4 et M13 ; ADR 0405) : un seul morceau pour les deux (`reserves.jsx`).
+const reserves = () => import('../reserves.jsx');
+const CarteReserve = morceau(reserves, 'CarteReserve');
+const FicheReserve = morceau(reserves, 'FicheReserve');
+// L'électroménager connecté (lot G, M1 ; ADR 0409) : son morceau à lui, lecture seule.
+const electro = () => import('../electromenager.jsx');
+const CarteElectro = morceau(electro, 'CarteElectro');
+const FicheElectro = morceau(electro, 'FicheElectro');
+const CARTES = { voiture: morceau(voiture, 'CarteVoiture'), litiere: CarteAnimal, fontaine: CarteAnimal, cuve: CarteReserve, imprimante: CarteReserve, electromenager: CarteElectro };
+const FICHES = { voiture: morceau(voiture, 'FicheVoiture'), litiere: FicheAnimal, fontaine: FicheAnimal, cuve: FicheReserve, imprimante: FicheReserve, electromenager: FicheElectro };
 
 /** L'appareil composé que désigne une clé `obj:app:<appareil>`, ou null. */
 function composeDeCle(cle, S = null) {
@@ -56,7 +65,7 @@ export function FicheCompose({ cle, hass, onClose }) {
     // La voiture a sa feuille À ONGLETS (ADR 0392) : hauteur fixe, comme le robot — elle ne saute pas d'un onglet à l'autre.
     <BottomSheet onClose={onClose} onglets={c.genre === 'voiture'}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheComposeContent c={c} hass={H} nom={c.nom || nomGenre(c.genre)} onFiche={setFiche} Glyphe={GlypheCarte} />
         </Suspense>
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}

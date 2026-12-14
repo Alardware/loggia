@@ -82,6 +82,8 @@ const ATTENDU = {
   // Seba882, inchangé : la carte garde ses mots, et le bandeau les dit en capitales.
   pl: { carte: ['Doskonale', 'Dobra', 'Średnia', 'Średnia', 'Wysoki', 'Wysoki', 'Duszno'], bandeau: ['DOSKONALE', 'DOBRA', 'ŚREDNIA', 'ŚREDNIA', 'WYSOKI', 'WYSOKI', 'DUSZNO'], capitales: 'WYSOKI' },
 };
+// ASSERTIONS MODIFIÉES (audit du 08/12, A6) : le bandeau dit le mot de la carte tel qu'il s'écrit, plus en capitales.
+for (const a of Object.values(ATTENDU)) a.bandeau = a.carte.slice();
 
 test('à 1 500 ppm, l’air est « Poor », « Schlecht », « Slecht », « Mala », « Scarsa » — plus « High »', () => {
   for (const l of ['en', 'de', 'nl', 'es', 'it']) {
@@ -90,13 +92,13 @@ test('à 1 500 ppm, l’air est « Poor », « Schlecht », « Slecht », « Mal
     assert.equal(E[l].capitales, ATTENDU[l].capitales, l + ' : la carte du capteur, en capitales');
     // Le mot nu « Élevé » (High, Hoch, Hoog, Alto) n'est plus celui de l'air.
     assert.notEqual(E[l].carte[5], E[l].nus[2], l + ' : l’air dit encore « ' + E[l].nus[2] + ' »');
-    assert.notEqual(E[l].bandeau[5], E[l].nus[2].toLocaleUpperCase(l), l + ' : le bandeau dit encore « ' + E[l].nus[2] + ' »');
+    assert.notEqual(E[l].bandeau[5], E[l].nus[2], l + ' : le bandeau dit encore « ' + E[l].nus[2] + ' »');
   }
 });
 
 test('« calidad » et « qualità » sont féminins : Buena, Buona, Media', () => {
-  assert.deepEqual([E.es.carte[1], E.es.carte[2], E.es.bandeau[1], E.es.bandeau[2]], ['Buena', 'Regular', 'BUENA', 'REGULAR']);
-  assert.deepEqual([E.it.carte[1], E.it.carte[2], E.it.bandeau[1], E.it.bandeau[2]], ['Buona', 'Media', 'BUONA', 'MEDIA']);
+  assert.deepEqual([E.es.carte[1], E.es.carte[2], E.es.bandeau[1], E.es.bandeau[2]], ['Buena', 'Regular', 'Buena', 'Regular']);
+  assert.deepEqual([E.it.carte[1], E.it.carte[2], E.it.bandeau[1], E.it.bandeau[2]], ['Buona', 'Media', 'Buona', 'Media']);
 });
 
 test('les sept langues, palier par palier, et le seuil reste à 1 400 ppm', () => {
@@ -110,7 +112,7 @@ test('les sept langues, palier par palier, et le seuil reste à 1 400 ppm', () =
 test('le même palier dit le même mot sur la carte et dans le bandeau', () => {
   // Le polonais garde ses deux mots (« Wysoki » / « WYSOKIE ») : à soumettre à Seba882.
   for (const l of ['fr', 'en', 'de', 'nl', 'es', 'it']) {
-    for (const i of [1, 2, 5]) assert.equal(E[l].carte[i].toLocaleUpperCase(l), E[l].bandeau[i], l + ' : palier ' + i);
+    for (const i of [1, 2, 5]) assert.equal(E[l].carte[i], E[l].bandeau[i], l + ' : palier ' + i);
   }
 });
 

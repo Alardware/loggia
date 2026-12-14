@@ -50,14 +50,15 @@ test('la couleur de l’habillage sert partout : barre des pieces, fiche entite,
 test('la carte d’une piece en edition : meme dessin, taille en coin, Modifier, Supprimer en deux appuis', () => {
   const c = bloc('function CartePieceEdition(', NL + '}');
   assert.ok(c.includes('<Fi i="resize" size={13} />') && c.includes('style={BOUTON_COIN}'), 'le bouton de taille en coin, en accent');
-  assert.ok(c.includes("{tr('Modifier')}") && c.includes("{confirme ? tr('Confirmer ?') : tr('Supprimer')}"), 'Modifier, et Supprimer qui demande un second appui');
+  assert.ok(c.includes("{tr('Modifier')}") && c.includes("{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}"), 'Modifier, et Supprimer qui demande un second appui'); // ASSERTION MODIFIÉE (audit du 10/12, I2) : « Supprimer ? », plus « Confirmer ? »
   assert.ok(c.includes('setTimeout(() => setConfirme(false), 4000)'), 'la confirmation retombe seule');
   assert.ok(c.includes("tr('Pièce') + ' · '") && c.includes("tr('Aucun capteur')") && c.includes("tr('{n} capteurs', { n })"), '« Piece · n capteurs » : des capteurs configures, rien d’invente');
   assert.ok(c.includes('boutonEdition(false)') && c.includes('boutonEdition(true)'), 'les boutons de la carte d’entite');
   // En édition la carte porte sa teinte quoi qu'il arrive : on range des pièces,
   // pas des lumières, et la couleur sert alors à les distinguer l'une de l'autre.
   assert.ok(c.includes('lavisCarte(p.rgb)') && c.includes("RM_ICO('rgba(' + p.rgb + ',.16)', p.col)"), 'le lavis et l’icone dans la teinte de la piece');
-  assert.ok(c.includes('if (compacte) {') && c.includes("const serre = { padding: '4px 6px', fontSize: 11.5 };"), 'compacte, elle tient sur une rangee : les boutons se serrent sur une seconde ligne');
+  // ASSERTION MODIFIÉE (audit du 08/12, A7) : 12 px, le premier cran de l'échelle.
+  assert.ok(c.includes('if (compacte) {') && c.includes("const serre = { padding: '4px 6px', fontSize: 12 };"),'compacte, elle tient sur une rangee : les boutons se serrent sur une seconde ligne');
 });
 
 test('l’Accueil : la carte d’edition remplace la tuile, la case d’ajout ferme la grille, la fiche s’ouvre', () => {
@@ -81,7 +82,10 @@ test('la fiche : nom, icone, teinte, tuile compacte, entites — et un nom deja 
   const f = fp.slice(fp.indexOf('export default function FichePiece('));
   assert.ok(src.includes("const FichePiece = lazyRecharge(() => import('./fichepiece.jsx'));") && !src.includes('function FichePiece('), 'la fiche quitte le démarrage');
   // « ICÔNE » est l'etiquette du selecteur partage, pas de la fiche.
-  ['NOM', 'TEINTE', 'ENTITÉS', 'Tuile compacte', 'Ajouter une pièce', 'Modifier la pièce', 'Température', 'Humidité', 'CO₂', 'Lumières'].forEach(k => assert.ok(f.includes("tr('" + k + "')"), k));
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : les étiquettes en casse de phrase.
+  // ASSERTION MODIFIÉE (audit du 09/12) : la teinte d'une carte se lit par trSens('Teinte · carte'), que l'anglais ne traduit plus « Hue ».
+  ['Nom', 'Entités', 'Tuile compacte', 'Ajouter une pièce', 'Modifier la pièce', 'Température', 'Humidité', 'CO₂', 'Lumières'].forEach(k => assert.ok(f.includes("tr('" + k + "')"), k));
+  assert.ok(f.includes("trSens('Teinte · carte')"), 'Teinte');
   assert.ok(f.includes("tr('La pièce apparaîtra sur l’accueil et dans le sélecteur de pièces.')"), 'la phrase de la maquette');
   /* La fiche d'une piece a le MEME selecteur qu'une entite depuis le 29/09 —
    * « sauf par l'accueil, c'est toujours l'ancien systeme ». Ses trente icones
@@ -132,8 +136,10 @@ test('ecrire une piece : un seul lot, et renommer emporte sa grille', () => {
 
 test('Parametres ne perd ni l’icone ni la teinte a l’enregistrement', () => {
   // ASSERTIONS MODIFIÉES (audit du 19/10, décision D5) : ni « Pièce du dehors », réglée dans la fiche de la pièce.
-  assert.ok(par.includes("icon: r.icon || null, teinte: r.teinte || null, dehors: typeof r.dehors === 'boolean' ? r.dehors : null, temp:"), 'lues avec la piece');
-  assert.ok(par.includes("...(r.icon ? { icon: r.icon } : {}), ...(r.teinte ? { teinte: r.teinte } : {}), ...(typeof r.dehors === 'boolean' ? { dehors: r.dehors } : {}), haid: {"), 'reecrites avec elle');
+  // ASSERTIONS MODIFIÉES (14/12, ADR 0413) : « Annexe » (lot K) se range avec la pièce, comme « du dehors » — lue (`annexe: r.annexe === true`)
+  // puis réécrite seulement quand elle vaut Oui, pour qu'un enregistrement des Paramètres ne l'efface pas.
+  assert.ok(par.includes("icon: r.icon || null, teinte: r.teinte || null, dehors: typeof r.dehors === 'boolean' ? r.dehors : null, annexe: r.annexe === true, temp:"), 'lues avec la piece');
+  assert.ok(par.includes("...(r.icon ? { icon: r.icon } : {}), ...(r.teinte ? { teinte: r.teinte } : {}), ...(typeof r.dehors === 'boolean' ? { dehors: r.dehors } : {}), ...(r.annexe === true ? { annexe: true } : {}), haid: {"), 'reecrites avec elle');
 });
 
 test('les boutons d’une carte de pièce survivent au glisser, comme ceux d’Appareils', () => {

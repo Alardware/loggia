@@ -74,7 +74,12 @@ const THEME_KEYS = ['--o-serif', '--o-bg', '--o-bggrad', '--o-bg2', '--o-side1',
   '--o-piece-chambre', '--o-piece-chambre-rgb', '--o-piece-bain', '--o-piece-bain-rgb',
   /* La charte du mouvement (audit des thèmes du 13/11, V6) : durées et courbes, posées sur la racine dans index.css. Depuis le
    * 17/11, tous les thèmes ont le rythme de Prisme et aucun ne le règle ; un thème qui le ferait ne doit pas le laisser au suivant. */
-  '--o-dur-rapide', '--o-dur', '--o-dur-lente', '--o-courbe', '--o-rebond'];
+  '--o-dur-vif', '--o-dur-rapide', '--o-dur', '--o-dur-lente', '--o-courbe', '--o-rebond',
+  /* Audit du 08/12. Les flux de l'Énergie (T1) : l'Énergie gardait les mêmes couleurs sous les treize thèmes, faute de
+   * pouvoir les reteindre — un thème les déclare (`flux`) ou les tire de ses couleurs d'état (`fluxDesEtats`). La couleur de
+   * l'ombre d'une fiche (T13) et les trois flous (T12), pour la même raison : un thème qui les pose ne les laisse pas au suivant. */
+  '--o-flux-solaire', '--o-flux-panneau', '--o-flux-maison', '--o-flux-reseau', '--o-flux-ve', '--o-flux-batterie',
+  '--o-ombre-fiche', '--o-flou-carte', '--o-flou-puce', '--o-flou-fiche'];
 // Thèmes natifs Loggia (créés pour Loggia, adaptés des thèmes HA fournis). Chaque preset a une variante claire + sombre,
 // pilotée par le Mode d'affichage. Forme = entrée de applyVars (bg/surface/text/accent/radius/shadow/border/font/bggrad).
 const LOGGIA_PRESETS = {
@@ -120,7 +125,8 @@ const LOGGIA_PRESETS = {
       shadow: '0 1px 3px rgba(60,64,67,.15), 0 1px 2px rgba(60,64,67,.1)',
       etats: { lampe: '#1a73e8', purple: '#1a73e8' },
       font: "'Roboto','Google Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",
-      fine: { '--o-lampe-b': '#1a73e8', '--o-bascule-lampe': 'var(--o-accent-fond)' } },
+      // L'ombre d'une fiche prend le gris de l'ombre de la source (T13 du 08/12).
+      fine: { '--o-lampe-b': '#1a73e8', '--o-bascule-lampe': 'var(--o-accent-fond)', '--o-ombre-fiche': 'rgba(60,64,67,.3)' } },
     dark: { bg: '#171717', surface: '#202124', surfaceElevated: '#202124', text: '#f2f2f2', muted: '#a6a6a6',
       border: '#2a2b2e', barre: '#202124', entete: '#171717',
       accent: '#8ab4f8', radius: '12px', borderWidth: '1px', bggrad: '', matiere: 'opaque',
@@ -185,7 +191,7 @@ const LOGGIA_PRESETS = {
       shadow: '3px 3px .5px -3.5px rgba(255,255,255,.3) inset, -2px -2px .5px -2px rgba(255,255,255,.3) inset, 0 0 8px 1px rgba(255,255,255,.1) inset, 0 0 2px 0 rgba(0,0,0,.1), 0 10px 32px rgba(21,25,45,.12), 0 2px 8px rgba(21,25,45,.08)',
       bggrad: 'radial-gradient(78% 88% at 100% 100%, rgba(198,208,242,.95) 0%, rgba(198,208,242,0) 72%), radial-gradient(70% 70% at 96% 4%, rgba(208,231,250,.95) 0%, rgba(208,231,250,0) 72%), radial-gradient(70% 80% at 0% 100%, rgba(245,226,235,.95) 0%, rgba(245,226,235,0) 72%), linear-gradient(115deg, #fffdf4 0%, #f5f2f7 48%, #eaedf8 100%)',
       font: "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
-      fine: { '--o-side2': 'rgba(254,244,242,.1)', '--o-shadow-rangee': '3px 3px .5px -3.5px rgba(255,255,255,.3) inset, -2px -2px .5px -2px rgba(255,255,255,.3) inset, 0 0 2px 0 rgba(0,0,0,.1), 0 3px 10px rgba(21,25,45,.1)' } },
+      fine: { '--o-side2': 'rgba(254,244,242,.1)', '--o-shadow-rangee': '3px 3px .5px -3.5px rgba(255,255,255,.3) inset, -2px -2px .5px -2px rgba(255,255,255,.3) inset, 0 0 2px 0 rgba(0,0,0,.1), 0 3px 10px rgba(21,25,45,.1)', '--o-ombre-fiche': 'rgba(21,25,45,.3)' } },
     dark: { bg: '#02060b', surface: 'rgba(234,235,238,.035)', surfaceElevated: 'rgba(234,235,238,.06)',
       text: 'rgba(234,235,238,.98)', text1: 'rgba(234,235,238,.92)', muted: 'rgba(234,235,238,.8)', text3: 'rgba(234,235,238,.62)',
       border: 'rgba(234,235,238,.22)', traits: ['rgba(234,235,238,.22)', 'rgba(234,235,238,.16)', 'rgba(90,111,128,.28)'],
@@ -401,6 +407,7 @@ const LOGGIA_PRESETS = {
         '--o-ok': '#15803d', '--o-ok-rgb': '34,197,94', '--o-warn2': '#b45309', '--o-warn2-rgb': '245,165,36',
         '--o-bad': '#b42318', '--o-bad-rgb': '240,104,90',
         '--o-shadow-hover': '0 16px 34px rgba(16,24,40,.12)',
+        '--o-ombre-fiche': 'rgba(16,24,40,.3)', // l'encre d'Atrium (T13)
       },
     },
   },
@@ -455,6 +462,8 @@ const LOGGIA_PRESETS = {
         '--o-cyan-rgb': '0,99,125',
         '--o-shadow-hover': 'inset 0 1px 0 rgba(255,255,255,.90), 0 16px 34px -14px rgba(14,22,44,.22)', // sans lueur, comme en sombre (16/11)
         '--o-shadow-rangee': 'inset 0 1px 0 rgba(255,255,255,.80), 0 1px 2px rgba(14,22,44,.05), 0 5px 12px -7px rgba(14,22,44,.12)',
+        // L'ombre d'une fiche garde le bleu nuit de Prisme : c'est la sienne (T13 du 08/12 la rend propre à chaque thème).
+        '--o-ombre-fiche': 'rgba(14,22,44,.35)',
       },
     },
   },
@@ -470,6 +479,18 @@ function lum(c) {
  * autre thème). Les teintes des PIÈCES n'en sont pas : elles identifient, elles n'habillent pas. `lampe` (F7) est la couleur
  * d'une lumière allumée : l'ambre de Loggia, que Google remplace par son accent. */
 const ETATS = ['ok', 'warn', 'warn2', 'bad', 'purple', 'cyan', 'gold', 'cold', 'lampe'];
+/* Les flux de l'Énergie (audit du 08/12, T1) : solaire, panneau, maison, reseau, ve, batterie. Un thème les déclare
+ * (`flux: { solaire: '#…' }`) ; un thème SOMBRE qui a sa propre palette d'état, sans les déclarer, les tire de ses couleurs :
+ * le soleil de son or (ou de son ambre), les panneaux de son orange, la batterie de son vert, la voiture de son cyan (ou de son
+ * bleu). Le réseau et la maison restent les neutres de Loggia, qui vont à tous. Pas en clair : les flux courent sur le dessin de
+ * la maison, qui reste sombre (éclairci, mais sombre), et les teintes d'un thème clair y seraient trop foncées. */
+const FLUX = ['solaire', 'panneau', 'maison', 'reseau', 've', 'batterie'];
+export function fluxDesEtats(etats) {
+  const e = etats || {}, out = {};
+  const tirer = (nom, ...sources) => { const c = sources.map(s => e[s]).find(Boolean); if (c) out[nom] = c; };
+  tirer('solaire', 'gold', 'warn'); tirer('panneau', 'warn2', 'warn'); tirer('batterie', 'ok'); tirer('ve', 'cyan', 'cold');
+  return out;
+}
 function applyVars(root, v) {
   const set = (k, val) => { if (val) root.style.setProperty(k, val); };
   /* Ce qu'un thème PEUT dire en plus (M1) — sans quoi tout s'aplatit : une seule bordure servait aux trois traits ET aux cinq
@@ -480,6 +501,7 @@ function applyVars(root, v) {
    *   fonds             [s1 … s5], les remplissages neutres — le dernier donné sert aux suivants ;
    *   barre, entete     la barre latérale et l'en-tête ;
    *   etats             ses couleurs d'état (voir `ETATS`) ;
+   *   flux              les couleurs des flux de l'Énergie (voir `FLUX`) ;
    *   flou              le flou de son verre (`blur(8px) saturate(1.25)`) — sans lui, celui de Loggia (index.css) ;
    *   fenetre, flouFenetre   le fond et le flou de ce qui FLOTTE (une fiche, un menu de l'en-tête) quand la carte du thème est
    *                     trop transparente pour porter une fenêtre : sans eux, la surface des cartes, comme avant ;
@@ -493,6 +515,7 @@ function applyVars(root, v) {
   set('--o-bd1', traits[0] || v.border); set('--o-bd2', traits[1] || traits[0] || v.border); set('--o-bd3', traits[2] || traits[1] || traits[0] || v.border);
   set('--o-s1', fondN(0)); set('--o-s2', fondN(1)); set('--o-s3', fondN(2)); set('--o-s4', fondN(3)); set('--o-s5', fondN(4));
   if (v.etats) ETATS.forEach((nom) => { const c = v.etats[nom]; if (!c) return; set('--o-' + nom, c); const rgb = cssToRgb(c); if (rgb) set('--o-' + nom + '-rgb', rgb); });
+  if (v.flux) FLUX.forEach((nom) => set('--o-flux-' + nom, v.flux[nom]));
   if (v.accent) { set('--o-accent', v.accent); const rgb = cssToRgb(v.accent); if (rgb) set('--o-accent-rgb', rgb); const at = v.accentText || v.accent; set('--o-accent-soft', at); const rgbS = cssToRgb(at); if (rgbS) set('--o-accent-soft-rgb', rgbS); }
   set('--o-radius', v.radius); set('--o-shadow', v.shadow); set('--o-bw', v.borderWidth); set('--o-font', v.font); set('--o-flou', v.flou); set('--o-fenetre', v.fenetre); set('--o-flou-fenetre', v.flouFenetre); set('--o-relief', v.relief ? '1' : '');
   /* Les titres suivent le theme : un preset qui ne declare pas de serif a
@@ -569,6 +592,15 @@ export const SAFE_NOLOOK = (() => {
   return false;
 })();
 
+/* Ce que devient un ACCENT ENREGISTRÉ qui n'est plus proposé. Les clés ne sont pas des couleurs que Loggia peint : ce sont les
+ * valeurs qu'un ancien choix a laissées dans la configuration, et rien d'autre ne les écrit plus. Ce qui se peint, ce sont les
+ * valeurs : des jetons du thème, que `applyLook` lit dans le thème posé.
+ *  - « Bleu », retiré le 19/09 : c'était l'accent du thème d'origine, déjà offert par « Couleur du thème » (`''`).
+ *  - Cyan, Violet et Rouge, des teintes fixes jusqu'au 08/12, sont devenus `--o-cyan`, `--o-purple` et `--o-bad` (audit
+ *    du 08/12, T14) : un ancien choix suit le thème, comme un nouveau.
+ * Une seule table, hors de toute fonction de rendu : c'est la seule place où ces valeurs s'écrivent encore. */
+const REPRISE_ACCENTS = Object.freeze({ '#4f8cff': '', '#2dd4bf': 'var(--o-cyan)', '#a78bfa': 'var(--o-purple)', '#f87171': 'var(--o-bad)' });
+
 export function readLook() {
   if (SAFE_NOLOOK) return { ...LOOK_DEF };
   try {
@@ -576,9 +608,8 @@ export function readLook() {
     const ap = apparence().look;
     const L = { ...LOOK_DEF, ...((ap && typeof ap === 'object') ? ap : (cfgVal('loggia_look', null) || {})) };
     if (L.fond !== 'photo') L.fond = 'aucun'; // les degrades retires retombent sur « aucun »
-    // « Bleu », retire des couleurs d'accent le 19/09 : c'etait l'accent du theme
-    // d'origine, deja offert par « Couleur du theme ».
-    if (L.accent === '#4f8cff') L.accent = '';
+    // Un accent enregistré qui n'est plus proposé prend ce qui l'a remplacé (`REPRISE_ACCENTS`, juste au-dessus).
+    if (typeof L.accent === 'string' && Object.prototype.hasOwnProperty.call(REPRISE_ACCENTS, L.accent)) L.accent = REPRISE_ACCENTS[L.accent];
     return L;
   } catch { return { ...LOOK_DEF }; }
 }
@@ -587,7 +618,7 @@ export function readLook() {
  * volet ouvert, radiateur qui chauffe) lavent leur surface de leur couleur.
  * Le réglage module l'intensité de ce lavis. « Douce » = le rendu historique
  * (les ampoules l'avaient déjà, en dur) ; « Sans » rend les cartes neutres ;
- * « Pleine » double la présence de la couleur, façon GlassHome.
+ * « Pleine » double la présence de la couleur.
  *
  * `LAVIS` est un facteur module-level et non un état React : il est LU au
  * rendu (jamais à l'import), et changer le réglage redessine tout l'arbre. */
@@ -669,8 +700,12 @@ function applyLook(root, L, variante, light) {
    * le theme. */
   root.style.setProperty('--o-accent-theme', getComputedStyle(root).getPropertyValue('--o-accent').trim());
   if (L.accent) {
-    const rgb = cssToRgb(L.accent);
-    root.style.setProperty('--o-accent', L.accent); root.style.setProperty('--o-accent-soft', L.accent);
+    /* Une teinte de l'Apparence peut être un jeton du thème, `var(--o-cyan)` (audit du 08/12, T14) : elle
+     * est lue dans le thème posé, et c'est sa valeur qui devient l'accent — `cssToRgb` ne lit que hex et rgb. */
+    const jeton = /^var\((--[\w-]+)\)$/.exec(L.accent);
+    const teinte = (jeton && getComputedStyle(root).getPropertyValue(jeton[1]).trim()) || L.accent;
+    const rgb = cssToRgb(teinte);
+    root.style.setProperty('--o-accent', teinte); root.style.setProperty('--o-accent-soft', teinte);
     if (rgb) { root.style.setProperty('--o-accent-rgb', rgb); root.style.setProperty('--o-accent-soft-rgb', rgb); }
   }
   /* La garde de contraste (ADR 0060), en DERNIER : elle relit les couleurs
@@ -690,8 +725,9 @@ function applyLook(root, L, variante, light) {
 const BLEUS = ['saphir', 'acier'];
 
 /* Les thèmes retirés le 19/11 (sa demande : « supprime les thèmes givre, plume wine, lavande et the Projekt »). Un écran
- * qui en gardait un retombe sur le thème par défaut, et Paramètres le montre coché. */
-export const THEMES_RETIRES = ['givre', 'plum', 'lavande', 'projekt'];
+ * qui en gardait un retombe sur le thème par défaut, et Paramètres le montre coché. Brume s'y ajoute le 14/12 (« le thème
+ * Brume je suis pas fan, enlève-le ») : sa fenêtre presque pleine reste, donnée à tous les thèmes (ADR 0400). */
+export const THEMES_RETIRES = ['givre', 'plum', 'lavande', 'projekt', 'brume'];
 export const themeConnu = (t) => (typeof t === 'string' && THEMES_RETIRES.indexOf(t) < 0 ? t : '');
 let bleus = null, enRoute = null, dernierTheme = null;
 function chargerBleus() {
@@ -727,6 +763,11 @@ export function applyTheme(opts, hass) {
   if (!preset && !bleus && BLEUS.includes(opts.loggiaTheme)) chargerBleus();
   const variante = preset ? preset[light ? 'light' : 'dark'] : null;
   if (variante) applyVars(root, variante);
+  // Les flux de l'Énergie d'un thème sombre à palette propre, s'il ne les déclare pas (voir `fluxDesEtats`).
+  if (variante && !light && variante.etats && !variante.flux) {
+    const f = fluxDesEtats(variante.etats);
+    Object.keys(f).forEach(n => root.style.setProperty('--o-flux-' + n, f[n]));
+  }
   // Prisme a une mise en page à lui (src/prisme.css) : la classe la borne à ce thème.
   root.classList.toggle('loggia-prisme', opts.loggiaTheme === 'prisme');
   applyLook(root, L, variante, light); // la variante dit sa matière : verre (par défaut) ou opaque

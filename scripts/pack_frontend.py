@@ -38,17 +38,26 @@ tiennent tout ce fichier :
    elle — lui garder une famille morte ne le sauve pas, et la fait payer a tout
    le monde, a chaque installation, pour toujours.
 
+6. Les fichiers a NOM FIXE partent avec leur version compressee (10/12, ADR
+   0395). Home Assistant sert `index.html.gz` a la place d'`index.html` a qui
+   accepte gzip, sans comparer leurs dates : le `.gz` d'un nom fixe doit donc
+   voyager AVEC sa source, sinon il servirait l'ancienne page. Les noms uniques
+   de `assets/` sont compresses par le composant (panel.py) : au demarrage,
+   puis dans les secondes qui suivent leur arrivee — sans redemarrage.
+
 Ce script vivait dans le dossier temporaire du build, que Windows nettoie. Il est
 au depot maintenant.
 """
 from __future__ import annotations
 
+import gzip
 import io
 import os
 import re
 import shutil
 import subprocess
 import sys
+import zlib
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -100,9 +109,12 @@ def verifier_fraicheur(dist, racine):
     return None
 
 
+FEUILLE_DE_PAGE = r'\s*<link rel="stylesheet"[^>]*href="\./assets/(index-[^"]+\.css)"[^>]*>'
+
+
 def inliner_css(html, dossier_assets):
     """Remplace la feuille de style par son contenu."""
-    m = re.search(r'\s*<link rel="stylesheet"[^>]*href="\./assets/(index-[^"]+\.css)"[^>]*>', html)
+    m = re.search(FEUILLE_DE_PAGE, html)
     if not m:
         return html
     chemin = os.path.join(dossier_assets, m.group(1))
@@ -157,6 +169,17 @@ def atteignables(dist):
         depart = re.findall(REF_HTML, fh.read())
     dossier = os.path.join(dist, 'assets')
     return parcourir(depart, lambda f: lire_bundle(dossier, f))
+
+
+def feuille_integree(dist):
+    """Le nom de la feuille que `dist/index.html` lie, et que la regle 1 integre ; None sinon."""
+    m = re.search(FEUILLE_DE_PAGE, lire_texte(os.path.join(dist, 'index.html')) or '')
+    return m.group(1) if m else None
+
+
+def reclamee(dossier, nom, vivants):
+    """Un js du build cite-t-il `nom` ? Un `__vite__mapDeps` qui la nomme la fait demander."""
+    return any(nom in (lire_bundle(dossier, f) or '') for f in vivants if f.endswith('.js'))
 
 
 def lire_texte(chemin):
@@ -455,7 +478,9 @@ def balayer_publics(dist, cible):
     attendus = {f for f in os.listdir(dist) if f not in intouchables}
     otes = []
     for f in sorted(os.listdir(cible)):
-        if f in intouchables:
+        # Les `.gz` sont a la regle 6 (`compresser_noms_fixes`), qui les juge
+        # d'apres leur source, une fois celle-ci en place.
+        if f in intouchables or f.endswith('.gz'):
             continue
         chemin = os.path.join(cible, f)
         if f not in attendus:
@@ -475,10 +500,67 @@ def balayer_publics(dist, cible):
             rel = os.path.relpath(rep, chemin)
             miroir = source if rel == '.' else os.path.join(source, rel)
             for g in sorted(fichiers):
+                if g.endswith('.gz'):
+                    continue
                 if not os.path.exists(os.path.join(miroir, g)):
                     os.remove(os.path.join(rep, g))
                     otes.append((f + '/' + g).replace(os.sep, '/'))
     return otes
+
+
+# Regle 6 : ce qui merite sa version compressee. Au-dessous de 4 Ko, le gain ne
+# vaut pas un fichier de plus dans le depot et dans chaque installation.
+COMPRESSIBLES = ('.html', '.js', '.css', '.svg')
+SEUIL_GZ = 4096
+
+
+def a_compresser(chemin):
+    return chemin.endswith(COMPRESSIBLES) and os.path.getsize(chemin) >= SEUIL_GZ
+
+
+def compresser_noms_fixes(cible):
+    """Regle 6 : a cote de chaque fichier texte a nom fixe, sa version `.gz`.
+
+    Rend `(ecrits, otes)`. Home Assistant envoyait la page sans compression :
+    `index.html` (CSS compris) passe de 112 Ko a 22 Ko, la feuille des icones de
+    147 Ko a 18 Ko — deux fichiers qui bloquent le premier affichage (mesure du
+    10/12). `assets/` n'est pas concerne : le composant s'en charge (panel.py).
+
+    Un `.gz` n'est reecrit que si son contenu DECOMPRESSE differe de la source.
+    La CI rejoue ce pack et exige un paquet identique au caractere pres : une
+    autre version de zlib produirait d'autres octets pour le meme texte, et la
+    garde tomberait sans que rien n'ait change. Un `.gz` dont la source a
+    disparu, ou n'en merite plus, s'en va.
+    """
+    ecrits, otes = [], []
+    for rep, dossiers, fichiers in os.walk(cible):
+        if os.path.abspath(rep) == os.path.abspath(cible):
+            dossiers[:] = [d for d in dossiers if d != 'assets']
+        for f in sorted(fichiers):
+            chemin = os.path.join(rep, f)
+            rel = os.path.relpath(chemin, cible).replace(os.sep, '/')
+            if f.endswith('.gz'):
+                source = chemin[:-3]
+                if not (os.path.isfile(source) and a_compresser(source)):
+                    os.remove(chemin)
+                    otes.append(rel)
+                continue
+            if not a_compresser(chemin):
+                continue
+            with open(chemin, 'rb') as fh:
+                donnees = fh.read()
+            gz = chemin + '.gz'
+            if os.path.isfile(gz):
+                try:
+                    with open(gz, 'rb') as fh:
+                        if gzip.decompress(fh.read()) == donnees:
+                            continue
+                except (OSError, EOFError, zlib.error):
+                    pass
+            with open(gz, 'wb') as fh:
+                fh.write(gzip.compress(donnees, compresslevel=9, mtime=0))
+            ecrits.append(rel + '.gz')
+    return ecrits, otes
 
 
 def main():
@@ -502,6 +584,15 @@ def main():
     # Ne recopier que ce qui sert : voir `atteignables`. Le meme ensemble sert
     # plus bas a reconnaitre les familles que le build ne produit plus (regle 3).
     vivants = atteignables(DIST)
+    # La feuille que la regle 1 met DANS la page ne part plus seule quand aucun
+    # morceau ne la reclame (10/12, ADR 0395). Vite la citait dans chaque
+    # `__vite__mapDeps` ; `scripts/feuille_de_la_page.mjs` l'en ote, et renomme
+    # les morceaux changes : aucun contenu d'hier ne la reclame sous un nom du
+    # jour. La page d'avant garde la sienne (regle N-1). Si un morceau la cite
+    # encore, elle part comme avant.
+    integree = feuille_integree(DIST)
+    if vivants is not None and integree in vivants and not reclamee(assets_src, integree, vivants):
+        vivants = vivants - {integree}
     n = copier_arbre(assets_src, assets_dst, vivants)
 
     # Tout ce que Vite a copie depuis `public/` : polices, logo, images.
@@ -532,6 +623,8 @@ def main():
         print('ATTENTION : le CSS n a pas ete inline — feuille de style introuvable')
     with open(os.path.join(CIBLE, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(html)
+    # Regle 6, une fois la page et les fichiers publics en place.
+    gz_ecrits, gz_otes = compresser_noms_fixes(CIBLE)
 
     # Ce que le html qu'on vient d'ecrire demande : intouchable.
     reference = set(re.findall(r'\./assets/([A-Za-z0-9_.-]+)', html))
@@ -602,6 +695,8 @@ def main():
     print('renvois morts otes  :', len(troues), troues if troues else '')
     print('hors des deux pages :', len(orphelins), orphelins if orphelins else '')
     print('publics disparus    :', len(publics_otes), publics_otes if publics_otes else '')
+    print('noms fixes .gz      :', len(gz_ecrits), 'ecrits', gz_ecrits if gz_ecrits else '',
+          '-', len(gz_otes), 'otes', gz_otes if gz_otes else '')
     print('cible               :', CIBLE)
     return 0
 

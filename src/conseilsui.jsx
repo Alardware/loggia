@@ -27,6 +27,8 @@ import { enHaids, enPrix } from './state.js';
 import { RANGEE, TITRE, SOUS } from './fichekit.js';
 import { filet } from './fichecommune.jsx';
 import { useRappels, ecrireRappel, rappelDe, dansCalme, momentEco, dernierCycleHp, appareilsAuRepos } from './conseils.js';
+// La fenêtre de soleil (lot D, ADR 0406, M6).
+import { fenetreSoleil, heuresDeCycle } from './energiecomptes.js';
 
 const heure = heureCourte;
 
@@ -60,7 +62,8 @@ export function useMomentEco(hass, EN = {}, prixHa = [], tour = 0) {
   const hcP = num(EN.hcPrice) != null ? num(EN.hcPrice) : (tableau.length === 2 ? tableau[0] : null);
   const hpP = num(EN.hpPrice) != null ? num(EN.hpPrice) : (tableau.length === 2 ? tableau[1] : null);
   const prix = hcP != null && hpP != null && hpP > hcP ? { hc: hcP, hp: hpP } : null;
-  return { moment: momentEco({ hc, creux, maintenant }), plagesHc, prix };
+  // `plagesJour` (lot D, ADR 0406, C18) : les plages d'une journée, en minutes — annoncées, sinon apprises ; [] sinon.
+  return { moment: momentEco({ hc, creux, maintenant }), plagesHc, prix, plagesJour: annoncees.length ? annoncees : apprises };
 }
 
 /**
@@ -88,15 +91,15 @@ function PuceRappel({ hass, etat, quand, sorte, entite = null }) {
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0, marginLeft: 'auto' }}>
       <button type="button" className="o-doigt" onClick={appui} aria-pressed={!!r} aria-busy={enVol || undefined}
-        aria-label={r ? tr('Prévenu à {h} — annuler', { h }) : tr('Me prévenir à {h}', { h })}
+        aria-label={r ? tr('Prévenu à {h}. Annuler', { h }) : tr('Me prévenir à {h}', { h })}
         style={{ height: 40, padding: '0 12px', borderRadius: 10, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
           display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', cursor: 'pointer', opacity: enVol ? 0.6 : 1,
           background: r ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: r ? '#fff' : 'var(--o-text1)' }}>
         <Fi i={r ? 'check' : 'bell'} size={13} />
         {r ? tr('Prévenu à {h}', { h }) : tr('Me prévenir')}
       </button>
-      {r && dansCalme(etat.calme, Number(r.quand) * 1000) && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', textAlign: 'right' }}>{tr('Sans sonnerie : heures calmes')}</span>}
-      {err && <span role="alert" style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-bad)', textAlign: 'right' }}>{err}</span>}
+      {r && dansCalme(etat.calme, Number(r.quand) * 1000) && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', textAlign: 'right' }}>{tr('Sans sonnerie : heures calmes')}</span>}
+      {err && <span role="alert" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-bad)', textAlign: 'right' }}>{err}</span>}
     </span>
   );
 }
@@ -107,8 +110,8 @@ function Conseil({ titre, lignes, puce, premier }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, padding: '10px 0', borderTop: premier ? 'none' : filet(1) }}>
       <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, overflowWrap: 'anywhere' }}>{titre}</div>
-        {lignes.map((l, i) => <div key={i} style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.4, marginTop: 2, color: l.couleur || 'var(--o-text2)' }}>{l.texte}</div>)}
+        <div style={{ fontSize: 13.5, fontWeight: 700, overflowWrap: 'anywhere' }}>{titre}</div>
+        {lignes.map((l, i) => <div key={i} style={{ fontSize: 12, fontWeight: 500, lineHeight: 1.4, marginTop: 2, color: l.couleur || 'var(--o-text2)' }}>{l.texte}</div>)}
       </div>
       {puce}
     </div>
@@ -130,10 +133,14 @@ function ligneMoment(m) {
  * carte calcule une fois pour sa ligne « Heures creuses à partir de… ». Rien
  * quand aucun conseil n'est vrai : ni le jour rouge, ni un moment connu.
  */
-export function ConseilsEnergie({ hass, EN = {}, eco, devise = '€' }) {
+export function ConseilsEnergie({ hass, EN = {}, eco, devise = '€', prevision = null }) {
   const { moment: m, plagesHc, prix } = eco || {};
-  const { etat: prises } = useLecturePrises(!!m);
-  const { etat: rappels } = useRappels(!!m);
+  /* LE SOLEIL (lot D, ADR 0406, M6) : la meilleure fenêtre de la prévision — deux heures, ou la durée d'un cycle de
+   * l'appareil. Elle ne parle qu'aux machines AU REPOS : on la propose, Loggia ne lance rien. */
+  const heuresSoleil = prevision && Array.isArray(prevision.heures) && prevision.heures.length ? prevision.heures : null;
+  const soleil = heuresSoleil ? fenetreSoleil(heuresSoleil, 2) : null;
+  const { etat: prises } = useLecturePrises(!!m || !!soleil);
+  const { etat: rappels } = useRappels(!!m || !!soleil);
   const S = (hass && hass.states) || {};
   const rouge = !!(EN.tempoDemain && S[EN.tempoDemain] && jourRouge(S[EN.tempoDemain].state));
   const conseils = [];
@@ -141,8 +148,19 @@ export function ConseilsEnergie({ hass, EN = {}, eco, devise = '€' }) {
     conseils.push({ cle: 'rouge', titre: tr('Demain : jour rouge'), lignes: [{ texte: m && m.sorte === 'hc' && !m.enCours
       ? tr('Ce qui peut attendre se lance en heures creuses, dès {h}.', { h: heure(m.debut) }) : tr('Décalez ce qui peut attendre') }] });
   }
-  const appareils = m ? appareilsAuRepos(prises, ELECTROMENAGER) : [];
-  for (const a of appareils) {
+  const appareils = m || soleil ? appareilsAuRepos(prises, ELECTROMENAGER) : [];
+  if (soleil) {
+    for (const a of appareils) {
+      // La fenêtre à la mesure de ses cycles : plus longue pour un lave-linge qui tourne trois heures.
+      const f = fenetreSoleil(heuresSoleil, heuresDeCycle(a.cycles)) || soleil;
+      const titre = f.demain ? tr('Soleil demain de {de} à {a}', { de: heure(f.debut), a: heure(f.fin) }) : tr('Soleil de {de} à {a}', { de: heure(f.debut), a: heure(f.fin) });
+      const dans24h = f.debut - Date.now() <= 24 * 3600e3 && f.debut > Date.now();
+      conseils.push({ cle: a.id + ':soleil', titre: cvName(S[a.id], a.id) + ' · ' + titre,
+        lignes: [{ texte: tr('Lancez-le à {h} : il tournera sur vos panneaux.', { h: heure(f.debut) }) }],
+        puce: dans24h ? <PuceRappel hass={hass} etat={rappels} quand={f.debut} sorte="soleil" entite={a.id} /> : null });
+    }
+  }
+  for (const a of m ? appareils : []) {
     const hp = m.sorte === 'hc' ? dernierCycleHp(a.cycles, plagesHc, prix) : null;
     const lignes = [{ texte: ligneMoment(m) }];
     if (hp) {

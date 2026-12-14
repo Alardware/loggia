@@ -361,8 +361,10 @@ test('le dessin : les teintes de Loggia, la couleur qui dit l’état, rien sans
   // ASSERTION MODIFIÉE (passe bis de l'étape 2 IoT, 19/10 ; point G) : l'Entretien est une brique du socle commun (`OngletEntretien`,
   // fichecommune.jsx), que la fiche du distributeur reprend telle quelle ; le robot lui passe ses pièces, ses compteurs et sa phrase.
   const commune = lire('src', 'fichecommune.jsx');
-  assert.ok(commune.includes('const remplacer = p.reset && p.pct !== 100;') && commune.includes("{remplacer && !demande && <button type=\"button\" onClick={() => setQuestion(p.id)} style={PUCE_RANGEE}>{tr('Remplacé')}</button>}"),
-    '« Remplacé » seulement si l’appareil a le bouton, et pas à 100 %');
+  // ASSERTION MODIFIÉE (14/12, ADR 0412, K18) : « Remplacé » n'est plus réservé aux pièces qui ont un bouton de remise à zéro — sans
+  // bouton, il note le remplacement au carnet et dit de remettre le compteur dans l'application de l'appareil ; jamais à 100 %.
+  assert.ok(commune.includes('const remplacer = p.pct !== 100;') && commune.includes("{remplacer && !demande && <button type=\"button\" onClick={() => setQuestion(p.id)} style={PUCE_RANGEE}>{tr('Remplacé')}</button>}"),
+    '« Remplacé » sur toute pièce qui n’est pas à 100 %, avec ou sans bouton de l’appareil');
   assert.ok(vue.includes("<OngletEntretien hass={hass} pieces={usure} compteurs={compteurs} phrase={phraseEntretien(usure)} />") && !vue.includes('function OngletEntretien('), 'le robot reprend la brique commune');
   assert.ok(vue.includes('{carteOuverte && idCarte && (') && !vue.includes('carte={idCarte && large'), 'la carte, dans sa seconde feuille, sur tous les écrans');
   /* ASSERTION MODIFIÉE (passe bis du 18/10, point A ; sa réponse « Par le serveur ») : le script maison garde la main quand il existe,

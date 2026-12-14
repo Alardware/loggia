@@ -1,4 +1,4 @@
-// Les traceurs d'objets (lot 13 du rapport Gladys, H2 ; ADR 0318).
+// Les traceurs d'objets (lot 13 de la revue du 31/10, H2 ; ADR 0318).
 //
 // Un traceur d'objet (un sac, un vélo) est un `device_tracker` d'une intégration de
 // traceurs, reconnu à sa PLATEFORME. Sa carte et sa popup disent sa zone, sa batterie,

@@ -112,7 +112,8 @@ test('« depuis » : a l’instant, minutes, heures, puis le jour et l’heure �
 test('la tuile : hors ligne, en cours, dernier evenement, sinon Direct — le meme mot partout', () => {
   const s = bloc('function sousCamera(', NL + '}');
   assert.ok(s.includes("if (!online) return <><span style={POINT_CAMERA('var(--o-bad)')} />{tr('Hors ligne')}</>;"), 'hors ligne d’abord');
-  assert.ok(s.includes("if (!ev) return <><span style={POINT_CAMERA('var(--o-ok)')} />{tr('Direct')}</>;"), 'sans evenement : Direct, rien d’invente');
+  // ASSERTION MODIFIÉE (audit du 08/12, C9) : sans événement, la sous-ligne se tait — « Direct » est dit par le badge.
+  assert.ok(s.includes("if (!ev) return null;"), 'sans evenement : rien d’invente, et « Direct » n’est pas dit deux fois');
   assert.ok(s.includes("if (ev.enCours) return <><span style={POINT_CAMERA(ev.genre === 'sonnette' ? 'var(--o-bad)' : ev.genre === 'colis' ? 'var(--o-accent)' : 'var(--o-warn)')} />{ev.libelle}</>;"), 'en cours : le point de la vue Securite');
   assert.ok(s.includes("return <><Fi i={ev.icone} size={11} color=\"var(--o-lampe)\" />{ev.libelle + ' · ' + depuis(ev.quand)}</>;"), 'le dernier evenement, et depuis quand');
   const t = bloc('function tuileCamera(', NL + '}');

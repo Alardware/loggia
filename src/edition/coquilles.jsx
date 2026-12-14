@@ -1,6 +1,7 @@
 /* Les coquilles de l’édition chargée à la demande (étape b) : chacune porte le nom du composant qu’elle charge.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { Suspense } from 'react';
+import { SqueletteVue } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 
 /* L'ÉDITION, CHARGÉE À LA DEMANDE (lot 5 de l'audit du 28/10, ADR 0283).
@@ -23,8 +24,8 @@ const CardEditSheet = (props) => <Suspense fallback={null}><CardEditSheetDiffere
 const ComposeurCartes = (props) => <Suspense fallback={null}><ComposeurCartesDiffere {...props} /></Suspense>;
 const FeuilleHistorique = (props) => <Suspense fallback={null}><FeuilleHistoriqueDiffere {...props} /></Suspense>;
 /* Une vue : le repli est la surface vide qu'App montre déjà avant la découverte. */
-const BiblioView = (props) => <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0 }} />}><BiblioViewDiffere {...props} /></Suspense>;
-const CustomView = (props) => <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0 }} />}><CustomViewDiffere {...props} /></Suspense>;
-const NuancierView = (props) => <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0 }} />}><NuancierViewDiffere {...props} /></Suspense>;
+const BiblioView = (props) => <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0 }}><SqueletteVue /></main>}><BiblioViewDiffere {...props} /></Suspense>;
+const CustomView = (props) => <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0 }}><SqueletteVue /></main>}><CustomViewDiffere {...props} /></Suspense>;
+const NuancierView = (props) => <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0 }}><SqueletteVue /></main>}><NuancierViewDiffere {...props} /></Suspense>;
 
 export { CardEditSheet, ComposeurCartes, FeuilleHistorique, BiblioView, CustomView, NuancierView };

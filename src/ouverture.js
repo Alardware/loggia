@@ -12,6 +12,9 @@
  * - LA POPUP : la journée (les ouvertures, le temps ouvert, la dernière, la bande de 0 à 24 h, la liste), les sept derniers jours,
  *   l'alerte quand le délai choisi est passé, et le réglage du rappel (`loggia_ouvertures`, lu par `ouvertures.py`).
  *
+ * - BASCULÉE (lot G, ADR 0409 ; basculee.js) : quand la poignée de la fenêtre dit « basculée » pendant que le contact dit « ouverte »,
+ *   la tuile et la popup disent « Basculée » et comptent depuis le geste de la POIGNÉE ; le contact reste maître d'ouvert ou fermé.
+ *
  * Le genre suit LA table des binaires (`BIN_ETATS()`, briques.jsx) : une porte, une fenêtre, un garage sont « ouverte(s) » ; un ouvrant
  * sans nom (`opening`) est « ouvert ». Sans JSX : la tuile et la popup, chargées à la demande, le lisent toutes deux.
  */
@@ -139,10 +142,11 @@ export const lettreJour = (t) => new Date(t).toLocaleDateString(locale(), { week
 
 /**
  * Ce que dit la TUILE d'une ouverture. `st` : son état ; `etats` : sa journée lue (`useJournee`) — null tant qu'elle ne l'est pas ;
- * `debut` : minuit ; `faible` : la pile est sous le seuil de la veille ; `maintenant` : ms.
- * Rend `{ ton, etat, sous, ouvert, muet }` — `ton` : 'ouvert' (l'ambre), 'muet' (la panne), null au calme.
+ * `debut` : minuit ; `faible` : la pile est sous le seuil de la veille ; `maintenant` : ms ; `bascule` : `{ etats, st }` — la journée lue de
+ * la poignée et son état — quand elle dit « basculée », null sinon.
+ * Rend `{ ton, etat, sous, ouvert, muet, bascule }` — `ton` : 'ouvert' (l'ambre), 'muet' (la panne), null au calme.
  */
-export function vueTuileOuverture({ st, etats, debut, faible = false, maintenant = Date.now() }) {
+export function vueTuileOuverture({ st, etats, debut, faible = false, maintenant = Date.now(), bascule = null }) {
   const g = genre(((st && st.attributes) || {}).device_class);
   if (muet(st)) {
     const t = st ? Date.parse(st.last_changed) : NaN;
@@ -150,6 +154,19 @@ export function vueTuileOuverture({ st, etats, debut, faible = false, maintenant
   }
   const ouvert = String(st.state) === 'on';
   const depuis = etats ? depuisQuand(etats, debut, st) : null;
+  // Basculée : le contact dit « ouverte », la poignée précise. Le temps se compte depuis SON geste ; ce qui se tait, se tait comme pour l'ouverte.
+  if (ouvert && bascule) {
+    const quand = bascule.etats ? depuisQuand(bascule.etats, debut, bascule.st) : null;
+    if (quand != null) {
+      return { ton: 'ouvert', ouvert, bascule: true, muet: false, etat: tr(g('Basculée depuis {d}', 'Basculé depuis {d}'), { d: dureeMinutes(Math.floor((maintenant - quand) / MINUTE)) }),
+        sous: tr(g('basculée à {h}', 'basculé à {h}'), { h: heureCourte(quand) }) };
+    }
+    if (bascule.etats && bascule.etats.length) {
+      return { ton: 'ouvert', ouvert, bascule: true, muet: false, etat: tr(g('Basculée depuis plus de {d}', 'Basculé depuis plus de {d}'), { d: dureeMinutes(Math.floor((maintenant - debut) / MINUTE)) }),
+        sous: tr(g('basculée avant minuit', 'basculé avant minuit')) };
+    }
+    return { ton: 'ouvert', ouvert, bascule: true, muet: false, etat: tr(g('Basculée', 'Basculé')), sous: null };
+  }
   if (ouvert) {
     if (depuis != null) {
       return { ton: 'ouvert', ouvert, muet: false, etat: tr(g('Ouverte depuis {d}', 'Ouvert depuis {d}'), { d: dureeMinutes(Math.floor((maintenant - depuis) / MINUTE)) }),
@@ -172,11 +189,18 @@ export function vueTuileOuverture({ st, etats, debut, faible = false, maintenant
 /**
  * Ce que dit le HAUT de la popup : l'état en grand, « depuis 12 min 03 s » à la seconde quand elle est ouverte, « Ouverte à 17:09 » ;
  * fermée, « depuis 09:12 » et « Fermée depuis 2 h 20 », ou « toute la journée » et « Aucune ouverture aujourd'hui ».
- * `jour` : `journeeOuverture`, ou null tant que rien n'est lu ; `depuis` : l'instant du dernier vrai changement, ou null.
+ * `jour` : `journeeOuverture`, ou null tant que rien n'est lu ; `depuis` : l'instant du dernier vrai changement, ou null ;
+ * `bascule` : `{ depuis }` — l'instant du dernier vrai changement de la poignée, ou null — quand elle dit « basculée ».
  */
-export function vueHautOuverture({ st, jour, depuis, debut, maintenant = Date.now() }) {
+export function vueHautOuverture({ st, jour, depuis, debut, maintenant = Date.now(), bascule = null }) {
   const g = genre(((st && st.attributes) || {}).device_class);
   if (muet(st)) return { ouvert: false, muet: true, etat: tr('Indisponible'), depuis: null, sous: null };
+  if (bascule && String(st.state) === 'on') {
+    const quand = bascule.depuis;
+    if (quand != null) return { ouvert: true, bascule: true, muet: false, etat: tr(g('Basculée', 'Basculé')), depuis: tr('depuis {d}', { d: dureeVive(maintenant - quand) }), sous: tr(g('Basculée à {h}', 'Basculé à {h}'), { h: heureCourte(quand) }) };
+    return { ouvert: true, bascule: true, muet: false, etat: tr(g('Basculée', 'Basculé')), depuis: jour ? tr('depuis plus de {d}', { d: dureeMinutes(Math.floor((maintenant - debut) / MINUTE)) }) : null,
+      sous: jour ? tr(g('Basculée avant minuit', 'Basculé avant minuit')) : null };
+  }
   if (String(st.state) === 'on') {
     if (depuis != null) return { ouvert: true, muet: false, etat: tr(g('Ouverte', 'Ouvert')), depuis: tr('depuis {d}', { d: dureeVive(maintenant - depuis) }), sous: tr(g('Ouverte à {h}', 'Ouvert à {h}'), { h: heureCourte(depuis) }) };
     return { ouvert: true, muet: false, etat: tr(g('Ouverte', 'Ouvert')), depuis: jour ? tr('depuis plus de {d}', { d: dureeMinutes(Math.floor((maintenant - debut) / MINUTE)) }) : null, sous: jour ? tr(g('Ouverte avant minuit', 'Ouvert avant minuit')) : null };
@@ -188,10 +212,11 @@ export function vueHautOuverture({ st, jour, depuis, debut, maintenant = Date.no
 }
 
 /** L'alerte de la popup : ouverte depuis plus que le délai choisi (« Jamais » : jamais). Rend le texte, ou null. */
-export function alerteOuverture({ st, depuis, delai, maintenant = Date.now() }) {
+export function alerteOuverture({ st, depuis, delai, maintenant = Date.now(), bascule = false }) {
   if (muet(st) || String(st.state) !== 'on' || !delai || depuis == null) return null;
   if (maintenant - depuis < delai * MINUTE) return null;
   const g = genre(((st && st.attributes) || {}).device_class);
+  if (bascule) return tr(g('Basculée depuis plus de {n} min. Pensez à la fermer.', 'Basculé depuis plus de {n} min. Pensez à le fermer.'), { n: delai });
   return tr(g('Ouverte depuis plus de {n} min. Pensez à la fermer.', 'Ouvert depuis plus de {n} min. Pensez à le fermer.'), { n: delai });
 }
 

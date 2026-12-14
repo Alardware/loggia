@@ -227,11 +227,12 @@ test('zone de chauffage : thermostat mort, ni « AU REPOS », ni puces, ni prér
   const zone = { id: 'z1', name: 'Salon', haid: 'climate.salon', type: 'climate' };
   const capacites = { hvac_modes: ['off', 'heat'], preset_modes: ['eco', 'comfort'] };
   const vive = rendre(F.RoomPilotSheet, { zone, hass: hassDe(etat(zone.haid, 'heat', { ...capacites, temperature: 19, current_temperature: 20 })) });
-  assert.ok(vive.includes('AU REPOS') && panne(vive) === 0, 'témoin');
+  // ASSERTIONS MODIFIÉES (audit du 08/12, A6) : « Au repos » en casse de phrase.
+  assert.ok(vive.includes('Au repos') && panne(vive) === 0, 'témoin');
   const html = rendre(F.RoomPilotSheet, { zone, hass: hassDe(mort(zone.haid, capacites)) });
   morte('zone', html, { marque: 'Indisponible' });
   assert.ok(/border-radius:50%/.test(ouvertureBloc(html)), 'le liseré fait le tour du cadran');
-  assert.ok(!html.includes('AU REPOS') && !html.includes('Préréglage'), 'ni « AU REPOS » ni préréglage');
+  assert.ok(!html.includes('Au repos') && !html.includes('AU REPOS') && !html.includes('Préréglage'), 'ni « Au repos » ni préréglage');
   assert.ok(!html.includes('var(--o-warn)'), 'aucun ambre sur un thermostat mort');
 });
 
@@ -328,7 +329,8 @@ test('lecteur : la coquille garde la feuille et pose la frontière Suspense DEDA
   const coquille = APP.slice(i, APP.indexOf('\n}\n', i));
   assert.ok(coquille.includes('function FicheMedia({ id, hass, onClose }) {'));
   const feuille = coquille.indexOf('<BottomSheet onClose={onClose}>');
-  const frontiere = coquille.indexOf('<Suspense fallback={<div style={{ minHeight: 260 }} />}>');
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+  const frontiere = coquille.indexOf('<Suspense fallback={<SqueletteFiche hauteur={260} />}>');
   // ASSERTION MODIFIÉE (chantier Médias, tâche 6 ; M12) : la coquille passe la vue du lecteur, le glyphe, l'épingle, la fiche universelle et ses briques.
   const contenu = coquille.indexOf('<FicheMediaContent id={id} vue={vue} briques={BRIQUES_MEDIA} onFiche={setFiche}');
   assert.ok(feuille >= 0 && frontiere > feuille && contenu > frontiere, 'la feuille, puis la frontière, puis le contenu : la frontière est DANS la feuille, pas autour d’elle');
@@ -346,7 +348,8 @@ test('lecteur : la coquille garde la feuille et pose la frontière Suspense DEDA
   const j = media.indexOf('\nfunction FicheEnfant({ onClose, ...props }) {');
   assert.ok(j >= 0, 'la coquille de la feuille « Réglages parent » a disparu de fichemedia.jsx');
   const coquilleEnfant = media.slice(j, media.indexOf('\n}\n', j));
-  const feuilleE = coquilleEnfant.indexOf('<BottomSheet onClose={onClose}>'), frontiereE = coquilleEnfant.indexOf('<Suspense fallback={<div style={{ minHeight: 260 }} />}>'), contenuE = coquilleEnfant.indexOf('<ContenuEnfant {...props} />');
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+  const feuilleE = coquilleEnfant.indexOf('<BottomSheet onClose={onClose}>'), frontiereE = coquilleEnfant.indexOf('<Suspense fallback={<SqueletteFiche hauteur={260} />}>'), contenuE = coquilleEnfant.indexOf('<ContenuEnfant {...props} />');
   assert.ok(feuilleE >= 0 && frontiereE > feuilleE && contenuE > frontiereE, 'réglages parent : la feuille, puis la frontière, puis le contenu — la frontière est DANS la feuille');
   assert.ok(coquilleEnfant.indexOf('</Suspense>') > contenuE && coquilleEnfant.indexOf('</Suspense>') < coquilleEnfant.indexOf('</BottomSheet>'), 'et elle se referme avant la feuille');
   const enfant = readFileSync(new URL('../src/ficheenfant.jsx', import.meta.url), 'utf8');
@@ -384,7 +387,8 @@ test('capteurs : les trois coquilles gardent la feuille et posent la frontière 
     const coquille = APP.slice(i, APP.indexOf('\n}\n', i));
     assert.ok(coquille.includes(signature), nom);
     const feuille = coquille.indexOf('<BottomSheet onClose={onClose}>');
-    const frontiere = coquille.indexOf('<Suspense fallback={<div style={{ minHeight: 260 }} />}>');
+    // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+    const frontiere = coquille.indexOf('<Suspense fallback={<SqueletteFiche hauteur={260} />}>');
     const c = coquille.indexOf(contenu);
     assert.ok(feuille >= 0 && frontiere > feuille && c > frontiere, nom + ' : la feuille, puis la frontière, puis le contenu');
     assert.ok(coquille.indexOf('</Suspense>') > c && coquille.indexOf('</Suspense>') < coquille.indexOf('</BottomSheet>'), nom + ' : la frontière se referme avant la feuille');

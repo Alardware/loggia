@@ -48,15 +48,18 @@ test('ce que la planche montrait : cartes, puces de scénarios, boutons, fiches'
     'html:root .o-rmcard:hover { box-shadow: var(--o-shadow-hover) !important; transform: translateY(-2px); }',
     'html:root .o-piece:active { transform: scale(.955); }',
     // Puces de scénarios : le verre (thèmes en verre seulement), la lumière dedans au survol.
-    'html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .grid-qscenes > button { -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); }',
+    // ASSERTION MODIFIÉE (audit du 08/12, T12) : le flou des puces est le cran « puce » de l'échelle (12 px, 20 avant).
+    'html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .grid-qscenes > button { -webkit-backdrop-filter: blur(var(--o-flou-puce)) saturate(1.4); backdrop-filter: blur(var(--o-flou-puce)) saturate(1.4); }',
     // ASSERTION MODIFIÉE le 18/11 : la lueur n'est plus l'ombre de la puce survolée, elle vit sur sa couche ::after (fondu).
     'html:root .grid-qscenes > button:hover { border-color: rgba(var(--o-accent-rgb), .5) !important; }',
     'box-shadow: inset 0 0 0 1px rgba(var(--o-accent-rgb), .28), inset 0 0 16px rgba(var(--o-accent-rgb), .2); opacity: 0;',
     // Boutons : le rythme de Prisme, l'enfoncement de 3 %.
-    'html:root :is(button, [role="button"]):not(.o-surface):not(:disabled) { transition: box-shadow .28s cubic-bezier(.2, .8, .2, 1), transform .12s ease-out, border-color .28s, background-color .2s; }',
+    // ASSERTION MODIFIÉE (audit du 08/12, T3) : le même rythme (0,12 s pour l'appui), dit par la charte du mouvement.
+    'html:root :is(button, [role="button"]):not(.o-surface):not(:disabled) { transition: box-shadow var(--o-dur) var(--o-courbe), transform var(--o-dur-vif) var(--o-courbe), border-color var(--o-dur) var(--o-courbe), background-color var(--o-dur) var(--o-courbe); }',
     'html:root :is(button, [role="button"]):not(.o-surface):not(:disabled):active { transform: scale(.97); }',
     // Fiches : filet de lumière, ombre profonde, flou de 28 px (thèmes en verre seulement).
-    'html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .o-sheet:not(.o-sheet-opaque) { -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }',
+    // ASSERTION MODIFIÉE (T12 du 08/12) : 28 px, c'est le cran « fiche » de l'échelle des flous.
+    'html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .o-sheet:not(.o-sheet-opaque) { -webkit-backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.4); backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.4); }',
   ]) assert.ok(bloc.includes(r), 'manque : ' + r);
   assert.ok(bloc.indexOf('html:root .o-piece:hover') < bloc.indexOf('html:root .o-piece:active'), 'l’appui de la carte pièce doit venir après son survol');
   // La lueur intérieure suit la FORME du bouton de chaque thème : elle ne pose aucun rayon.
@@ -77,14 +80,16 @@ test('le verre suit la matière du thème : ni sous un thème opaque, ni en verr
 test('relecture du 17/11 : onglets des fiches, Favoris, micro, relief de Neumorphix', () => {
   // Onglets : le mot passe au blanc quand la pastille arrive — `color` et son retard, que la règle des boutons retirait.
   const boutons = bloc.indexOf('html:root :is(button, [role="button"]):not(.o-surface):not(:disabled) { transition:');
-  const onglets = bloc.indexOf('html:root .rb-onglets > .rb-onglet:not(:disabled) { transition: color .16s ease,');
+  // ASSERTION MODIFIÉE (audit du 08/12, T3) : les durées et la courbe viennent de la charte du mouvement ; le retard reste.
+  const onglets = bloc.indexOf('html:root .rb-onglets > .rb-onglet:not(:disabled) { transition: color var(--o-dur-vif) var(--o-courbe),');
   assert.ok(boutons > 0 && onglets > boutons, 'à poids égal, la règle des onglets doit suivre celle des boutons');
   assert.ok(bloc.includes('html:root .rb-onglets > .rb-onglet[aria-selected="true"] { transition-delay: .18s, 0s, 0s, 0s, 0s; }'), 'le retard ne vaut que pour la couleur');
-  assert.ok(css.includes('.rb-onglets > .rb-onglet { position: relative; z-index: 1; transition: color .16s ease; }'), 'la règle d’origine des onglets a changé');
+  assert.ok(css.includes('.rb-onglets > .rb-onglet { position: relative; z-index: 1; transition: color var(--o-dur-vif) var(--o-courbe); }'), 'la règle d’origine des onglets a changé');
   // Favoris : pas d'ombre de survol dans la rangée qui défile (elle serait rognée net).
   assert.ok(bloc.includes('html:root .o-favrow .o-cvfit > .o-rmcard:hover { box-shadow: none !important; }'));
   // Micro de l'assistant : son fondu et son appui à .94, d'un poids au-dessus de la règle des boutons.
-  assert.ok(bloc.includes('html:root button.o-assist-mic:not(.o-surface):not(:disabled) { transition: transform .12s ease, background-color .2s ease, opacity .2s ease; }'));
+  // ASSERTION MODIFIÉE (T3 du 08/12) : même fondu, même appui vif, dits par la charte.
+  assert.ok(bloc.includes('html:root button.o-assist-mic:not(.o-surface):not(:disabled) { transition: transform var(--o-dur-vif) var(--o-courbe), background-color var(--o-dur) var(--o-courbe), opacity var(--o-dur) var(--o-courbe); }'));
   assert.ok(bloc.includes('html:root button.o-assist-mic:not(.o-surface):not(:disabled):active { transform: scale(.94); }'));
   // Neumorphix : son ombre de survol est son relief, en sombre comme en clair.
   const theme = lire('src', 'theme.js'), d = theme.indexOf('\n  neumorphix: {'), neu = theme.slice(d, theme.indexOf('\n  },', d));
@@ -101,7 +106,8 @@ test('animations réduites : rien ne bouge', () => {
 });
 
 test('Prisme ne garde que sa forme et son écriture', () => {
-  for (const effet of ['translateY(-2px)', 'scale(.97)', 'blur(28px)', '.o-sheet', 'inset 0 0 14px', '.grid-qscenes > button:hover', 'transform .12s'])
+  // ASSERTION MODIFIÉE (T3, T12 du 08/12) : les effets communs se disent par jetons ; Prisme ne doit pas les redire non plus.
+  for (const effet of ['translateY(-2px)', 'scale(.97)', 'blur(28px)', 'var(--o-flou-fiche)', '.o-sheet', 'inset 0 0 14px', '.grid-qscenes > button:hover', 'transform .12s', 'transform var(--o-dur-vif)'])
     assert.ok(!prisme.includes(effet), 'Prisme redit un effet commun : ' + effet);
   // Ses puces de scénarios restent sans ombre : c'est son dessin.
   assert.ok(prisme.includes('html.loggia-prisme .grid-qscenes > button { box-shadow: none !important; }'));
@@ -119,12 +125,15 @@ test('barre latérale : 4 px entre deux entrées, dans tous les thèmes', () => 
 test('la lueur d’une puce de scénario arrive en fondu, dans tous les thèmes', () => {
   // La transition écrite sur la puce (`background .25s`) retenait l'ombre : la règle commune la remplace, !important.
   const sc = lire('src', 'app', 'scenarios.jsx');
-  assert.ok(sc.includes("transition: 'background .25s'"), 'la transition en ligne de la puce a changé : relire ce test');
-  assert.ok(bloc.includes('html:root .grid-qscenes > button { position: relative; isolation: isolate; overflow: hidden; transition: background .25s, border-color .28s, transform .12s ease-out !important; }'));
+  // ASSERTION MODIFIÉE (audit du 09/12, T3) : la transition en ligne prend la charte du mouvement.
+  assert.ok(sc.includes("transition: 'background var(--o-dur) var(--o-courbe)'"), 'la transition en ligne de la puce a changé : relire ce test');
+  // ASSERTION MODIFIÉE (T3 du 08/12) : les mêmes propriétés, sur la charte du mouvement.
+  assert.ok(bloc.includes('html:root .grid-qscenes > button { position: relative; isolation: isolate; overflow: hidden; transition: background var(--o-dur) var(--o-courbe), border-color var(--o-dur) var(--o-courbe), transform var(--o-dur-vif) var(--o-courbe) !important; }'));
   // Une ombre extérieure ne s'anime pas vers une lueur intérieure : la lueur est sur sa couche, qui se fond (opacité).
   const couche = bloc.split('\n').find((l) => l.startsWith('html:root .grid-qscenes > button::after {'));
   assert.ok(couche && couche.includes('z-index: -1') && couche.includes('border-radius: inherit') && couche.includes('pointer-events: none'), 'la couche de la lueur');
-  assert.ok(couche.includes('opacity: 0; transition: opacity .28s cubic-bezier(.2, .8, .2, 1);'), 'le fondu de la lueur');
+  // ASSERTION MODIFIÉE (audit du 08/12, T3) : le fondu prend la charte du mouvement.
+  assert.ok(couche.includes('opacity: 0; transition: opacity var(--o-dur) var(--o-courbe);'), 'le fondu de la lueur');
   // À la souris seulement : au doigt, rien ne reste allumé.
   const souris = bloc.indexOf('html:root .grid-qscenes > button:hover::after { opacity: 1; }');
   assert.ok(souris > 0 && bloc.lastIndexOf('@media (hover: hover) and (pointer: fine) {', souris) > bloc.indexOf(couche), 'la lueur hors de la condition « souris »');

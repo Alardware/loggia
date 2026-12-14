@@ -17,6 +17,7 @@ assertions, pas sur la fixture.
 """
 from __future__ import annotations
 
+import gzip
 import importlib.util
 import os
 import re
@@ -230,4 +231,75 @@ def test_une_page_d_avant_trouee_n_est_pas_protegee(pack, tmp_path):
     reste = set(os.listdir(assets))
     assert "index-G2aaaaaa.js" not in reste
     assert sorted(set(G3) - reste) == []
+    assert renvois_pendants(assets) == []
+
+
+# Regle 6 (10/12, ADR 0395) : les fichiers a NOM FIXE partent avec leur `.gz`.
+# Home Assistant sert `x.gz` a la place de `x` a qui accepte gzip, sans comparer
+# leurs dates : un `.gz` qui ne voyagerait pas avec sa source servirait
+# l'ancienne page.
+GROSSE_FEUILLE = ".icone{content:'a'}\n" * 400  # 8 Ko : au-dessus du seuil
+
+
+def test_les_noms_fixes_partent_avec_leur_gz(pack, tmp_path):
+    poser(tmp_path / "dist" / "fonts", {"icones.css": GROSSE_FEUILLE, "petite.css": ".a{}"})
+    poser(tmp_path / "dist", {"panel.js": "export{};"})
+
+    assert pack.main() == 0
+
+    cible = tmp_path / REL
+    gz = cible / "fonts" / "icones.css.gz"
+    assert gzip.decompress(gz.read_bytes()).decode("utf-8") == GROSSE_FEUILLE
+    # Sans date dans l'en-tete : le meme texte donne le meme fichier.
+    assert gz.read_bytes()[4:8] == b"\x00\x00\x00\x00"
+    # Trop petits pour y gagner ; et `assets/`, que le composant compresse lui-meme.
+    assert not (cible / "fonts" / "petite.css.gz").exists()
+    assert not (cible / "panel.js.gz").exists()
+    assert [f for f in os.listdir(cible / "assets") if f.endswith(".gz")] == []
+
+
+def test_un_gz_qui_dit_encore_sa_source_n_est_pas_reecrit(pack, tmp_path):
+    """La CI rejoue le pack et veut un paquet identique a l'octet : un autre zlib
+    ecrirait d'autres octets pour le meme texte. Seul le contenu decompresse compte."""
+    poser(tmp_path / "dist" / "fonts", {"icones.css": GROSSE_FEUILLE})
+    gz = tmp_path / REL / "fonts" / "icones.css.gz"
+    gz.parent.mkdir(parents=True)
+    autre_zlib = gzip.compress(GROSSE_FEUILLE.encode("utf-8"), compresslevel=1, mtime=0)
+    gz.write_bytes(autre_zlib)
+
+    assert pack.main() == 0
+    assert gz.read_bytes() == autre_zlib
+
+
+def test_un_gz_perime_est_refait_et_un_gz_orphelin_part(pack, tmp_path):
+    poser(tmp_path / "dist" / "fonts", {"icones.css": GROSSE_FEUILLE})
+    fonts = tmp_path / REL / "fonts"
+    fonts.mkdir(parents=True)
+    (fonts / "icones.css.gz").write_bytes(gzip.compress(b"l'ancienne feuille"))
+    # Une feuille retiree de `public/` : la regle 3 l'ote, son `.gz` doit suivre.
+    (fonts / "retiree.css").write_text(GROSSE_FEUILLE, encoding="utf-8")
+    (fonts / "retiree.css.gz").write_bytes(gzip.compress(GROSSE_FEUILLE.encode("utf-8")))
+
+    assert pack.main() == 0
+
+    assert gzip.decompress((fonts / "icones.css.gz").read_bytes()).decode("utf-8") == GROSSE_FEUILLE
+    assert sorted(os.listdir(fonts)) == ["icones.css", "icones.css.gz"]
+
+
+def test_la_feuille_integree_ne_part_plus_quand_aucun_morceau_ne_la_reclame(pack, tmp_path):
+    """10/12, ADR 0395 : la page la porte (regle 1) et plus aucun `__vite__mapDeps`
+    ne la cite (scripts/feuille_de_la_page.mjs). La livrer encore, c'est un
+    fichier que nulle page n'atteint. La page d'avant garde la sienne."""
+    sans = {f: (t.replace('"./index-G3aaaaaa.css"', '""') if f.endswith(".js") else t) for f, t in G3.items()}
+    poser(tmp_path / "dist" / "assets", sans, T + 100)
+    assets = tmp_path / REL / "assets"
+    poser(assets, G2)
+    poser(tmp_path / REL, {"index.html": page_paquet("G2aaaaaa")})
+
+    assert pack.main() == 0
+
+    reste = set(os.listdir(assets))
+    assert "index-G3aaaaaa.css" not in reste
+    assert "index-G2aaaaaa.css" in reste, "la page d'avant a perdu sa feuille"
+    assert "<style>.a{color:red}</style>" in Path(tmp_path, REL, "index.html").read_text(encoding="utf-8")
     assert renvois_pendants(assets) == []

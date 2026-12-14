@@ -9,10 +9,11 @@ import { uniteTemp } from '../unites.js';
 import { phraseRobot, phaseRobot } from '../robots.js';
 import { useEtatRobots, vueCarnetRobot } from '../robotsetat.js';
 import { commanderService } from '../actions.js';
+import { avancerLumieres, avanceDe, useAvancesLumieres } from '../lumieresetat.js';
 import { grilleAvecPiece, lotPiece, grilleSansPiece, lotSansPiece } from '../ecrirepiece.js';
 import { etagesDesPieces, piecesDeLEtage } from '../etages.js';
 import { PAINT_READY, onPaintReady, useEtatServeur, REDUCE_MOTION, nomCarte, Fi, Surface, Barriere, editBtn } from '../ui.jsx';
-import { weatherEntity } from '../wxutil.jsx';
+import { weatherEntity, WeatherIco } from '../wxutil.jsx';
 import { CarteMeteo } from '../cartemeteo.jsx';
 import { HorlogeRail, Co2Rail } from '../widgetsrail.jsx';
 import { bornesRail } from '../railcolonne.js';
@@ -32,19 +33,18 @@ import { colonnesPour, cellulePointee, nettoyer, poser, disposer, hauteur as hau
 import { pointsAttention, couleurNiveau, niveauMax, animationNiveau, resumeAttention, tuileAlarme, vigilanceRail } from '../attention.js';
 import { capteurVigilance } from '../vigilance.js';
 import { sectionTitle, CARTE_RAIL } from '../styles.js';
-import { fmtWatts, nombre } from '../format.js';
+import { fmtWatts, fmtDegres, fmtPourcent, nombre, INSECABLE } from '../format.js';
 import { plantsCfg, notifIds } from '../lectures.js';
 import { useEtatChauffage } from '../chauffageetat.js';
 import { coverFerme } from '../voletecran.js';
 import { useSensCourses, ordreEtArret } from '../voletcourse.js';
 import { lignesMoment } from '../chauffageecran.js';
-import { Ico } from '../icones.jsx';
 import { ambiancesParPiece } from '../ambiance.js';
 import { detecteursDe, reduireDerniers, evenementCamera, evenementsPorte, lignesPorte, textePorte, cameraPorte, lireVus, marquerVu } from '../evenement.js';
 import { plageSemaine } from '../agenda.js';
 import { tr, trN, nomProfil, locale } from '../i18n.js';
 import { useAgenda, masqueDe, rmNorm, cvEstLumiere, priseDe, indexLu, climateZones, estClimate, dec, Segment } from '../app/noyau.jsx';
-import { envoyerGeste } from '../cartes/volet.jsx';
+import { envoyerGeste, bougerVolets } from '../cartes/volet.jsx';
 import { modesClimat, basculeModule } from '../cartes/chauffage.jsx';
 import { useDomainCards, FicheChauffage } from '../appareils/fiches.jsx';
 import { tuileCamera, CAMERAS, CameraTile, ouvrantsDe } from '../cartescustom/cartes.jsx';
@@ -54,7 +54,6 @@ import { FeuilleHistorique } from '../edition/coquilles.jsx';
 import { PIECES, habillagePiece } from '../app/pieces.jsx';
 import { CarteAjout, BandeauEdition } from '../edition/briques.jsx';
 import { Header } from '../chrome/entete.jsx';
-import { OutdoorModal, RoomComfortModal } from '../vues/piece.jsx';
 import { zonesQuiChauffent } from '../vues/objets.jsx';
 import { voletsCommandables } from '../vues/volets.jsx';
 import { ActionsMoment } from './actionsmoment.jsx';
@@ -65,11 +64,25 @@ import { motCo2, zoneCo2, ChoixCamDispo, EDIT_BTN } from '../cartescustom/galeri
 import { motPresence, initialesPersonne } from '../presence.js';
 import { PuceToutEteindre, ACC_CACHES_DEFAUT, ACC_AJOUTEES_DEFAUT, elaguerHisto, ACC_MAIN, ACC_RAIL, ACC_RENOMME, poserFantome, tailleParDefaut, cielSoleil, heureLocale, APPAREIL_ACTIF, LigneMoment, nomDuCycle, WeatherFx, Num, Skel, CartePieceEdition, PieceCard, FavorisAccueil, ScenariosAccueil, PlanPieces, CarteAttention, OngletsAccueil, ACC_NOMS, WeatherGL, FeuilleAgenda, FichePiece, BRIQUES_PIECE } from './briques.jsx';
 import { annulable } from '../annuler.js';
+import { lazyRecharge } from '../recharge.js';
 import { SapinNoel } from '../sapin.jsx';
-import { nomIntegration, integrationDeLaPanne } from '../pannes.js';
+import { nomIntegration, integrationDeLaPanne } from '../nomsintegrations.js';
 import { statutEnPanne, statutsEnPanne } from '../borne.js';
 import { composes, quandComposes } from '../composesboot.js';
 import { soleilCouche } from '../nuitecran.js';
+
+/* Les prochains passages de chaque bac : la feuille s'ouvre d'un appui sur le bandeau, et n'est chargée qu'à ce moment-là. */
+const FicheCollecte = lazyRecharge(() => import('../fichecollecte.jsx'));
+/* Le journal de la journée (lot E, ADR 0407, C7) : son bouton d'en-tête d'« En ce moment » et sa feuille, à la demande. */
+const JournalDuJour = lazyRecharge(() => import('../feuillejournal.jsx'));
+
+/* Le bandeau de la collecte, et la feuille qu'un appui sur lui ouvre. L'état d'ouverture est celui de CET écran : rien à
+ * retenir ni à partager, contrairement à « C'est sorti », qui vit au serveur. */
+function BandeauAvecPassages({ prochain, sorti, onSorti, source, evenements, etats }) {
+  const [ouverte, setOuverte] = useState(false);
+  return <><BandeauCollecte prochain={prochain} sorti={sorti} onSorti={onSorti} onOuvrir={() => setOuverte(true)} />
+    {ouverte && <Suspense fallback={null}><FicheCollecte source={source} evenements={evenements} etats={etats} onClose={() => setOuverte(false)} /></Suspense>}</>;
+}
 
 /* L’agenda de l’Accueil : la plage demandée, le jour choisi, la feuille ouverte.
  * Sorti de `Dashboard` tel quel (lot 5 de l’audit du 28/10, étape d ; ADR 0283) : ses entrées et ses sorties sont nommées. */
@@ -126,8 +139,9 @@ function useRappelsAccueil({ accueil, agenda }) {
    * le bandeau revient de lui-meme pour la collecte suivante. */
   const cleCollecte = prochaine ? jourIso(prochaine.date) : '';
   const bandeauCollecte = prochaine ? (
-    <BandeauCollecte prochain={prochaine} sorti={sortiPour(cfgVal('loggia_collecte', null), prochaine)}
-      onSorti={(v) => marquerSorti(accueil && accueil.hass, cleCollecte, v)} />
+    <BandeauAvecPassages prochain={prochaine} sorti={sortiPour(cfgVal('loggia_collecte', null), prochaine)}
+      onSorti={(v) => marquerSorti(accueil && accueil.hass, cleCollecte, v)}
+      source={source} evenements={agenda} etats={etatsRappels || {}} />
   ) : null;
   return { relireTodos, taches, bandeauCollecte };
 }
@@ -713,7 +727,9 @@ function useCielAccueil({ editMode, override, weatherMode, weatherRaw }) {
     : cond3d === 'sunny' && !deJour ? lev + (14 - 8.1) / (19.35 - 8.1) * (cou - lev) : null;
   const arcCiel = ((heureForcee ?? heureCiel) - lev) / (cou - lev);
   const cielSombre = (arcCiel >= 0 && arcCiel <= 1 ? Math.sin(Math.PI * arcCiel) * 0.62 : -0.1) < 0.07 || CIEL_SOMBRES.includes(cond3d);
-  const modes = [['sun', '☀️', tr('Soleil')], ['partly', '⛅', tr('Éclaircies')], ['clouds', '☁️', tr('Nuageux')], ['wind', '🌬️', tr('Vent')], ['rain', '🌧️', tr('Pluie')], ['snow', '❄️', tr('Neige')], ['storm', '⛈️', tr('Orage')], ['night', '🌙', tr('Nuit')]];
+  /* Le choix du ciel en édition : les icônes météo de Loggia (`WeatherIco`), plus huit emojis dont le dessin changeait
+   * d'Android à Windows (audit du 08/12, A12). */
+  const modes = [['sun', tr('Soleil')], ['partly', tr('Éclaircies')], ['clouds', tr('Nuageux')], ['wind', tr('Vent')], ['rain', tr('Pluie')], ['snow', tr('Neige')], ['storm', tr('Orage')], ['night', tr('Nuit')]];
   return { wx, fondPret, cond3d, soleil, heureForcee, cielSombre, modes };
 }
 
@@ -884,7 +900,20 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     // L'index doit figurer parmi les dependances : il arrive APRES le premier
     // rendu, et sans lui la piece d'une lumiere se deduit encore de son nom.
   }, [lightsSig, indexA]);
-  const roomLightsOf = (name) => {
+  /* Ce qu'un geste de l'Accueil a commandé se voit tout de suite (rapidité sur appareils lents, 10/12, ADR 0398, P10b) : la
+   * tuile d'une pièce, son compte de lampes, « Tout éteindre » lisent l'avance que posent `toggleRoomLights` et
+   * `eteindrePieces` — celle des cartes et de l'en-tête des Lumières (`avancerLumieres`). Elle tient tant que la lampe n'a pas
+   * répondu, six secondes au plus : Home Assistant fait foi. */
+  const versionAvances = useAvancesLumieres();
+  const avancees = (liste) => {
+    if (!versionAvances || !liste || !liste.length) return liste;
+    const S = (dashHass && dashHass.states) || {};
+    let change = false;
+    const out = liste.map(l => { const v = avanceDe(l.id, S[l.id]); if (v == null || v === l.on) return l; change = true; return { ...l, on: v }; });
+    return change ? out : liste;
+  };
+  const roomLightsOf = (name) => avancees(lumieresDePiece(name));
+  const lumieresDePiece = (name) => {
     if (!roomLightMap) return null;
     // La zone Home Assistant fait foi quand la piece en a une : c'est ainsi
     // qu'une piece nommee « Chambre Enfant » retrouve les lumieres de sa zone,
@@ -909,7 +938,8 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     const st = dashHass && dashHass.states && dashHass.states[id];
     if (!st) return null;
     const at = st.attributes || {};
-    const on = st.state === 'on';
+    const avance = avanceDe(id, st);
+    const on = avance != null ? avance : st.state === 'on';
     return {
       id, domain: id.split('.')[0], name: at.friendly_name || id.split('.')[1].replace(/_/g, ' '),
       on, bri: on ? 100 : 0, dimmable: false, rgb: false, ct: false, color: null,
@@ -955,6 +985,8 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
    * ou dont la protection n'est pas lue (`gardeDeSwitch`, la règle de tous les chemins ; audit du 19/10, point 4) : il reste
    * allumé, les autres lampes s'éteignent. Le sens du bouton se décide sur les AUTRES : sinon le NAS allumé le tiendrait
    * sur « éteindre », et le bouton ne ferait plus rien. Pas de question ici : sa carte, sa fiche demandent. */
+  // L'ordre parti (le moteur d'actions ne l'a pas refusé sur place), l'écran le montre d'avance ; `S` : les états d'AVANT le geste.
+  const avancerSiParti = (r, ids, on, S) => { if (r != null) avancerLumieres(ids, on, S); return r; };
   const toggleRoomLights = (name) => {
     // Les veilleuses pas encore lues : on ne sait pas quoi épargner, rien ne part (B15).
     if (veilleuses == null) return;
@@ -970,7 +1002,7 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     if (!ids.length) return;
     // Rattrapable cinq secondes (06/11, étape 7).
     annulable(svc === 'turn_off' ? tr('{piece} : lumières éteintes', { piece: name }) : tr('{piece} : lumières allumées', { piece: name }),
-      () => commanderService(dashHass, ids, 'homeassistant', svc, { entity_id: ids }));
+      () => avancerSiParti(commanderService(dashHass, ids, 'homeassistant', svc, { entity_id: ids }), ids, svc === 'turn_on', S));
   };
   /* « Tout éteindre » de l'en-tête des Pièces (sa maquette du 08/11) : les lampes allumées des pièces à l'écran, par les règles du
    * bouton d'une pièce — veilleuses épargnées (`roomMainsOf`), switch gardé laissé allumé, rien tant que les veilleuses ne sont pas
@@ -982,7 +1014,8 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     const gardee = (l) => String(l.id).indexOf('switch.') === 0 && !cvEstLumiere(l.id) && gardeDeSwitch(lecture, l.id, { reconnue: priseDe(S, l.id).prise, indexLu: indexLu() });
     return [...new Set(noms.flatMap(n => (roomMainsOf(n) || []).filter(l => l.on && !gardee(l)).map(l => l.id)))];
   };
-  const eteindrePieces = (ids) => annulable(tr('Lumières éteintes'), () => commanderService(dashHass, ids, 'homeassistant', 'turn_off', { entity_id: ids }));
+  const eteindrePieces = (ids) => annulable(tr('Lumières éteintes'),
+    () => avancerSiParti(commanderService(dashHass, ids, 'homeassistant', 'turn_off', { entity_id: ids }), ids, false, (dashHass && dashHass.states) || {}));
   // ── Volets et clim par pièce : les minis des tuiles ──────────────────────
   // Agir sans ouvrir la pièce. Double chemin de rattachement, comme les
   // lumières : la ZONE HA de la pièce (byArea) d'abord, le nom ensuite —
@@ -1014,6 +1047,10 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     } catch { return null; }
     return m;
   }, [dashHass, a]);
+  /* Le sens de la course que jouent les volets des pièces (ADR 0398, P10b) : la tuile dit « Ouvrir » dès qu'ils descendent, sans
+   * attendre que Home Assistant le dise — chez lui, il ne dit jamais `closing`. Seul un sens qui change redessine. */
+  const idsVoletsPieces = useMemo(() => (roomExtras ? [...new Set(Object.values(roomExtras).flatMap(x => x.covers))] : []), [roomExtras]);
+  const sensVolets = useSensCourses(idsVoletsPieces, dashHass && dashHass.states);
   const roomCoversInfo = (name) => {
     const ex = roomExtras && roomExtras[rmNorm(name)];
     if (!ex || !ex.covers.length) return null;
@@ -1023,11 +1060,12 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     const open = ex.covers.some(id => {
       const st = S[id];
       if (!st) return false;
+      if (sensVolets[id]) return sensVolets[id] === 'ouverture';
       if (st.state === 'opening') return true;
       const p = st.attributes && st.attributes.current_position;
       return !coverFerme(st, p != null ? Math.round(p) : (st.state === 'open' ? 100 : 0));
     });
-    return { open, onToggle: () => { annulable(open ? tr('Volets fermés') : tr('Volets ouverts'), () => commanderService(dashHass, ex.covers, 'cover', open ? 'close_cover' : 'open_cover', { entity_id: ex.covers })); } };
+    return { open, onToggle: () => { annulable(open ? tr('Volets fermés') : tr('Volets ouverts'), () => { bougerVolets(dashHass, ex.covers, !open); }); } };
   };
   // ── Héros contextuel : « ce qui compte maintenant » ──────────────────────
   // TOUS les candidats, par intérêt : les lecteurs qui jouent (les plus
@@ -1088,23 +1126,26 @@ function useMomentAccueil({ a, cyclesPrises, dashHass, dc, mLv, onNav, ordinaire
    * pas le volet que sa carte disait « En fermeture ». Le sens de leur course jouée (voletcourse.js), relu à chaque changement. */
   const coversMoment = voletCovers(S0);
   const sensJoue = useSensCourses(coversMoment.map(c => c.haid), S0);
-  // Ce que l'on a vu à la porte, sur cet écran (lot 8 Gladys, ADR 0312) : comme « lu » au journal.
+  // Ce que l'on a vu à la porte, sur cet écran (lot 8 du 31/10, ADR 0312) : comme « lu » au journal.
   const [vusPorte, setVusPorte] = useState(lireVus);
-  /* Ce que l'administrateur doit savoir (lot 10 Gladys, ADR 0314) : la sauvegarde qui a échoué ou pris du retard, le disque
+  /* Ce que l'administrateur doit savoir (lot 10 du 31/10, ADR 0314) : la sauvegarde qui a échoué ou pris du retard, le disque
    * plein. Pour un administrateur SEUL : la règle vit dans `systemecalc.js`, que seul son écran charge — à la demande. Le compte
    * d'une session Home Assistant ne change pas sans recharger la page. */
   const admin = dashHass && dashHass.user && dashHass.user.is_admin;
   const [sys, setSys] = useState(null);
   useEffect(() => { if (admin) import('../systemecalc.js').then(setSys, () => {}); }, [admin]);
+  /* Les minuteurs en cours (ADR 0401, C6) : leur lecture et leur ligne vivent dans `minuteursha.jsx`, chargé à la demande. */
+  const [minuteursHA, setMinuteursHA] = useState(null);
+  useEffect(() => { import('../minuteursha.jsx').then(setMinuteursHA, () => {}); }, []);
   const momentRows = [];
   try {
-    /* LA VIGILANCE ORANGE (lot 6 Gladys, ADR 0310 ; choix par défaut, réversible) : la couleur et le phénomène, en tête — rare,
+    /* LA VIGILANCE ORANGE (lot 6 du 31/10, ADR 0310 ; choix par défaut, réversible) : la couleur et le phénomène, en tête — rare,
      * elle passe avant ce qui tourne. Elle ouvre la fiche météo, qui dit chaque phénomène. Le rouge est un point d'attention. */
     const vigId = capteurVigilance(S0, LOGGIA_INDEX);
     const vig = vigilanceRail(S0, vigId);
     if (vig) momentRows.push(<LigneMoment key={vig.cle} icone="umbrella" rgb="var(--o-warn2-rgb)" nom={vig.titre} sous={vig.sous}
       onOpen={() => dc.ouvrir(weatherEntity(dashHass) || vig.haid)} fiche />);
-    /* LA PORTE (lot 8 Gladys, ADR 0312) : « On a sonné à 14:12 », « Un colis déposé à 14:12 », au nom de l'appareil. La ligne
+    /* LA PORTE (lot 8 du 31/10, ADR 0312) : « On a sonné à 14:12 », « Un colis déposé à 14:12 », au nom de l'appareil. La ligne
      * ouvre la caméra ; « Vu » la retire de cet écran, sinon elle part à son heure (30 min, 12 h). Aucune commande. */
     lignesPorte(evenementsPorte(LOGGIA_INDEX), S0, vusPorte).forEach(p => {
       const cam = cameraPorte(p, LOGGIA_INDEX, (LOGGIA_RESOLVED && LOGGIA_RESOLVED.cameras && LOGGIA_RESOLVED.cameras.list) || []);
@@ -1121,6 +1162,7 @@ function useMomentAccueil({ a, cyclesPrises, dashHass, dc, mLv, onNav, ordinaire
       momentRows.push(<LigneMoment key={id} icone="music-alt" rgb="var(--o-rose-rgb)" nom={nomLecteur(S0, m)} sous={phraseLecteur(l).texte}
         onOpen={() => dc.ouvrir(id)} fiche action={tr('Mettre en pause')} actionIcone="pause" onAction={() => commande(l.ctl, 'media_player', 'media_pause')} />);
     });
+    if (minuteursHA) minuteursHA.minuteursEnCours(S0).forEach(m => momentRows.push(<minuteursHA.LigneMinuteur key={m.cle} m={m} hass={dashHass} />));
     const meta = (a && a.index && a.index.entityMeta) || null;
     Object.keys(S0).forEach(id => {
       const e = S0[id]; if (!e) return;
@@ -1149,7 +1191,7 @@ function useMomentAccueil({ a, cyclesPrises, dashHass, dc, mLv, onNav, ordinaire
       onOpen={l.chauffage ? () => setFicheCh(l.chauffage) : onNav ? () => onNav('climat') : null} fiche={!!l.chauffage} />));
     // Les zones qui chauffent VRAIMENT, sans celles que le planning de chauffe commande (`zonesQuiChauffent`).
     const chauffe = zonesQuiChauffent(S0, etatCh);
-    if (chauffe.length) momentRows.push(<LigneMoment key="clim" icone="flame" rgb="var(--o-warn2-rgb)" nom={trN(chauffe.length, '{n} zone chauffe', '{n} zones chauffent')} sous={chauffe.map(z => z.name).join(' · ')} onOpen={onNav ? () => onNav('climat') : null} />);
+    if (chauffe.length) momentRows.push(<LigneMoment key="clim" icone="flame" rgb="var(--o-warn2-rgb)" nom={trN(chauffe.length, '{n} zone chauffe', '{n} zones chauffent')} sous={chauffe.map(z => z.name).join(', ') /* une liste de pièces : des virgules (audit du 10/12, H4) */} onOpen={onNav ? () => onNav('climat') : null} />);
     coversMoment.forEach(c => {
       const e = S0[c.haid]; if (!e || enPanne(c.haid, e)) return;
       // Un volet EN MOUVEMENT seulement — que Home Assistant le dise ou que sa course se joue : à mi-course, il ne se passe rien.
@@ -1168,10 +1210,24 @@ function useMomentAccueil({ a, cyclesPrises, dashHass, dc, mLv, onNav, ordinaire
 
 /* La bannière de l’Accueil : le bonjour, la ligne sous le prénom, les tuiles cliquables, le choix du ciel en édition.
  * Sorti de `Dashboard` tel quel (lot 5 de l’audit du 28/10, étape d ; ADR 0283) : ses entrées et ses sorties sont nommées. */
-/* Les fonds d'un avatar sans photo (audit du 12/11) : les trois dégradés de repli du bandeau, mêlés au fond du thème
- * pour que ses initiales, écrites en `--o-text1`, se lisent en clair comme en sombre. Une teinte par rang. */
-const teinteAvatar = (a, b) => `linear-gradient(135deg, color-mix(in srgb, var(${a}) 42%, var(--o-bg2)), color-mix(in srgb, var(${b}) 42%, var(--o-bg2)))`;
-const TEINTES_AVATAR = [teinteAvatar('--o-rose', '--o-purple'), teinteAvatar('--o-accent', '--o-ok'), teinteAvatar('--o-lampe-b', '--o-bad')];
+/* Le fond d'un avatar sans photo (audit du 08/12, A14) : un aplat neutre, ses initiales à l'encre du thème.
+ * C'étaient trois dégradés rose → violet, bleu → vert, ambre → rouge (audit du 12/11) : la couleur ne disait rien de la
+ * personne. La présence se dit UNE fois, par l'anneau vert, sans halo ; la pastille du coin, qui la redisait, est partie. */
+/* Opaque, mêlé au fond du thème : le ciel de la bannière reste sombre la nuit, même en thème clair, et un voile
+ * translucide (`--o-s2`) y laissait l'initiale, à l'encre sombre du clair, disparaître. */
+const FOND_AVATAR = 'color-mix(in srgb, var(--o-text3) 22%, var(--o-bg2))';
+const ANNEAU_PRESENT = '0 0 0 2px var(--o-ok)';
+const ANNEAU_ABSENT = '0 0 0 2px var(--o-bd1)';
+
+/* La ligne sous le prénom (audit du 10/12, H4 et H5) : seulement ce que les tuiles du dessous ne disent pas — le point
+ * d'attention, l'absence, la température intérieure, « Tout est éteint » (la tuile des lumières se tait à zéro). Les lumières
+ * allumées et les ouvrants ouverts ont leur tuile juste dessous : la ligne ne les redit plus. Une phrase à virgules, plus une
+ * chaîne de points médians ; « Tout est éteint » ne prend sa majuscule qu'en tête de la phrase. */
+function ligneFaits(tete, faits, temperature) {
+  const morceaux = [tete, ...((faits && faits.txt) || []), temperature].filter(Boolean);
+  if (faits && faits.eteint) morceaux.splice(tete ? 1 : 0, 0, tete ? tr('tout est éteint') : tr('Tout est éteint'));
+  return morceaux.join(', ');
+}
 
 function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, couleurAcc, editMode, faits, metricDiv, modes, nEnCours, onNav, onOpenRoom, ouvStat, pieceCo2Max, points, salut, setOverride, userName, voirMoment, wx, wxFx }) {
   return (
@@ -1182,8 +1238,8 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
           {REDUCE_MOTION && !wxFx && <WeatherFx weather={wx} />}
           {editMode && (
           <div style={{ position: 'absolute', bottom: 14, right: 18, display: 'flex', gap: 4, zIndex: 3 }}>
-            {modes.map(([id, emoji, title]) => (
-              <button key={id} onClick={() => setOverride(id)} title={title} style={{ width: 26, height: 26, borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 12, lineHeight: 1, background: wx === id ? 'var(--o-bd1)' : 'transparent', filter: wx === id ? 'none' : 'grayscale(.6) opacity(.6)', transition: 'all .2s' }}>{emoji}</button>
+            {modes.map(([id, title]) => (
+              <button key={id} onClick={() => setOverride(id)} title={title} aria-label={title} aria-pressed={wx === id} style={{ width: 26, height: 26, padding: 0, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: wx === id ? 'var(--o-bd1)' : 'transparent', opacity: wx === id ? 1 : .6, transition: 'background var(--o-dur) var(--o-courbe), opacity var(--o-dur) var(--o-courbe)' }}><WeatherIco wx={id} size={18} anime={false} /></button>
             ))}
           </div>
           )}
@@ -1194,7 +1250,7 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
               <h1 className="o-vh">{tr('Accueil')}</h1>
               {/* Le petit sapin (ADR 0342) : ici au téléphone seulement, où la date de l'en-tête s'efface. Il prend la couleur
                 * du bonjour, blanche sur le ciel. */}
-              <span className="o-greet-hi" style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', display: 'flex', alignItems: 'center', gap: 10 }}>{salut}<SapinNoel className="o-noel-salut" /></span>
+              <span className="o-greet-hi" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', display: 'flex', alignItems: 'center', gap: 10 }}>{salut}<SapinNoel className="o-noel-salut" /></span>
               {/* Les avatars SUR la ligne du nom, a droite, sur tous les
                 * ecrans (retour user du 15/09 : « ils sont en dessous du
                 * texte au lieu d'etre alignes avec le nom »). La vignette
@@ -1206,15 +1262,14 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
                   * de l'audit du 03/10) : les personnes en viennent, et la ligne
                   * grandissait de 6 px à leur arrivée, poussant toute la page.
                   * `a.index` reste nul jusque-là. */}
-                <div className="o-avatars" style={{ display: 'flex', gap: 8, flexShrink: 0, minHeight: a && !a.index ? 34 : undefined }}>
+                <div className="o-avatars" style={{ display: 'flex', gap: 8, flexShrink: 0, minHeight: !a || !a.index ? 34 : undefined }}>
                   {avatars.map((u, i) => {
                     const present = !u.dim;
                     /* Le nom et l'état ne vivaient que dans `title`, muet au lecteur d'écran (audit du 12/11) : chaque
                       * avatar est une image nommée. Ceux de la vitrine, sans personne derrière, restent décoratifs. */
                     return (
                       <span key={i + (present ? '-p' : '-a')} className="o-avatarin" title={u.title} role={u.title ? 'img' : undefined} aria-label={u.title || undefined} aria-hidden={u.title ? undefined : true} style={{ position: 'relative', width: 34, height: 34, flexShrink: 0, display: 'inline-block' }}>
-                        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', borderRadius: '50%', background: u.img ? `url(${u.img}) center/cover` : u.initiales ? u.teinte : u.grad, color: 'var(--o-text1)', fontSize: 12, fontWeight: 800, letterSpacing: '.02em', lineHeight: 1, boxShadow:present ? '0 0 0 2.5px var(--o-ok), 0 0 9px rgba(var(--o-ok-rgb),.5)' : '0 0 0 2px var(--o-bd1)', opacity: present ? 1 : 0.45 }}>{u.img ? null : u.initiales}</span>
-                        <span style={{ position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: '50%', background: present ? 'var(--o-ok)' : 'var(--o-text3)', border: '2.5px solid var(--o-bg2)', boxShadow: present ? '0 0 6px rgba(var(--o-ok-rgb),.7)' : 'none' }} />
+                        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', borderRadius: '50%', background: u.img ? `url(${u.img}) center/cover` : FOND_AVATAR, color: 'var(--o-text1)', fontSize: 12, fontWeight: 700, lineHeight: 1, boxShadow: present ? ANNEAU_PRESENT : ANNEAU_ABSENT, opacity: present ? 1 : 0.45 }}>{u.img ? null : u.initiales}</span>
                       </span>
                     );
                   })}
@@ -1225,13 +1280,16 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
                 * « À surveiller » n'est pas masquée. Jamais de « Tout va bien » :
                 * il avait déjà refusé un « Tout va bien » permanent sur l'Accueil,
                 * et masquer la carte ne masquait qu'elle. */}
+              {/* Le point, plein et sans halo ; en danger, trois battements à son apparition puis fixe — la couleur et le texte portent
+                * déjà l'alerte (audit du 10/12, H9, comme A11 du 08/12). `animationNiveau` dit s'il bat, la ligne combien de fois.
+                * La température intérieure garde son espace insécable : « °C » ne part plus seul à la ligne (audit du 12/11 ; H11). */}
               {/* Le resume est un ITEM a lui seul, pas un noeud texte nu.
                 * Nu, il devenait un item flex anonyme : trop long, il basculait
                 * en entier sous la pastille au lieu de s'enrouler a cote
                 * d'elle — un flex ne coupe pas un item, il le renvoie a la
                 * ligne. La pastille s'aligne donc sur la PREMIERE ligne, et le
                 * texte garde sa colonne. */}
-              <span className="o-greet-facts" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{attentionLigne && <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, marginTop: 5, background: couleurAcc, boxShadow: '0 0 8px ' + couleurAcc, animation: animationNiveau(niveauMax(points)) }} />}<span style={{ flex: 1, minWidth: 0 }}>{[...(attentionLigne ? [resumeAttention(points)] : []), ...faits.txt].join(' · ')}{a && a.inTemp != null ? ` · ${dec(a.inTemp, 1)}\u00a0°${a.inTempUnite}` : '' /* insécable : « °C » ne part plus seul à la ligne au téléphone (audit du 12/11) */}</span></span>
+              <span className="o-greet-facts" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{attentionLigne && <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, marginTop: 5, background: couleurAcc, animation: animationNiveau(niveauMax(points)) }} />}<span style={{ flex: 1, minWidth: 0 }}>{ligneFaits(attentionLigne ? resumeAttention(points) : null, faits, a && a.inTemp != null ? fmtDegres(a.inTemp, a.inTempUnite) : null)}{faits.charge && !attentionLigne ? <Skel w={190} h={13} /> : null}</span></span>
               {/* Les actions du moment (04/11, étape 1) : ce qu'on fait d'habitude à cette heure-là, seulement si c'est utile. */}
               {!editMode && <ActionsMoment hass={a && a.hass} lumieres={(faits && faits.lum) || 0} />}
           </div>
@@ -1264,59 +1322,65 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
               * ci-dessous, `Num` compris (`String(Math.round(v))`, ou son
               * `fmt`) ; un squelette n'a pas de texte, il ne dit rien. */
             const vus = {
-              al: alarmeTuile ? [alarmeTuile.texte, tr('ALARME')] : [],
+              al: alarmeTuile ? [alarmeTuile.texte, tr('Alarme')] : [],
               ex: [a && a.metricConso ? fmtWatts(a.metricConso.raw) : null, tr('Conso maison')],
-              air: [a && a.maxCo2 != null ? String(Math.round(a.maxCo2)) + ' ppm' : null, tr('QUALITÉ AIR') + (a && a.maxCo2 != null ? ' · ' + motCo2(a.maxCo2) : '')],
-              ouv: [ouvStat.ouverts + ' / ' + ouvStat.total, trN(ouvStat.ouverts, 'OUVRANT OUVERT', 'OUVRANTS OUVERTS')],
-              lum: a ? [a.lightsOn + ' / ' + a.lightsTotal + ' ' + tr('prés.'), trN(a.lightsOn, 'LUMIÈRE ALLUMÉE', 'LUMIÈRES ALLUMÉES')] : [],
-              med: [actifsStat.medias + ' / ' + actifsStat.mediasTotal, trN(actifsStat.medias, 'MÉDIA EN LECTURE', 'MÉDIAS EN LECTURE')],
-              app: [String(nEnCours), tr('EN CE MOMENT')],
+              air: [a && a.maxCo2 != null ? String(Math.round(a.maxCo2)) + INSECABLE + 'ppm' : null, tr('Qualité air') + (a && a.maxCo2 != null ? ' · ' + motCo2(a.maxCo2) : '')],
+              ouv: [ouvStat.ouverts + ' / ' + ouvStat.total, trN(ouvStat.ouverts, 'Ouvrant ouvert', 'Ouvrants ouverts')],
+              lum: a ? [a.lightsOn + ' / ' + a.lightsTotal, trN(a.lightsOn, 'Lumière allumée', 'Lumières allumées')] : [],
+              med: [actifsStat.medias + ' / ' + actifsStat.mediasTotal, trN(actifsStat.medias, 'Média en lecture', 'Médias en lecture')],
+              app: [String(nEnCours), tr('En ce moment')],
             };
-            /* Lu, un libellé tout en capitales (« QUALITÉ AIR », la clé même
-              * du dessin) passe en casse de phrase : une synthèse vocale épelle
-              * volontiers un mot court en capitales (« B-O-N »). La valeur
-              * (« ↑ 460 W », « 2 / 6 prés. ») ne bouge pas. */
-            const enPhrase = (s) => (typeof s === 'string' && s === s.toUpperCase() && /\p{Lu}{2}/u.test(s) ? s.charAt(0) + s.slice(1).toLowerCase() : s);
-            Object.keys(libelles).forEach(k => { libelles[k] = nomCarte(...vus[k].map(enPhrase), libelles[k]); });
-            const tuile = (extra) => ({ flexShrink: 0, background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', borderRadius: 10, padding: '4px 14px 4px 0', whiteSpace: 'nowrap', ...extra });
+            /* Les libellés sont écrits en casse de phrase depuis l'audit du 08/12 (A6) : la synthèse vocale les lit
+              * tels quels, plus besoin de les repasser en minuscules. */
+            Object.keys(libelles).forEach(k => { libelles[k] = nomCarte(...vus[k], libelles[k]); });
+            const tuile = (extra) => ({ flexShrink: 0, background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', borderRadius: 10, padding: '4px 14px 4px 0', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 8, ...extra });
+            /* UN dessin pour toutes les tuiles (audit du 08/12, A6) : l'icône, puis le chiffre au-dessus de son
+              * libellé. Trois tuiles avaient une icône, quatre n'en avaient pas ; les libellés étaient des capitales de
+              * 11 px. Le chiffre prend le cran 17 et la graisse des chiffres (800) ; le libellé, en casse de phrase, le cran
+              * 12. L'icône est neutre (`--o-text2`), sauf celle de l'alarme, qui porte son état. */
+            const VALEUR = { fontSize: 17, fontWeight: 800, lineHeight: 1.1 };
+            const LIBELLE = { fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' };
+            const SUR = { fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' };
+            const contenu = (icone, valeur, libelle, couleurIcone = 'var(--o-text2)') => (<>
+              <Fi i={icone} color={couleurIcone} size={17} />
+              <div><div style={VALEUR}>{valeur}</div><div style={LIBELLE}>{libelle}</div></div>
+            </>);
             const cases = [];
             /* L'ALARME d'abord (retour user du 16/09, ADR 0035) : son etat et
               * son mode, d'un tap vers la vue Securite. */
             if (alarmeTuile) cases.push(
-              <button type="button" key="al" className="o-tuile-hero o-tuile-alarme" onClick={clics.al} aria-label={libelles.al} style={tuile({ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px 6px 10px', '--al-rgb': alarmeTuile.rgb })}>
-                <Fi i={alarmeTuile.icone} color={alarmeTuile.couleur} size={17} />
-                <div><div style={{ fontSize: 15, fontWeight: 800, color: alarmeTuile.couleur, lineHeight: 1.1 }}>{alarmeTuile.texte}</div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)' }}>{tr('ALARME')}</div></div>
+              <button type="button" key="al" className="o-tuile-hero o-tuile-alarme" onClick={clics.al} aria-label={libelles.al} style={tuile({ padding: '6px 14px 6px 10px', '--al-rgb': alarmeTuile.rgb })}>
+                {contenu(alarmeTuile.icone, <span style={{ color: alarmeTuile.couleur }}>{alarmeTuile.texte}</span>, tr('Alarme'), alarmeTuile.couleur)}
               </button>);
             if (!a || a.metricConso) cases.push(
-              <button type="button" key="ex" className="o-tuile-hero" onClick={clics.ex} aria-label={libelles.ex} style={tuile({ display: 'flex', alignItems: 'center', gap: 8 })}>
-                <Ico name="bolt" color="var(--o-accent)" size={17} />
-                <div><div style={{ fontSize: 15, fontWeight: 800, color: a && a.metricConso ? a.metricConso.color : 'var(--o-accent-soft)', lineHeight: 1.1 }}>{a && a.metricConso ? <Num v={a.metricConso.raw} fmt={fmtWatts} /> : <Skel w={64} h={16} />}</div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)', textTransform: 'uppercase' }}>{tr('Conso maison')}</div></div>
+              <button type="button" key="ex" className="o-tuile-hero" onClick={clics.ex} aria-label={libelles.ex} style={tuile()}>
+                {contenu('bolt', a && a.metricConso ? <span style={{ color: a.metricConso.color }}><Num v={a.metricConso.raw} fmt={fmtWatts} /></span> : <Skel w={64} h={17} />, tr('Conso maison'))}
               </button>);
             if (!a || a.maxCo2 != null) cases.push(
-              <button type="button" key="air" className="o-tuile-hero" onClick={clics.air} aria-label={libelles.air} style={tuile({ display: 'flex', alignItems: 'center', gap: 8 })}>
-                <Ico name="wind" color="var(--o-accent)" size={17} />
-                <div><div style={{ fontSize: 15, fontWeight: 800, color: a && zoneCo2(a.maxCo2) && !zoneCo2(a.maxCo2).bon ? zoneCo2(a.maxCo2).c : 'var(--o-accent-soft)', lineHeight: 1.1 }}>{a ? (a.maxCo2 != null ? <Num v={a.maxCo2} /> : '—') : <Skel w={40} h={16} />}<span style={{ fontSize: 11, color: 'var(--o-text2)' }}> ppm</span></div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)' }}>{tr('QUALITÉ AIR')}{a && a.maxCo2 != null ? ' · ' + motCo2(a.maxCo2) : ''}</div></div>
+              <button type="button" key="air" className="o-tuile-hero" onClick={clics.air} aria-label={libelles.air} style={tuile()}>
+                {contenu('wind', <>{a ? (a.maxCo2 != null ? <span style={{ color: zoneCo2(a.maxCo2) && !zoneCo2(a.maxCo2).bon ? zoneCo2(a.maxCo2).c : 'var(--o-accent-soft)' }}><Num v={a.maxCo2} /></span> : '—') : <Skel w={40} h={17} />}<span style={SUR}>{INSECABLE + 'ppm'}</span></>,
+                  tr('Qualité air') + (a && a.maxCo2 != null ? ' · ' + motCo2(a.maxCo2) : ''))}
               </button>);
             /* Les OUVRANTS ont pris la place de la température (retour
               * 01/09) : la chaleur de la maison se lit sur chaque tuile pièce,
               * une fenêtre restée ouverte ne se lit nulle part. */
             if (ouvStat.ouverts > 0) cases.push(
-              <button type="button" key="ouv" className="o-tuile-hero" onClick={clics.ouv} aria-label={libelles.ouv} style={tuile({ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 })}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--o-purple)' }}><Num v={ouvStat.ouverts} /> <span style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 600 }}>/ {ouvStat.total}</span></div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)' }}>{trN(ouvStat.ouverts, 'OUVRANT OUVERT', 'OUVRANTS OUVERTS')}</div>
+              <button type="button" key="ouv" className="o-tuile-hero" onClick={clics.ouv} aria-label={libelles.ouv} style={tuile()}>
+                {contenu('door-open', <><span style={{ color: 'var(--o-purple)' }}><Num v={ouvStat.ouverts} /></span> <span style={SUR}>/ {ouvStat.total}</span></>, trN(ouvStat.ouverts, 'Ouvrant ouvert', 'Ouvrants ouverts'))}
               </button>);
             if (a && a.lightsOn > 0) cases.push(
-              <button type="button" key="lum" className="o-tuile-hero" onClick={clics.lum} aria-label={libelles.lum} style={tuile({ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 })}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}><Num v={a.lightsOn} /> <span style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 600 }}>/ {a.lightsTotal} {tr('prés.')}</span></div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)' }}>{trN(a.lightsOn, 'LUMIÈRE ALLUMÉE', 'LUMIÈRES ALLUMÉES')}</div>
+              <button type="button" key="lum" className="o-tuile-hero" onClick={clics.lum} aria-label={libelles.lum} style={tuile()}>
+                {contenu('bulb', <><Num v={a.lightsOn} /> <span style={SUR}>/ {a.lightsTotal}</span></>, trN(a.lightsOn, 'Lumière allumée', 'Lumières allumées'))}
               </button>);
             if (actifsStat.medias > 0) cases.push(
-              <button type="button" key="med" className="o-tuile-hero" onClick={clics.med} aria-label={libelles.med} style={tuile({ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 })}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}><Num v={actifsStat.medias} /> <span style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 600 }}>/ {actifsStat.mediasTotal}</span></div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)' }}>{trN(actifsStat.medias, 'MÉDIA EN LECTURE', 'MÉDIAS EN LECTURE')}</div>
+              <button type="button" key="med" className="o-tuile-hero" onClick={clics.med} aria-label={libelles.med} style={tuile()}>
+                {contenu('music-alt', <><Num v={actifsStat.medias} /> <span style={SUR}>/ {actifsStat.mediasTotal}</span></>, trN(actifsStat.medias, 'Média en lecture', 'Médias en lecture'))}
               </button>);
             /* Ce qui tourne VRAIMENT (ADR 0035) : le meme compte que le panneau
               * « En ce moment » — plus les prises. */
             if (nEnCours > 0) cases.push(
-              <button type="button" key="app" className="o-tuile-hero" onClick={clics.app} aria-label={libelles.app} style={tuile({ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2 })}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}><Num v={nEnCours} /></div><div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.03em', color: 'var(--o-text2)' }}>{tr('EN CE MOMENT')}</div>
+              <button type="button" key="app" className="o-tuile-hero" onClick={clics.app} aria-label={libelles.app} style={tuile()}>
+                {contenu('pulse', <Num v={nEnCours} />, tr('En ce moment'))}
               </button>);
             if (!cases.length) return null;
             return (
@@ -1348,13 +1412,13 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
             : inner;
           /* Les puces d'etage tiennent dans l'en-tete sur grand ecran. Au
             * TELEPHONE (25/10, « je te demande qu'ils soient alignes avec
-            * Pieces ») : UNE ligne — chaque etage par son nom court (−1, 0, 1),
+            * Pieces ») : UNE ligne — chaque etage par son nom court (« RdC », « Étage » : A19),
             * le nom entier en title, le compte s'efface, « Cartes / Plan » en
             * icones seules. */
           const etagesPuces = infosEtages.utile ? (
             /* 44 de haut au doigt (lot 7 de l'audit du 28/10, V5) : le BOUTON est la zone, 44 px dont la marge négative rend
              * 14 à la rangée ; la pastille dessinée, 30 px, est son contenu, à l'identique. Le puits ne rogne plus rien
-             * (`overflow` visible) : il rognait la zone à 36. La largeur reste celle du dessin, « −1, 0, 1 » sur une ligne. */
+             * (`overflow` visible) : il rognait la zone à 36. La largeur reste celle du dessin, « RdC, Étage » sur une ligne. */
             <div style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 12, background: 'var(--o-well)', flexShrink: etroitPieces ? 1 : 0, minWidth: 0 }}>
               {[{ id: null, nom: tr('Tous'), court: tr('Tous') }, ...infosEtages.etages].map(e => {
                 const on = etageChoisi === e.id;
@@ -1458,7 +1522,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
                       * chaque tuile qui monte aussi haut que sa colonne le
                       * permet — la grande du milieu vient donc combler le vide
                       * laisse par la puce au-dessus d'elle. */
-                    style={{ position: 'relative', minWidth: 0, opacity: saisie ? .35 : 1, transition: 'opacity .15s',
+                    style={{ position: 'relative', minWidth: 0, opacity: saisie ? .35 : 1, transition: 'opacity var(--o-dur-vif) var(--o-courbe)',
                       gridColumn: cell.c, gridRow: cell.r + ' / span ' + hauteurCarte(t),
                       /* Le pointillé, et le trait plein de la tuile saisie,
                         * passent par les classes `o-pointille` et `o-saisie`
@@ -1480,6 +1544,8 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
                         onTaille={() => saveGrille({ tailles: { ...(grille.tailles || {}), [p.name]: t === 'c' ? 's' : 'c' } })} reglable={!ordinaire} />
                     ) : (
                       <div style={{ height: '100%' }}>
+                        {/* Toute tuile ouvre sa pièce, Extérieur compris (13/12) : la pièce Extérieur porte ses appareils (lumières,
+                          * portail, arrosage…), que la fiche météo ne montrait pas. La météo s'ouvre par son widget du rail. */}
                         <PieceCard p={p} idx={i} compact chip={t === 'c'} lights={roomLightsOf(p.name)} mains={roomMainsOf(p.name)} attente={veilleuses == null} onToggleLights={() => toggleRoomLights(p.name)} covers={roomCoversInfo(p.name)} clim={roomClimInfo(p.name)} ambiance={ambianceDe(p.name)} onOpen={() => onOpenRoom && onOpenRoom(p.name)} seuilCo2={co2Maison} />
                       </div>
                     )}
@@ -1526,30 +1592,34 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', cursor: clic ? 'pointer' : 'default' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{desc}</div>
+                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{desc}</div>
                 </div>
                 <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, color: col || 'var(--o-text)' }}>{val}</span>
                 {clic && <Fi i="angle-right" size={10} color="var(--o-text3)" />}
               </div>
             );
           };
-          const railPanel = (title, sub, tag, tagCol, rows) => rows.length ? (
+          const railPanel = (title, sub, tag, tagCol, rows, lien = null) => rows.length ? (
             <div style={{ ...CARTE_RAIL, padding: '13px 15px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{title}</span>
-                {tag ? <span style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', fontSize: 10, fontWeight: 800, background: `rgba(${tagCol},.14)`, color: `rgb(${tagCol})` }}><span style={{ width: 5, height: 5, borderRadius: '50%', background: `rgb(${tagCol})` }} />{tag}</span> : null}
+                <span style={{ fontSize: 14, fontWeight: 700, flex: lien ? 1 : undefined }}>{title}</span>
+                {tag ? <span style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, background: `rgba(${tagCol},.14)`, color: `rgb(${tagCol})` }}><span style={{ width: 5, height: 5, borderRadius: '50%', background: `rgb(${tagCol})` }} />{tag}</span> : null}
+                {lien}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 600, margin: '2px 0 4px' }}>{sub}</div>
+              {sub ? <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, margin: '2px 0 4px' }}>{sub}</div> : null}
               {rows}
             </div>
           ) : null;
-          const OKRGB = 'var(--o-ok-rgb)';
           const momentVisibles = nEnCours > 8
             ? [...momentRows.slice(0, 8), railRow('plus', tr('{n} autres', { n: nEnCours - 8 }), tr('Tout est dans Objets'), '', 'var(--o-text3)', 'objets')]
             : momentRows;
-          const railMoment = railPanel(tr('En ce moment'), tr('Lecture, machines, chauffage, volets en mouvement'),
-            nEnCours ? (nEnCours > 1 ? tr('{n} EN COURS', { n: nEnCours }) : tr('1 EN COURS')) : tr('RIEN EN COURS'), nEnCours ? 'var(--o-accent-soft-rgb)' : OKRGB,
-            nEnCours ? momentVisibles : [<div key="rien" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', padding: '6px 0 2px' }}>{tr('Rien ne tourne pour le moment.')}</div>]);
+          /* Vide, le panneau dit UNE fois qu'il n'y a rien (audit du 08/12, A5) : le sous-titre, la pastille
+            * « RIEN EN COURS » et la phrase le disaient trois fois. Le sous-titre et la pastille ne viennent qu'avec quelque
+            * chose à montrer. */
+          const railMoment = railPanel(tr('En ce moment'), nEnCours ? tr('Lecture, machines, chauffage, volets en mouvement') : null,
+            nEnCours ? tr('{n} en cours', { n: nEnCours }) : null, 'var(--o-accent-soft-rgb)',
+            nEnCours ? momentVisibles : [<div key="rien" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', padding: '6px 0 2px' }}>{tr('Rien ne tourne pour le moment.')}</div>],
+            <Suspense fallback={<span style={{ width: 24, height: 20, flexShrink: 0 }} />}><JournalDuJour hass={dashHass} onEntite={dc.ouvrir} /></Suspense>);
           /* AGENDA : une carte a la place de deux (ADR 0032). La date du jour,
             * la bande des sept prochains jours — un point par evenement, un jour
             * se choisit — puis ce qui vient (cinq lignes), ou le jour choisi en
@@ -1573,7 +1643,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
             * Assistant — `todo.*`. Les categories sont celles de CHACUN, avec
             * le nom que HA leur donne ; pas de liste chez vous, pas de carte. */
           const railRappels = taches.length || listesTodo(etatsAcc || {}).length ? (
-            <CarteRappels hass={dashHass} taches={taches}
+            <CarteRappels hass={dashHass} taches={taches} onChange={relireTodos}
               onFait={(t) => marquerFait(dashHass, t).then(relireTodos)}
               onAjouter={(l, titre, quand) => ajouterTache(dashHass, l, titre, quand).then(ok => { relireTodos(); return ok; })} />
           ) : null;
@@ -1592,7 +1662,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
               {bandeauCollecte}
               <CarteAgenda hass={dashHass} evenements={agenda || []} jourChoisi={jourChoisi}
                 onChoisirJour={(k) => setJourChoisi(k === jourChoisi ? null : k)}
-                onOuvrir={() => setAgendaOuvert(true)} lever={leverAg} />
+                onOuvrir={() => setAgendaOuvert(true)} onOuvrirJour={(k) => { setJourChoisi(k); setAgendaOuvert(true); }} lever={leverAg} />
             </>
           ) : null;
           const camsHeader = (
@@ -1716,7 +1786,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
         onPointerUp={editMode ? finSec : undefined}
         onPointerCancel={editMode ? finSec : undefined}
         style={{ position: 'relative', minWidth: 0,
-          opacity: saisie ? .55 : cache ? .4 : 1, transition: 'opacity .15s',
+          opacity: saisie ? .55 : cache ? .4 : 1, transition: 'opacity var(--o-dur-vif) var(--o-courbe)',
           /* En édition, le cadre est DANS le flux (padding) au lieu de flotter
            * autour : des boutons hors-boîte mordaient la section voisine et le
            * compteur de l'en-tête (retour 01/09). */
@@ -1734,7 +1804,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
           onKeyDown={(e) => clavierSec(e, zone, id)} style={{ cursor: 'inherit' }} />}
         {cache
           ? <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: '13px 16px', borderRadius: 14, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)' }}>
-              <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--o-text3)' }}>{ACC_NOMS()[id]} · {estOption(id) ? tr('en option') : tr('masquée')}</span>
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: 'var(--o-text3)' }}>{ACC_NOMS()[id]} · {estOption(id) ? tr('en option') : tr('masquée')}</span>
               <button onClick={() => montreSec(id)} aria-label={(estOption(id) ? tr('Ajouter') : tr('Réafficher')) + ' ' + (ACC_NOMS()[id] || id)} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'rgba(var(--o-accent-rgb),.14)', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12 }}>{estOption(id) ? tr('Ajouter') : tr('Réafficher')}</button>
             </div>
           : <>
@@ -1743,8 +1813,8 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
               {editMode && (
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                   <Fi i="menu-burger" size={12} color="var(--o-text3)" />
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ACC_NOMS()[id] || id}</span>
-                  <button data-drag-ui="1" onPointerDown={(e) => e.stopPropagation()} className="o-tapzone" onClick={() => cacheSec(id)} title={estOption(id) ? tr('Retirer') : tr('Masquer')} aria-label={(estOption(id) ? tr('Retirer') : tr('Masquer')) + ' ' + (ACC_NOMS()[id] || id)} style={{ ...EDIT_BTN, background: 'var(--o-bad)', color: '#fff' }}>×</button>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ACC_NOMS()[id] || id}</span>
+                  <button data-drag-ui="1" onPointerDown={(e) => e.stopPropagation()} className="o-tapzone" onClick={() => cacheSec(id)} title={estOption(id) ? tr('Retirer') : tr('Masquer')} aria-label={(estOption(id) ? tr('Retirer') : tr('Masquer')) + ' ' + (ACC_NOMS()[id] || id)} style={{ ...EDIT_BTN, background: 'var(--o-bad)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="cross-small" size={14} /></button>
                 </div>
               )}
               {/* Le STYLE d'un widget, sur sa propre ligne : a cote du nom il le
@@ -1753,7 +1823,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
               {editMode && STYLES_WIDGETS[id] && (
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
                   {STYLES_WIDGETS[id].map(st => { const on = styleDe(grille.styles, id) === st; return (
-                    <button key={st} onClick={() => choisirStyle(id, st)} aria-pressed={on} style={{ padding: '6px 11px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 11.5, fontWeight: 700, flexShrink: 0, background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' }}>{NOMS_STYLES()[st]}</button>); })}
+                    <button key={st} onClick={() => choisirStyle(id, st)} aria-pressed={on} style={{ padding: '6px 11px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, flexShrink: 0, background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' }}>{NOMS_STYLES()[st]}</button>); })}
                 </div>
               )}
               {/* Contenu inerte en édition — SAUF les sections qui portent
@@ -1773,7 +1843,6 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
       </div>
     );
   };
-  const [roomPop, setRoomPop] = useState(null);
   const [pieceSheet, setPieceSheet] = useState(null); // { nom: '' (ajout) | 'Nom', compacte } ou null
   const { wx, fondPret, cond3d, soleil, heureForcee, cielSombre, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw });
   const a = accueil; // données live (null → démo)
@@ -1801,7 +1870,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
     if (!r) return (a && a.rooms && a.rooms.length) ? { ...p, temp: '—', hum: '—', badge: null, live: { temp: null, hum: null, co2: null } } : p;
     const out = { ...p };
     out.temp = r.temp != null ? dec(r.temp, 1) + '°' : '—';
-    out.hum = r.hum != null ? Math.round(r.hum) + '%' : '—';
+    out.hum = r.hum != null ? fmtPourcent(r.hum) : '—'; // « % » lié à son nombre, l'espace selon la langue (audit du 10/12, H11)
     const z = zoneCo2(r.co2);
     if (r.co2 != null) { out.badge = nombre(r.co2, 0) + '\u00a0ppm'; out.bc = z && !z.bon ? z.c : 'var(--o-text2)'; out.bbg = z && !z.bon ? 'rgba(' + z.rgb + ',.14)' : 'var(--o-s1)'; out.co2Zone = z ? { mot: z.t, c: z.c } : null; }
     else out.badge = null;
@@ -1810,32 +1879,35 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
   });
   // Le mot de chacun (G1-D8) : sa zone telle quelle, « Inconnu » quand son traceur se tait — plus « Absent » pour tout le reste.
   /* Sans photo, ses initiales sur une teinte du thème, une par rang (audit du 12/11) : l'avatar n'était qu'un anneau vide. */
-  const avatars = (a && a.people) ? a.people.map((p, i) => ({ img: p.img, initiales: p.img ? null : initialesPersonne(p.name), teinte: TEINTES_AVATAR[i % TEINTES_AVATAR.length], title: `${p.name} · ${motPresence({ state: p.etat })}`, dim: !p.home })) : [{ grad:'linear-gradient(135deg,var(--o-rose),var(--o-purple))' }, { grad: 'linear-gradient(135deg,var(--o-accent),var(--o-ok))' }, { grad: 'linear-gradient(135deg,var(--o-lampe-b),var(--o-bad))' }];
+  /* Personne tant que la maison n'a pas répondu (audit du 08/12, A3) : trois avatars « de vitrine », sans
+   * personne derrière, se montraient au rechargement. Leur hauteur reste réservée (`o-avatars`), rien ne saute. */
+  const avatars = (a && a.people) ? a.people.map(p => ({ img: p.img, initiales: p.img ? null : initialesPersonne(p.name), title: `${p.name} · ${motPresence({ state: p.etat })}`, dim: !p.home })) : [];
   // ── Salutation contextuelle ──────────────────────────────────────────────
-  // L'heure donne le bonjour ; la maison donne les faits — lumières allumées,
-  // ouvrants ouverts, état de l'alarme. Sans HA, des faits d'exemple gardent
-  // la vitrine vivante. L'horloge météo re-rend déjà chaque minute : l'heure
+  // L'heure donne le bonjour ; la maison donne les faits que les tuiles ne
+  // disent pas (audit du 10/12, H5). Tant que la maison n'a pas répondu,
+  // un squelette et aucun fait (audit du 08/12, A3) : des faits
+  // d'exemple, « 2 lumières allumées · 1 ouvrant ouvert », passaient pour
+  // vrais au rechargement. L'horloge météo re-rend déjà chaque minute : l'heure
   // lue ici reste juste sans minuterie propre.
   const heure = new Date().getHours();
   const salut = heure < 5 ? tr('Bonne nuit') : heure < 12 ? tr('Bonjour') : heure < 18 ? tr('Bon après-midi') : heure < 23 ? tr('Bonsoir') : tr('Bonne nuit');
   const faits = useMemo(() => {
     const hs = a && a.hass;
     const S = hs && hs.states;
-    if (!S) return { txt: [tr('{n} lumières allumées', { n: 2 }), tr('{n} ouvrant ouvert', { n: 1 })], alerte: false };
+    if (!S) return { txt: [], alerte: false, charge: true };
     const out = [];
     let alerte = false;
-    let lum = 0;
-    try { for (const l of discoverLights(hs, a && a.index)) if (l.on) lum++; } catch {}
-    out.push(lum === 0 ? tr('Tout est éteint') : lum === 1 ? tr('{n} lumière allumée', { n: 1 }) : tr('{n} lumières allumées', { n: lum }));
-    const ouv = ouvrantsDe(S).filter(o => o.on).length;
-    if (ouv > 0) out.push(ouv === 1 ? tr('{n} ouvrant ouvert', { n: 1 }) : tr('{n} ouvrants ouverts', { n: ouv }));
+    /* Le MÊME compte que la tuile des lumières, `a.lightsOn` (derive.jsx) : la ligne en refaisait un, par un autre chemin
+     * (audit du 10/12, H5). Les lumières allumées et les ouvrants ouverts ont leur tuile : la ligne ne garde que « Tout est
+     * éteint », que la tuile ne dit pas (`ligneFaits`). */
+    const lum = (a && a.lightsOn) || 0;
     // L'alarme a sa tuile dans la banniere (ADR 0035) : la phrase ne la
     // repete plus ; seule une alarme declenchee reste une alerte.
     const cfgAl = secAlarm();
     const al = (cfgAl && S[cfgAl] && S[cfgAl].state !== 'unavailable') ? cfgAl
       : Object.keys(S).find(x => x.indexOf('alarm_control_panel.') === 0 && S[x] && S[x].state !== 'unavailable');
     if (al && S[al].state === 'triggered') alerte = true;
-    return { txt: out, alerte, lum };
+    return { txt: out, alerte, lum, eteint: lum === 0 };
   }, [a]);
   const { cams } = useCamerasAccueil({ a });
   const _dLv = { label: tr('Lave-vaisselle'), iconKey: 'dishwasher', phase: tr('Éteint'), color: 'var(--o-text3)', active: false, valueIcon: 'timer', valueText: '--:--', bar: null };
@@ -1995,9 +2067,9 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
             </button>
             {/* Dire QUEL agencement on modifie : sans cela, on croit toucher
               * celui de tous les ecrans. */}
-            <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.04em', padding: '5px 10px', borderRadius: 999,
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 999,
               background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-text1)', whiteSpace: 'nowrap' }}>
-              {appareilAcc ? String(ficheAppareil().nom || '').toUpperCase() : formatGrille === 'pc' ? tr('ORDINATEUR') : formatGrille === 'tablette' ? tr('TABLETTE') : tr('TÉLÉPHONE')}
+              {appareilAcc ? String(ficheAppareil().nom || '') : formatGrille === 'pc' ? tr('Ordinateur') : formatGrille === 'tablette' ? tr('Tablette') : tr('Téléphone')}
             </span>
             {grillePropre && (
               <button onClick={suivrePc} style={editBtn(false)} title={tr('Cet écran retrouve l’agencement de l’ordinateur.')}>
@@ -2025,14 +2097,6 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
         <SectionsAccueil Sec={Sec} a={a} absence={absence} agenda={agenda} ambianceDe={ambianceDe} bandeauCollecte={bandeauCollecte} camDispo={camDispo} cams={cams} clavierPiece={clavierPiece} dashHass={dashHass} dc={dc} debutPiece={debutPiece} editMode={editMode} etageChoisi={etageChoisi} etatsAcc={etatsAcc} etroitPieces={etroitPieces} finPiece={finPiece} formatGrille={formatGrille} grille={grille} jourChoisi={jourChoisi} momentRows={momentRows} mouvPiece={mouvPiece} nEnCours={nEnCours} onNav={onNav} onOpenRoom={onOpenRoom} ordinaire={ordinaire} ordreDe={ordreDe} ordrePieces={ordrePieces} pageDemandee={pageDemandee} pieceDrag={pieceDrag} pieces={pieces} piecesCols={piecesCols} planActif={planActif} points={points} poserCam={poserCam} poserGrillePieces={poserGrillePieces} poserRail={poserRail} relireTodos={relireTodos} retirerPiece={retirerPiece} roomClimInfo={roomClimInfo} roomCoversInfo={roomCoversInfo} roomLightsOf={roomLightsOf} roomMainsOf={roomMainsOf} saveGrille={saveGrille} setAgendaOuvert={setAgendaOuvert} setEtageChoisi={setEtageChoisi} setJourChoisi={setJourChoisi} setPageDemandee={setPageDemandee} setPieceSheet={setPieceSheet} setVuePieces={setVuePieces} taches={taches} taillesDe={taillesDe} toggleRoomLights={toggleRoomLights} lampesAEteindre={lampesAEteindre} eteindrePieces={eteindrePieces} veillesEtat={veillesEtat} veilleuses={veilleuses} vuePieces={vuePieces} wide={wide} wideXL={wideXL} />
 
       </div>
-      {roomPop && (() => {
-        // roomPop = nom de pièce → on relit la pièce fraîche à chaque render (la modale suit les polls)
-        const pop = pieces.find(x => x.name === roomPop);
-        if (!pop) return null;
-        return pop.status && pop.status.kind === 'ext'
-          ? <OutdoorModal piece={pop} hass={a && a.hass} mode={weatherMode || 'clouds'} label={weatherLabel} weatherTemp={weatherTemp} sunset={a && a.sunsetHM} onClose={() => setRoomPop(null)} />
-          : <RoomComfortModal piece={pop} hass={a && a.hass} onClose={() => setRoomPop(null)} />;
-      })()}
       {/* Fiches des cartes du catalogue (héros « En ce moment »). */}
       {dc.sheets}
       {/* La fiche d'un chauffage d'« En ce moment », ouverte par sa clé (tâche 12 du chantier Chauffage). */}

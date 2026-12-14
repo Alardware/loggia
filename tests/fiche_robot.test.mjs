@@ -674,7 +674,8 @@ test('R9, R11 : la carte refaite se dit en ambre, les puces restent ; les pièce
   assert.equal(a.zones.length, 3, 'Home Assistant nettoie ce qui existe encore');
   assert.deepEqual(a.lignes.map(l => [l.cle, l.encre, l.texte]), [
     ['carte', 'var(--o-warn)', 'La carte du robot a changé : refaites l’association dans Home Assistant.'],
-    ['ailleurs', 'var(--o-text2)', '2 pièces sur une autre carte (Étage) — changez de carte dans les réglages du robot.'],
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    ['ailleurs', 'var(--o-text2)', '2 pièces sur une autre carte (Étage). Changez de carte dans les réglages du robot.'],
   ]);
 }));
 
@@ -850,9 +851,12 @@ test('la roue : « Scripts de la maison » — une rangée par rôle ; le RÔLE 
   // Chaque refus dit SA raison : un compte qui n'est pas administrateur nomme la clé ; un plafond dit « trop volumineux » ; un composant
   // d'avant cette passe « ne répond pas » — plus jamais « réservé aux administrateurs » pour tout.
   for (const [refus, attendu] of [
-    [{ code: 'unauthorized', message: 'Unauthorized' }, '« loggia_entities » non enregistré — ce réglage appartient à la maison'],
-    [{ code: 'payload_too_large', message: 'valeur trop volumineuse (300000 > 262144 octets) : loggia_entities' }, '« loggia_entities » non enregistré — trop volumineux'],
-    [{ code: 'unknown_command', message: 'Unknown command.' }, 'Enregistrement impossible — le composant ne répond pas.'],
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    [{ code: 'unauthorized', message: 'Unauthorized' }, '« loggia_entities » non enregistré. Ce réglage appartient à la maison'],
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    [{ code: 'payload_too_large', message: 'valeur trop volumineuse (300000 > 262144 octets) : loggia_entities' }, '« loggia_entities » non enregistré : trop volumineux'],
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    [{ code: 'unknown_command', message: 'Unknown command.' }, 'Enregistrement impossible. Le composant ne répond pas.'],
   ]) {
     listes[0].props.onChange('script.arroser');
     w.ws.filter(x => x.type === 'loggia/robots/scripts').at(-1).ko(refus);
@@ -886,7 +890,8 @@ test('la roue en attente : tant que le composant n’a pas répondu, les rangée
   await attendre();
   assert.equal(w.ws.filter(x => x.type === 'loggia/robots/scripts').length, 0, 'rien ne part');
   panneau.rendre();
-  assert.ok(panneau.texte().includes('le composant ne répond pas'), panneau.texte());
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(panneau.texte().includes('Le composant ne répond pas'), panneau.texte());
   // Un compte ordinaire en attente : « … » aussi, jamais un « Aucun » ni un nom qu'on ne sait pas.
   const w2 = poser({ etat: avecPieces(PIECES_SON_CAS(false)), retouche: sonCas, muet: true, ordinaire: true });
   const { m: m2 } = await fiche(w2);
@@ -998,7 +1003,8 @@ test('point 2 : un passage d’avant s’édite — ses zones d’alors se montr
   assert.ok(config, 'l’enregistrement part au serveur');
   config.ko({ code: 'invalid_format', message: 'un passage vise des zones de Home Assistant ou des segments, pas les deux' });
   await jusqua(() => { m.rendre(); return !!de(m, 'OngletPlanning').props.planning.err; });
-  assert.equal(de(m, 'OngletPlanning').props.planning.err, 'Passage non enregistré — sa forme n’est pas celle que le composant attend.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(de(m, 'OngletPlanning').props.planning.err, 'Passage non enregistré. Sa forme n’est pas celle que le composant attend.');
 }));
 
 test('point 6 : le plan reçoit le nombre de pièces du ROBOT, pas le nombre de zones', () => dans(async () => {
@@ -1039,7 +1045,7 @@ test('R7 : le plan coloré reprend de lui-même une association écrite par segm
   assert.deepEqual(cfgVal('loggia_vacplan', null), { aabbcc: 'seg:1' });
 }));
 
-/* TEST AJOUTÉ (01/11, lot 9 Gladys, R2, R3 ; ADR 0313) : la tondeuse au travail, montée comme l'écran la monte — son avance sur la
+/* TEST AJOUTÉ (01/11, lot 9 du 31/10, R2, R3 ; ADR 0313) : la tondeuse au travail, montée comme l'écran la monte — son avance sur la
  * carte (sa phrase) et dans la popup (la barre et la phrase), sa dernière erreur que le carnet garde, la pluie de son appareil. Les
  * capteurs se reconnaissent à leur CLÉ ; rien n'est commandé. */
 test('lot 9 : la tondeuse dit son avance, garde sa dernière erreur et sent la pluie — sans rien commander', () => dans(async () => {

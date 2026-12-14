@@ -439,7 +439,8 @@ test('sur un danger, la maison réagit — et cela se règle à côté du télé
   /* ASSERTION MODIFIÉE (passe bis de l'étape 3, 25/10 ; points 5, 6 et 16) : la ligne ne nomme plus le filtre — une prise désignée
    * se range sous Prises, pas sous IoT ; et la valeur du disque, c'est le SERVEUR qui la garde (`loggia/config/set`, store.py) —
    * la relecture d'avant l'écriture est partie (tests/parametres_alertes_ecriture.test.mjs joue le panneau). */
-  assert.ok(par.includes("tr('Se règle dans la popup de la vanne d’eau.')"), 'la ligne dit où elle se règle');
+  // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+  assert.ok(par.includes("tr('Se règle dans la fiche de la vanne d’eau.')"), 'la ligne dit où elle se règle');
   assert.ok(!par.includes('Objets › IoT'), 'sans nommer un filtre faux pour une prise désignée');
   assert.ok(!par.includes('frais.actions.vanne.actif'), 'plus de relecture avant d’écrire');
   // La vanne se choisit dans une liste ; vide, c'est la règle du composant :
@@ -508,7 +509,8 @@ test('V2 : Règles › Volets ne règle plus un volet à la fois, une ligne dit 
   for (const parti of ["tr('Volet par volet')", "tr('Où donne chaque volet')", "setPicker({ domaines: ['binary_sensor']", 'const CARDINAUX = () => [']) {
     assert.ok(!src.includes(parti), 'revenu dans Règles › Volets : ' + parti);
   }
-  assert.ok(src.includes("{tr('Chaque volet se règle dans sa popup : ses heures, sa façade, la porte devant lui.')}"), 'la ligne qui dit où c’est');
+  // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+  assert.ok(src.includes("{tr('Chaque volet se règle dans sa fiche : ses heures, sa façade, la porte devant lui.')}"), 'la ligne qui dit où c’est');
   // Ce qui reste : la maison (§ 8 de la conception).
   // Le mode, lui, n'y a plus de commande (décision du 19/10) : il s'y dit, il
   // se choisit dans la popup et dans la vue « modes et planning ».

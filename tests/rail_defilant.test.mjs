@@ -64,7 +64,8 @@ test('la grille : une cellule qui ne compte pas, une colonne qui défile ; le t�
 
 test('la colonne : collante, bornée à l’écran et au contenu principal, sans masque', () => {
   const base = regle('.o-rail-cell');
-  ['min-width: 0', '--o-rail-haut: calc(var(--o-hdrh, 0px) + 16px);', '--o-rail-bas: calc(var(--o-navh, 0px) + 16px);'].forEach(t => assert.ok(base.includes(t), 'cellule, même en édition : ' + t));
+  // ASSERTION MODIFIÉE (planche du 11/12) : le bandeau d'alerte du haut pousse le rail (`--o-alerte-haut`).
+  ['min-width: 0', '--o-rail-haut: calc(var(--o-hdrh, 0px) + 16px + var(--o-alerte-haut, 0px));', '--o-rail-bas: calc(var(--o-navh, 0px) + 16px);'].forEach(t => assert.ok(base.includes(t), 'cellule, même en édition : ' + t));
   const cel = regle('.o-rail-cell:not(.o-rail-edit)');
   ['align-self: stretch', 'contain: size', 'margin: -6px -8px -14px'].forEach(t => assert.ok(cel.includes(t), 'cellule : ' + t));
   // `size` SEUL : layout / paint / content / strict feraient de la cellule le
@@ -79,7 +80,8 @@ test('la colonne : collante, bornée à l’écran et au contenu principal, sans
   // 70 px avec `transition: top` seul). Rien ne glisse sur la colonne elle-même
   // : les bornes du défilement doivent suivre trame par trame.
   assert.ok(css.includes("@property --o-rail-haut { syntax: '<length>'; inherits: true; initial-value: 16px; }"), 'une longueur enregistrée, donc animable');
-  assert.ok(base.includes('transition: --o-rail-haut .3s ease;'), 'elle glisse comme l’en-tête (transform .3s ease)');
+  // ASSERTION MODIFIÉE (audit du 08/12, T3) : la colonne et l'en-tête prennent la même charte, ensemble.
+  assert.ok(base.includes('transition: --o-rail-haut var(--o-dur) var(--o-courbe);'), 'elle glisse comme l’en-tête (transform var(--o-dur) var(--o-courbe))');
   assert.ok(!/transition/.test(col), 'rien ne glisse sur la colonne');
   assert.ok(!/transition/.test(cel), 'ni sur la cellule hors édition (la sortie d’édition ne fait rien glisser)');
   // Le verre dépoli : un masque ferait de la colonne la racine du flou, et
@@ -107,7 +109,8 @@ test('l’ombre courte des rangées qui défilent (ADR 0059), aucune couleur nou
 });
 
 test('l’en-tête masqué, le doigt, le mouvement réduit', () => {
-  const cache = css.indexOf('html.loggia-hdr-cache .o-rail-cell { --o-rail-haut: 16px; }');
+  // ASSERTION MODIFIÉE (planche du 11/12) : sous le bandeau d'alerte, le rail descend de sa hauteur.
+  const cache = css.indexOf('html.loggia-hdr-cache .o-rail-cell { --o-rail-haut: calc(16px + var(--o-alerte-haut, 0px)); }');
   const doigt = css.indexOf('html.loggia-tactile .o-rail-cell { --o-rail-haut: max(16px, var(--o-safe-top, 0px)); }');
   assert.ok(cache > 0 && doigt > cache, 'même spécificité : la règle du doigt APRÈS celle de l’en-tête masqué');
   assert.ok(css.includes('html.loggia-tactile .o-rail-cell:not(.o-rail-edit) > .o-rail-col { overscroll-behavior-y: contain; }'), 'au doigt, le bout de la colonne n’entraîne pas la page');
@@ -161,7 +164,8 @@ test('l’indice de suite quand le bord tombe entre deux cartes (relecture du 04
   // s'arrête à 843 — rien de coupé, quatre widgets cachés sans indice.
   const ind = regle('.o-rail-cell:not(.o-rail-edit) > .o-rail-col::after');
   ["content: ''", 'position: sticky', 'bottom: -14px', 'height: 28px', 'margin-top: -40px', 'margin-inline: -8px', 'pointer-events: none', 'opacity: 0',
-    '-webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);', '-webkit-mask-composite: source-in; mask-composite: intersect;'].forEach(t => assert.ok(ind.includes(t), 'indice : ' + t));
+    // ASSERTION MODIFIÉE (audit du 08/12, T12) : le flou est le cran « puce » de l'échelle (12 px), plus 6 px écrits.
+    '-webkit-backdrop-filter: blur(var(--o-flou-puce)); backdrop-filter: blur(var(--o-flou-puce));', '-webkit-mask-composite: source-in; mask-composite: intersect;'].forEach(t => assert.ok(ind.includes(t), 'indice : ' + t));
   // Il ne PEINT rien : un voile color-mix(--o-bg) laissait une marche de 12 à
   // 66 niveaux au bord (Frosted, The Projekt clair, fond photo) ; le flou
   // reprend le vrai fond.
@@ -213,7 +217,8 @@ test('en mouvement réduit, l’en-tête ne glisse plus par-dessus la colonne (r
   // 0,3 s et recouvrait jusqu'à 58 px de la première carte pendant 150 ms.
   const h = bloc(src, 'function Header(', NL + '}');
   const ligne = h.split(NL).find(l => l.includes('<header ref={hdrRef} className="loggia-hdr"'));
-  assert.ok(ligne.includes("transition: REDUCE_MOTION ? 'none' : 'transform .3s ease'"), 'les deux bougent d’un coup');
+  // ASSERTION MODIFIÉE (audit du 08/12, T3) : la glissade prend la charte du mouvement, comme la colonne.
+  assert.ok(ligne.includes("transition: REDUCE_MOTION ? 'none' : 'transform var(--o-dur) var(--o-courbe)'"), 'les deux bougent d’un coup');
   assert.ok(!ligne.includes("transition: 'transform"), 'plus de glissade en dur');
   // ASSERTION MODIFIÉE (ADR 0283) : l'en-tête est sorti d'App.jsx et importe lui-même ce qu'il lit.
   assert.ok(importsDe(src, './ui.jsx').has('REDUCE_MOTION'), 'importé');

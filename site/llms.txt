@@ -10,19 +10,19 @@ Key facts / À savoir :
 - Languages / langues : the interface speaks seven languages — French, English, German, Dutch, Italian, Spanish and Polish (`fr`, `en`, `de`, `nl`, `it`, `es`, `pl`). The legal pages are in French.
 - Installation : through HACS as a custom repository (category "Integration"), or by copying `custom_components/loggia/`. Requires Home Assistant 2024.7 or newer.
 - The demo needs JavaScript. Without it, the page shows a short description and these same links.
-- Privacy : the site sets no cookie, runs no analytics and loads nothing from third parties. The host (GitHub Pages) logs visitor IP addresses for security. Installed, Loggia runs on the user's own Home Assistant, with no telemetry.
+- Privacy : the site sets no cookie and runs no analytics; its fonts and scripts are served from the site itself. Two exceptions, images only: on the updates screen, integration logos come from `brands.home-assistant.io`, Home Assistant's image service; and the demo map (Security › Presence › "Show on the map") loads its background from OpenStreetMap (`tile.openstreetmap.org`), only once it is opened. The host (GitHub Pages) logs visitor IP addresses for security. Installed, Loggia runs on the user's own Home Assistant, with no telemetry.
 - Loggia is an interface, not a certified security system.
 - Loggia is independent: not affiliated with or endorsed by Home Assistant, the Open Home Foundation or Nabu Casa.
 
 ## Demo
 
-- [Démonstration en ligne](https://alardware.github.io/loggia/): the playable demo (French by default)
+- [Démonstration en ligne](https://alardware.github.io/loggia/): the playable demo, in the visitor's browser language when it is one of the seven, French otherwise
 - [English demo](https://alardware.github.io/loggia/?lang=en): same demo, English interface; `?lang=` takes any of the seven codes above, and the fictional home then names its rooms and devices in that language
 - [Light mode](https://alardware.github.io/loggia/?mode=light): same demo, light theme
 
 ## Source and documentation
 
-- [GitHub repository](https://github.com/Alardware/loggia): README (in French) — what is discovered automatically, installation, security model, development
+- [GitHub repository](https://github.com/Alardware/loggia): README (English; French version in README.fr.md): what is discovered automatically, installation, security model, development
 - [Releases](https://github.com/Alardware/loggia/releases): versions and change notes
 - [Architecture decisions](https://github.com/Alardware/loggia/tree/main/docs/decisions): one decision per file, with its context (in French)
 - [Glossary](https://github.com/Alardware/loggia/blob/main/docs/GLOSSAIRE.md): vocabulary of the rule engine (in French)

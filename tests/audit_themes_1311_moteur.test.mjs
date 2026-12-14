@@ -50,7 +50,8 @@ test('E4 — un accent qui ne se voit PAS est encore ajusté, du plus petit pas 
 });
 
 test('E4 — les deux textes écrits dans l’accent prennent le jeton qui écrit', () => {
-  assert.ok(lire('src', 'chrome', 'barrelaterale.jsx').includes("background: 'transparent', color: 'var(--o-accent-soft)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>"), '« Gérer les profils »');
+  // ASSERTION MODIFIÉE (audit du 08/12, A7) : 14 px, le cran de l'échelle.
+  assert.ok(lire('src', 'chrome', 'barrelaterale.jsx').includes("background: 'transparent', color: 'var(--o-accent-soft)', cursor: 'pointer', fontSize: 14, fontWeight: 700 }}>"), '« Gérer les profils »');
   assert.ok(lire('src', 'views', 'assistant.jsx').includes("const MOT_LU = { color: 'var(--o-accent-soft)', textShadow: '0 0 16px rgba(var(--o-accent-rgb), .8)' };"), 'le mot prononcé');
 });
 
@@ -100,6 +101,8 @@ test('M1 et M3 — un thème peut dire ses niveaux ; sans eux, il se pose comme 
 
 test('les conseils météo d’une pièce ne posent plus de couleur en dur', () => {
   const p = lire('src', 'vues', 'piece.jsx');
-  const d = p.indexOf("if (mode === 'rain') T.push("), bloc = p.slice(d, p.indexOf('return T;', d));
-  assert.ok(d >= 0 && !/'#[0-9a-f]{3,8}'/i.test(bloc), 'une icône pâle écrite en dur disparaissait sur un thème clair');
+  // ASSERTION MODIFIÉE (audit du 08/12, C2) : les conseils génériques de la fiche Extérieur sont partis avec elle — la
+  // tuile ouvre la fiche météo. S'ils revenaient, ils ne poseraient toujours pas de couleur en dur.
+  const d = p.indexOf("if (mode === 'rain') T.push("), bloc = d < 0 ? '' : p.slice(d, p.indexOf('return T;', d));
+  assert.ok(!p.includes('outdoorTips') && !/'#[0-9a-f]{3,8}'/i.test(bloc), 'une icône pâle écrite en dur disparaissait sur un thème clair');
 });

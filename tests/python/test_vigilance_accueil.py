@@ -1,4 +1,4 @@
-"""La vigilance sur l'Accueil (01/11, ADR 0310 ; lot 6 du rapport Gladys : W3).
+"""La vigilance sur l'Accueil (01/11, ADR 0310 ; lot 6 de la revue du 31/10 : W3).
 
 L'alerte departementale de Meteo-France n'a pas de cle de traduction : son
 identifiant stable est `<departement> Weather alert` (« 18 Weather alert »,

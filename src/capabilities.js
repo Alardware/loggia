@@ -252,6 +252,7 @@ export function entityCaps(entityId, st, services = null) {
    * sortir se fait toujours. Sans cette ligne, la seule commande qu'aucune
    * alarme ne refuse etait la seule que le moteur ne savait pas planifier. */
   if (domain === 'alarm_control_panel') can.add('disarm');
+  // Un agenda qui sait créer sait aussi créer par la commande WebSocket (rendez-vous qui se répète, ADR 0401).
   // Changer de mode n'a pas de bit : `climate.set_hvac_mode` vaut pour toute
   // entité du domaine, et c'est la liste `hvac_modes` qui dit lesquels.
   if (domain === 'climate') can.add('set_hvac_mode');

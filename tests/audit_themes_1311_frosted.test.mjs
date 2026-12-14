@@ -82,10 +82,12 @@ test('F1 — le moteur pose le flou et les fenêtres du thème, et les purge', (
   const cles = theme.slice(theme.indexOf('const THEME_KEYS = ['), theme.indexOf('const LOGGIA_PRESETS'));
   for (const j of ['--o-flou', '--o-fenetre', '--o-flou-fenetre']) assert.ok(cles.includes("'" + j + "'"), j + ' resterait posé au thème suivant');
   // Le verre des cartes lit le flou du thème, celui de Loggia pour repli : les autres thèmes ne bougent pas.
-  assert.ok(css.includes('html.loggia-frosted [style*="--o-surfA"] { -webkit-backdrop-filter: var(--o-flou, blur(16px) saturate(1.35)); backdrop-filter: var(--o-flou, blur(16px) saturate(1.35)); }'));
+  // ASSERTION MODIFIÉE (audit du 08/12, T12) : le repli de Loggia est le cran « carte » de l'échelle des flous (16 px).
+  assert.ok(css.includes('html.loggia-frosted [style*="--o-surfA"] { -webkit-backdrop-filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); backdrop-filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); }'));
   // Les fenêtres : seulement pour un thème qui les déclare, et pas en verre « Léger ».
   assert.ok(css.includes('html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-sheet:not(.o-sheet-opaque),\nhtml[style*="--o-fenetre"] .loggia-hdr [style*="top: calc(100% + 8px)"][style*="--o-surfA"] {\n  background: var(--o-fenetre) !important;'));
-  assert.ok(css.includes('html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-voile { -webkit-backdrop-filter: var(--o-flou-fenetre, blur(4px)) !important;'), 'sans le flou du voile, la page se lit à travers la fiche');
+  // ASSERTION MODIFIÉE (T12 du 08/12) : le repli du voile, 4 px, se dit sur l'échelle (le tiers d'une puce).
+  assert.ok(css.includes('html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-voile { -webkit-backdrop-filter: var(--o-flou-fenetre, blur(calc(var(--o-flou-puce) / 3))) !important;'), 'sans le flou du voile, la page se lit à travers la fiche');
   // Ce que ces règles visent existe tel quel.
   assert.ok(lire('src', 'ui.jsx').includes("className={'o-sheet' + (opaque ? ' o-sheet-opaque' : '')"));
   assert.ok(lire('src', 'chrome', 'entete.jsx').includes("const menu = { position: 'absolute', top: 'calc(100% + 8px)', background: 'var(--o-surfA)'"));

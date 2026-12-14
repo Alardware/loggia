@@ -50,7 +50,8 @@ test('partout où l’on range en édition, un appui long range hors édition �
     'views/energie.jsx': ['<div ref={ed.gridRef} {...ranger} className="grid-edevices"', '<Anim key={k} id={k}'],
     'views/securite.jsx': ['<div ref={ed.gridRef} {...ranger} id=', '<Anim key={k} id={k}'],
     'views/voletsplan.jsx': ['<div ref={ed.gridRef} {...ranger} style=', '<Anim key={k} id={k}'],
-    'vues/scenarios.jsx': ['<div {...ranger} className="grid-scenarios"', 'onLancer={sc.lancer} dataId={s.id} sansDernier={edit}'],
+    // ASSERTION MODIFIÉE (14/12, ADR 0408) : la carte d'un scénario reçoit aussi `onArreter` (arrêter le script en cours).
+    'vues/scenarios.jsx': ['<div {...ranger} className="grid-scenarios"', 'onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} sansDernier={edit}'],
     'cartescustom/vue.jsx': ['<div ref={grilleRef} {...ranger} className="grid-custom"', "attribut: 'data-cvk'"],
     'accueil/briques.jsx': ['<div {...rangerFav} className="o-favrow"', '<div ref={rangee} {...ranger} className="grid-qscenes"'],
   };

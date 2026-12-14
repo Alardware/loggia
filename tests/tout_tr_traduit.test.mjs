@@ -36,8 +36,10 @@ const parcourir = (dir, filtre, sortie = []) => {
 };
 
 const court = (p) => p.slice(RACINE.length).replace(/\\/g, '/');
+/* TEST MODIFIÉ (audit du 10/12, H11) : un échappement `\u00A0` (l'espace insécable entre un nombre et son unité) se lit
+ * comme le caractère qu'il écrit — c'est la clé que le catalogue porte. */
 const decode = (s) => s.replace(/\\n/g, '\n').replace(/\\'/g, "'")
-  .replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  .replace(/\\"/g, '"').replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\\/g, '\\');
 
 /* Un littéral simple, apostrophes échappées comprises. Les gabarits `...` et
  * les expressions sont hors de portée : ce ne sont pas des clés fixes. */
@@ -110,7 +112,9 @@ test('aucune clé de catalogue que plus rien n’appelle', () => {
    * (`MESURES_NOMS`, `WX_NOMS`) avant d'y arriver, et les gabarits du serveur
    * vivent dans les `.py`. Chercher le littéral est la seule méthode qui ne
    * tue pas de vivant. */
-  const orphelines = [...CLES].filter(c => !CORPUS.includes(c) || (c.length <= COURTE && !citee(c)));
+  /* TEST MODIFIÉ (audit du 10/12, H11) : une clé qui porte une espace insécable se trouve aussi sous sa forme échappée. */
+  const ecrite = (c) => [c, c.replace(/\u00A0/g, '\\u00A0'), c.replace(/\u00A0/g, '\\u00a0')].some(f => CORPUS.includes(f));
+  const orphelines = [...CLES].filter(c => !ecrite(c) || (c.length <= COURTE && !citee(c)));
   assert.deepEqual(orphelines, [],
     'ces clés sont traduites six fois et ne s’afficheront jamais : retire-les des catalogues');
 });

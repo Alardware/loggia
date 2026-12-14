@@ -22,7 +22,7 @@
  */
 import { useState, useEffect, useRef, useCallback, cloneElement } from 'react';
 import { tr, trSens } from './i18n.js';
-import { heureCourte } from './format.js';
+import { heureCourte, partiesUnite } from './format.js';
 import { Fi, Bascule, ListeChoix } from './ui.jsx';
 import { Ico } from './icones.jsx';
 import { compteOrdinaire, enHaids, enPrix, LOGGIA_INDEX } from './state.js';
@@ -43,6 +43,8 @@ import { fileEcritures } from './voletsfiche.js';
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
 import { PANNEAU, RANGEE, EN_BOUTON, TITRE, SOUS, ALERTE } from './fichekit.js';
 import { LienPanne } from './aidepanne.jsx';
+import RangeePompe from './pompefiche.jsx';
+import RangeeCompresseur from './compresseurfiche.jsx';
 // Le moment le moins cher et « Me prévenir » (07/11, usage étape 11).
 import { RangeeMomentEco } from './conseilsui.jsx';
 
@@ -145,7 +147,7 @@ function CourbeJournee({ points, watts, maintenant, tp, cycles, cycle, ligne }) 
   const lendemain = new Date(minuit).setDate(new Date(minuit).getDate() + 1);
   const c = courbeJournee(points, { watts, maintenant, minuit, lendemain });
   const bandes = bandesCycles(cycles, cycle, { minuit, lendemain, maintenant });
-  const echelle = { fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' };
+  const echelle = { fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' };
   return (
     <div style={{ marginTop: 20 }}>
       <div style={{ display: 'flex' }}>
@@ -241,8 +243,8 @@ export function JournalDuJour({ lu, minuit, personnes = null }) {
               <div key={l.t + '-' + i} className="o-prise-journal-ligne" style={{ padding: '10px 0', borderTop: filet(i) }}>
                 <span style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{heureCourte(l.t)}</span>
                 <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{l.quoi}</span>
-                  {l.note && <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)' }}>{l.note}</span>}</span>
-                <span data-qui="" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 999, background: 'var(--o-s1)', fontSize: 11.5, fontWeight: 800 }}>
+                  {l.note && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{l.note}</span>}</span>
+                <span data-qui="" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 999, background: 'var(--o-s1)', fontSize: 12, fontWeight: 700 }}>
                   <Fi i={qui[l.qui][1]} size={11} />{motQui(l, qui)}</span>
               </div>))}
             {illisible && note(tr('Le journal n’a pas pu être lu.'))}
@@ -259,8 +261,8 @@ function TuileEnergie({ titre, kwh, euros }) {
     <div style={{ ...PANNEAU, padding: '14px 16px' }}>
       <div style={PETITES_CAPITALES}>{titre}</div>
       <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>{ecrit == null ? '—'
-        : <>{ecrit.slice(0, ecrit.lastIndexOf(' '))}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{ecrit.slice(ecrit.lastIndexOf(' '))}</span></>}</div>
-      {euros && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{euros}</div>}
+        : ((p) => <>{p.v}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{p.u ? '\u00a0' + p.u : ''}</span></>)(partiesUnite(ecrit))}</div>
+      {euros && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{euros}</div>}
     </div>
   );
 }
@@ -445,7 +447,7 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0, containerType: 'inline-size' }}>
             <div style={{ lineHeight: 1.1 }}>{grand}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{phrase}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{phrase}</div>
           </div>
           {protegee && <span role="img" aria-label={tr('Protégée')} title={tr('Protégée')} style={{ display: 'flex', alignItems: 'center', height: 26, color: 'var(--o-text3)' }}><Fi i="lock" size={12} /></span>}
           {Interrupteur && <Interrupteur on={on} nom={nom} onToggle={toucher} inerte={muette} />}
@@ -464,7 +466,7 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
         {muette && (
           <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: 'var(--o-s1)', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
             <span style={{ color: 'var(--o-bad)', display: 'flex', marginTop: 1 }}><Fi i="signal-alt-slash" size={14} /></span>
-            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)' }}>
+            <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)' }}>
               {(estZigbee(LOGGIA_INDEX, id) ? tr('Vérifiez qu’elle est branchée et à portée du réseau Zigbee.') : tr('Vérifiez qu’elle est branchée et à portée du réseau.')) + ' ' + tr('Loggia la reprendra dès qu’elle répond.')}
               {/* « Ouvrir dans Home Assistant », à un administrateur (06/11, étape 9 ; aidepanne.jsx). */}
               <br /><LienPanne id={id} hass={hass} />
@@ -482,7 +484,7 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
           </div>
           {/* « Estimés d'après la puissance » dès que les kWh du jour viennent de la courbe (F6) : pas de compteur, OU un compteur sans
             * statistiques de somme (`mesuresDe` : `estime`). `!capteurs.energie` garde la ligne dès le premier rendu d'une prise sans compteur. */}
-          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', marginTop: 8 }}>{ligneCompteur({ total: totalCompteur, estime: jour.estime || !capteurs.energie, tarifs, devise })}</div>
+          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 8 }}>{ligneCompteur({ total: totalCompteur, estime: jour.estime || !capteurs.energie, tarifs, devise })}</div>
         </div>
       )}
 
@@ -491,7 +493,7 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
           {/* Ce que la protection couvre, dit honnêtement (point 11a) : les gestes de Loggia — pas la voix ni les automatisations. */}
           <span style={{ flex: 1, minWidth: 0 }}><span style={TITRE}>{tr('Protéger')}</span>
             <span style={SOUS}>{protegee ? tr('Demande avant de couper depuis Loggia') : prudence ? tr('Protection inconnue : Loggia demande par prudence.') : tr('Coupe sans demander')}</span>
-            {protegee && <span style={{ ...SOUS, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('L’assistant vocal et les automatisations de Home Assistant ne demandent pas.')}</span>}</span>
+            {protegee && <span style={{ ...SOUS, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('L’assistant vocal et les automatisations de Home Assistant ne demandent pas.')}</span>}</span>
           <B on={protegee} nom={tr('Protéger')} cb={() => ecrire('proteger', (c) => patchProtegee(c, id, !protegee))} />
         </div>
         {alerte('proteger')}
@@ -509,7 +511,7 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
           const corps = (<>
             <span style={{ flex: '1 1 110px', minWidth: 'min-content' }}><span style={TITRE}>{tr('Ce qu’elle alimente')}</span></span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto', minWidth: 0, maxWidth: '100%' }}>
-              <span style={{ fontSize: 13, fontWeight: 800, whiteSpace: 'normal', textAlign: 'right' }}>{valeurType}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'normal', textAlign: 'right' }}>{valeurType}</span>
               <Fi i="angle-small-right" size={16} color="var(--o-text3)" />
             </span>
           </>);
@@ -520,6 +522,10 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
               label={tr('Ce qu’elle alimente')} nom={tr('{a} : {b}', { a: tr('Ce qu’elle alimente'), b: valeurType })} style={{ ...style, width: '100%' }}>{() => corps}</ListeChoix>;
         })()}
         {alerte('type')}
+        {/* Une pompe désignée (lot B, ADR 0402, M11) : il faut une prise qui MESURE sa puissance, sans quoi rien ne se compte. */}
+        {capteurs.puissance && <RangeePompe hass={hass} id={id} puissance={capteurs.puissance} />}
+        {/* Le compresseur d'un frigo (lot B2, ADR 0403, M2) : la même prise qui MESURE, liée à une mesure de froid désignée. */}
+        {capteurs.puissance && <RangeeCompresseur hass={hass} id={id} puissance={capteurs.puissance} />}
         {(() => {
           /* Le minuteur qui tourne ne se montre que sur une prise ALLUMÉE (B3) : le serveur l'annule quand elle
            * passe à `off` (minuteurs.py), mais le sondage de la fiche ne le sait qu'au tour suivant — 15 s pendant

@@ -61,7 +61,8 @@ test('le composeur : cartes de Loggia d’abord, appareils par piece, puces, rec
   assert.ok(c.includes('const cherche = (...champs) =>') && c.includes('cherche(c.nom, c.sous, c.cle, c.piece)') && c.includes('cherche(a.id, a.nom, a.piece)'), 'nom, sous-titre, cle, piece, identifiant');
   assert.ok(c.includes("const cle = (g) => (piece && rmNorm(g) === rmNorm(piece)) ? '0' : g ? '1' + g.toLowerCase() : '2';"), 'la piece courante en tete, les sans-piece en dernier');
   assert.ok(c.includes('useState(() => (piece ? { [rmNorm(piece)]: true } : {}))') && c.includes('aria-expanded={ouvert}'), 'la piece courante ouverte, les autres repliees');
-  assert.ok(c.includes("tr('CARTES DE LOGGIA')") && c.includes("tr('APPAREILS')") && c.includes("tr('SANS PIÈCE')") && c.includes("tr('AUCUN RÉSULTAT')"), 'les intertitres');
+  // ASSERTION MODIFIÉE (audit du 10/12, H1) : les intertitres en casse de phrase.
+  assert.ok(c.includes("tr('Cartes de Loggia')") && c.includes("tr('Appareils')") && c.includes("tr('Sans pièce')") && c.includes("tr('Aucun résultat')"), 'les intertitres');
   const l = bloc('function LigneComposeur(', NL + '}');
   assert.ok(l.includes("<Fi i={on ? 'check' : 'plus'} size={11} />") && l.includes('role="checkbox" aria-checked={on}'), '« + » ou la coche, a droite');
 });

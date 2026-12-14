@@ -20,7 +20,9 @@
 import { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'react';
 import { tr, trN, locale } from './i18n.js';
 import { Fi } from './ui.jsx';
-import { listesTodo, lireTodo, rangerTodos, ONGLETS_RAPPELS, peutCreer, peutCocher } from './todos.js';
+import { listesTodo, rangerTodos, joursDeRetard, deLaListe, ONGLETS_RAPPELS, peutCreer, peutCocher, peutSupprimer } from './todos.js';
+import { cfgVal, cfgSet } from './state.js';
+import { useOptimiste } from './optimiste.js';
 import { CARTE_RAIL } from './styles.js';
 import { lazyRecharge } from './recharge.js';
 
@@ -28,58 +30,48 @@ import { lazyRecharge } from './recharge.js';
  * la carte des courses n'existe que s'il y a une liste d'achats. */
 const NouveauRappel = lazyRecharge(() => import('./nouveaurappel.jsx'));
 const CartesCourses = lazyRecharge(() => import('./courses.jsx'));
+// La feuille d'un article : renommer, détailler, dater, supprimer (ADR 0401).
+const ArticleTodo = lazyRecharge(() => import('./articletodo.jsx'));
+const PucesListes = lazyRecharge(() => import('./pucesliste.jsx'));
 
 const hhmm = (d) => d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
 /* ════════════ LA LECTURE DES LISTES ════════════ */
 
 /**
- * Les tâches de toutes les listes, relues toutes les cinq minutes.
+ * Les tâches de toutes les listes, suivies en direct (ADR 0401).
  *
- * Home Assistant ne pousse pas le CONTENU d'une liste : l'entité `todo.…` ne
- * porte que le NOMBRE de tâches à faire, et le détail s'obtient par le service
- * `todo.get_items`. On relit donc au montage, quand ce nombre bouge — c'est
- * lui qui signale un ajout ou une coche venus d'ailleurs —, et à intervalle
- * pour les échéances qui passent.
+ * Home Assistant pousse le CONTENU d'une liste à qui s'y abonne : un ajout, une
+ * coche, un renommage venus de l'application de la liste se voient aussitôt.
+ * La lecture vit dans `lecturetodo.js`, chargé à la demande, avec son repli —
+ * le service `todo.get_items`, chaque minute — pour une liste qui refuse
+ * l'abonnement.
  *
- * `tick` force une relecture : après avoir coché une tâche, attendre le sondage
- * suivant donnerait l'impression que le geste a échoué.
+ * `tick` force une relecture des listes en repli : après avoir coché une
+ * tâche, attendre le sondage suivant donnerait l'impression que le geste a
+ * échoué.
  */
 export function useTodos(hass, tick = 0) {
   const [taches, setTaches] = useState([]);
   const S = hass && hass.states;
   const listes = useMemo(() => listesTodo(S), [S]);
-  /* La signature porte le compte de chaque liste : il change à chaque ajout ou
-   * coche, y compris depuis l'application de Home Assistant. */
-  const sig = useMemo(() => listes.map(l => l.id + ':' + ((S && S[l.id] && S[l.id].state) || '')).join('|'), [listes, S]);
-  const ws = hass && hass.callWS ? hass.callWS.bind(hass) : null;
-  const pret = ws ? 1 : 0;
+  // Les identifiants seuls : un compte qui bouge ne réabonne rien, le contenu arrive par l'abonnement.
+  const ids = useMemo(() => listes.map(l => l.id).join('|'), [listes]);
+  const pret = hass && hass.callWS ? 1 : 0;
   const listesRef = useRef(listes);
-  useEffect(() => { listesRef.current = listes; });
+  const hassRef = useRef(hass);
+  const suivi = useRef(null);
+  useEffect(() => { listesRef.current = listes; hassRef.current = hass; });
 
   useEffect(() => {
-    if (!ws || !sig) { setTaches([]); return undefined; }
+    if (!pret || !ids) { setTaches([]); return undefined; }
     let mort = false;
-    const relire = async () => {
-      const tous = [];
-      for (const l of listesRef.current) {
-        try {
-          const r = await ws({ type: 'call_service', domain: 'todo', service: 'get_items',
-            target: { entity_id: l.id }, service_data: { status: ['needs_action'] }, return_response: true });
-          /* La réponse arrive sous `response[entity_id].items`, et selon la
-           * version sous `response.response`. On accepte les deux plutôt que
-           * de parier sur une. */
-          const rep = (r && (r.response || r)) || {};
-          const items = ((rep[l.id] || {}).items) || [];
-          for (const it of items) tous.push(lireTodo(it, l, new Date()));
-        } catch { /* une liste qui refuse ne prive pas les autres */ }
-      }
-      if (!mort) setTaches(tous);
-    };
-    relire();
-    const iv = setInterval(relire, 5 * 60000);
-    return () => { mort = true; clearInterval(iv); };
-  }, [pret, sig, tick]);
+    import('./lecturetodo.js').then((m) => {
+      if (!mort) suivi.current = m.suivreListes(hassRef.current, () => listesRef.current, (t) => { if (!mort) setTaches(t); });
+    });
+    return () => { mort = true; if (suivi.current) { suivi.current.stop(); suivi.current = null; } };
+  }, [pret, ids]);
+  useEffect(() => { if (suivi.current) suivi.current.relire(); }, [tick]);
 
   return taches;
 }
@@ -104,19 +96,28 @@ export function CarteRappels(p) {
 const AUCUNE_TACHE = Object.freeze([]);
 const AUCUN_ETAT = Object.freeze({});
 
-function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null }) {
+function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null, onChange = null }) {
   const liste = Array.isArray(taches) ? taches : AUCUNE_TACHE;
+  const [ouvert, setOuvert] = useState(null);
   const [onglet, setOnglet] = useState('aujourdhui');
   const [nouveau, setNouveau] = useState(false);
   /* L'heure qui tourne fait passer une tâche en retard sans qu'on touche à
    * rien : on se relit toutes les minutes. */
   const [minute, setMinute] = useState(() => Date.now());
   useEffect(() => { const iv = setInterval(() => setMinute(Date.now()), 60000); return () => clearInterval(iv); }, []);
-  const ranges = useMemo(() => rangerTodos(liste, new Date(minute)), [liste, minute]);
+  const S = (hass && hass.states) || AUCUN_ETAT;
+  /* Le filtre par liste (ADR 0401) : seulement quand il y en a deux ou plus, et il se retient par profil. Une liste qui a
+   * disparu ne laisse pas une carte vide : « Toutes ». */
+  const rangs = useMemo(() => listesTodo(S).filter(l => !l.courses), [S]);
+  const stocke = cfgVal('loggia_rappelfiltre', '');
+  // Le choix qu'on vient de faire ICI, avant que la configuration revienne : une avance qui expire (`useOptimiste`).
+  const [local, setLocal] = useOptimiste(stocke);
+  const choix = local !== null ? local : stocke;
+  const filtre = rangs.some(l => l.id === choix) ? choix : '';
+  const choisies = useMemo(() => deLaListe(liste, filtre), [liste, filtre]);
+  const ranges = useMemo(() => rangerTodos(choisies, new Date(minute)), [choisies, minute]);
   const montrees = ranges[onglet] || [];
   const NOMS = { aujourdhui: tr('Aujourd’hui'), demain: tr('Demain'), plustard: tr('Plus tard') };
-
-  const S = (hass && hass.states) || AUCUN_ETAT;
   /* Une liste d'achats a son champ d'ajout, dans sa carte (ADR 0315). */
   const creables = useMemo(() => listesTodo(S).filter(l => !l.courses && peutCreer(S[l.id])), [S]);
 
@@ -124,7 +125,7 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null }
     <div style={{ ...CARTE_RAIL, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('Rappels')}</div>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>{tr('Rappels')}</div>
           <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 14, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>
             {ranges.aujourdhui.length
               ? trN(ranges.aujourdhui.length, '1 à faire aujourd’hui', '{n} à faire aujourd’hui')
@@ -142,7 +143,15 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null }
       </div>
 
       {nouveau && (
-        <Suspense fallback={null}><NouveauRappel listes={creables} onAjouter={onAjouter} onClose={() => setNouveau(false)} /></Suspense>
+        <Suspense fallback={null}><NouveauRappel hass={hass} listes={creables} onAjouter={onAjouter} onChange={onChange} onClose={() => setNouveau(false)} /></Suspense>
+      )}
+      {ouvert && (
+        <Suspense fallback={null}><ArticleTodo hass={hass} t={ouvert} onClose={() => setOuvert(null)} onChange={onChange} /></Suspense>
+      )}
+
+      {/* Une puce par liste (`pucesliste.jsx`, chargé à la demande), sur UNE ligne ; la choisie, en bleu plein. */}
+      {rangs.length > 1 && (
+        <Suspense fallback={null}><PucesListes rangs={rangs} filtre={filtre} onChoisir={(id) => { setLocal(id); cfgSet({ loggia_rappelfiltre: id || null }); }} /></Suspense>
       )}
 
       {/* Les trois onglets, avec leur compte — une puce choisie se remplit
@@ -167,7 +176,7 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null }
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {montrees.map(t => <LigneRappel key={t.cle} t={t} onFait={onFait} cochable={peutCocher(S[t.listeId])} />)}
+        {montrees.map(t => <LigneRappel key={t.cle} t={t} onFait={onFait} cochable={peutCocher(S[t.listeId])} maintenant={new Date(minute)} onOuvrir={onChange && (peutCocher(S[t.listeId]) || peutSupprimer(S[t.listeId])) ? setOuvert : null} />)}
         {!montrees.length && (
           <div style={{ padding: 12, borderRadius: 12, background: 'var(--o-s2)', fontSize: 12.5, color: 'var(--o-text2)' }}>
             {onglet === 'aujourdhui' ? tr('Rien à faire aujourd’hui') : tr('Rien de prévu.')}
@@ -181,11 +190,28 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null }
 /* Une ligne : la pastille de la catégorie, le titre, la catégorie, et l'heure
  * — ou « En retard » en rouge. La carte des courses la reprend (ADR 0315). La pastille COCHE la tâche quand la liste le
  * permet ; sinon elle n'est qu'un repère de couleur, et ne se clique pas. */
-export function LigneRappel({ t, onFait, cochable }) {
+const COUPE = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+const PETIT = { fontSize: 12, color: 'var(--o-text2)', marginTop: 2 };
+/* La zone de texte d'une ligne : un bouton quand un geste l'ouvre (`onClick`), sinon un simple bloc. */
+function ZoneTexte({ onClick, label, children }) {
+  return onClick
+    ? <button type="button" onClick={onClick} aria-label={label} style={{ flex: 1, minWidth: 0, padding: 0, border: 'none', background: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>{children}</button>
+    : <div style={{ flex: 1, minWidth: 0 }}>{children}</div>;
+}
+
+export function LigneRappel({ t, onFait, cochable, onOuvrir = null, maintenant = new Date() }) {
   const retard = t.quand === 'retard';
-  const droite = retard ? tr('En retard') : (t.avecHeure && t.echeance ? hhmm(t.echeance) : '');
+  const jours = joursDeRetard(t, maintenant);
+  const droite = retard ? (jours ? trN(jours, 'depuis hier', 'depuis {n} jours') : tr('En retard')) : (t.avecHeure && t.echeance ? hhmm(t.echeance) : '');
   const pastille = (
     <span aria-hidden={cochable ? undefined : 'true'} style={{ width: 18, height: 18, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', border: '2px solid rgb(' + t.rgb + ')', background: 'transparent', display: 'block' }} />
+  );
+  const texte = (
+    <>
+      <div style={{ fontSize: 13, fontWeight: 700, ...COUPE }}>{t.titre}</div>
+      {t.categorie && <div style={{ ...PETIT, ...COUPE }}>{t.categorie}</div>}
+      {t.description && t.description.length > 14 && <div style={{ ...PETIT, ...COUPE }}>{t.description}</div>}
+    </>
   );
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 12px', borderRadius: 12, background: 'var(--o-s2)' }}>
@@ -205,10 +231,11 @@ export function LigneRappel({ t, onFait, cochable }) {
           </button>
         )
         : pastille}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.titre}</div>
-        {t.categorie && <div style={{ fontSize: 11, color: 'var(--o-text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.categorie}</div>}
-      </div>
+      {/* Le texte ouvre la feuille de l'article (renommer, détailler, dater, supprimer) quand l'écran la propose. */}
+      <ZoneTexte onClick={onOuvrir && (() => onOuvrir(t))} label={tr('Modifier : {t}', { t: t.titre })}>{texte}</ZoneTexte>
+      {t.description && t.description.length <= 14 && (
+        <span style={{ fontSize: 11.5, fontWeight: 700, flexShrink: 0, padding: '2px 9px', borderRadius: 999, background: 'var(--o-s1)', color: 'var(--o-text1)' }}>{t.description}</span>
+      )}
       {droite && (
         <span style={{ fontSize: 11.5, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', color: retard ? 'var(--o-bad)' : 'var(--o-text1)' }}>{droite}</span>
       )}
@@ -234,7 +261,7 @@ export function LigneRappel({ t, onFait, cochable }) {
  * de `familleCollecte` : les familles répandues sont reconnues à leur nom,
  * dans les sept langues, et un nom inconnu prend la couleur suivante.
  */
-export function BandeauCollecte({ prochain = null, heureSortie = null, sorti = false, onSorti = null }) {
+export function BandeauCollecte({ prochain = null, heureSortie = null, sorti = false, onSorti = null, onOuvrir = null }) {
   if (!prochain || !prochain.types.length) return null;
   const auj = prochain.jour === 0;
   const veille = prochain.jour === 1;
@@ -258,16 +285,17 @@ export function BandeauCollecte({ prochain = null, heureSortie = null, sorti = f
         background: sorti ? 'rgba(var(--o-ok-rgb),.16)' : 'rgba(' + teinte + ',.18)', color: sorti ? 'var(--o-ok)' : 'rgb(' + teinte + ')' }}>
         <Fi i={sorti ? 'check' : 'trash'} size={16} />
       </span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13.5, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{noms}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--o-text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{quand}</div>
-      </div>
+      {/* Un appui sur le texte ouvre les prochains passages de chaque bac (ADR 0401, C11). */}
+      <ZoneTexte onClick={onOuvrir} label={tr('Prochains passages')}>
+        <div style={{ fontSize: 13.5, fontWeight: 700, ...COUPE }}>{noms}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--o-text2)', marginTop: 2, ...COUPE }}>{quand}</div>
+      </ZoneTexte>
       {onSorti && (
         <button type="button" onClick={() => onSorti(!sorti)} aria-pressed={sorti}
           /* Une fois cliqué, le bouton passe au VERT : c'est fait. La teinte du
            * bac dit CE QU'ON SORT, elle ne peut pas dire en plus que c'est
            * fait — un bac jaune coché resterait jaune, comme avant le clic. */
-          style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, minHeight: 34, padding: '0 12px', borderRadius: 10, cursor: 'pointer', font: 'inherit', fontSize: 12, fontWeight: 800,
+          style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, minHeight: 34, padding: '0 12px', borderRadius: 10, cursor: 'pointer', font: 'inherit', fontSize: 12, fontWeight: 700,
             border: '1px solid ' + (sorti ? 'transparent' : 'rgba(' + teinte + ',.45)'),
             background: sorti ? 'rgba(var(--o-ok-rgb),.22)' : 'transparent', color: sorti ? 'var(--o-ok)' : 'var(--o-text1)' }}>
           <Fi i={sorti ? 'check' : 'angle-right'} size={11} />{tr('C’est sorti')}

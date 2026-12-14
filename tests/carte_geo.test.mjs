@@ -1,4 +1,4 @@
-// La carte des personnes et des traceurs (lot 16 du rapport Gladys ; ADR 0321).
+// La carte des personnes et des traceurs (lot 16 de la revue du 31/10 ; ADR 0321).
 //
 // « reporter la map de home assistant dans loggia, avoir une page ou popup
 // trackers » : une POPUP, la carte de Home Assistant redessinée avec Leaflet, son

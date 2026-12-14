@@ -68,6 +68,9 @@ CLE = "loggia_scenarios"
 CLE_ANCIENNE = "loggia_quickscenes"
 CLE_ALARME = "loggia_alarm"
 CLE_PRESENCE = "loggia_presence"
+# Ce que chaque scenario compose a laisse a son dernier lancement (lot F, ADR 0408, C30) : le serveur seul l'ecrit, et
+# la lecture de la configuration ne le rend pas (store.HORS_LECTURE) - l'ecran n'en apprend que « toujours en place ».
+CLE_LANCEMENTS = "loggia_scenarios_lancements"
 MODULE = "scenarios"
 
 # Les evenements qui rendent une lecture des registres perimee. Ce sont les
@@ -132,6 +135,16 @@ MODES_COULEUR = ("hs", "xy", "rgb", "rgbw", "rgbww")
 ENTITE_ETAT = re.compile(r"^(light|switch|cover)\.[a-z0-9_]{1,120}$")
 # Le bit SET_POSITION de CoverEntityFeature.
 COVER_POSITION = 4
+# « Toujours en place » (lot F, ADR 0408, C30). Le temps que la maison se pose apres un lancement (une lampe qui fond, un
+# volet qui roule) : pendant ces secondes, un appareil qui n'a pas encore rejoint son ordre n'est pas un appareil qu'on a
+# deplace. Passe ce delai, il l'est.
+MARGE_STABILISATION_S = 10
+# Les appareils qu'un lancement retient, et les scenarios dont on garde le dernier lancement : de quoi tenir sous le
+# plafond d'une cle du magasin, aussi pleins soient-ils.
+MAX_VISES = 100
+MAX_LANCEMENTS = 64
+# L'etat qu'une alarme prend apres chaque service d'armement.
+ETAT_ALARME = {"alarm_arm_away": "armed_away", "alarm_arm_night": "armed_night", "alarm_arm_home": "armed_home"}
 
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 
@@ -639,6 +652,164 @@ def lampe_deja_ainsi(v: dict[str, Any], a: Any) -> bool:
     return True
 
 
+# ── « Toujours en place » et « en cours » (lot F, ADR 0408, C29 et C30) ──────
+
+def vise_de(domaine: str, service: str, data: Any = None) -> dict[str, Any] | None:
+    """Ce qu'un ordre vise sur CHAQUE entite qu'il touche : l'etat que le scenario laisse derriere lui.
+
+    Les lampes parlent comme `capturer` (marche, niveau, blanc, couleur : `lampe_deja_ainsi` les compare avec la meme
+    tolerance), les volets en ouvert ou ferme ou en position, le reste en etat ou en attribut. Un service que ce module ne
+    sait pas relire rend `None` : il n'entre pas dans ce qui doit rester en place."""
+    d = data if isinstance(data, dict) else {}
+    if domaine in ("light", "switch", "homeassistant"):
+        if service == "turn_off":
+            return {"on": False}
+        if service != "turn_on":
+            return None
+        v: dict[str, Any] = {"on": True}
+        niveau, kelvin, hs = lu(d.get("brightness_pct")), lu(d.get("color_temp_kelvin")), d.get("hs_color")
+        if niveau:
+            v["niveau"] = int(max(1, min(100, round(niveau))))
+        if kelvin:
+            v["blanc"] = int(round(kelvin))
+        elif isinstance(hs, (list, tuple)) and len(hs) == 2 and lu(hs[0]) is not None and lu(hs[1]) is not None:
+            v["couleur"] = [round(lu(hs[0]), 1), round(lu(hs[1]), 1)]
+        return v
+    if domaine == "cover":
+        if service == "set_cover_position":
+            p = lu(d.get("position"))
+            return {"position": int(max(0, min(100, round(p))))} if p is not None else None
+        if service in ("open_cover", "close_cover"):
+            return {"ouvert": service == "open_cover"}
+        return None
+    if domaine == "media_player":
+        etat = {"turn_off": "off", "media_pause": "paused", "media_play": "playing"}.get(service)
+        if etat:
+            return {"etat": etat}
+        # Allumer une television : « pas eteinte » - elle se dit `on`, `idle` ou `playing` selon la marque.
+        return {"hors": "off"} if service == "turn_on" else None
+    if domaine == "climate":
+        if service == "set_preset_mode" and isinstance(d.get("preset_mode"), str):
+            return {"preset": d["preset_mode"]}
+        consigne = lu(d.get("temperature")) if service == "set_temperature" else None
+        return {"consigne": float(consigne)} if consigne is not None else None
+    if domaine == "alarm_control_panel":
+        return {"etat": ETAT_ALARME[service]} if service in ETAT_ALARME else None
+    if domaine == "lock" and service == "lock":
+        return {"etat": "locked"}
+    return None
+
+
+def vise_respecte(vise: dict[str, Any], etat: Any, attrs: Any) -> bool | None:
+    """L'appareil est-il toujours comme le scenario l'a laisse ? `None` quand on ne peut pas le dire : injoignable,
+    inconnu. Un volet qui roule dans le bon sens, une alarme qui s'arme, une serrure qui se ferme y sont encore."""
+    etat = str(etat or "").lower()
+    if etat in ("unavailable", "unknown", ""):
+        return None
+    a = attrs if isinstance(attrs, dict) else {}
+    if "on" in vise:
+        if not vise["on"]:
+            return etat == "off"
+        return etat == "on" and lampe_deja_ainsi(vise, a)
+    if "ouvert" in vise or "position" in vise:
+        p = lu(a.get("current_position"))
+        if "position" in vise:
+            cible = int(vise["position"])
+            if p is None:
+                return etat == ("open" if cible > SEUIL_FERME else "closed")
+            if abs(p - cible) <= 1:
+                return True
+            return etat == ("opening" if p < cible else "closing")
+        if vise["ouvert"]:
+            return etat == "opening" or volet_deja_au_bout("ouvrir", etat, a)
+        return etat == "closing" or volet_deja_au_bout("fermer", etat, a)
+    if "etat" in vise:
+        accepte = {"playing": ("playing", "buffering"), "locked": ("locked", "locking")}.get(vise["etat"], (vise["etat"],))
+        if vise["etat"].startswith("armed_"):
+            accepte = (vise["etat"], "arming")
+        return etat in accepte
+    if "hors" in vise:
+        return etat != vise["hors"]
+    if "preset" in vise:
+        return a.get("preset_mode") == vise["preset"]
+    if "consigne" in vise:
+        t = lu(a.get("temperature"))
+        return t is not None and abs(t - vise["consigne"]) <= 0.1
+    return None
+
+
+def toujours_en_place(enregistrement: Any, etats: dict[str, tuple[Any, Any]], maintenant: float,
+                      suivants: Any = ()) -> bool:
+    """La maison est-elle encore comme ce lancement l'a laissee ?
+
+    `enregistrement` : `{"ts", "vise": {haid: ce que le lancement vise}}` ; `etats` : `{haid: (etat, attributs)}` ; `suivants` :
+    les enregistrements des AUTRES scenarios. Vrai si chaque appareil qu'on peut lire est comme voulu. Un appareil que le
+    lancement n'a plus la main sur (injoignable) ne compte pas, mais s'ils le sont tous, on ne sait rien : faux.
+    Un scenario lance plus tard sur l'un de ces appareils reprend la main : faux, meme s'il disait la meme chose.
+    Pendant `MARGE_STABILISATION_S`, un appareil qui n'a pas encore rejoint son ordre se pose : on ne le juge pas."""
+    if not isinstance(enregistrement, dict):
+        return False
+    vises = enregistrement.get("vise")
+    ts = lu(enregistrement.get("ts"))
+    if not isinstance(vises, dict) or not vises or ts is None:
+        return False
+    for autre in suivants:
+        autre_ts = lu(autre.get("ts")) if isinstance(autre, dict) else None
+        if autre_ts is not None and autre_ts > ts and set(autre.get("vise") or ()) & set(vises):
+            return False
+    verdicts = []
+    for haid, v in vises.items():
+        etat, attrs = etats.get(haid, (None, None))
+        verdicts.append(vise_respecte(v, etat, attrs))
+    lisibles = [x for x in verdicts if x is not None]
+    if not lisibles:
+        return False
+    return all(lisibles) or maintenant - ts <= MARGE_STABILISATION_S
+
+
+def lancements_lus(brut: Any) -> dict[str, dict[str, Any]]:
+    """Ce que le magasin garde des lancements, relu avec mefiance : seuls passent les scenarios aux dates et aux appareils
+    lisibles, au plus `MAX_VISES` appareils chacun, `MAX_LANCEMENTS` scenarios, les plus recents."""
+    if not isinstance(brut, dict):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for ident, e in brut.items():
+        ts = lu(e.get("ts")) if isinstance(e, dict) else None
+        vise = e.get("vise") if isinstance(e, dict) else None
+        if not isinstance(ident, str) or ts is None or not isinstance(vise, dict):
+            continue
+        out[ident] = {"ts": float(ts), "vise": {h: v for h, v in list(vise.items())[:MAX_VISES]
+                                               if isinstance(h, str) and isinstance(v, dict)}}
+    recents = sorted(out, key=lambda i: out[i]["ts"], reverse=True)[:MAX_LANCEMENTS]
+    return {i: out[i] for i in recents}
+
+
+def script_en_cours(etat: Any, attrs: Any) -> int:
+    """Combien de fois ce script tourne : 0 au repos ; `current` quand le script accepte plusieurs executions a la
+    fois, au moins 1 des qu'il est `on`."""
+    if str(etat or "").lower() != "on":
+        return 0
+    n = lu((attrs or {}).get("current")) if isinstance(attrs, dict) else None
+    return max(1, int(n)) if n is not None else 1
+
+
+def scene_active(attrs: Any, activation: float | None, lumieres: dict[str, float | None],
+                 autres: list[tuple[float, set[str]]]) -> bool:
+    """Une scene Home Assistant est « active » quand elle l'annonce (`is_active`, les scenes intelligentes), sinon quand
+    trois choses sont vraies : sa derniere activation est connue ; aucune autre scene n'a regle l'une de SES lumieres
+    depuis (`autres` : `(activation, lumieres)`) ; aucune de ses lumieres n'a bouge depuis, a `MARGE_STABILISATION_S`
+    pres (`lumieres` : `{haid: derniere mise a jour}`). Une scene sans lumiere reconnue n'est jamais active : on ne le
+    saurait pas."""
+    annonce = (attrs or {}).get("is_active") if isinstance(attrs, dict) else None
+    if isinstance(annonce, bool):
+        return annonce
+    if activation is None or not lumieres:
+        return False
+    if any(t > activation and set(lumieres) & lampes for t, lampes in autres):
+        return False
+    return not any(maj is not None and maj > activation + MARGE_STABILISATION_S for maj in lumieres.values())
+
+
 def capturer(maison: dict[str, Any], veilleuses=(), familles=FAMILLES_ETAT, portee: str = "maison",
              piece: str | None = None) -> dict[str, dict[str, Any]]:
     """L'etat des lumieres et des volets MAINTENANT, appareil par appareil (06/11, etape 8) : ce que « Enregistrer la
@@ -865,8 +1036,11 @@ def migrer_quickscenes(cfg: dict[str, Any], anciennes: Any) -> dict[str, Any]:
 
 
 def _epoch(texte: Any) -> float | None:
-    """L'etat d'une scene ou d'un script est la date de son dernier
-    lancement, en ISO. Illisible : rien."""
+    """L'etat d'une scene est la date de son dernier lancement, en ISO ; le
+    script la garde en attribut (`last_triggered`), que Home Assistant rend
+    en date plutot qu'en texte. Illisible : rien."""
+    if isinstance(texte, datetime):
+        return texte.timestamp()
     if not isinstance(texte, str) or not texte or texte in ("unknown", "unavailable"):
         return None
     try:
@@ -994,7 +1168,8 @@ class LoggiaScenarios:
                 continue
             zone = e.get("area") or appareils.get(e.get("device"))
             registre[e["id"]] = {"piece": zones.get(zone), "classe": e.get("device_class"),
-                                 "categorie": e.get("category"), "cache": bool(e.get("hidden"))}
+                                 "categorie": e.get("category"), "cache": bool(e.get("hidden")),
+                                 "appareil": e.get("device")}
         noms = sorted({z for z in zones.values() if z})
         self._registres = (registre, noms)
         return self._registres
@@ -1124,6 +1299,7 @@ class LoggiaScenarios:
         touchees: list[str] = []
         refusees: list[str] = []
         eau_retenue: list[str] = []
+        vises: dict[str, dict[str, Any]] = {}
         erreurs = 0
         if s.get("lien"):
             lien = s["lien"]
@@ -1174,6 +1350,10 @@ class LoggiaScenarios:
                     erreurs += 1
                     return 0
                 touchees.extend(cibles_)
+                # Ce que l'ordre laisse derriere lui, appareil par appareil (C30) : « toujours en place » le relira.
+                vise = vise_de(domaine, service, data)
+                if vise is not None:
+                    vises.update({h: dict(vise) for h in cibles_})
                 return len(cibles_)
 
             if s.get("etats"):
@@ -1196,10 +1376,78 @@ class LoggiaScenarios:
                 fait.append({"famille": a["famille"], "geste": a["geste"], "n": n,
                              "piece": a.get("piece") or (piece if a.get("portee") == "piece" else None)})
         self._derniers[s["id"]] = time.time()
+        if not s.get("lien"):
+            await self._retenir(s["id"], vises)
         await self._noter_lancement(s, nom, touchees, refusees, fait, erreurs, eau_retenue)
         # `erreurs` : des commandes que Home Assistant a refusees — l'ecran doit
         # le dire au lieu de feindre un succes (audit 18/09).
         return {"id": s["id"], "fait": fait, "n": len(touchees), "refusees": len(refusees), "erreurs": erreurs}
+
+    async def _retenir(self, ident: str, vises: dict[str, dict[str, Any]]) -> None:
+        """Garde, pour ce scenario, l'heure du lancement et ce qu'il a laisse derriere lui (lot F, ADR 0408, C30). Le
+        magasin le porte, pas la memoire : « toujours en place » et le dernier lancement survivent a un redemarrage, et
+        tous les ecrans voient pareil. Un echec ne retient jamais le lancement."""
+        maintenant = time.time()
+        gardes = dict(sorted(vises.items())[:MAX_VISES])
+
+        def changer(brut: Any) -> dict[str, Any]:
+            lus = lancements_lus(brut)
+            lus[ident] = {"ts": maintenant, "vise": gardes}
+            return lancements_lus(lus)
+
+        try:
+            await self.store.async_modifier_shared(CLE_LANCEMENTS, changer)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Loggia scenarios : lancement non retenu", exc_info=True)
+
+    async def _oublier(self, idents, supprime: bool = False) -> None:
+        """Un scenario modifie n'a plus de lancement a relire : ce qu'il visait n'est plus ce qu'il dit. Sa date reste
+        (c'est son dernier lancement) ; supprime, il ne laisse rien."""
+        idents = {i for i in idents if isinstance(i, str)}
+        if not idents:
+            return
+
+        def changer(brut: Any) -> dict[str, Any]:
+            lus = lancements_lus(brut)
+            if supprime:
+                return {i: e for i, e in lus.items() if i not in idents}
+            return {i: ({"ts": e["ts"], "vise": {}} if i in idents else e) for i, e in lus.items()}
+
+        try:
+            await self.store.async_modifier_shared(CLE_LANCEMENTS, changer)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Loggia scenarios : lancement non oublie", exc_info=True)
+
+    async def async_stopper(self, ident: str, user_id: str | None = None,
+                            controle: Any = None) -> dict[str, Any] | None:
+        """Arrete le script qu'un scenario lie lance, s'il tourne (lot F, ADR 0408, C29). Rend ce qui s'est passe, ou
+        None si ce scenario n'existe pas ou n'est pas lie a un script.
+
+        Meme main et memes droits qu'un lancement : l'arret part avec le compte, et un script que ses permissions
+        ne lui laissent pas piloter n'est pas arrete. Un script qui ne tourne pas n'a rien a arreter : `arrete`
+        est faux, sans erreur - l'ecran se relit."""
+        cfg = await self.async_config()
+        s = next((x for x in effectifs(cfg) if x["id"] == ident), None)
+        lien = s.get("lien") if s else None
+        if not isinstance(lien, str) or not lien.startswith("script."):
+            return None
+        st = self.hass.states.get(lien)
+        if not script_en_cours(getattr(st, "state", None), getattr(st, "attributes", None)):
+            return {"id": ident, "arrete": False, "refusees": 0}
+        if controle is not None and not controle(lien):
+            return {"id": ident, "arrete": False, "refusees": 1}
+        ctx = Context(user_id=user_id) if user_id else Context()
+        try:
+            await self.hass.services.async_call("script", "turn_off", {"entity_id": [lien]}, blocking=False, context=ctx)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Loggia scenarios : %s n'a pas pu etre arrete", lien)
+            return {"id": ident, "arrete": False, "refusees": 0, "erreurs": 1}
+        if self.regles is not None:
+            try:
+                await self.regles.noter(MODULE, ident, s.get("nom") or ident, cibles=[lien], motif="arret")
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia scenarios : journal indisponible")
+        return {"id": ident, "arrete": True, "refusees": 0}
 
     def _annoncer_fondu(self, haids: list[str], duree: Any, eteindre: bool, user_id: str | None,
                         origine: Any = None) -> None:
@@ -1260,13 +1508,69 @@ class LoggiaScenarios:
 
             return lire_config(await self.store.async_modifier_shared(CLE, changer))
 
-    def _dernier(self, s: dict[str, Any]) -> float | None:
-        fois = [self._derniers.get(s["id"])]
+    def _dernier(self, s: dict[str, Any], lancements: dict[str, dict[str, Any]] | None = None) -> float | None:
+        """Le dernier lancement : la memoire, ce que le magasin a retenu (il survit a un redemarrage), et pour un scenario
+        lie la date que son entite garde - l'etat d'une scene, `last_triggered` d'un script (lot F, ADR 0408, C29)."""
+        fois = [self._derniers.get(s["id"]), ((lancements or {}).get(s["id"]) or {}).get("ts")]
         if s.get("lien"):
             st = self.hass.states.get(s["lien"])
-            fois.append(_epoch(getattr(st, "state", None)))
+            if s["lien"].startswith("script."):
+                fois.append(_epoch((getattr(st, "attributes", None) or {}).get("last_triggered")))
+            else:
+                fois.append(_epoch(getattr(st, "state", None)))
         fois = [f for f in fois if f]
         return max(fois) if fois else None
+
+    def _lumieres_de_scene(self, haid: str, registre: dict[str, dict[str, Any]], lampes: list[str]) -> list[str]:
+        """Les lumieres qu'une scene regle (lot F, ADR 0408, C30), par ce qu'elle publie et jamais par son nom : les
+        entites qu'elle declare (`entity_id`, un groupe de lumieres developpe en ses membres), sinon celles du meme
+        APPAREIL du registre, sinon celles de sa ZONE."""
+        attrs = getattr(self.hass.states.get(haid), "attributes", None) or {}
+        declarees = attrs.get("entity_id")
+        trouvees: set[str] = set()
+        for h in declarees if isinstance(declarees, (list, tuple)) else ():
+            if not isinstance(h, str) or not h.startswith("light."):
+                continue
+            membres = (getattr(self.hass.states.get(h), "attributes", None) or {}).get("entity_id")
+            if isinstance(membres, (list, tuple)) and membres:
+                trouvees.update(m for m in membres if isinstance(m, str) and m.startswith("light."))
+            else:
+                trouvees.add(h)
+        if trouvees:
+            return sorted(trouvees)
+        r = registre.get(haid) or {}
+        if r.get("appareil"):
+            memes = [h for h in lampes if (registre.get(h) or {}).get("appareil") == r["appareil"]]
+            if memes:
+                return memes
+        if r.get("piece"):
+            return [h for h in lampes if (registre.get(h) or {}).get("piece") == r["piece"]]
+        return []
+
+    def _scenes_connues(self, registre: dict[str, dict[str, Any]], lampes: list[str]) -> dict[str, tuple]:
+        """Pour chaque scene de la maison : sa derniere activation, ses lumieres, ses attributs - d'une seule passe,
+        pour qu'une centaine de scenes ne coute pas une centaine de relectures."""
+        infos = {}
+        for haid in self._ids("scene"):
+            st = self.hass.states.get(haid)
+            infos[haid] = (_epoch(getattr(st, "state", None)), set(self._lumieres_de_scene(haid, registre, lampes)),
+                           dict(getattr(st, "attributes", None) or {}))
+        return infos
+
+    def _scene_est_active(self, haid: str, infos: dict[str, tuple]) -> bool:
+        activation, lampes, attrs = infos.get(haid) or (None, set(), {})
+        lumieres = {h: _epoch(getattr(self.hass.states.get(h), "last_updated", None)) for h in lampes}
+        autres = [(a, l) for h, (a, l, _) in infos.items() if h != haid and a is not None]
+        return scene_active(attrs, activation, lumieres, autres)
+
+    def _etats_de(self, haids) -> dict[str, tuple[Any, Any]]:
+        """`{haid: (etat, attributs)}` des appareils demandes, tels que Home Assistant les tient."""
+        out = {}
+        for h in haids:
+            st = self.hass.states.get(h)
+            if st is not None:
+                out[h] = (getattr(st, "state", None), getattr(st, "attributes", None))
+        return out
 
     async def async_etat(self) -> dict[str, Any]:
         cfg = await self.async_config()
@@ -1279,6 +1583,12 @@ class LoggiaScenarios:
                 nom = (getattr(st, "attributes", None) or {}).get("friendly_name")
                 liens.append({"haid": haid, "nom": str(nom or haid.split(".", 1)[-1].replace("_", " "))})
         pris = {s["lien"] for s in effectifs(cfg) if s.get("lien")}
+        # Ce que chaque lancement a laisse derriere lui, et les scenes de la maison : de quoi dire « toujours en place »
+        # (lot F, ADR 0408, C30). Les scenes ne se lisent que si un scenario en lie une.
+        lancements = lancements_lus(await self.store.async_get_shared(CLE_LANCEMENTS, None))
+        scenes = (self._scenes_connues(self._lire_registres()[0], maison.get("lumieres") or [])
+                  if any(str(x).startswith("scene.") for x in pris) else {})
+        maintenant = time.time()
         scenarios = []
         for s in effectifs(cfg):
             piece, resume = self._resume(s, c)
@@ -1293,10 +1603,27 @@ class LoggiaScenarios:
                     if sc > score:
                         meilleur, score = lien["haid"], sc
                 suggestion = meilleur
+            lien = s.get("lien") or ""
+            st_lien = self.hass.states.get(lien) if lien else None
+            en_cours = (script_en_cours(getattr(st_lien, "state", None), getattr(st_lien, "attributes", None))
+                        if lien.startswith("script.") else 0)
+            if lien.startswith("scene."):
+                en_place = self._scene_est_active(lien, scenes)
+            elif lien:
+                en_place = False
+            else:
+                rec = lancements.get(s["id"])
+                en_place = toujours_en_place(rec, self._etats_de((rec or {}).get("vise") or ()), maintenant,
+                                             [e for i, e in lancements.items() if i != s["id"]])
             scenarios.append({**{k: v for k, v in s.items() if k != "piece_auto"},
                               "piece_effective": piece, "resume": resume,
-                              "dernier": self._dernier(s), "suggestion": suggestion,
-                              "lien_absent": bool(s.get("lien")) and self.hass.states.get(s["lien"]) is None})
+                              "dernier": self._dernier(s, lancements), "suggestion": suggestion,
+                              "lien_absent": bool(s.get("lien")) and st_lien is None,
+                              # C29 : un script lie qui tourne (combien de fois) et qu'on peut arreter ; injoignable, il se grise.
+                              "en_cours": en_cours, "arretable": en_cours > 0,
+                              "lien_indispo": st_lien is not None and str(getattr(st_lien, "state", "")).lower() == "unavailable",
+                              # C30 : la maison est encore comme ce scenario l'a laissee.
+                              "en_place": bool(en_place)})
         journal = []
         if self.regles is not None:
             try:
@@ -1351,7 +1678,13 @@ class LoggiaScenarios:
         remettre d'origine un scenario de Loggia, choisir l'ordre. Par
         `loggia/scenarios/config`, reservee aux administrateurs."""
         async with self._verrou_config():
-            return await self._enregistrer(patch)
+            config = await self._enregistrer(patch)
+        if isinstance(patch, dict):
+            # Un scenario modifie, remis d'origine ou supprime n'est plus celui qu'on avait lance (C30).
+            enregistre = patch.get("enregistrer")
+            await self._oublier([patch.get("supprimer")], supprime=True)
+            await self._oublier([patch.get("reinitialiser"), enregistre.get("id") if isinstance(enregistre, dict) else None])
+        return config
 
     async def async_ordonner(self, ordre: Any) -> dict[str, Any]:
         """Choisir l'ordre, et RIEN d'autre (audit du 03/10).

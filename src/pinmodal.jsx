@@ -7,8 +7,11 @@
  */
 import { useState, useEffect, useRef } from 'react';
 import { tr, trN } from './i18n.js';
-import { inerterAutour } from './ui.jsx';
+import { inerterAutour, Fi } from './ui.jsx';
 import { cfgVal } from './state.js';
+
+/* Une touche qui porte une icône : centrée. */
+const TOUCHE_ICONE = { display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
 // Modale du code administrateur — gate le basculement vers un profil Admin.
 // Le code n'est PLUS dans le navigateur (18/09) : il est vérifié par le
@@ -93,7 +96,7 @@ export function PinModal({ hass, onClose, onSuccess, sousTitre = null }) {
     const t = setTimeout(() => { try { const el = boiteRef.current; if (el) (el.querySelector('button, [tabindex="0"]') || el).focus({ preventScroll: true }); } catch {} }, 40);
     return () => { clearTimeout(t); reveiller(); try { if (avant && avant.focus) avant.focus({ preventScroll: true }); } catch {} };
   }, []);
-  const padBtn = { height: 52, borderRadius: 14, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 19, fontWeight: 600, cursor: 'pointer' };
+  const padBtn = { height: 52, borderRadius: 14, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 19, fontWeight: 500, cursor: 'pointer' };
   const add = (d) => {
     if (attente || bloque) return;
     setError(false); setHorsLigne(false); setFaux(false); setEcart(false);
@@ -135,7 +138,7 @@ export function PinModal({ hass, onClose, onSuccess, sousTitre = null }) {
     <div role="presentation" ref={voileRef}
       onPointerDown={(e) => { partiDuVoile.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (e.target === e.currentTarget && partiDuVoile.current) onClose(); }}
-      style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.62)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.62)', backdropFilter: 'blur(calc(var(--o-flou-puce) / 3))', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       {/* Une boite de dialogue qui ecoute Echap n'est pas une anomalie.
         * Pas d'`aria-modal` : `inerterAutour` confine deja, et la region
         * d'annonce du tableau de bord doit rester lisible (voir BottomSheet). */}
@@ -185,12 +188,14 @@ export function PinModal({ hass, onClose, onSuccess, sousTitre = null }) {
           * Les deux gabarits vont NUS à trN. Passés d'abord par tr, l'objet de
           * formes du polonais serait tranché SANS le nombre, donc toujours en
           * « other » : « 2 cyfr » au lieu de « 2 cyfry » (ADR 0071). */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, margin: '22px 0' }}><span className="o-vh" role="status">{dit}</span>{Array.from({ length: points }, (_, i) => <span key={i} aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: i < pin.length ? (error ? 'var(--o-bad)' : 'var(--o-accent-soft)') : 'transparent', border: `1px solid ${error ? 'var(--o-bad)' : 'var(--o-bd2)'}`, transition: 'background .15s' }} />)}</div>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, margin: '22px 0' }}><span className="o-vh" role="status">{dit}</span>{Array.from({ length: points }, (_, i) => <span key={i} aria-hidden="true" style={{ width: 14, height: 14, borderRadius: '50%', background: i < pin.length ? (error ? 'var(--o-bad)' : 'var(--o-accent-soft)') : 'transparent', border: `1px solid ${error ? 'var(--o-bad)' : 'var(--o-bd2)'}`, transition: 'background var(--o-dur-vif) var(--o-courbe)' }} />)}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10 }}>
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => <button key={n} onClick={() => add(String(n))} style={padBtn}>{n}</button>)}
-          {longueur ? <span /> : <button onClick={valider} disabled={pin.length < 4} aria-label={tr('Valider')} style={{ ...padBtn, fontSize: 17, opacity: pin.length < 4 ? .4 : 1 }}>✓</button>}
+          {/* Les icônes du jeu, comme le pavé de l'arrivée, et un nom pour chaque touche-icône (audit du 10/12, H10) : « ⌫ »
+            * n'avait pas de nom, et « ✓ » était un caractère. */}
+          {longueur ? <span /> : <button onClick={valider} disabled={pin.length < 4} aria-label={tr('Valider')} style={{ ...padBtn, ...TOUCHE_ICONE, opacity: pin.length < 4 ? .4 : 1 }}><Fi i="check" size={18} /></button>}
           <button onClick={() => add('0')} style={padBtn}>0</button>
-          <button onClick={() => setPin(p => p.slice(0, -1))} style={{ ...padBtn, fontSize: 15 }}>⌫</button>
+          <button onClick={() => setPin(p => p.slice(0, -1))} aria-label={tr('Effacer')} style={{ ...padBtn, ...TOUCHE_ICONE }}><Fi i="delete" size={18} color="var(--o-text2)" /></button>
         </div>
         </>}
       </div>

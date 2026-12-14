@@ -23,8 +23,16 @@ const tenuPar = (texte) => { const m = /\*\*Tenu par\.\*\* ([\s\S]*?)(?:\n\n|\n-
 const TOUS = REGLES.map(r => tenuPar(r.texte)).join('\n');
 
 // ASSERTION MODIFIÉE (21/11, ADR 0387) : 45 -> 46, « une commande n'apparaît que si l'entité la publie ».
-test('le guide compte ses 46 règles, dans l’ordre, chacune complète', () => {
-  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 46 }, (_, i) => i + 1));
+// ASSERTION MODIFIÉE (10/12, ADR 0396) : 46 -> 47, « une attente a la forme de ce qui arrive ».
+// ASSERTION MODIFIÉE (10/12, ADR 0397) : 47 -> 48, « ce qu'on touche répond d'abord ».
+// ASSERTION MODIFIÉE (10/12, ADR 0398) : 48 -> 50, « un geste groupé se voit comme un geste sur une carte » et « hors de l'écran, rien ne tourne ».
+// ASSERTION MODIFIÉE (audit du 10/12, ADR 0399) : 50 -> 53, « un échec reste jusqu'à un appui », « une confirmation garde son verbe », « l'unité tient à son nombre ».
+// ASSERTION MODIFIÉE (thème Brume, 13/12, ADR 0400) : 53 -> 54, « le réglage du système a le dernier mot ».
+// ASSERTION MODIFIÉE (13/12, ADR 0405) : 54 -> 55, « hors ligne n'est pas une panne ».
+// ASSERTION MODIFIÉE (14/12, ADR 0408) : 55 -> 56, « un secret reste là où il est gardé ».
+// ASSERTION MODIFIÉE (14/12, ADR 0413) : 56 -> 57, « une alerte naît d'une durée, ne se répète pas, et tient dans une seule notification ».
+test('le guide compte ses 57 règles, dans l’ordre, chacune complète', () => {
+  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 57 }, (_, i) => i + 1));
   for (const { n, texte } of REGLES) {
     for (const partie of ['**La règle.**', '**Pourquoi.**', '**Oui.**', '**Non.**', '**Tenu par.**']) {
       assert.ok(texte.includes(partie), `règle ${n} : il manque ${partie}`);

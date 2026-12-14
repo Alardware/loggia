@@ -23,5 +23,5 @@ export const RANGEE_SERREE = { ...RANGEE, padding: '12px 14px 12px 16px' };
 // Une rangée qui se touche : un bouton sans rien du bouton.
 export const EN_BOUTON = { border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--o-text)', textAlign: 'left' };
 export const TITRE = { display: 'block', fontSize: 14, fontWeight: 700 };
-export const SOUS = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 };
+export const SOUS = { display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 };
 export const ALERTE = { fontSize: 12.5, fontWeight: 700, color: 'var(--o-bad)' };

@@ -17,7 +17,9 @@ test('la pastille : l’icône et le nom sur une ligne, 44 px pour le doigt, ron
   assert.ok(corps.includes("display: 'inline-flex', alignItems: 'center', gap: 9, height: 44,"));
   assert.ok(corps.includes('borderRadius: 999, border: LISERE,'));
   assert.ok(corps.includes("whiteSpace: 'nowrap'"), 'un nom ne passe jamais à la ligne');
-  assert.ok(corps.includes("aria-label={tr('Lancer {x}', { x: nom })}"), 'le lecteur d’écran entend ce que fait l’appui');
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : un script lié qui tourne s'arrête d'un appui (après confirmation) ; le lecteur
+  // d'écran entend « Arrêter » à ce moment-là, « Lancer » le reste du temps.
+  assert.ok(corps.includes("aria-label={arretable ? tr('Arrêter {x}', { x: nom }) : tr('Lancer {x}', { x: nom })}"), 'le lecteur d’écran entend ce que fait l’appui');
 });
 
 test('comme la capture : l’icône dans la couleur du texte ; seul ce qui tourne prend sa teinte', () => {
@@ -30,7 +32,8 @@ test('comme la capture : l’icône dans la couleur du texte ; seul ce qui tourn
 });
 
 test('l’Accueil pose des pastilles ; la vue Scénarios garde ses cartes', () => {
-  assert.ok(acc.includes('{liste.map(s => <PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} dataId={s.id} />)}'));
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : la pastille reçoit aussi `onArreter` (script lié qui tourne).
+  assert.ok(acc.includes('{liste.map(s => <PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} />)}'));
   assert.ok(!acc.includes('<CarteScenario key={s.id}'), 'plus de carte de 88 dans la rangée');
   assert.ok(vue.includes('<CarteScenario s={s} noms={sc.noms}'), 'la vue garde la carte de 184');
   assert.ok(acc.includes("<span style={{ height: 44 }} /></div>"), 'la réserve a la hauteur d’une pastille');

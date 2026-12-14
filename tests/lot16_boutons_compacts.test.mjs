@@ -76,10 +76,11 @@ const bouton = (nom) => {
   return { tout, balise: corps >= 0 ? tout.slice(0, corps) : tout };
 };
 
+// ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom lu est une clé entière, « {geste} {nom} », plus un mot collé au nom.
 const GESTES = [
-  ['Exécuter / Activer / Appuyer', "runnable[2] + ' ' + name", 'runnable[2]'],
-  ['serrure', "(s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')) + ' ' + name", "s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')"],
-  ['alarme', "(dormante ? tr('Armer') : tr('Désarmer')) + ' ' + name", "dormante ? tr('Armer') : tr('Désarmer')"],
+  ['Exécuter / Activer / Appuyer', "tr('{geste} {nom}', { geste: runnable[2], nom: name })", 'runnable[2]'],
+  ['serrure', "tr('{geste} {nom}', { geste: s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller'), nom: name })", "s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')"],
+  ['alarme', "tr('{geste} {nom}', { geste: dormante ? tr('Armer') : tr('Désarmer'), nom: name })", "dormante ? tr('Armer') : tr('Désarmer')"],
 ];
 
 test('les trois gestes d’une carte portent leur icône ET leur mot', () => {
@@ -107,8 +108,9 @@ test('le bouton en icône garde le mot du geste en infobulle', () => {
 
 test('l’icône dit le geste : jouer, cadenas selon l’état, modes de l’alarme', () => {
   assert.match(cvCard, /const icoRun = \{ button: 'cursor-finger', input_button: 'cursor-finger' \}\[dom\] \|\| 'play';/);
-  assert.ok(bouton("runnable[2] + ' ' + name").tout.includes('<Ico name={icoRun} size={14} />'));
-  assert.ok(bouton("(dormante ? tr('Armer') : tr('Désarmer')) + ' ' + name").tout.includes('<Ico name={dormante ? (ICONES_ARMEMENT[svcArm] || ICONES_ARMEMENT.alarm_arm_away) : ICONES_ARMEMENT.alarm_disarm} size={14} />'), 'les icônes des modes (attention.js), comme les puces de l’alarme');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : les boutons se trouvent par leur nouveau nom lu.
+  assert.ok(bouton(GESTES[0][1]).tout.includes('<Ico name={icoRun} size={14} />'));
+  assert.ok(bouton(GESTES[2][1]).tout.includes('<Ico name={dormante ? (ICONES_ARMEMENT[svcArm] || ICONES_ARMEMENT.alarm_arm_away) : ICONES_ARMEMENT.alarm_disarm} size={14} />'), 'les icônes des modes (attention.js), comme les puces de l’alarme');
   // Toutes existent dans la police : une icône absente laisserait un bouton vide.
   const armement = [...lire('src/attention.js').match(/export const ICONES_ARMEMENT = \{([^}]+)\}/)[1].matchAll(/\w+: '([\w-]+)'/g)].map(m => m[1]);
   assert.ok(armement.length >= 5, 'ICONES_ARMEMENT n’est plus lu');
@@ -127,7 +129,8 @@ const icoEntite = (choisie = null) => {
 };
 /** Le glyphe du GESTE de la serrure, lu sur son bouton et exécuté. */
 const icoGeste = () => {
-  const t = bouton("(s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')) + ' ' + name").tout;
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le bouton de la serrure se trouve par son nouveau nom lu.
+  const t = bouton(GESTES[1][1]).tout;
   const m = t.match(/<span className="o-cvact-ico">\s*<Ico name=\{([^}]+)\} size=\{14\} \/>/);
   assert.ok(m, 'le geste de la serrure n’a plus d’icône');
   return new Function('s', 'return ' + m[1] + ';');

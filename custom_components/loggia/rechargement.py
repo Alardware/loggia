@@ -41,8 +41,12 @@ CLES_DES_MODULES: dict[str, str] = {
     "loggia_nuit": "nuit",
     "loggia_volets": "volets",
     "loggia_presence": "presence",
+    # La simulation de presence (ADR 0404) : un import change sa case, sa plage, ses lampes.
+    "loggia_habitee": "habitee",
     "loggia_fenetres": "fenetres",
     "loggia_veilles": "veilles",
+    # Le confort par episodes (lot K, ADR 0413) : un import change les familles allumees, leurs seuils, leurs delais.
+    "loggia_confort": "confort",
     "loggia_robots": "robots",
     # Le planning de Loggia seulement : `loggia_feeder` (Parametres) est relu
     # a chaque depart et a chaque etat, rien a recharger pour lui.

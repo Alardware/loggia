@@ -211,7 +211,7 @@ export function FenetresReglages({ hass, cardSt }) {
 
   const reglees = cfg.pieces || {};
   const simu = !!cfg.simulation;
-  const sous = { fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 2 };
+  const sous = { fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 2 };
   const label = { fontSize: 12, fontWeight: 700 };
   // La puce partagée (styles.js), avec son rembourrage d'ici : le choix ne
   // se recopie plus (lot 15 de l’audit du 03/10).
@@ -279,9 +279,9 @@ export function FenetresReglages({ hass, cardSt }) {
             <span style={{ ...label, minWidth: 92 }}>{tr('Après')}</span>
             <input aria-label={tr('Délai avant coupure, en minutes')} type="number" value={cfg.delai != null ? cfg.delai : 3} min={0} max={60}
               onChange={e => enregistrer({ delai: Math.max(0, Math.min(60, Number(e.target.value) || 0)) })}
-              style={{ width: 78, padding: '9px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 }} />
+              style={{ width: 78, padding: '9px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 }} />
             <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>
-              {tr('min d’ouverture — le temps d’aérer sans que le radiateur s’arrête pour rien')}
+              {tr('min d’ouverture (le temps d’aérer sans que le radiateur s’arrête pour rien)')}
             </span>
           </div>
         )}
@@ -299,7 +299,7 @@ export function FenetresReglages({ hass, cardSt }) {
 
       {cfg.actif && !pliFen && pieces.length === 0 && (
         <div style={cardSt}>
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
             {tr('Aucune pièce avec un capteur d’ouverture. Rangez vos capteurs dans une zone Home Assistant : la détection s’appuie dessus.')}
           </div>
         </div>
@@ -322,7 +322,7 @@ export function FenetresReglages({ hass, cardSt }) {
           <div key={p.nom} style={cardSt}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 800 }}>{p.nom}</div>
+                <div style={{ fontSize: 15, fontWeight: 700 }}>{p.nom}</div>
                 {/* Deux nombres dans une même phrase, chacun son accord — une
                   * seule clé aurait donné « 1 ouvrants ». Le second ne compte
                   * que ce qui chauffe vraisemblablement, et peut valoir zéro :
@@ -350,7 +350,7 @@ export function FenetresReglages({ hass, cardSt }) {
                 <div style={{ marginTop: 13 }}>
                   <div style={{ ...label, marginBottom: 7 }}>{tr('Couper')}</div>
                   {p.chauffages.length === 0 && (
-                    <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
+                    <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
                       {tr('Aucun thermostat ni prise dans cette zone.')}
                     </div>
                   )}

@@ -135,7 +135,7 @@ const AVEC_RGB = new Set(['--o-accent-soft', '--o-ok', '--o-warn', '--o-warn2', 
  * seul : une icône et un mot l'accompagnent toujours. */
 const VIFS = new Set(['--o-bad', '--o-rose']);
 /** Tous les jetons que la garde peut poser — à purger au changement de thème. */
-export const JETONS_GARDE = ['--o-text', '--o-text2', '--o-text3', '--o-text3-rgb', '--o-text-lavis', '--o-text1-lavis', '--o-text2-lavis', '--o-text3-lavis', '--o-text3-lavis-rgb', '--o-accent', '--o-accent-rgb', '--o-accent-fond', '--o-bad-fond',
+export const JETONS_GARDE = ['--o-text', '--o-text2', '--o-text3', '--o-text3-rgb', '--o-text-lavis', '--o-text1-lavis', '--o-text2-lavis', '--o-text3-lavis', '--o-text3-lavis-rgb', '--o-accent', '--o-accent-rgb', '--o-accent-fond', '--o-bad-fond', '--o-fond-fenetre',
   '--o-rose-fond', '--o-purple-fond', '--o-surfA', '--o-surfB', '--o-well', '--o-well0',
   ...TEINTES, ...TEINTES.filter(t => AVEC_RGB.has(t)).map(t => t + '-rgb'), ...TEINTES.map(t => t + '-lavis')];
 
@@ -343,6 +343,17 @@ export function garde(lire) {
    * thème sombre est clair, le blanc n'y tenait que 3,3:1 (audit du 12/11). `--o-bad` reste le rouge qui écrit et qui signale. */
   const rouge = lireCouleur(out['--o-bad'] || lire('--o-bad'));
   if (rouge) out['--o-bad-fond'] = versHex(ajuster(rouge.slice(0, 3), [[255, 255, 255]], SEUILS.surAccent, -1));
+  /* LA FENÊTRE (14/12, sa demande : « pour les popups, le niveau de transparence c'est mieux avec Brume, applique-le aux
+   * autres »). Ce qui flotte — une fiche, un menu de l'en-tête — prend la surface des cartes POSÉE SUR LE FOND du thème, presque
+   * pleine : 90 % en sombre, 92 % en clair, comme Brume. Avant, la fiche n'était que le verre des cartes (62 % chez Loggia) :
+   * la page se lisait au travers. Jamais plus transparente qu'avant : une surface déjà pleine (Dracula, GitHub…) le reste. Un
+   * thème qui déclare sa propre fenêtre (`--o-fenetre`) garde la sienne (index.css). */
+  const verre = lireCouleur(out['--o-surfA'] || lire('--o-surfA'));
+  if (verre) {
+    const plein = composer(fond.slice(0, 3), verre);
+    const opacite = Math.max(verre.length > 3 ? verre[3] : 1, clair ? 0.92 : 0.9);
+    out['--o-fond-fenetre'] = opacite >= 1 ? versHex(plein) : 'rgba(' + versRgb(plein) + ',' + opacite + ')';
+  }
   /* Le bouton de l'assistant porte une icône BLANCHE sur son dégradé rose →
    * violet. En thème sombre, ces deux teintes sont claires — et la garde les
    * éclaircit encore pour le texte : l'icône y tombait à 2,3:1. Deux jetons

@@ -160,7 +160,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <NomFeuille><span style={{ flex: 1, fontSize: 17, fontWeight: 800, textTransform: 'capitalize', letterSpacing: '-.01em' }}>{moisAns}</span></NomFeuille>
+        <NomFeuille><span style={{ flex: 1, fontSize: 17, fontWeight: 700, textTransform: 'capitalize', letterSpacing: '-.01em' }}>{moisAns}</span></NomFeuille>
         <button onClick={() => bougerMois(-1)} aria-label={tr('Mois précédent')} style={btnRond}><Fi i="angle-left" size={14} /></button>
         <button onClick={() => bougerMois(1)} aria-label={tr('Mois suivant')} style={btnRond}><Fi i="angle-right" size={14} /></button>
         {calsEcrivables.length > 0 && (
@@ -188,7 +188,8 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
 
       {reglages && !ordinaire && (
         <div style={{ marginBottom: 14, padding: 12, borderRadius: 16, background: 'var(--o-s1)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', color: 'var(--o-text1)', opacity: .78 }}>{tr('AGENDAS AFFICHÉS')}</div>
+          {/* En casse de phrase, au premier cran (audit du 10/12, H1 et H3) : capitales espacées de 10 px. */}
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', opacity: .78 }}>{tr('Agendas affichés')}</div>
           {tousCals.map(k => {
             const on = actifs.indexOf(k) >= 0;
             return (
@@ -207,7 +208,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', rowGap: 5, textAlign: 'center' }}>
-        {jours.slice(0, 7).map((d, i) => <span key={'e' + i} style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.04em', color: 'var(--o-text1)', opacity: .78, paddingBottom: 4 }}>{d.toLocaleDateString(locale(), { weekday: 'narrow' })}</span>)}
+        {jours.slice(0, 7).map((d, i) => <span key={'e' + i} style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text1)', opacity: .78, paddingBottom: 4 }}>{d.toLocaleDateString(locale(), { weekday: 'narrow' })}</span>)}
         {jours.map((d, i) => {
           const cJour = d.getTime() === auj.getTime();
           const sel = d.getTime() === new Date(choisi).setHours(0, 0, 0, 0);
@@ -225,7 +226,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
                 * est en train de raconter. */}
               {sel && !cJour && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'var(--o-s1)' }} />}
               {sel && cJour && <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2px solid var(--o-accent-soft)' }} />}
-              <span style={{ position: 'relative', fontSize: 13, fontWeight: cJour || sel ? 800 : n > 0 ? 700 : 600,
+              <span style={{ position: 'relative', fontSize: 13, fontWeight: cJour || sel ? 800 : n > 0 ? 700 : 500,
                 color: cJour ? '#fff' : 'var(--o-text1)', opacity: cJour ? 1 : horsMois ? .78 : n > 0 ? 1 : .9 }}>{d.getDate()}</span>
             </button>
           );
@@ -233,11 +234,12 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
       </div>
 
       <div style={{ marginTop: 16, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', paddingTop: 13 }}>
-        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', color: 'var(--o-text1)', opacity: .78, marginBottom: 9, textTransform: 'uppercase' }}>
-          {choisi.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
+        {/* Le jour choisi, en casse de phrase au premier cran (audit du 10/12, H1 et H3) : « Jeudi 11 décembre », plus des capitales de 10 px. */}
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', opacity: .78, marginBottom: 9 }}>
+          {((d) => d.charAt(0).toLocaleUpperCase(locale()) + d.slice(1))(choisi.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}
         </div>
         {duJour.length === 0
-          ? <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text1)', opacity: .62, paddingBottom: 4 }}>{tr('Rien de prévu')}</div>
+          ? <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text1)', opacity: .62, paddingBottom: 4 }}>{tr('Rien de prévu')}</div>
           : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {duJour.map((e, i) => {
@@ -265,7 +267,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
                       <span style={{ width: 3, alignSelf: 'stretch', minHeight: 26, borderRadius: 2, background: 'var(--o-accent-soft)', flexShrink: 0 }} />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: 'block', fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.summary}</span>
-                        {tousCals.length > 1 && e._cal && <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--o-text1)', opacity: .6, marginTop: 1 }}>{nomCal(e._cal)}</span>}
+                        {tousCals.length > 1 && e._cal && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text1)', opacity: .6, marginTop: 1 }}>{nomCal(e._cal)}</span>}
                       </span>
                       <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--o-text1)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{heureDe(e)}</span>
                       {modifiable && (
@@ -287,7 +289,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
                       * Assistant est « celle-ci seulement ». */}
                     {aConfirmer && (
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-                        <span style={{ flex: '1 1 100%', fontSize: 12, fontWeight: 600, color: 'var(--o-text1)', opacity: .8 }}>
+                        <span style={{ flex: '1 1 100%', fontSize: 12, fontWeight: 500, color: 'var(--o-text1)', opacity: .8 }}>
                           {e.recurrence_id ? tr('Ce rendez-vous se répète. Que supprimer ?') : tr('Supprimer ce rendez-vous ?')}
                         </span>
                         <button onClick={() => supprimer(e, '')} style={btnTexte(true)}>

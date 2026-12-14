@@ -56,7 +56,7 @@ function TuilesSecurite({ tuiles, onTuile = null }) {
             <span className="sec-ico" style={{ ...RM_ICO(fond, col), width: 30, height: 30, borderRadius: 10 }}><Fi i={t.icone} size={14} /></span>
             <span style={{ minWidth: 0 }}>
               <span className="sec-nom" style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.nom}</span>
-              <span className="sec-val" style={{ display: 'block', fontSize: 13, fontWeight: 800, color: col, whiteSpace: 'nowrap' }}>{t.valeur} <span className="sec-lib" style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text2)' }}>{t.libelle}</span></span>
+              <span className="sec-val" style={{ display: 'block', fontSize: 13, fontWeight: 800, color: col, whiteSpace: 'nowrap' }}>{t.valeur} <span className="sec-lib" style={{ fontSize: 11, fontWeight: 500, color: 'var(--o-text2)' }}>{t.libelle}</span></span>
             </span>
           </button>
         );
@@ -144,12 +144,13 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
     const tuile = {
       // `cle` : une caméra sans entité n'a pas d'`haid` pour clé de liste (audit du 12/11) — celle des tuiles de l'Accueil.
       cle: cleCamera(c, ci), haid: c.haid, hass, online, label: c.label || '', active, evenement: ev,
-      tag: online ? 'LIVE · ' + String(c.label || '').toUpperCase() : tr('HORS LIGNE'),
+      // « Direct », sans le nom écrit en bas de la tuile (audit du 08/12, C9) ; « Hors ligne » en casse de phrase (A6).
+      tag: online ? tr('Direct') : tr('Hors ligne'),
       grad: preset.grad, glow: preset.glow,
       sub: sousCamera(online, ev),
     };
     // Privée : le mot, et la tuile n'est plus grisée comme une panne (`CamLive` dessine le cadre « Privé »).
-    return prive ? { ...tuile, online: true, tag: tr('Privé').toUpperCase(), sub: <SousPrive /> } : tuile;
+    return prive ? { ...tuile, online: true, tag: tr('Privé'), sub: <SousPrive /> } : tuile;
   });
   const anyMotion = cams.some(c => c.online && c.active);
   /* Combien par ligne (20/09) : la cle de la maison, lue par type d'ecran —
@@ -230,10 +231,10 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
         <div style={{ minWidth: 0 }}>
           <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{tr('Sécurité')}</h1>
           {/* L'etat en une seconde, les mots de la carte Securite de l'Accueil (ADR 0033). */}
-          <div style={{ fontSize: 13, fontWeight: 600, marginTop: 5, color: comptesSecVue.ok ? 'var(--o-ok)' : 'var(--o-warn)' }}>{tr('Alarme')} {alarmWord} · {resumeSecurite(comptesSecVue)}</div>
+          <div style={{ fontSize: 13, fontWeight: 500, marginTop: 5, color: comptesSecVue.ok ? 'var(--o-ok)' : 'var(--o-warn)' }}>{tr('Alarme')} {alarmWord} · {resumeSecurite(comptesSecVue)}</div>
         </div>
         <span style={{ flex: 1 }} />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', background: ca(statusCol, .14), color: cs(statusCol) }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: cs(statusCol), animation: triggered ? 'pulse 1.2s infinite' : 'none' }} />{heroTitle.toUpperCase()}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: ca(statusCol, .14), color: cs(statusCol) }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: cs(statusCol), animation: triggered ? 'pulse 1.2s var(--o-courbe) 3' /* trois battements, puis fixe (audit du 10/12, H9) */ : 'none' }} />{heroTitle}</span>
       </div>
       {/* La ligne d'etat de l'Accueil, tuile par tuile ; chacune defile jusqu'a sa section. */}
       {tuilesSecVue.length > 0 && <div style={{ marginTop: -14 }}><TuilesSecurite tuiles={tuilesSecVue} onTuile={(t) => defiler(t.cle)} /></div>}
@@ -252,13 +253,14 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
       <div ref={ed.gridRef} {...ranger} id={ed.ids.indexOf('sect:ouvrants') < 0 ? 'sec-ouvrants' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {blocs.map((bloc, bi) => {
           if (!edit && bloc.titre && !bloc.cartes.length) return null;
-          /* Le titre des OUVERTURES, celui de sa maquette (ADR 0388) : en petites capitales, et combien sont ouvertes, en ambre. Les
-           * autres titres gardent l'italique de la vue. */
+          /* Le titre des OUVERTURES, celui de sa maquette (ADR 0388) : petit, et combien sont ouvertes, en ambre. En casse de phrase
+           * depuis l'audit du 08/12 (A6) : les capitales ne restent qu'à MAISON / SYSTÈME de la barre latérale. Les autres titres gardent
+           * l'italique de la vue. */
           const ouvertures = bloc.titre === 'sect:ouvrants';
           const titre = bloc.titre ? (
-            <div id={bloc.titre === 'sect:ouvrants' ? 'sec-ouvrants' : undefined} style={ouvertures ? { fontSize: 11, fontWeight: 700, letterSpacing: '.12em', color: 'var(--o-text2)' } : { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, color: 'var(--o-text2)' }}>
+            <div id={bloc.titre === 'sect:ouvrants' ? 'sec-ouvrants' : undefined} style={ouvertures ? { fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' } : { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, color: 'var(--o-text2)' }}>
               {ouvertures ? (<>
-                <span style={{ textTransform: 'uppercase' }}>{nomDe(bloc.titre)}</span>
+                <span>{nomDe(bloc.titre)}</span>
                 {nOuvertes > 0 && <span style={{ color: 'var(--o-warn)', marginLeft: 6 }}>{trN(nOuvertes, '{n} ouverte', '{n} ouvertes')}</span>}
               </>) : nomDe(bloc.titre)}
             </div>
@@ -304,14 +306,14 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
       {/* Sans caméra, la section le DIT au lieu de laisser un titre sur du
         * blanc (audit du 12/11, lot 4, I1). */}
       {cams.length === 0 && (
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Aucune caméra')}</div>
+        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucune caméra')}</div>
       )}
 
       {/* Le journal de ce qui touche à la sécurité : ouvrants, mouvements,
         * alarme et caméras — la carte des pièces, restreinte à ces entités —,
         * la sonnette et le colis compris (ADR 0312). */}
       <div id="sec-journal">
-        <RoomActivityCard hass={hass} max={12} titre={tr('Journal de la sécurité')} sous={tr('Ouvrants, mouvements et alarme — 24 h, en direct')}
+        <RoomActivityCard hass={hass} max={12} titre={tr('Journal de la sécurité')} sous={tr('Ouvrants, mouvements et alarme · 24 h, en direct')}
           ids={[...ouvrantsDe(S).map(o => o.id), ...(alarmId ? [alarmId] : []), ...camList.map(c => c.haid).filter(Boolean), ...camList.flatMap(c => detecteursDe(c).map(d => d.id)), ...evenementsPorte(LOGGIA_INDEX).map(e => e.id), ...people.map(p => p.haid).filter(Boolean)]} />
       </div>
       {/* Les fiches des ouvrants : sans elles, une carte cliquee resterait muette. */}

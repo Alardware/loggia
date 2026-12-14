@@ -41,12 +41,14 @@ test('les écrans des capteurs vouvoient', () => {
 
 test('les textes des capteurs et des alertes de Paramètres vouvoient', () => {
   const p = lire('src', 'views', 'parametres.jsx');
-  for (const t of ['Choisissez d’abord un téléphone.', 'Test envoyé — regardez votre téléphone.',
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  for (const t of ['Choisissez d’abord un téléphone.', 'Test envoyé. Regardez votre téléphone.',
     'Aucun capteur supplémentaire trouvé. Rangez vos capteurs dans une zone Home Assistant : la détection s’appuie dessus en premier.',
-    '{n} capteur détecté ({z} par la zone Home Assistant) — vérifiez puis « Enregistrer et recharger ».',
-    '{n} capteurs détectés ({z} par la zone Home Assistant) — vérifiez puis « Enregistrer et recharger ».',
-    '{n} capteur détecté par le nom — vérifiez puis « Enregistrer et recharger ».',
-    '{n} capteurs détectés par le nom — vérifiez puis « Enregistrer et recharger ».']) {
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    '{n} capteur détecté ({z} par la zone Home Assistant). Vérifiez puis « Enregistrer et recharger ».',
+    '{n} capteurs détectés ({z} par la zone Home Assistant). Vérifiez puis « Enregistrer et recharger ».',
+    '{n} capteur détecté par le nom. Vérifiez puis « Enregistrer et recharger ».',
+    '{n} capteurs détectés par le nom. Vérifiez puis « Enregistrer et recharger ».']) {
     assert.ok(p.includes("'" + t + "'"), 'absent de Paramètres : ' + t);
   }
   for (const t of ['regarde ton téléphone', 'Choisis d’abord', 'Range tes capteurs', '— vérifie puis']) {
@@ -59,7 +61,8 @@ test('seule la clé française change : chaque catalogue garde sa valeur', () =>
     'Et lancer, si vous le souhaitez': 'Et lancer, si tu veux',
     'Et allumer, si vous le souhaitez': 'Et allumer, si tu veux',
     'Choisissez d’abord un téléphone.': 'Choisis d’abord un téléphone.',
-    'Test envoyé — regardez votre téléphone.': 'Test envoyé — regarde ton téléphone.',
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Test envoyé. Regardez votre téléphone.': 'Test envoyé — regarde ton téléphone.',
   };
   for (const l of ['en', 'de', 'nl', 'it', 'es', 'pl']) {
     const cat = lire('src', 'langues', l + '.js');

@@ -24,14 +24,17 @@ const ASP = 'vacuum.aspirateur';
 
 test('point 4 : une description de la maison illisible se dit en une phrase — et pas par le refus générique', () => {
   const e = { code: 'description_illisible', message: 'description de la maison illisible : loggia_entities' };
-  assert.equal(texteRefus(e), 'Script non désigné — la description de la maison est illisible');
-  assert.equal(raisonEchec(e, 'loggia_entities'), 'Script non désigné — la description de la maison est illisible', 'la roue passe par `raisonEchec`');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(e), 'Script non désigné. La description de la maison est illisible.');
+  assert.equal(raisonEchec(e, 'loggia_entities'), 'Script non désigné. La description de la maison est illisible.', 'la roue passe par `raisonEchec`');
   // Les six catalogues la traduisent ; le polonais l'ajoute à la fin, sous la consigne de relecture.
   for (const l of ['en', 'de', 'nl', 'it', 'es', 'pl']) {
-    assert.ok(lire('src/langues/' + l + '.js').includes("'Script non désigné — la description de la maison est illisible': '"), l);
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    assert.ok(lire('src/langues/' + l + '.js').includes("'Script non désigné. La description de la maison est illisible.': '"), l);
   }
   const pl = lire('src/langues/pl.js');
-  const i = pl.indexOf("'Script non désigné — la description de la maison est illisible'");
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  const i = pl.indexOf("'Script non désigné. La description de la maison est illisible.'");
   assert.ok(pl.lastIndexOf('Textes nouveaux, à relire par Seba882.', i) > pl.lastIndexOf("'Loggia ne rouvre jamais l’eau seule'"), 'un texte polonais neuf, sous la consigne, après les autres');
 });
 

@@ -43,6 +43,7 @@
  * sa barrière (`Barriere`, ui.jsx), jamais à la place de la vue qui l'a ouverte.
  */
 import { useState, useEffect, useRef, Suspense } from 'react';
+import { SqueletteFiche } from './squelettes.jsx';
 import { tr, trSens, locale } from './i18n.js';
 import { enPanne } from './outils.js';
 import { Fi, kbSlider, BottomSheet, ListeChoix } from './ui.jsx';
@@ -59,6 +60,7 @@ import { applisDe, appelPourLancer, appliCourante, telecommandeDe } from './appl
 import { integrationDe, telecommandePour, appelPourTouche } from './telecommande.js';
 import { armerRepetition } from './maintien.js';
 import { prochainsEcho, texteProchain } from './echoprochain.js';
+import { useTempsDeJeu } from './tempsdejeu.js';
 import { candidatsGroupe, appelGroupe, appelsToutDegrouper } from './groupelecteurs.js';
 
 // La clé de traduction d'une entité, dans l'index (P4) : la sorte d'un capteur d'Echo, jamais son nom.
@@ -88,7 +90,7 @@ function FicheEnfant({ onClose, ...props }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <ContenuEnfant {...props} />
         </Suspense>
       )}
@@ -97,7 +99,7 @@ function FicheEnfant({ onClose, ...props }) {
 }
 
 const EN_BOUTON = { background: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--o-text)', textAlign: 'left' };
-const NOTE = { fontSize: 11.5, fontWeight: 700, color: 'var(--o-text3)' };
+const NOTE = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' };
 const GRAND = { fontSize: 24, fontWeight: 800, lineHeight: 1.15 };
 /* Une puce de sa maquette (`ChipButton`) : le gris doux, sans bordure ; choisie, le bleu plein et le blanc (la règle des puces) ;
  * inerte à .4 — mais rien d'inerte ne se dessine ici : ce qu'un lecteur ne sait pas n'a pas de puce (M11). */
@@ -147,7 +149,7 @@ const ELLIPSE = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whi
 const SOUPLE = { height: 'auto', minHeight: 44, padding: '5px 10px', whiteSpace: 'normal', lineHeight: '16px' };
 const DEUX_LIGNES = { minWidth: 0, overflow: 'hidden', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflowWrap: 'anywhere', textAlign: 'center' };
 // Le champ de sa maquette (`Field`, 46 px) : le gris doux, le liseré, l'encre de la maison.
-const CHAMP = { flex: 1, minWidth: 0, height: 46, padding: '0 12px', borderRadius: 12, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, boxSizing: 'border-box' };
+const CHAMP = { flex: 1, minWidth: 0, height: 46, padding: '0 12px', borderRadius: 12, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 500, boxSizing: 'border-box' };
 const DEUX_COLONNES = { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 };
 const QUATRE_COLONNES = { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 };
 
@@ -196,7 +198,7 @@ const glisser = (pct, onCommit) => (e) => {
   const el = e.currentTarget, fill = el.querySelector('[data-fill]'), r = el.getBoundingClientRect();
   const calc = (x) => Math.max(0, Math.min(100, (x - r.left) / Math.max(1, r.width) * 100));
   let n = calc(e.clientX);
-  const peindre = (v) => { if (fill) { fill.style.transition = 'none'; fill.style.width = v + '%'; } };
+  const peindre = (v) => { if (fill) { fill.style.transition = 'none'; fill.style.transform = 'translateX(' + (v - 100) + '%)'; } };
   peindre(n);
   try { el.setPointerCapture(e.pointerId); } catch { /* un doigt déjà parti */ }
   el.onpointermove = (ev) => { n = calc(ev.clientX); peindre(n); };
@@ -227,7 +229,8 @@ function Progression({ v, maintenant }) {
   const peut = !!v.cmd.chercher;
   const piste = (
     <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'var(--o-s1)', overflow: 'hidden' }}>
-      <span data-fill="" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: pct + '%', borderRadius: 3, background: 'var(--o-text1)', transition: 'width .5s linear' }} />
+      {/* Une barre pleine décalée de ce qui reste, plus une largeur qui s'anime (audit du 10/12, H8). */}
+      <span data-fill="" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '100%', borderRadius: 3, background: 'var(--o-text1)', transform: 'translateX(' + (pct - 100) + '%)', transition: 'transform .5s linear' /* la lecture avance à vitesse constante : linéaire, hors charte (voulu) */ }} />
     </div>
   );
   const boite = { marginTop: 18, padding: '6px 0', touchAction: 'pan-y' };
@@ -278,7 +281,7 @@ function Commandes({ v }) {
       {c.repeter && (
         <button type="button" aria-pressed={!!repete} aria-label={tr('Répéter')} title={tr('Répéter')} onClick={() => v.repeter(suivantRepeter())} style={RONDE(44, !!repete)}>
           <Fi i="arrows-repeat" size={14} />
-          {l.repeat === 'one' && <span aria-hidden="true" style={{ position: 'absolute', top: 5, right: 9, fontSize: 9.5, fontWeight: 800, lineHeight: 1 }}>1</span>}
+          {l.repeat === 'one' && <span aria-hidden="true" style={{ position: 'absolute', top: 5, right: 9, fontSize: 11, fontWeight: 700, lineHeight: 1 }}>1</span>}
         </button>
       )}
     </div>
@@ -307,14 +310,14 @@ function CeQuiJoue({ v, maintenant }) {
           {art
             /* `onError` n'est pas une interaction : c'est le repli quand la pochette ne charge pas. La règle vise les clics posés sur un élément inerte. */
             // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-            ? <img src={art} alt="" onError={() => setArtErr(l.art)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            ? <img src={art} alt="" decoding="async" onError={() => setArtErr(l.art)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : <Fi i={appli ? 'apps' : 'music-note'} size={28} />}
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, ...ELLIPSE }}>{titre}</div>
-          {dessous && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 3, ...ELLIPSE }}>{dessous}</div>}
+          {dessous && <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', marginTop: 3, ...ELLIPSE }}>{dessous}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, ...NOTE }}>
-            {direct && <span style={{ padding: '3px 8px', borderRadius: 999, background: 'rgba(var(--o-bad-rgb),.16)', color: 'var(--o-bad)', fontWeight: 800 }}>{tr('En direct')}</span>}
+            {direct && <span style={{ padding: '3px 8px', borderRadius: 999, background: 'rgba(var(--o-bad-rgb),.16)', color: 'var(--o-bad)', fontWeight: 700 }}>{tr('En direct')}</span>}
             <span style={ELLIPSE}>{etat}</span>
           </div>
         </div>
@@ -652,7 +655,7 @@ function PanneauTv({ id, v, choix, tele, integration, Segment, enfant = false, b
     const logo = marqueDe(nom);
     return (
       <button key={nom} type="button" onClick={() => lancer(nom)} aria-pressed={on} title={nom}
-        style={{ ...PUCE(on), height: 56, flexDirection: 'column', gap: 5, padding: '0 6px', borderRadius: 12, fontSize: 11.5 }}>
+        style={{ ...PUCE(on), height: 56, flexDirection: 'column', gap: 5, padding: '0 6px', borderRadius: 12, fontSize: 12 }}>
         {logo && <Ico name={logo} size={18} />}
         <span style={{ ...ELLIPSE, maxWidth: '100%' }}>{nom}</span>
       </button>
@@ -669,7 +672,7 @@ function PanneauTv({ id, v, choix, tele, integration, Segment, enfant = false, b
   // Retour · Accueil · Lecture — chacun s'il existe pour cette intégration (`TOUCHES_TV`) — puis Veille : `turn_off` ou `turn_on`
   // selon l'état connu (`v.marche`), jamais un basculement ; seulement si le lecteur a les deux bits (M10).
   const touche = (g, dessin, mot, action, maintenue = false) => (
-    <button key={g} type="button" {...(maintenue ? repete(action) : { onClick: action })} title={mot} style={{ ...PUCE(), height: 60, flexDirection: 'column', gap: 5, padding: '0 4px', borderRadius: 12, fontSize: 11.5 }}>
+    <button key={g} type="button" {...(maintenue ? repete(action) : { onClick: action })} title={mot} style={{ ...PUCE(), height: 60, flexDirection: 'column', gap: 5, padding: '0 4px', borderRadius: 12, fontSize: 12 }}>
       <Fi i={dessin} size={15} /><span style={{ ...ELLIPSE, maxWidth: '100%' }}>{mot}</span>
     </button>
   );
@@ -680,8 +683,8 @@ function PanneauTv({ id, v, choix, tele, integration, Segment, enfant = false, b
     return (
       <div data-panneau="tv" style={{ ...PANNEAU, padding: '16px 18px' }}>
         <div style={{ fontSize: 13.5, fontWeight: 700 }}>{tr('Applications')}</div>
-        <div data-revient-applis="" style={{ ...NOTE, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45 }}>{tr('Les applications reviennent à {h} : le mode enfant tient l’écran.', { h: reprise || '—' })}</div>
-        <div style={{ ...NOTE, fontWeight: 600, color: 'var(--o-text2)', marginTop: 8, lineHeight: 1.45 }}>{tr('Les applications se verrouillent dans les Réglages de l’Apple TV (Restrictions), pas ici.')}</div>
+        <div data-revient-applis="" style={{ ...NOTE, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45 }}>{tr('Les applications reviennent à {h} : le mode enfant tient l’écran.', { h: reprise || '—' })}</div>
+        <div style={{ ...NOTE, fontWeight: 500, color: 'var(--o-text2)', marginTop: 8, lineHeight: 1.45 }}>{tr('Les applications se verrouillent dans les Réglages de l’Apple TV (Restrictions), pas ici.')}</div>
       </div>
     );
   }
@@ -701,14 +704,14 @@ function PanneauTv({ id, v, choix, tele, integration, Segment, enfant = false, b
               <button type="button" onClick={() => setTout(x => !x)} aria-expanded={tout}
                 style={{ ...EN_BOUTON, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', marginTop: 12, padding: '10px 2px 0', border: 'none', borderTop: filet(1), fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)' }}>
                 <span>{tr('Toutes les applis · {n}', { n: ordre.length })}</span>
-                <span style={{ display: 'inline-flex', color: 'var(--o-text3)', transition: 'transform .18s', transform: tout ? 'rotate(180deg)' : 'none' }}><Fi i="angle-small-down" size={16} /></span>
+                <span style={{ display: 'inline-flex', color: 'var(--o-text3)', transition: 'transform var(--o-dur) var(--o-courbe)', transform: tout ? 'rotate(180deg)' : 'none' }}><Fi i="angle-small-down" size={16} /></span>
               </button>
               {tout && <div className="o-puces-applis" style={{ ...QUATRE_COLONNES, marginTop: 10 }}>{reste.map(puceAppli)}</div>}
             </>
           )}
           {/* Sous un profil du mode enfant (chantier Mode enfant, § 4) : Loggia ne verrouille aucune appli — une serrure qui ne ferme pas est
             * pire que pas de serrure (ADR 0045) —, et le dit : les vraies sont les Restrictions de tvOS. */}
-          {enfant && <div style={{ ...NOTE, fontWeight: 600, color: 'var(--o-text2)', marginTop: 12, lineHeight: 1.45 }}>{tr('Les applications se verrouillent dans les Réglages de l’Apple TV (Restrictions), pas ici.')}</div>}
+          {enfant && <div style={{ ...NOTE, fontWeight: 500, color: 'var(--o-text2)', marginTop: 12, lineHeight: 1.45 }}>{tr('Les applications se verrouillent dans les Réglages de l’Apple TV (Restrictions), pas ici.')}</div>}
         </>
       )}
       {/* Le pavé (sa maquette, 1e) : un disque, les flèches posées dessus sans cadre, et l'anneau du OK au milieu. Ce que cette
@@ -722,7 +725,7 @@ function PanneauTv({ id, v, choix, tele, integration, Segment, enfant = false, b
             {fleche('droite', { right: 6, top: 'calc(50% - 22px)' })}
             {sait('ok') && (
               <button type="button" onClick={() => toucher('ok')} aria-label={noms.ok}
-                style={{ position: 'absolute', left: 'calc(50% - 38px)', top: 'calc(50% - 38px)', width: 76, height: 76, borderRadius: '50%', border: LISERE, background: 'var(--o-s1)', color: 'var(--o-text)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 800 }}>{noms.ok}</button>
+                style={{ position: 'absolute', left: 'calc(50% - 38px)', top: 'calc(50% - 38px)', width: 76, height: 76, borderRadius: '50%', border: LISERE, background: 'var(--o-s1)', color: 'var(--o-text)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700 }}>{noms.ok}</button>
             )}
           </div>
           <div style={{ ...QUATRE_COLONNES, marginTop: 16 }}>
@@ -829,7 +832,7 @@ function PanneauEnfant({ v, etat, profil, cfgProfil, admin, onReglages, onDemand
       {ecran && !bloque && budget && (
         <div>
           <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{dureeTexte((budget.reste_s || 0) / 60)}</div>
-          <div style={{ fontSize: 14, fontWeight: 800, marginTop: 6 }}>{budget.bonus_min > 0 ? tr('restantes, dont {n} min accordées par vous', { n: budget.bonus_min }) : tr('restantes aujourd’hui')}</div>
+          <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6 }}>{budget.bonus_min > 0 ? tr('restantes, dont {n} min accordées par vous', { n: budget.bonus_min }) : tr('restantes aujourd’hui')}</div>
           <div aria-hidden="true" style={{ position: 'relative', height: 8, marginTop: 12, borderRadius: 4, background: 'var(--o-s1)', overflow: 'hidden' }}>
             <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: Math.min(100, Math.round(budget.utilise_s / Math.max(1, budget.total_s) * 100)) + '%', borderRadius: 4, background: 'var(--o-accent)' }} />
           </div>
@@ -845,8 +848,8 @@ function PanneauEnfant({ v, etat, profil, cfgProfil, admin, onReglages, onDemand
             <Fi i={bloque === 'coucher' ? 'moon' : 'hourglass-end'} size={22} />
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 800 }}>{bloque === 'coucher' ? tr('C’est l’heure de dormir') : tr('C’est fini pour aujourd’hui')}</div>
-            {phrase && <div style={{ ...NOTE, fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4, lineHeight: 1.45 }}>{phrase}</div>}
+            <div style={{ fontSize: 17, fontWeight: 700 }}>{bloque === 'coucher' ? tr('C’est l’heure de dormir') : tr('C’est fini pour aujourd’hui')}</div>
+            {phrase && <div style={{ ...NOTE, fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4, lineHeight: 1.45 }}>{phrase}</div>}
             {bloque === 'temps' && ecran && (demande && !demande.reponse
               ? <div role="status" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-accent-soft)', marginTop: 10 }}>{tr('Demande envoyée · en attente de réponse')}</div>
               : demande && demande.reponse === 'refusee'
@@ -867,7 +870,7 @@ function PanneauEnfant({ v, etat, profil, cfgProfil, admin, onReglages, onDemand
                 </div>
                 {/* La limite honnête (§ 9 ; ADR 0212 ; passe bis du 17/10, point 2) : ce que la maison ne sait pas distinguer, elle le dit SOUS
                   * les puces, avec les mots de la conception. */}
-                <div data-limite-dormir="" style={{ ...NOTE, fontWeight: 600, color: 'var(--o-text2)', marginTop: 10, lineHeight: 1.45 }}>{tr('Un son lancé à la voix est mis en pause 20 secondes après : la maison ne distingue pas une berceuse d’autre chose. Les sons pour dormir passent par ces puces, ou le parent lève les limites.')}</div>
+                <div data-limite-dormir="" style={{ ...NOTE, fontWeight: 500, color: 'var(--o-text2)', marginTop: 10, lineHeight: 1.45 }}>{tr('Un son lancé à la voix est mis en pause 20 secondes après : la maison ne distingue pas une berceuse d’autre chose. Les sons pour dormir passent par ces puces, ou le parent lève les limites.')}</div>
               </>
             )}
           </div>
@@ -879,7 +882,7 @@ function PanneauEnfant({ v, etat, profil, cfgProfil, admin, onReglages, onDemand
       </div>
       <button type="button" onClick={onReglages} style={{ ...EN_BOUTON, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', padding: '12px 0 0', border: 'none', borderTop: filet(1) }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Fi i="lock" size={13} color="var(--o-text3)" /><span style={{ fontSize: 13.5, fontWeight: 700 }}>{tr('Réglages parent')}</span></span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 800, color: 'var(--o-text2)' }}>{admin ? tr('Ouvrir') : tr('Code à 4 chiffres')}<Fi i="angle-small-right" size={16} color="var(--o-text3)" /></span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)' }}>{admin ? tr('Ouvrir') : tr('Code à 4 chiffres')}<Fi i="angle-small-right" size={16} color="var(--o-text3)" /></span>
       </button>
     </div>
   );
@@ -961,6 +964,13 @@ function PanneauMinuteur({ v, maintenant }) {
  * `RmJauge`, `Segment` et `gradeVolume` d'App.jsx ; `glyphe` : le glyphe de sa carte (l'icône choisie devant) ; `epingle` : son
  * épingle ; `onFiche(id)` ouvre la fiche universelle de l'appareil ; `maintenant` sert aux tests (la progression ne tourne pas).
  */
+/** Le temps de jeu d'une console (lot G, ADR 0409 ; tempsdejeu.js) : une ligne sous le volume — « 1 h 20 de jeu aujourd'hui » —,
+ *  seulement pour une console dont la plateforme est lue, et seulement quand son historique l'a dit. Rien ne se commande ici. */
+function LigneJeu({ hass, id, relire }) {
+  const jeu = useTempsDeJeu(hass, id, plateformeDe(id), relire);
+  return jeu ? <div data-temps-de-jeu="" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginTop: 10 }}>{jeu.texte}</div> : null;
+}
+
 export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, epingle = null, onFiche = null, maintenant = null }) {
   const { RmBascule, RmJauge, Segment, gradeVolume } = briques;
   const [parcourir, setParcourir] = useState(false);
@@ -1024,7 +1034,7 @@ export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, 
   const plaque = {
     fond: joue ? 'rgba(' + v.teinte + ',.16)' : 'var(--o-s1)',
     encre: !vivante || !v.on ? 'var(--o-text3)' : 'var(--o-text1)',
-    glyphe: art ? <img src={art} alt="" style={{ width: 40, height: 40, borderRadius: 12, objectFit: 'cover', display: 'block' }} /> : (glyphe || <Fi i={glypheLecteur(l)} size={18} />),
+    glyphe: art ? <img src={art} alt="" decoding="async" style={{ width: 40, height: 40, borderRadius: 12, objectFit: 'cover', display: 'block' }} /> : (glyphe || <Fi i={glypheLecteur(l)} size={18} />),
   };
   /* « Rien en lecture » : la phrase qui dit quoi faire, selon ce que ce lecteur sait — rien d'autre sinon. Bloqué par le mode enfant
    * (passe bis 3 du 17/10, point 2), ni applis ni bibliothèque ne s'offrent : la phrase ne montre pas du doigt ce qui n'est pas là. */
@@ -1052,7 +1062,7 @@ export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, 
           {!vivante && (
             <>
               <div style={{ ...GRAND, color: 'var(--o-bad)' }}>{tr('Indisponible')}</div>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{v.phrase.texte}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{v.phrase.texte}</div>
             </>
           )}
           {vivante && !v.on && (
@@ -1062,8 +1072,8 @@ export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, 
             <div style={v.bloque ? { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 } : { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
               <div style={{ minWidth: 0 }}>
                 <div style={{ ...GRAND, color: 'var(--o-text2)' }}>{tr('Éteinte')}</div>
-                {v.bloque ? <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45 }}>{tr('Rallumé, l’écran s’éteindrait 20 secondes plus tard : le mode enfant le tient jusqu’à {h}.', { h: v.reprise || '—' })}</div>
-                  : choix && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{tr('Ou lancez une appli : elle allume la TV.')}</div>}
+                {v.bloque ? <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45 }}>{tr('Rallumé, l’écran s’éteindrait 20 secondes plus tard : le mode enfant le tient jusqu’à {h}.', { h: v.reprise || '—' })}</div>
+                  : choix && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{tr('Ou lancez une appli : elle allume la TV.')}</div>}
               </div>
               {v.bloque ? (
                 <span data-revient="" style={{ ...LARGE(), padding: '0 14px', gap: 8, flexShrink: 0, cursor: 'default', color: 'var(--o-text2)' }}>
@@ -1079,7 +1089,7 @@ export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, 
           {vivante && v.on && !joue && (
             <>
               <div style={GRAND}>{tr('Rien en lecture')}</div>
-              {conseil && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45 }}>{conseil}</div>}
+              {conseil && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45 }}>{conseil}</div>}
             </>
           )}
           {joue && <CeQuiJoue v={v} maintenant={maintenant} />}
@@ -1096,7 +1106,7 @@ export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, 
                 <div style={{ flex: 1, minWidth: 0 }}>
                   {/* `etatVolume` : « Muet », « max 40 % » sous un plafond, pour le lecteur d'écran (passe bis du 17/10, point 9). */}
                   <RmJauge v={v.vol} couleur={v.muted ? 'var(--o-text3)' : 'var(--o-accent)'} grade={v.muted ? 'transparent' : gradeVolume} eteinte={false} zone={44} piste={32} marge={0} plafond={v.plafond}
-                    etat={etatVolume(v.muted, v.plafond)} label={tr('Volume') + ' ' + v.nom} onCommit={v.volume} onGlisse={v.suivre} />
+                    etat={etatVolume(v.muted, v.plafond)} label={tr('Volume {nom}', { nom: v.nom })} onCommit={v.volume} onGlisse={v.suivre} />
                 </div>
                 <span style={{ width: 48, flexShrink: 0, textAlign: 'right', fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{v.muted ? tr('Muet') : pourcentTexte(v.vol)}</span>
               </div>
@@ -1109,6 +1119,8 @@ export default function FicheMediaContent({ id, vue: v, briques, glyphe = null, 
             const p = prochainsEcho(entitesAppareilDe(id), S, cleTraduction, t);
             return p.length ? <div data-echo-prochains="" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginTop: 10 }}>{p.map(x => texteProchain(x, t)).join(' · ')}</div> : null;
           })()}
+          {/* Le temps de jeu d'une console (lot G, ADR 0409, M22) : sous le volume, depuis minuit. */}
+          {vivante && <LigneJeu hass={v.hass} id={id} relire={(S[id] && S[id].state) || null} />}
         </div>
 
         {/* Le minuteur (ADR 0341), sous ce qui joue : pas sur un écran bloqué par le mode enfant, qui le tient déjà. */}

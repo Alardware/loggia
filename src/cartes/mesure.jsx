@@ -8,7 +8,7 @@ import { uniteVentConnue, uniteTemp, signeTemp } from '../unites.js';
 import { cvName, Surface, nomCarte } from '../ui.jsx';
 import { cleMesure, jugeeDehors, versRepere, zoneMesure, phraseMesure, nomMesure, nomDitFamille, chiffreMesure, barreMesure, valeurEcrite } from '../confort.js';
 import { CLE_NON_JUGEES, horsAir } from '../horsair.js';
-import { LISERE, petitesCapitales } from '../styles.js';
+import { LISERE, etiquette } from '../styles.js';
 import { nombre } from '../format.js';
 import { Ico } from '../icones.jsx';
 import { tr } from '../i18n.js';
@@ -242,7 +242,7 @@ function RoomMesureCard({ id, hass, onOpen, label = null }) {
         </div>
         {v.chiffre != null && <ChiffreMesure chiffre={v.chiffre} unite={v.unite} famille={famille} />}
         {/* Sans chiffre, la carte large garde ce qu'elle mesure à sa place, en petites capitales (audit du 12/11). */}
-        {v.chiffre == null && v.libelle && <span aria-hidden="true" className="o-seul-large" style={{ ...petitesCapitales(10), flex: '0 1 auto', minWidth: 0, maxWidth: '50%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.libelle}</span>}
+        {v.chiffre == null && v.libelle && <span aria-hidden="true" className="o-seul-large" style={{ ...etiquette(10), flex: '0 1 auto', minWidth: 0, maxWidth: '50%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.libelle}</span>}
       </div>
       {v.barre && <BarreMesure barre={v.barre} />}
     </div>
@@ -274,21 +274,27 @@ function ChiffreMesure({ chiffre, unite, famille }) {
           {unite && <span className="o-mesure-unite" style={{ fontSize: '.52em' }}>{unite}</span>}
         </span>
       </span>
-      {famille && <span className="o-mesure-famille" style={{ ...petitesCapitales(10), marginTop: 5, maxWidth: 'calc(100% + 8px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{famille}</span>}
+      {famille && <span className="o-mesure-famille" style={{ ...etiquette(10), marginTop: 5, maxWidth: 'calc(100% + 8px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{famille}</span>}
     </span>
   );
 }
 
 /* Les repères qui toucheraient leur voisin sur la carte étroite la plus serrée (chantier Capteurs, tâche 4 bis) : 104 px
- * de contenu, une vue personnelle au téléphone de 320 px, les chiffres en 9,5 px — un chiffre fait 0,6 em, un séparateur
- * de milliers 0,2 em ; gardés dans la barre comme la feuille les garde (`demi`), et 2 px d'air au moins. De gauche à
- * droite : un repère qui toucherait le dernier gardé se tait (`data-serre`, index.css, sous 120 px de contenu). */
+ * de contenu, une vue personnelle au téléphone de 320 px, les chiffres en 11 px (audit du 10/12, H3 ; 9,5 px avant) — un
+ * chiffre fait 0,6 em, un séparateur de milliers 0,2 em ; gardés dans la barre comme la feuille les garde (`demi`), et 2 px
+ * d'air au moins. De gauche à
+ * droite : un repère qui toucherait le dernier gardé se tait (`data-serre`, index.css, sous 120 px de contenu). Compté
+ * aussi sur 120 px (`largeur`), pour toute carte étroite (`data-serre-moyen`, sous 188 px) : en 11 px, « 1 400 » et
+ * « 1 600 » se toucheraient à 360 px. */
 const REPERES_SERRES = 104;
-function reperesSerres(reperes) {
+const REPERES_ETROITS = 120;
+// La moitié d'un caractère en 11 px, marge comprise : un repère reste dans la barre.
+const DEMI_CHIFFRE = 3.7;
+function reperesSerres(reperes, largeur = REPERES_SERRES) {
   let fin = -Infinity;
   return reperes.map(r => {
-    const l = [...r.t].reduce((s, c) => s + (/\d/.test(c) ? 5.7 : 1.9), 0), demi = r.t.length * 3.2;
-    const x = Math.max(demi, Math.min(REPERES_SERRES - demi, r.pos / 100 * REPERES_SERRES));
+    const l = [...r.t].reduce((s, c) => s + (/\d/.test(c) ? 6.6 : 2.2), 0), demi = r.t.length * DEMI_CHIFFRE;
+    const x = Math.max(demi, Math.min(largeur - demi, r.pos / 100 * largeur));
     if (x - l / 2 < fin + 2) return true;
     fin = x + l / 2;
     return false;
@@ -298,11 +304,11 @@ function reperesSerres(reperes) {
 /* La barre des zones (§ 3), collée au pied, 8 px d'air au moins au-dessus d'elle — pour un nom de deux lignes (C13) :
  * une bande par zone de la table, sa part de l'échelle, 8 px de haut, 2 px entre elles, rayon 3 — la zone où l'on est
  * en couleur pleine, les autres à 0,28 ; un repère de 4 px sur 16 à la valeur, en `--o-text`, cerclé de la surface ;
- * dessous, les chiffres des repères (10,5 / 700, `--o-text3`), dans l'unité du capteur, gardés dans la barre. La
+ * dessous, les chiffres des repères (11 / 700, `--o-text3` : le plancher des textes utilitaires, audit du 10/12, H3), dans l'unité du capteur, gardés dans la barre. La
  * phrase et le chiffre sont déjà dits : elle ne se lit pas à voix haute. Sur une carte étroite, elle est la ligne du bas
- * de la grille commune : ses chiffres passent en 9,5 px, et ceux qui se toucheraient se taisent (`reperesSerres`). */
+ * de la grille commune : ses chiffres gardent 11 px, et ceux qui se toucheraient se taisent (`reperesSerres`). */
 function BarreMesure({ barre }) {
-  const serres = reperesSerres(barre.reperes);
+  const serres = reperesSerres(barre.reperes), moyens = reperesSerres(barre.reperes, REPERES_ETROITS);
   return (
     <div aria-hidden="true" className="o-mesure-barre" style={{ marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 8px)' }}>
       <div style={{ position: 'relative', height: 16 }}>
@@ -311,10 +317,10 @@ function BarreMesure({ barre }) {
         </div>
         <span data-repere="" style={{ position: 'absolute', top: 0, left: barre.pos + '%', width: 4, height: 16, marginLeft: -2, borderRadius: 2, background: 'var(--o-text)', boxShadow: '0 0 0 2px var(--o-surfB)' }} />
       </div>
-      <div className="o-mesure-reperes" style={{ position: 'relative', height: 14, marginTop: 4, fontSize: 10.5, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+      <div className="o-mesure-reperes" style={{ position: 'relative', height: 14, marginTop: 4, fontSize: 11, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
         {barre.reperes.map((r, k) => {
-          const demi = r.t.length * 3.2;
-          return <span key={r.t} data-serre={serres[k] ? '' : undefined} style={{ position: 'absolute', left: 'clamp(' + demi + 'px, ' + r.pos + '%, calc(100% - ' + demi + 'px))', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{r.t}</span>;
+          const demi = r.t.length * DEMI_CHIFFRE;
+          return <span key={r.t} data-serre={serres[k] ? '' : undefined} data-serre-moyen={moyens[k] ? '' : undefined} style={{ position: 'absolute', left: 'clamp(' + demi + 'px, ' + r.pos + '%, calc(100% - ' + demi + 'px))', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{r.t}</span>;
         })}
       </div>
     </div>

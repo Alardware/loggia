@@ -35,10 +35,13 @@ test('la banniere porte la couleur du pire point, et se tait quand il n’y en a
   // Ticket #34, sa réponse « B » (18/10) : jamais de « Tout va bien » sous le
   // prénom, et rien quand la section « À surveiller » est masquée.
   assert.ok(src.includes("const attentionLigne = points.length > 0 && !sectionMasquee('attention');"), 'la ligne ne suit plus la section');
-  assert.ok(src.includes("{[...(attentionLigne ? [resumeAttention(points)] : []), ...faits.txt].join(' · ')}"), 'le resume devant les faits');
+  // ASSERTION MODIFIÉE (audit du 10/12, H5, H4) : la ligne passe par `ligneFaits` (virgules, « tout est éteint ») ; la température y entre par `fmtDegres`.
+  assert.ok(src.includes("{ligneFaits(attentionLigne ? resumeAttention(points) : null, faits, a && a.inTemp != null ? fmtDegres(a.inTemp, a.inTempUnite) : null)}"), 'le resume devant les faits');
   assert.ok(!src.includes("resumeAttention(points) : tr('Tout va bien')"), '« Tout va bien » revient sous le prénom');
   assert.ok(src.includes("role=\"status\">{attentionLigne ?"), 'le lecteur d’écran annonce une section masquée');
-  assert.ok(src.includes("background: couleurAcc, boxShadow: '0 0 8px ' + couleurAcc, animation: animationNiveau(niveauMax(points))"), 'la pastille suit — et ne bat qu’en danger (v3.49.0)');
+  // ASSERTION MODIFIÉE (audit du 10/12, H9) : le point perd son halo ; en danger, trois pulsations puis fixe — dites par
+  // `animationNiveau` lui-même (attention.js, `PULSATIONS_DANGER`), pour tous les points.
+  assert.ok(src.includes("background: couleurAcc, animation: animationNiveau(niveauMax(points)) }} />"), 'la pastille suit — et ne bat qu’en danger, trois fois (v3.49.0)');
 });
 
 test('les points viennent des etats, des cameras, du CO2 des pieces, du diagnostic en direct et du serveur', () => {
@@ -60,7 +63,8 @@ test('la carte Securite : une sous-ligne verte ou ambre, la ligne d’etat, les 
   // Depuis l'ADR 0033, la rangee est un composant partage avec la vue Securite.
   const tuilesBloc = bloc('function TuilesSecurite(', NL + '}');
   assert.ok(tuilesBloc.includes('<div className="grid-sec-etat" style={{ display: \'grid\', gridTemplateColumns: \'repeat(\' + tuiles.length + \', minmax(0, 1fr))\'') && src.includes('<TuilesSecurite tuiles={tuilesSecVue} onTuile={(t) => defiler(t.cle)} />'), 'une tuile par famille presente');
-  assert.ok(tuilesBloc.includes("<Fi i={t.icone} size={14} />") && tuilesBloc.includes('{t.valeur} <span className="sec-lib" style={{ fontSize: 11, fontWeight: 600, color: \'var(--o-text2)\' }}>{t.libelle}</span>'), 'icone, valeur, libelle');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le libellé est du texte courant, en 500 ; la valeur garde 800.
+  assert.ok(tuilesBloc.includes("<Fi i={t.icone} size={14} />") && tuilesBloc.includes('{t.valeur} <span className="sec-lib" style={{ fontSize: 11, fontWeight: 500, color: \'var(--o-text2)\' }}>{t.libelle}</span>'), 'icone, valeur, libelle');
   assert.ok(!home.includes('<RailArm') && !home.includes('<RailSerrure'), 'les boutons d’armement et la serrure ont quitte l’Accueil (ADR 0035)');
   assert.ok(!src.includes('ouvrantsRow'), 'la ligne « Tout est ferme » a disparu : les tuiles la remplacent');
   // Retour user du 16/09 : « sur mobile cette partie revient a la ligne » — une

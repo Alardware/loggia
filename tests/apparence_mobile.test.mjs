@@ -44,10 +44,17 @@ test('les couleurs d’accent : la couleur du thème, puis quatre teintes — pl
   const m = PAR.match(/const ACCENTS = (\[.*\]);\n/);
   assert.ok(m, 'la liste des couleurs d’accent a changé de forme');
   const accents = JSON.parse(m[1].replace(/'/g, '"'));
-  assert.deepEqual(accents.map(a => a[0]), ['', '#2dd4bf', '#a78bfa', '#f5a524', '#f87171']);
+  // ASSERTION MODIFIÉE (audit du 08/12, T14) : Cyan, Violet et Rouge sont les jetons du thème, plus des hex de Tailwind ;
+  // un ancien choix est repris par `readLook`.
+  assert.deepEqual(accents.map(a => a[0]), ['', 'var(--o-cyan)', 'var(--o-purple)', '#f5a524', 'var(--o-bad)']);
+  // ASSERTION MODIFIÉE (audit du 09/12, T14) : les reprises d'un ancien accent (« Bleu », Cyan, Violet, Rouge) sont UNE table,
+  // `REPRISE_ACCENTS`, hors de la fonction ; `readLook` la lit. Mêmes reprises qu'avant.
+  const reprise = APP.match(/const REPRISE_ACCENTS = Object\.freeze\((\{[^}]*\})\);/);
+  assert.ok(reprise, 'la table des reprises d’accent a disparu');
+  assert.deepEqual(JSON.parse(reprise[1].replace(/'/g, '"')), { '#4f8cff': '', '#2dd4bf': 'var(--o-cyan)', '#a78bfa': 'var(--o-purple)', '#f87171': 'var(--o-bad)' },
+    'un ancien accent garderait sa teinte en dur, ou un ancien « Bleu » resterait choisi sans pastille pour le dire');
+  assert.ok(fonction(APP, 'readLook').includes('L.accent = REPRISE_ACCENTS[L.accent];'), '`readLook` ne reprend plus les anciens accents');
   assert.deepEqual(accents[0], ['', 'Du thème']);
-  // Un « Bleu » enregistré revient à la couleur du thème, comme les dégradés retirés du fond.
-  assert.ok(fonction(APP, 'readLook').includes("if (L.accent === '#4f8cff') L.accent = '';"), 'un ancien « Bleu » resterait choisi sans pastille pour le dire');
 });
 
 test('la pastille « Couleur du thème » montre l’accent du thème, pas l’accent choisi', () => {

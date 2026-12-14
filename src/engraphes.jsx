@@ -18,8 +18,11 @@ import { tr, locale } from './i18n.js';
 import { nombre } from './format.js';
 import { nomJour } from './robots.js';
 import { graduations, suitesPleines } from './stats.js';
+import { lireCouleur, contraste, composer, SEUILS } from './contraste.js';
 
 const W = 1000, H = 300;
+/* Le nom court d'un jour en casse de phrase (« Lun. », plus « LUN. » en capitales espacées ; audit du 10/12, H1). */
+const majusculeInitiale = (mot, l) => mot.charAt(0).toLocaleUpperCase(l) + mot.slice(1);
 
 /* ── Une courbe plutôt qu'une ligne brisée ──────────────────────────────────
  *
@@ -93,7 +96,7 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
   const n = cases.length;
   if (!n || !vraies.length) {
     return (
-      <div style={{ height: hauteur, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
+      <div style={{ height: hauteur, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
         {tr('historique indisponible')}
       </div>
     );
@@ -259,7 +262,7 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
        * dernière colonne d'une année n'arrive pas une seconde après. */
       els.push(<path key={'b' + i + '-' + p.j} d={haussee(x, yHaut, large, h, dernier ? 4 : 0)}
         className="o-barre"
-        style={{ fill: 'url(#lgB' + idGraphe + p.j + ')', transition: 'd .45s cubic-bezier(.22,.61,.36,1)',
+        style={{ fill: 'url(#lgB' + idGraphe + p.j + ')', transition: 'd var(--o-dur-lente) var(--o-courbe)',
           transformOrigin: (x + large / 2).toFixed(1) + 'px ' + H + 'px',
           animationDelay: Math.min(400, i * 14) + 'ms',
           opacity: survol == null || survol === i ? 1 : 0.5 }} />);
@@ -317,12 +320,12 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
       <p className="o-vh">{resume.length ? resume.join(' · ') : tr('pas encore de données')}</p>
       <div style={{ position: 'absolute', left: 46, right: 4, top: 8, bottom: 28 }}>
         {vals.map((v, i) => (
-          <span key={'y' + i} aria-hidden="true" style={{ position: 'absolute', left: -46, width: 38, textAlign: 'right', top: ((1 - v / haut) * 100).toFixed(2) + '%', transform: 'translateY(-50%)', fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+          <span key={'y' + i} aria-hidden="true" style={{ position: 'absolute', left: -46, width: 38, textAlign: 'right', top: ((1 - v / haut) * 100).toFixed(2) + '%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {i === vals.length - 1 ? nombre(v, v < 10 ? 1 : 0) + ' ' + unite : nombre(v, v < 10 && v > 0 ? 1 : 0)}
           </span>
         ))}
         {cases.map((c, i) => (i % chaque === 0 || i === n - 1) && (
-          <span key={'x' + i} aria-hidden="true" style={{ position: 'absolute', top: 'calc(100% + 9px)', left: ((i + 0.5) / n * 100).toFixed(2) + '%', transform: 'translateX(-50%)', fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{c.label}</span>
+          <span key={'x' + i} aria-hidden="true" style={{ position: 'absolute', top: 'calc(100% + 9px)', left: ((i + 0.5) / n * 100).toFixed(2) + '%', transform: 'translateX(-50%)', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{c.label}</span>
         ))}
         <svg viewBox={'0 0 ' + W + ' ' + H} preserveAspectRatio="none" role="presentation"
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>{els}</svg>
@@ -340,21 +343,21 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
           <span key={p.cle} aria-hidden="true" style={{ position: 'absolute', left: p.gauche.toFixed(2) + '%', top: p.haut.toFixed(2) + '%', width: 7, height: 7, borderRadius: '50%', background: p.couleur, transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
         ))}
         {bulle != null && (
-          <div aria-hidden="true" style={{ position: 'absolute', top: 6, left: gauche.toFixed(2) + '%', transform: gauche > 62 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)', minWidth: 160, padding: '10px 12px', borderRadius: 12, background: 'var(--o-header)', border: 'var(--o-bw,1px) solid var(--o-bd2)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', boxShadow: 'var(--o-shadow)', pointerEvents: 'none', zIndex: 2 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--o-text2)', marginBottom: 6 }}>{cases[bulle].titre}</div>
+          <div aria-hidden="true" style={{ position: 'absolute', top: 6, left: gauche.toFixed(2) + '%', transform: gauche > 62 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)', minWidth: 160, padding: '10px 12px', borderRadius: 12, background: 'var(--o-header)', border: 'var(--o-bw,1px) solid var(--o-bd2)', backdropFilter: 'blur(var(--o-flou-puce))', WebkitBackdropFilter: 'blur(var(--o-flou-puce))', boxShadow: 'var(--o-shadow)', pointerEvents: 'none', zIndex: 2 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginBottom: 6 }}>{cases[bulle].titre}</div>
             {vraies.every(s => s.valeurs[bulle] == null) && (!veille || veille[bulle] == null)
-              ? <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('pas encore de données')}</div>
+              ? <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('pas encore de données')}</div>
               : (
                 <>
                   {vraies.map(s => s.valeurs[bulle] != null && (
-                    <div key={s.nom} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 0', fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)' }}>
+                    <div key={s.nom} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 0', fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)' }}>
                       <span style={{ width: 8, height: 8, borderRadius: 3, background: s.couleur, flexShrink: 0 }} />
                       <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{s.nom}</span>
                       <span style={{ fontWeight: 800, color: 'var(--o-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmt(s.valeurs[bulle])}</span>
                     </div>
                   ))}
                   {veille && veille[bulle] != null && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 0', fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 0', fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)' }}>
                       <span style={{ width: 10, borderTop: '2px dashed var(--o-text3)', flexShrink: 0 }} />
                       <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{veilleNom || tr('Période précédente')}</span>
                       <span style={{ fontWeight: 800, color: 'var(--o-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmt(veille[bulle])}</span>
@@ -384,7 +387,7 @@ export function EnCalendrier({ mois = [], rgb = 'var(--o-accent-rgb)', min = nul
   if (!mois.length) return null;
   const vus = mois.flatMap(m => m.jours.map(j => j.valeur)).filter(v => v != null && isFinite(v));
   if (!vus.length) {
-    return <div style={{ padding: '18px 0', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('pas encore de données')}</div>;
+    return <div style={{ padding: '18px 0', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('pas encore de données')}</div>;
   }
   const lo = min != null ? min : Math.min(...vus);
   const hi = max != null ? max : Math.max(...vus);
@@ -424,7 +427,7 @@ export function EnCalendrier({ mois = [], rgb = 'var(--o-accent-rgb)', min = nul
           <div aria-hidden="true" className="o-cal-ligne o-cal-jours" style={{ display: 'grid', gridTemplateColumns: colonnes, gap: 3, marginTop: 5 }}>
             <span />
             {Array.from({ length: 31 }, (_, i) => (
-              <span key={i} style={{ textAlign: 'center', fontSize: 10, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+              <span key={i} style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
                 {String(i + 1).padStart(2, '0')}
               </span>
             ))}
@@ -452,6 +455,16 @@ export function EnCalendrier({ mois = [], rgb = 'var(--o-accent-rgb)', min = nul
  * chaque semaine, et `hauteur` donne aux cases une hauteur fixe — carrees sur
  * mille pixels de large, six semaines feraient six cents pixels de haut.
  */
+/* Une couleur du thème telle que le navigateur la calcule (une variable en cite souvent une autre). Hors navigateur : null. */
+let sonde = null;
+function couleurCalculee(css) {
+  if (typeof document === 'undefined' || !document.body || typeof getComputedStyle !== 'function') return null;
+  if (!sonde || !sonde.isConnected) { sonde = document.createElement('i'); sonde.hidden = true; document.body.appendChild(sonde); }
+  sonde.style.color = '';
+  sonde.style.color = css;
+  return lireCouleur(getComputedStyle(sonde).color);
+}
+
 export function CalendrierMois({ cases = [], serie = null, rgb = 'var(--o-accent-rgb)', formater = null, maintenant = Date.now(), onJour = null, semaines = false, hauteur = null, formaterSemaine = null }) {
   const l = locale();
   const fmt = formater || ((v) => nombre(v, 0));
@@ -465,7 +478,22 @@ export function CalendrierMois({ cases = [], serie = null, rgb = 'var(--o-accent
   /* Sur une case bien teintee, le chiffre passe en blanc : en mode clair, le
    * texte sombre du theme disparaissait dans le bleu fonce des jours charges.
    * En mode sombre, le texte du theme est deja clair — rien ne change. */
-  const encreTexte = (v) => (v != null && encre(v) > 0.6 ? '#fff' : null);
+  /* Le chiffre se choisit case par case, sur la couleur que la case a vraiment (sa teinte posée sur la carte, elle-même posée
+   * sur le fond du thème) : le texte du thème s'il tient l'AA, sinon le blanc ou le noir, le plus lisible des deux. Aucun
+   * seuil fixe ne tenait 4,5:1 pour les trois teintes (conso, production, coût) et les deux modes ; blanc ou noir en tient
+   * toujours 4,58 au moins (audit d'accessibilité du 11/12 : 2,5:1 sur le bleu clair plein ; 4,0:1 à 60–70 %, le 13/12). */
+  const teinteRgb = couleurCalculee('rgb(' + rgb + ')');
+  const surfA = couleurCalculee('var(--o-surfA)'), surfB = couleurCalculee('var(--o-surfB)');
+  const fondTheme = couleurCalculee('var(--o-bg)'), texteTheme = couleurCalculee('var(--o-text)');
+  const carte = teinteRgb && surfA && surfB && fondTheme && texteTheme ? composer(fondTheme, surfA.map((x, i) => (x + surfB[i]) / 2)) : null;
+  const encreTexte = (v) => {
+    if (v == null) return null;
+    if (!carte) return encre(v) > 0.6 ? '#fff' : null;
+    const fond = composer(carte, [teinteRgb[0], teinteRgb[1], teinteRgb[2], encre(v)]);
+    // Un dixième de marge : la carte est en verre, son fond réel peut s'écarter un peu de ce calcul.
+    if (contraste(texteTheme, fond) >= SEUILS.wcag + 0.1) return null;
+    return contraste([255, 255, 255], fond) >= contraste([0, 0, 0], fond) ? '#fff' : '#000';
+  };
   const auj = new Date(maintenant);
   const memeJour = (d) => d.getFullYear() === auj.getFullYear() && d.getMonth() === auj.getMonth() && d.getDate() === auj.getDate();
   // `getDay()` rend 0 pour dimanche : la semaine commence le lundi.
@@ -488,9 +516,9 @@ export function CalendrierMois({ cases = [], serie = null, rgb = 'var(--o-accent
     <div>
       <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: colonnes, gap: 6, marginBottom: 6 }}>
         {[0, 1, 2, 3, 4, 5, 6].map(j => (
-          <span key={j} style={{ textAlign: hauteur ? 'left' : 'center', paddingLeft: hauteur ? 8 : 0, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', textTransform: hauteur ? 'uppercase' : 'none', letterSpacing: hauteur ? '.06em' : 0 }}>{nomJour(j, l, hauteur ? 'short' : 'narrow')}</span>
+          <span key={j} style={{ textAlign: hauteur ? 'left' : 'center', paddingLeft: hauteur ? 8 : 0, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{hauteur ? majusculeInitiale(nomJour(j, l, 'short'), l) : nomJour(j, l, 'narrow')}</span>
         ))}
-        {semaines && <span style={{ textAlign: 'right', paddingRight: 8, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', textTransform: 'uppercase', letterSpacing: '.06em' }}>{tr('Semaine')}</span>}
+        {semaines && <span style={{ textAlign: 'right', paddingRight: 8, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Semaine')}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: colonnes, gap: 6 }}>
         {Array.from({ length: vides }, (_, i) => <span key={'v' + i} />)}
@@ -532,7 +560,7 @@ export function CalendrierMois({ cases = [], serie = null, rgb = 'var(--o-accent
         })}
       </div>
       {vus.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
           <span>{fmt(lo)}</span>
           <span aria-hidden="true" style={{ flex: 1, height: 7, borderRadius: 4, background: 'linear-gradient(90deg,rgba(' + rgb + ',.1),rgba(' + rgb + ',1))' }} />
           <span>{fmt(hi)}</span>

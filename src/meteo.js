@@ -64,14 +64,14 @@ export function modeMeteo(cond, nuit) {
   return null;
 }
 
-/* La rangée des heures : « Maint. » d'abord — l'état de l'entité —, puis les
+/* La rangée des heures : « Maintenant » d'abord, en entier (audit du 10/12, I9) — l'état de l'entité —, puis les
  * prochaines heures PLEINES de la prévision. Une seule case ne fait pas une
  * rangée : sans prévision horaire, rien. */
 export function heuresMeteo({ etat = null, previsions = null, maintenant, soleil = null, n = 6 } = {}) {
   const out = [];
   const a = (etat && etat.attributes) || {};
   if (etat && degres(a.temperature) != null) {
-    out.push({ cle: 'maint', libelle: tr('Maint.'), mode: modeMeteo(etat.state, estNuit(maintenant, soleil)), temp: degres(a.temperature) });
+    out.push({ cle: 'maint', libelle: tr('Maintenant'), mode: modeMeteo(etat.state, estNuit(maintenant, soleil)), temp: degres(a.temperature) });
   }
   (previsions || []).map(p => ({ p, t: Date.parse((p && p.datetime) || '') }))
     .filter(x => !isNaN(x.t) && x.t > maintenant && degres(x.p.temperature) != null)
@@ -81,6 +81,14 @@ export function heuresMeteo({ etat = null, previsions = null, maintenant, soleil
       out.push({ cle: String(t), libelle: tr('{n} h', { n: new Date(t).getHours() }), mode: modeMeteo(p.condition, estNuit(t, soleil)), temp: degres(p.temperature) });
     });
   return out.length >= 2 ? out : [];
+}
+
+/* Les colonnes de la rangée des heures : « Maintenant » (le mot entier depuis l'audit du 10/12, I9, plus « Maint. »)
+ * prend la largeur de son mot, les heures se partagent le reste. */
+export function colonnesHeures(heures) {
+  const n = (heures || []).length;
+  if (!n || heures[0].cle !== 'maint') return 'repeat(' + n + ', minmax(0, 1fr))';
+  return n === 1 ? 'minmax(max-content, 1fr)' : 'minmax(max-content, 1fr) repeat(' + (n - 1) + ', minmax(0, 1fr))';
 }
 
 /* Le maximum et le minimum D'AUJOURD'HUI : l'entrée de la prévision quotidienne
@@ -165,7 +173,7 @@ export const lieuMaison = (hass) => (hass && hass.config && typeof hass.config.l
 export const aVenir = (liste, maintenant) => (liste || []).map(p => ({ p, t: lectureDate(p) })).filter(x => !isNaN(x.t) && x.t > maintenant).sort((a, b) => a.t - b.t);
 export const pleut = (p) => { const n = nombreOuNull(p.precipitation_probability); return n != null ? n >= 50 : /rain|pour|lightning-rainy|snowy-rainy|hail/.test(String(p.condition || '')); };
 
-/* Les capteurs de Météo-France rattachés à l'entité météo choisie (lot 5 Gladys, ADR 0309) : les probabilités de pluie, de neige
+/* Les capteurs de Météo-France rattachés à l'entité météo choisie (lot 5 du 31/10, ADR 0309) : les probabilités de pluie, de neige
  * et de gel, et la pluie de l'heure qui vient. Le composant les reconnaît à leur identifiant stable et pose leur RÔLE dans l'index
  * (`meteo`) ; ils se rattachent par l'APPAREIL — la ville —, jamais par leur nom. `meta(id)` : ce que l'index sait d'une entité.
  * Sans appareil pour la météo, rien : on ne prend pas la pluie d'une autre ville. */
@@ -185,8 +193,11 @@ export function capteursMeteo(S, idMeteo, meta) {
  * « 5 min »… « 55 min » après `forecast_time_ref`, de 5 puis de 10 minutes. La fin de la pluie est la première tranche SÈCHE qui
  * suit : sèche comme les tranches d'avant le début (l'état dit qu'elles le sont), ou « Temps sec », le mot de Météo-France. Une
  * pluie qui court jusqu'au bout de l'heure n'a pas de durée connue : on ne la dit pas. Les minutes s'arrondissent à 5, le pas de
- * la prévision. `{ texte, dans, duree }`, ou null : pas de pluie dans l'heure, prévision périmée, ou forme inconnue. */
+ * la prévision. `{ texte, dans, duree }`, ou null : pas de pluie dans l'heure, prévision périmée, ou forme inconnue.
+ * Périmée après 20 minutes (lot E, ADR 0407, C13 ; une heure avant) : Météo-France refait sa prévision toutes les 5 minutes, et
+ * une prévision plus vieille ne dit plus l'heure qui vient — la fiche le dit, le widget se tait (`PERIME_PLUIE`). */
 const SEC_METEO_FRANCE = 'temps sec';
+export const PERIME_PLUIE = 1200000;
 const cinq = (ms) => Math.max(5, Math.round(ms / 300000) * 5);
 export function pluieDansLheure(st, maintenant = Date.now()) {
   const a = (st && st.attributes) || {};
@@ -194,7 +205,7 @@ export function pluieDansLheure(st, maintenant = Date.now()) {
   const ref = Date.parse(a.forecast_time_ref || '');
   const f = a['1_hour_forecast'];
   if (isNaN(debut) || isNaN(ref) || !f || typeof f !== 'object') return null;
-  if (maintenant > ref + 3600000 || debut > maintenant + 3600000) return null;
+  if (maintenant > ref + PERIME_PLUIE || debut > maintenant + 3600000) return null;
   const T = Object.keys(f).map(k => ({ t: ref + parseInt(k, 10) * 60000, d: String(f[k] == null ? '' : f[k]).trim().toLowerCase() }))
     .filter(x => !isNaN(x.t) && x.d).sort((x, y) => x.t - y.t);
   const i0 = T.findIndex(x => x.t >= debut - 60000);

@@ -215,7 +215,8 @@ test('§ 8 : la popup — les rangées dans l’ordre, la pièce, « sans nouvel
   // Le panneau du haut (`Corps`, un composant : ses mots sont dans ses propriétés) : le mot, la phrase, la note.
   const corps = m.trouver(e => e.props && e.props.mot !== undefined)[0];
   assert.deepEqual([corps.props.mot, corps.props.phrase, corps.props.v.ton], ['4 piles à changer', 'Contact porte entrée, 9 %', 'warn']);
-  assert.equal(corps.props.note, 'Une pile est à changer sous 15 % — le seuil de la veille des piles (Règles › Veilles) ; critique à 5 %.', 'la note dit la règle');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(corps.props.note, 'Une pile est à changer sous 15 % : le seuil de la veille des piles (Règles › Veilles) ; critique à 5 %.', 'la note dit la règle');
   const rangees = m.trouver(e => e.type === 'button');
   assert.deepEqual(rangees.map(b => b.key), ORDRE, 'à changer, puis ce qui tient, puis la muette');
   // ASSERTION MODIFIÉE (audit des capteurs du 19/10, lot 4) : une pile binaire dit les mots de la table des binaires, « Pile faible », comme sa carte.
@@ -237,7 +238,8 @@ test('C32 : une seule règle — le coin d’un capteur, la rangée Pile des fic
   const p = APP.indexOf('\nfunction PileRepere(');
   const repere = APP.slice(p, APP.indexOf('\n}\n', p));
   assert.ok(repere.includes('const ico = glyphePile(n);') && repere.includes("const col = couleurPile(n, 'var(--o-text3)');"), 'le coin d’un capteur');
-  assert.ok(APP.includes("const RangeePile = ({ n }) => (n == null ? null : <FicheRangee titre={tr('Pile')} desc={tr('Capteur sans fil')} droite={<FicheValeur couleur={couleurPile(n, 'var(--o-text)')}>{n} %</FicheValeur>} />);"), 'la rangée Pile');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » reste collé au nombre (espace insécable).
+  assert.ok(APP.includes("const RangeePile = ({ n }) => (n == null ? null : <FicheRangee titre={tr('Pile')} desc={tr('Capteur sans fil')} droite={<FicheValeur couleur={couleurPile(n, 'var(--o-text)')}>{n + '\\u00a0%'}</FicheValeur>} />);"), 'la rangée Pile');
   assert.ok(APP.includes("color: bat ? couleurPile(n, 'var(--o-text)') : 'var(--o-text)' }}>"), 'la valeur d’une pile dans la fiche universelle');
   assert.ok(!APP.includes("n < 20 ? 'var(--o-bad)'") && !APP.includes("n < 50 ? 'var(--o-warn)'") && !APP.includes('const SEUIL_PILE') && !APP.includes('const couleurPile =') && !APP.includes("device_class === 'battery' && n < 20"), 'plus de seconde règle dans App.jsx');
   // ASSERTION MODIFIÉE (ADR 0283) : les cartes sorties d'App.jsx importent elles-mêmes ce qu'elles lisent ; la ligne recopiée se lit par ses noms (`importsDe`).

@@ -142,7 +142,7 @@ function MobileNav({ view, onNav, onMenu, menuOuvert = false, onAssistant = null
    * catalogues, aucune traduction neuve, le polonais reste tel que relu.
    * « Menu » dit enfin si le tiroir qu'il ouvre est ouvert. */
   return (
-    <nav ref={navRef} className="loggia-mobilenav" aria-label={tr('Vues')} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, alignItems: 'stretch', background: 'var(--o-header)', borderTop: 'var(--o-bw,1px) solid var(--o-bd1)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', paddingBottom: 'calc(var(--o-safe-bottom, 0px) + 6px)', boxShadow: '0 -8px 24px rgba(0,0,0,.22)' }}>
+    <nav ref={navRef} className="loggia-mobilenav" aria-label={tr('Vues')} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, alignItems: 'stretch', background: 'var(--o-header)', borderTop: 'var(--o-bw,1px) solid var(--o-bd1)', backdropFilter: 'blur(var(--o-flou-carte))', WebkitBackdropFilter: 'blur(var(--o-flou-carte))', paddingBottom: 'calc(var(--o-safe-bottom, 0px) + 6px)', boxShadow: '0 -8px 24px rgba(0,0,0,.22)' }}>
       {/* Luna prend le MILIEU, pas un bout.
         * C'est le seul geste de la barre qui ne soit pas une navigation : on
         * ne va pas quelque part, on adresse la parole a quelqu'un. Le mettre

@@ -87,23 +87,26 @@ test('la fiche s’ouvre par la surface, premier enfant, nommée de ce que la ca
 test('« Ouvrir Volet salon » est le bouton qui lève le volet, et lui seul', () => {
   const volet = corps('RoomCoverCard');
   // ASSERTION MODIFIÉE (19/10) : chaque geste est celui que le cover ACCEPTE (`gestesCover`) — `envoyer` le fait partir, avec son avance.
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par une clé avec `{nom}` (« Stop {nom} », « Fermer {nom} »).
   for (const [mot, geste] of [['Stop', 'envoyer(gestes.stop, null);'], ['Fermer', 'envoyer(gestes.descendre, 0);']]) {
-    assert.ok(volet.includes(`<button aria-label={tr('${mot}') + ' ' + nom} title={tr('${mot}')} onClick={(e) => { e.stopPropagation(); ${geste} }}`),
+    assert.ok(volet.includes(`<button aria-label={tr('${mot} {nom}', { nom })} title={tr('${mot}')} onClick={(e) => { e.stopPropagation(); ${geste} }}`),
       `« ${mot} » ne commence plus par le mot de sa bulle, ne nomme plus le volet, ou n’est plus son propre geste`);
   }
   // ASSERTION MODIFIÉE (21/11, ADR 0385) : « Ouvrir » d'un portail ou d'un garage se fait en deux temps — armé, son nom et son glyphe disent « Confirmer ? » ;
   // non armé, il porte toujours le mot de sa bulle, nomme le volet et lance `demander` (le geste qui OUVRE demande ; fermer et arrêter partent seuls).
-  assert.ok(volet.includes("<button aria-label={(arme ? tr('Confirmer ?') : tr('Ouvrir')) + ' ' + nom} title={arme ? tr('Confirmer ?') : tr('Ouvrir')} onClick={(e) => { e.stopPropagation(); if (arme) conf.confirmer(); else demander(gestes.monter, 100); }}"),
+  // ASSERTION MODIFIÉE (audit du 10/12, I2, I10) : armé, le bouton garde son verbe (« Ouvrir {nom} ? ») ; le nom passe par une clé avec `{nom}`.
+  assert.ok(volet.includes("<button aria-label={arme ? tr('Ouvrir {nom} ?', { nom }) : tr('Ouvrir {nom}', { nom })} title={arme ? tr('{action} ?', { action: tr('Ouvrir') }) : tr('Ouvrir')} onClick={(e) => { e.stopPropagation(); if (arme) conf.confirmer(); else demander(gestes.monter, 100); }}"),
     '« Ouvrir » ne nomme plus le volet, ou n’est plus son propre geste');
-  assert.equal(compter(volet, "tr('Ouvrir')) + ' ' + nom"), 1, 'la carte et le bouton « Ouvrir » portent de nouveau le même nom');
+  assert.equal(compter(volet, "tr('Ouvrir {nom}', { nom })"), 1, /* ASSERTION MODIFIÉE (audit du 10/12, I10) */ 'la carte et le bouton « Ouvrir » portent de nouveau le même nom');
   /* Un module fil pilote découvert n'a pas de consigne : ses − / + changent
    * son MODE, et le disent (plan 2 du chantier Chauffage, tâche 7) ; une zone
    * décrite à la main garde ses mots. Chacun nomme l'appareil. */
   const PLUS_MOINS = {
-    RoomClimateCard: ["<button aria-label={tr('Baisser la consigne') + ' ' + nom} disabled={!reglable}",
-      "<button aria-label={tr('Monter la consigne') + ' ' + nom} disabled={!reglable}"],
-    RoomPilotCard: ["<button aria-label={(estModule ? tr('Mode plus froid') : tr('Baisser la consigne')) + ' ' + nom} disabled={!baisse}",
-      "<button aria-label={(estModule ? tr('Mode plus chaud') : tr('Monter la consigne')) + ' ' + nom} disabled={!monte}"],
+    // ASSERTION MODIFIÉE (audit du 10/12, I10) : chaque nom passe par une clé avec `{nom}`, que chaque langue ordonne.
+    RoomClimateCard: ["<button aria-label={tr('Baisser la consigne de {nom}', { nom })} disabled={!reglable}",
+      "<button aria-label={tr('Monter la consigne de {nom}', { nom })} disabled={!reglable}"],
+    RoomPilotCard: ["<button aria-label={estModule ? tr('Mode plus froid pour {nom}', { nom }) : tr('Baisser la consigne de {nom}', { nom })} disabled={!baisse}",
+      "<button aria-label={estModule ? tr('Mode plus chaud pour {nom}', { nom }) : tr('Monter la consigne de {nom}', { nom })} disabled={!monte}"],
   };
   for (const [nom, [moins, plus]] of Object.entries(PLUS_MOINS)) {
     const f = corps(nom);

@@ -68,7 +68,14 @@ MOTIF_RETOUR = "retour"
 # dans le magasin, charge avant eux. Le rappel de collecte (`collecte.CLE_ETAT`,
 # ADR 0301) aussi : ce qui a ete dit et ce qui est sorti, pas un reglage.
 GARDEES_AU_RETOUR: frozenset[str] = frozenset(
-    {CLE_CLAIR, CLE_HACHE, "loggia_minuteurs", "loggia_sirene_test", CLE_APPAREILS, "loggia_collecte"}
+    {CLE_CLAIR, CLE_HACHE, "loggia_minuteurs", "loggia_sirene_test", CLE_APPAREILS, "loggia_collecte",
+     # Lot F (ADR 0408) : ce que les scenarios ont laisse derriere eux, et le Wi-Fi des invites (un mot de passe ne se range
+     # pas dans une copie, ni ne revient d'un retour en arriere).
+     "loggia_scenarios_lancements", "loggia_wifi_invite",
+     # Lot I (ADR 0411) : le compte des refus de connexion, avec ses adresses : ni dans une copie, ni remis par un retour.
+     "loggia_acces_refus",
+     # Lot J (ADR 0412) : le carnet des remplacements - ce qui s'est passe, pas un reglage : un retour en arriere ne l'efface pas.
+     "loggia_remplacements"}
 )
 
 

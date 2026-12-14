@@ -48,7 +48,10 @@ test('V7 : la croix d’une fiche se nomme « Fermer la fiche », dans les sept 
 test('V9 : la pièce compacte n’anime que son fond, son liseré et son ombre', () => {
   const b = lire('accueil/briques.jsx');
   const chip = b.slice(b.indexOf('<div className="o-piece o-piecechip"'), b.indexOf('<span ref={flashRef}', b.indexOf('<div className="o-piece o-piecechip"')));
-  assert.ok(chip.includes("transition: 'background .25s, border-color .25s, box-shadow .25s'"), chip);
+  // ASSERTION MODIFIÉE (audit du 09/12, T3) : la transition en ligne est retirée ; la règle commune d'index.css
+  // (`.o-piece`, `!important`) l'écrasait déjà et anime le cadre sur la charte du mouvement.
+  assert.ok(!chip.includes('transition:'), chip);
+  assert.ok(lire('index.css').includes(':is(.o-piece, .o-rmcard, .o-light-card, .o-carte-meteo)'), 'la règle commune des cadres');
   assert.ok(!chip.includes("'all "), 'plus de `all` : la couleur du texte, héritée, passait par le blanc du thème sombre');
 });
 
@@ -69,11 +72,16 @@ test('V5 : les cibles du téléphone font 44 px, le dessin ne bouge pas', () => 
 test('V4 : capitales du héros, rubriques du menu et jours du calendrier à 11 px au moins', () => {
   const d = lire('accueil/dashboard.jsx');
   assert.equal((d.match(/fontSize: 10, fontWeight: 700, letterSpacing: '\.03em'/g) || []).length, 0);
-  assert.equal((d.match(/fontSize: 11, fontWeight: 700, letterSpacing: '\.03em'/g) || []).length, 7);
+  // ASSERTION MODIFIÉE (audit du 08/12, A6 et A7) : les libellés de la bannière sont à 12 px en casse de phrase,
+  // sans espacement de capitales ; plus aucun sous 12 px.
+  assert.equal((d.match(/letterSpacing: '\.03em'/g) || []).length, 0);
+  assert.equal((d.match(/fontSize: (9|10|11)(\.5)?\b/g) || []).length, 0, 'un texte de l’Accueil sous 12 px');
   const m = lire('chrome/barrelaterale.jsx');
   assert.equal((m.match(/fontSize: 10, fontWeight: 800, letterSpacing: '\.1em'/g) || []).length, 0, 'une rubrique du menu à 10 px');
   const a = lire('agendarail.jsx');
-  assert.ok(a.includes("<span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: sel ? 'inherit' : 'var(--o-text2)' }}>{dow}</span>"));
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le jour est un libellé, en 700 (le chiffre du jour garde 800).
+  // ASSERTION MODIFIÉE (audit du 10/12, H1) : le jour en casse de phrase, sans capitales espacées ; toujours 11 px.
+  assert.ok(a.includes("<span style={{ fontSize: 11, fontWeight: 700, color: sel ? 'inherit' : 'var(--o-text2)' }}>{majuscule(dow)}</span>"));
 });
 
 test('V1, V2, V3, V6 : les règles du téléphone', () => {

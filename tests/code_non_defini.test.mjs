@@ -67,7 +67,8 @@ test('la configuration en retard : le refus nommé du composant fait passer le p
   assert.ok(verifier.includes("if (e && e.code === 'code_non_defini') { setPin(''); setNonDefini(true); return; }"),
     'un refus « code_non_defini » serait lu comme Home Assistant injoignable');
   assert.equal(raisonEchec({ code: 'code_non_defini', message: 'x' }),
-    'Aucun code administrateur n’est défini — un administrateur de Home Assistant doit le créer', 'le refus a sa phrase');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Aucun code administrateur n’est défini. Un administrateur de Home Assistant doit le créer.', 'le refus a sa phrase');
 });
 
 test('Paramètres ne promet plus « Encore 0000 »', () => {

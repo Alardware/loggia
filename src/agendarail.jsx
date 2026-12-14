@@ -19,10 +19,11 @@
  * les deux partagent — la couleur d'un agenda, son nom, la lecture d'un
  * événement, la bande des jours, la ligne d'un événement — reste ici, exporté.
  */
-import { useMemo } from 'react';
+import { useMemo, Suspense } from 'react';
 import { tr, trN, locale } from './i18n.js';
 import { Fi, nomCarte } from './ui.jsx';
 import { cleJour, joursAgenda, comptesParJour, evenementsDuJour, debutDe, finDe } from './agenda.js';
+import { lazyRecharge } from './recharge.js';
 import { CARTE_RAIL } from './styles.js';
 
 /* La couleur d'un calendrier. Home Assistant n'en donne aucune : on en dérive
@@ -80,6 +81,9 @@ export function lire(e, hass) {
     plage: journee ? tr('Toute la journée') : (d && f ? hhmm(d) + ' – ' + hhmm(f) : ''),
     duree: journee ? '' : (mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) : '') : mins + ' min'),
     calendrier: nomCalendrier(e, hass),
+    // Le lieu et la note, quand l'agenda les porte (la fiche les montre).
+    lieu: e.location || '',
+    note: e.description || '',
     rgb: teinteAgenda(calDe(e)),
   };
 }
@@ -89,9 +93,12 @@ export function lire(e, hass) {
  * événement — la carte et la feuille ne font que le lire (`filter`, `for…of`). */
 export const AUCUN_EVENEMENT = Object.freeze([]);
 
+/* Le prochain grand événement, sous la bande (ADR 0401, C9) : lu et dessiné à la demande, rien au démarrage. */
+const LigneGrand = lazyRecharge(() => import('./grandevenement.jsx'));
+
 /* ════════════ LA CARTE DU RAIL (1a / 2a) ════════════ */
 
-export function CarteAgenda({ hass = null, evenements = null, jourChoisi = null, onChoisirJour = null, onOuvrir = null, lever = null }) {
+export function CarteAgenda({ hass = null, evenements = null, jourChoisi = null, onChoisirJour = null, onOuvrir = null, onOuvrirJour = null, lever = null }) {
   const evts = Array.isArray(evenements) ? evenements : AUCUN_EVENEMENT;
   /* Le jour de base suit la date (audit du 12/11, B14) : figé au montage, il restait sur la veille après minuit — bande et
    * titre du 12 sur une tablette restée ouverte, « Rien de prévu ce jour-là » alors qu'aujourd'hui avait un rendez-vous.
@@ -116,7 +123,7 @@ export function CarteAgenda({ hass = null, evenements = null, jourChoisi = null,
     <div style={{ ...CARTE_RAIL, padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('Agenda')}</div>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>{tr('Agenda')}</div>
           <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 14, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{titreJour}</div>
         </div>
         {/* Le prochain lever ou coucher, s'il y a un `sun.sun` : rien sans source. */}
@@ -138,10 +145,11 @@ export function CarteAgenda({ hass = null, evenements = null, jourChoisi = null,
         {duJour.slice(0, MONTRES).map(e => <LigneEvenement key={e.cle} e={e} onClick={onOuvrir} />)}
         {reste > 0 && (
           <button type="button" onClick={onOuvrir}
-            style={{ minHeight: 36, border: 'none', background: 'none', color: 'var(--o-accent-soft)', font: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}>
+            style={{ minHeight: 36, border: 'none', background: 'none', color: 'var(--o-accent-soft)', font: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
             {trN(reste, '+{n} autre ce jour-là', '+{n} autres ce jour-là')}
           </button>
         )}
+        <Suspense fallback={null}><LigneGrand hass={hass} jourAuj={jourAuj} base={base} onOuvrir={onOuvrirJour ? onOuvrirJour : (onOuvrir ? () => onOuvrir() : null)} /></Suspense>
         {!duJour.length && (
           <div style={{ padding: 12, borderRadius: 12, background: 'var(--o-s2)', fontSize: 12.5, color: 'var(--o-text2)' }}>{tr('Rien de prévu ce jour-là.')}</div>
         )}
@@ -167,7 +175,7 @@ export function BandeJours({ jours, compte, choisi, onChoisir, grand = false }) 
            * contenait pas « dim 4 » : qui pilote à la voix dit ce qu'il voit, et
            * le bouton ne répondait pas (WCAG 2.5.3). */
           <button key={k} type="button" onClick={onChoisir ? () => onChoisir(k) : undefined}
-            aria-pressed={sel} aria-label={nomCarte(dow + ' ' + j.getDate(), j.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}
+            aria-pressed={sel} aria-label={nomCarte(majuscule(dow) + ' ' + j.getDate(), j.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }))}
             style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: grand ? '8px 0 6px' : '7px 0 6px',
               borderRadius: grand ? 14 : 12,
               /* Le jour CHOISI se remplit d'accent, comme toute puce choisie de
@@ -177,8 +185,9 @@ export function BandeJours({ jours, compte, choisi, onChoisir, grand = false }) 
               background: sel ? 'var(--o-accent-fond)' : 'var(--o-s2)',
               color: sel ? '#fff' : 'var(--o-text1)', font: 'inherit', cursor: onChoisir ? 'pointer' : 'default' }}>
             {/* 11 px, sans voile (lot 7 de l'audit du 28/10, V4) : à 9 px et 80 % d'opacité, « mer » tombait à 3,69:1. Le jour
-              * reste plus discret que la date par sa couleur, `--o-text2`, que la garde de contraste tient lisible. */}
-            <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: sel ? 'inherit' : 'var(--o-text2)' }}>{dow}</span>
+              * reste plus discret que la date par sa couleur, `--o-text2`, que la garde de contraste tient lisible. En casse de
+              * phrase, « Mer » (audit du 10/12, H1) : il était en capitales espacées. */}
+            <span style={{ fontSize: 11, fontWeight: 700, color: sel ? 'inherit' : 'var(--o-text2)' }}>{majuscule(dow)}</span>
             <span style={{ fontSize: grand ? 18 : 16, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{j.getDate()}</span>
             <span aria-hidden="true" style={{ width: 4, height: 4, borderRadius: '50%', background: n ? (sel ? '#fff' : 'var(--o-accent-soft)') : 'transparent' }} />
           </button>
@@ -201,8 +210,8 @@ export function LigneEvenement({ e, onClick = null }) {
     <>
       <div style={{ width: 42, flexShrink: 0, paddingTop: 9, fontSize: 11.5, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--o-text1)' }}>{e.heure}</div>
       <div style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 12, background: 'rgba(' + e.rgb + ',.16)', border: '1px solid rgba(' + e.rgb + ',.28)' }}>
-        <div style={{ fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.titre}</div>
-        <div style={{ fontSize: 11, color: 'var(--o-text2)', marginTop: 2 }}>{e.plage}{e.calendrier ? ' · ' + e.calendrier : ''}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.titre}</div>
+        <div style={{ fontSize: 12, color: 'var(--o-text2)', marginTop: 2 }}>{e.plage}{e.calendrier ? ' · ' + e.calendrier : ''}</div>
       </div>
     </>
   );

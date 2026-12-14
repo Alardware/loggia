@@ -394,6 +394,7 @@ test('la démo répond à la place d’Open Plantbook, et son index publie searc
   assert.ok(especeDeOpb(d).plages.hum, 'ses plages se lisent comme celles de l’intégration');
   assert.deepEqual(plantbookDemo('get', { species: 'inconnue' }), {});
   const demo = SRC('demo.js');
-  assert.ok(demo.includes("services: { openplantbook: { search: { fields: ['alias'] }, get: { fields: ['cache', 'include', 'species'] } } },"));
+  // ASSERTION MODIFIÉE (13/12, ADR 0401) : les services du minuteur rejoignent ceux d'Open Plantbook dans le même objet.
+  assert.ok(demo.includes("services: { openplantbook: { search: { fields: ['alias'] }, get: { fields: ['cache', 'include', 'species'] } },"));
   assert.ok(demo.includes("msg.domain === 'openplantbook' && (msg.service === 'search' || msg.service === 'get')"));
 });

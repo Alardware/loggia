@@ -1,4 +1,4 @@
-"""Meteo-France en entier (01/11, ADR 0309 ; lot 5 du rapport Gladys : D14, W1, W2).
+"""Meteo-France en entier (01/11, ADR 0309 ; lot 5 de la revue du 31/10 : D14, W1, W2).
 
 Les probabilites de pluie, de neige et de gel, et la pluie de l'heure qui vient,
 sont des capteurs a part de l'integration `meteo_france`, sans cle de traduction.

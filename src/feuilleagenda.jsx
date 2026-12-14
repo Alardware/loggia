@@ -6,17 +6,58 @@
  * (`lazyRecharge`, App.jsx) depuis le chantier Prises : l'Accueil n'en montre
  * rien, et le démarrage n'avait plus la place de la porter
  * (tests/lot14_chargement.test.mjs). Son code n'a pas changé en passant ici.
+ * Le mois teinte les jours fériés (un calendrier de l'intégration Holiday, reconnu à sa plateforme) et les jours de vacances (le
+ * « Calendrier des vacances » choisi ici, sous les agendas ; vide par défaut) — lot E, ADR 0407, C8.
  */
 import { useState, useMemo, useEffect, useRef, Suspense } from 'react';
 import { lazyRecharge } from './recharge.js';
 import { tr, trN, locale, comparerTextes } from './i18n.js';
-import { BottomSheet, Fi, CroixFeuille, NomFeuille, DESSIN_CROIX, CROIX } from './ui.jsx';
+import { BottomSheet, Fi, CroixFeuille, NomFeuille, DESSIN_CROIX, CROIX, ListeChoix } from './ui.jsx';
+import { cfgVal, cfgSet, compteOrdinaire, LOGGIA_INDEX } from './state.js';
 import { cleJour, jourDeCle, moisPlus, joursAgenda, comptesParJour, evenementsDuJour, traverseJour, bornesDuJour, plageDeLaSemaine } from './agenda.js';
 import { peut } from './actions.js';
 import { majuscule, calDe, nomDuCalendrier, teinteAgenda, calendriersDeLaMaison, lire, BandeJours, LigneEvenement, AUCUN_EVENEMENT } from './agendarail.jsx';
 import { lireCouleur, contraste, composer, ajuster, versHex, SEUILS } from './contraste.js';
+// Les libellés de la feuille à l'étiquette commune, en casse de phrase (audit du 10/12, H1, H3).
+import { etiquette } from './styles.js';
 // Le formulaire d'un rendez-vous, chargé quand on l'ouvre (chantier Volets, la borne du démarrage).
 const NouvelEvenement = lazyRecharge(() => import('./formevenement.jsx').then(m => ({ default: m.NouvelEvenement })));
+
+/* Les jours fériés et les vacances du mois (lot E, ADR 0407, C8) : la clé du réglage est celle que lit la ligne « demain »
+ * (`CLE_VACANCES`, demain.js — tests/lote_journal_demain.test.mjs les tient égales). Une table : calendrier → genre. */
+const CLE_VACANCES = 'loggia_cal_vacances';
+const TEINTES_JOUR = { ferie: 'var(--o-purple-rgb)', vacances: 'var(--o-orange-rgb)' };
+export function genresDesCalendriers(hass, vacances = cfgVal(CLE_VACANCES, null)) {
+  const em = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
+  const out = new Map();
+  for (const id of calendriersDeLaMaison(hass)) {
+    const m = em ? em.get(id) : null;
+    if (m && m.platform === 'holiday' && !m.hidden && !m.disabled) out.set(id, 'ferie');
+  }
+  if (typeof vacances === 'string' && vacances && !out.has(vacances)) out.set(vacances, 'vacances');
+  return out;
+}
+/** Le genre d'un jour du mois : 'ferie' avant 'vacances', d'après les calendriers qui en portent un événement ; null sinon. */
+export function genreDuJour(evts, jour, genres) {
+  let g = null;
+  for (const e of evenementsDuJour(evts, jour)) {
+    const x = genres.get(calDe(e) || '');
+    if (x === 'ferie') return 'ferie';
+    if (x) g = x;
+  }
+  return g;
+}
+
+/* Le choix du calendrier des vacances, sous les agendas : un réglage de la maison (un administrateur), jamais deviné d'après un
+ * nom. Vide : pas de ligne « Vacances » ni de teinte. */
+function ChoixVacances({ hass, cals }) {
+  const [choisi, setChoisi] = useState(() => cfgVal(CLE_VACANCES, null) || '');
+  if (compteOrdinaire(hass)) return null;
+  const options = [{ id: '', label: tr('Aucun') }, ...cals.filter(c => c.id && genresDesCalendriers(hass, null).get(c.id) !== 'ferie').map(c => ({ id: c.id, label: c.nom }))];
+  if (options.length < 2) return null;
+  const poser = (v) => { setChoisi(v); cfgSet({ [CLE_VACANCES]: v || null }); };
+  return <ListeChoix label={tr('Calendrier des vacances')} value={choisi} onChange={poser} options={options} />;
+}
 
 /* LA GRILLE COUVRE LES VINGT-QUATRE HEURES (08/10). Elle allait de 6 h à 23 h :
  * un poste de nuit de 21 h 30 à 5 h 39 n'avait donc NULLE PART où se dessiner
@@ -162,14 +203,16 @@ export function FeuilleAgenda({ hass = null, evenements = null, jourChoisi = nul
    * ramène au dernier existant — du 31 mars au 28 février, pas au 3 mars. */
   const bouger = (sens) => allerA(cleJour(vue === 'mois' ? moisPlus(jourSel, sens) : ajoute(jourSel, sens * (vue === 'jour' ? 1 : 7))));
 
+  // Les jours fériés et les vacances du mois (C8) : quels calendriers en portent.
+  const genres = genresDesCalendriers(hass);
   const commun = { hass, evts: visibles, jourSel, choisi, allerA, vue, setVue, bouger, cals, eteints, basculer,
-    ouvert, setOuvert, onClose, ecrivables, nouveau, setNouveau, onChange };
+    ouvert, setOuvert, onClose, ecrivables, nouveau, setNouveau, onChange, genres };
   return large ? <FeuilleLarge {...commun} /> : <FeuilleEtroite {...commun} />;
 }
 
 /* ──────────── La feuille d'ORDINATEUR (1b) : deux colonnes ──────────── */
 
-function FeuilleLarge({ hass, evts, jourSel, allerA, vue, setVue, bouger, cals, eteints, basculer, ouvert, setOuvert, onClose, ecrivables, nouveau, setNouveau, onChange }) {
+function FeuilleLarge({ hass, evts, jourSel, allerA, vue, setVue, bouger, cals, eteints, basculer, ouvert, setOuvert, onClose, ecrivables, nouveau, setNouveau, onChange, genres }) {
   /* LA GRILLE S'OUVRE SUR UNE HEURE UTILE. Elle court maintenant de minuit à
    * minuit : sans cela on l'ouvrirait sur 3 h du matin, où il ne se passe
    * rien. On vise l'heure courante, une heure plus tôt pour garder du
@@ -200,12 +243,12 @@ function FeuilleLarge({ hass, evts, jourSel, allerA, vue, setVue, bouger, cals, 
           <aside style={{ padding: '4px 16px 10px 8px', borderRight: '1px solid var(--o-bd2)', background: 'transparent', display: 'flex', flexDirection: 'column', gap: 22 }}>
             <MiniMois jourSel={jourSel} evts={evts} onChoisir={allerA} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)', padding: '0 4px 6px' }}>{tr('Mes agendas')}</div>
+              <div style={{ ...etiquette(), padding: '0 4px 6px' }}>{tr('Mes agendas')}</div>
               {cals.map(c => {
                 const on = !eteints.has(c.id);
                 return (
                   <button key={c.id} type="button" onClick={() => basculer(c.id)} aria-pressed={on}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 36, padding: '0 6px', borderRadius: 10, border: 'none', background: 'none', color: 'var(--o-text1)', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 36, padding: '0 6px', borderRadius: 10, border: 'none', background: 'none', color: 'var(--o-text1)', font: 'inherit', fontSize: 13, fontWeight: 500, cursor: 'pointer', textAlign: 'left' }}>
                     <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: 5, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid rgba(' + c.rgb + ',1)', background: on ? 'rgba(' + c.rgb + ',1)' : 'transparent', color: encreSurTeinte(c.rgb) }}>
                       {on && <Fi i="check" size={9} />}
                     </span>
@@ -215,6 +258,7 @@ function FeuilleLarge({ hass, evts, jourSel, allerA, vue, setVue, bouger, cals, 
                 );
               })}
             </div>
+            <ChoixVacances hass={hass} cals={cals} />
           </aside>
 
           <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -236,7 +280,7 @@ function FeuilleLarge({ hass, evts, jourSel, allerA, vue, setVue, bouger, cals, 
               * derrière la feuille. Le défilement s'arrête désormais ici. */}
             <div ref={zone} style={{ height: 596, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', background: 'transparent' }}>
               {vue === 'mois'
-                ? <GrilleMois jourSel={jourSel} evts={evts} hass={hass} onChoisir={allerA} />
+                ? <GrilleMois jourSel={jourSel} evts={evts} hass={hass} onChoisir={allerA} genres={genres} />
                 : <GrilleHeures colonnes={colonnes} evts={evts} hass={hass} ouvert={ouvert} setOuvert={setOuvert} onChoisir={allerA} jourSel={jourSel} onChange={onChange} />}
             </div>
           </div>
@@ -248,7 +292,7 @@ function FeuilleLarge({ hass, evts, jourSel, allerA, vue, setVue, bouger, cals, 
 
 /* ──────────── La feuille de TÉLÉPHONE (2b) : une colonne ──────────── */
 
-function FeuilleEtroite({ hass, evts, jourSel, choisi, allerA, vue, setVue, bouger, onClose, ecrivables, nouveau, setNouveau, onChange }) {
+function FeuilleEtroite({ hass, evts, jourSel, choisi, allerA, vue, setVue, bouger, onClose, ecrivables, nouveau, setNouveau, onChange, cals, genres }) {
   /* La bande suit le jour CHOISI, comme les sept colonnes de l'ordinateur.
    * Figée sur les sept jours à partir d'aujourd'hui, elle ne bougeait pas d'un
    * pouce quand on avançait d'une semaine, et le titre non plus — « je ne peux
@@ -287,7 +331,7 @@ function FeuilleEtroite({ hass, evts, jourSel, choisi, allerA, vue, setVue, boug
           * semaine entiere, ou le jour qu'on vient de toucher dans la grille. */}
         {vue === 'mois'
           ? (<>
-            <GrilleMois jourSel={jourSel} evts={evts} hass={hass} onChoisir={allerA} compacte />
+            <GrilleMois jourSel={jourSel} evts={evts} hass={hass} onChoisir={allerA} compacte genres={genres} />
             <ListeJours jours={[jourSel]} evts={evts} hass={hass} />
           </>)
           : (<>
@@ -295,6 +339,8 @@ function FeuilleEtroite({ hass, evts, jourSel, choisi, allerA, vue, setVue, boug
             <ListeJours jours={jours} evts={evts} hass={hass} onChoisir={allerA} />
           </>)}
         </div>
+        {/* Au téléphone, le choix du calendrier des vacances sous la liste, comme sous les agendas à l'ordinateur (C8). */}
+        <div style={{ paddingTop: 10 }}><ChoixVacances hass={hass} cals={cals} /></div>
       </>)}
     </BottomSheet>
   );
@@ -316,13 +362,13 @@ function ListeJours({ jours, evts, hass, onChoisir = null }) {
     .map(j => ({ j, items: evenementsDuJour(evts, j).map(e => lire(e, hass)) }))
     .filter(b => b.items.length);
   if (!blocs.length) {
-    return <div style={{ padding: '22px 2px', fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('rien')}</div>;
+    return <div style={{ padding: '22px 2px', fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('rien')}</div>;
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 2px 8px' }}>
       {blocs.map(({ j, items }) => (
         <div key={cleJour(j)}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)', marginBottom: 8 }}>
+          <div style={{ ...etiquette(), marginBottom: 8 }}>
             {majuscule(j.toLocaleDateString(l, { weekday: 'long', day: 'numeric', month: 'long' }))}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -350,7 +396,7 @@ function EnTete({ titre, vue, setVue, bouger, allerA, large = false, croix = nul
   );
   const aujourdhui = (
     <button type="button" onClick={() => allerA(cleJour(new Date()))}
-      style={{ height: 28, padding: '0 11px', borderRadius: 999, border: 'none', background: 'rgba(var(--o-accent-rgb),.18)', color: 'var(--o-accent-soft)', font: 'inherit', fontSize: 11.5, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>{tr('Aujourd’hui')}</button>
+      style={{ height: 28, padding: '0 11px', borderRadius: 999, border: 'none', background: 'rgba(var(--o-accent-rgb),.18)', color: 'var(--o-accent-soft)', font: 'inherit', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>{tr('Aujourd’hui')}</button>
   );
   const fleches = (
     <>
@@ -378,7 +424,7 @@ function EnTete({ titre, vue, setVue, bouger, allerA, large = false, croix = nul
    * Le plein est `--o-accent-fond`, fait pour porter le blanc (audit du 12/11, lot 4, E25) : sur l'accent clair, 2,5 pour 1. */
   const nouveau = onNouveau ? (
     <button type="button" onClick={onNouveau} aria-label={tr('Nouvel événement')}
-      style={{ height: 36, width: large ? undefined : 36, padding: large ? '0 14px' : 0, borderRadius: large ? 12 : '50%', border: 'none', background: 'var(--o-accent-fond)', color: '#fff', font: 'inherit', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, whiteSpace: 'nowrap', flexShrink: 0 }}>
+      style={{ height: 36, width: large ? undefined : 36, padding: large ? '0 14px' : 0, borderRadius: large ? 12 : '50%', border: 'none', background: 'var(--o-accent-fond)', color: '#fff', font: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, whiteSpace: 'nowrap', flexShrink: 0 }}>
       <Fi i="plus" size={large ? 12 : 14} />{large ? tr('Événement') : null}
     </button>
   ) : null;
@@ -437,10 +483,10 @@ function MiniMois({ jourSel, evts, onChoisir }) {
   return (
     <div style={{ padding: 12, borderRadius: 16, background: 'var(--o-s2)' }}>
       <div style={{ display: 'flex', alignItems: 'center', padding: '0 2px 10px' }}>
-        <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{majuscule(jourSel.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))}</span>
+        <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{majuscule(jourSel.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: 2, textAlign: 'center' }}>
-        {entetes.map((l, i) => <span key={'e' + i} style={{ fontSize: 10, fontWeight: 800, color: 'var(--o-text3)', paddingBottom: 4 }}>{l}</span>)}
+        {entetes.map((l, i) => <span key={'e' + i} style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', paddingBottom: 4 }}>{l}</span>)}
         {Array.from({ length: 42 }, (_, i) => new Date(premier.getFullYear(), premier.getMonth(), 1 - decalage + i)).map(d => {
           const k = cleJour(d);
           const dehors = d.getMonth() !== jourSel.getMonth();
@@ -500,7 +546,7 @@ function GrilleHeures({ colonnes, evts, hass, ouvert, setOuvert, onChoisir, jour
               <button key={k} type="button" onClick={() => onChoisir(k)}
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '6px 0 8px', borderRadius: 12,
                   border: 'none', background: 'none', color: 'var(--o-text1)', font: 'inherit', cursor: 'pointer' }}>
-                <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: sel ? 'var(--o-accent)' : 'var(--o-text3)' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, color: sel ? 'var(--o-accent)' : 'var(--o-text3)' }}>
                   {majuscule(d.toLocaleDateString(locale(), { weekday: 'short' }).replace('.', ''))}
                 </span>
                 <span style={{ width: 38, height: 38, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -522,7 +568,7 @@ function GrilleHeures({ colonnes, evts, hass, ouvert, setOuvert, onChoisir, jour
           if (!parJour.some(l => l.length)) return null;
           return (
             <div style={{ display: 'grid', gridTemplateColumns: '56px ' + cols, gap: 0, padding: '0 18px 6px', borderTop: '1px solid var(--o-bd3)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, fontSize: 10, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Jour')}</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 8, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Jour')}</div>
               {parJour.map((liste, i) => (
                 <div key={cleJour(colonnes[i])} style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '4px 2px 0', borderLeft: '1px solid var(--o-bd3)', minHeight: 26 }}>
                   {liste.map(e => (
@@ -545,7 +591,7 @@ function GrilleHeures({ colonnes, evts, hass, ouvert, setOuvert, onChoisir, jour
         <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '56px ' + cols, gap: 0, padding: compacte ? '10px 2px 0' : '10px 18px 0', height: (H1 - H0) * PAS_H + 30 }}>
           <div style={{ position: 'relative' }}>
             {heures.map(h => (
-              <span key={h} style={{ position: 'absolute', right: 8, top: (h - H0) * PAS_H, transform: 'translateY(-50%)', fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{String(h).padStart(2, '0')}:00</span>
+              <span key={h} style={{ position: 'absolute', right: 8, top: (h - H0) * PAS_H, transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{String(h).padStart(2, '0')}:00</span>
             ))}
           </div>
           {colonnes.map((d, i) => {
@@ -611,7 +657,7 @@ function GrilleHeures({ colonnes, evts, hass, ouvert, setOuvert, onChoisir, jour
                           * lettres en deux. */}
                         <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.titre}</span>
                         {/* L'heure à pleine encre (E25) : à 85 %, elle retombait à 3,6 pour 1 ; sa taille la dit déjà seconde. */}
-                        {deuxLignes && <span style={{ flexShrink: 0, fontSize: 10.5, fontWeight: 600, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.plage}</span>}
+                        {deuxLignes && <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 500, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.plage}</span>}
                       </button>
                       {estOuvert && <FicheEvenement e={e} hass={hass} aGauche={ficheAGauche} onFermer={() => setOuvert(null)} onChange={onChange} />}
                     </div>
@@ -668,23 +714,26 @@ function FicheEvenement({ e, hass, onFermer, aGauche = false, onChange = null })
      * horizontalement — « c'est rogné ». */
     <div style={{ position: 'absolute', zIndex: 6, width: 280, top: 0, ...(aGauche ? { right: '100%', marginRight: 8 } : { left: '100%', marginLeft: 8 }), padding: 16, borderRadius: 18, background: 'var(--o-well0)', border: '1px solid var(--o-bd1)', boxShadow: 'var(--o-shadow-hover)', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <div style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 800, lineHeight: 1.25 }}>{e.titre}</div>
+        <div style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.25 }}>{e.titre}</div>
         {/* Le dessin de la croix commune (lot 5c, ADR 0374) ; son geste reste le sien : elle ferme cette fiche, pas la feuille. */}
         <button type="button" onClick={onFermer} aria-label={tr('Fermer')} className="o-doigt" style={DESSIN_CROIX}>{CROIX}</button>
       </div>
-      <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: 'rgba(' + e.rgb + ',.16)', color: 'rgba(' + e.rgb + ',1)', fontSize: 11, fontWeight: 800 }}>
+      <span style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 999, background: 'rgba(' + e.rgb + ',.16)', color: 'rgba(' + e.rgb + ',1)', fontSize: 11, fontWeight: 700 }}>
         <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />{e.calendrier}
       </span>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5, color: 'var(--o-text1)' }}>
         {ligne('calendar', jourLong)}
         {ligne('clock', e.plage + (e.duree ? ' · ' + e.duree : ''))}
+        {e.lieu ? ligne('marker', e.lieu) : null}
       </div>
+      {/* La note : au plus 1200 caractères, les retours à la ligne gardés. */}
+      {e.note ? <div style={{ fontSize: 12.5, color: 'var(--o-text2)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{e.note.length > 1200 ? e.note.slice(0, 1200) + '…' : e.note}</div> : null}
       {/* Supprimer n'apparaît que si le calendrier le DÉCLARE. Un bouton qui ne
         * peut pas agir vaut moins que pas de bouton. */}
       {peutSupprimer && (
         <div style={{ display: 'flex', gap: 8, paddingTop: 4 }}>
-          <button type="button" onClick={supprimer} aria-label={arme ? tr('Confirmer ?') : tr('Supprimer')} aria-disabled={enVol || undefined}
-            style={{ minWidth: 36, height: 36, padding: arme ? '0 12px' : 0, borderRadius: 12, border: 'none', background: 'rgba(var(--o-bad-rgb),.12)', color: 'var(--o-bad)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: 'inherit', fontSize: 12.5, fontWeight: 800, opacity: enVol ? .5 : 1, transition: 'background .2s, color .2s', ...(arme ? SUPPR_ARME : null) }}><Fi i="trash" size={12} />{arme ? tr('Confirmer ?') : null}</button>
+          <button type="button" onClick={supprimer} aria-label={arme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')} aria-disabled={enVol || undefined}
+            style={{ minWidth: 36, height: 36, padding: arme ? '0 12px' : 0, borderRadius: 12, border: 'none', background: 'rgba(var(--o-bad-rgb),.12)', color: 'var(--o-bad)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, font: 'inherit', fontSize: 12.5, fontWeight: 700, opacity: enVol ? .5 : 1, transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(arme ? SUPPR_ARME : null) }}><Fi i="trash" size={12} />{arme ? tr('{action} ?', { action: tr('Supprimer') }) : null}</button>
         </div>
       )}
       {erreur && <div role="alert" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-bad)' }}>{erreur}</div>}
@@ -693,7 +742,7 @@ function FicheEvenement({ e, hass, onFermer, aGauche = false, onChange = null })
 }
 
 /** Le mois en grille, avec ses pastilles d'événements. */
-function GrilleMois({ jourSel, evts, hass, onChoisir, compacte = false }) {
+function GrilleMois({ jourSel, evts, hass, onChoisir, compacte = false, genres = null }) {
   const premier = new Date(jourSel.getFullYear(), jourSel.getMonth(), 1);
   const decalage = (premier.getDay() + 6) % 7;
   const auj = cleJour(new Date());
@@ -704,18 +753,22 @@ function GrilleMois({ jourSel, evts, hass, onChoisir, compacte = false }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(0,1fr))', gap: compacte ? '4px 2px' : 6, padding: compacte ? 0 : '0 18px 18px', textAlign: compacte ? 'center' : 'left' }}>
       {entetes.map((l, i) => (
-        <span key={'e' + i} style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--o-text3)', padding: compacte ? 0 : '0 6px 4px' }}>{majuscule(l.replace('.', ''))}</span>
+        <span key={'e' + i} style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', padding: compacte ? 0 : '0 6px 4px' }}>{majuscule(l.replace('.', ''))}</span>
       ))}
       {cases.map(d => {
         const k = cleJour(d);
         const dehors = d.getMonth() !== jourSel.getMonth();
         const estSel = k === sel;
         const duJour = evenementsDuJour(evts, d).map(e => lire(e, hass));
+        // Férié ou vacances (C8) : un lavis du jeton du thème sur la case.
+        const genre = genres && genres.size ? genreDuJour(evts, d, genres) : null;
+        const lavis = genre ? 'rgba(' + TEINTES_JOUR[genre] + ',.14)' : null;
         const MONTRES = compacte ? 0 : 2;
         if (compacte) {
           return (
             <button key={k} type="button" onClick={() => onChoisir(k)}
-              style={{ height: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, border: 'none', background: 'none', font: 'inherit', cursor: 'pointer', opacity: dehors ? .38 : 1 }}>
+              data-genre={genre || undefined}
+              style={{ height: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, border: 'none', borderRadius: 12, background: lavis || 'none', font: 'inherit', cursor: 'pointer', opacity: dehors ? .38 : 1 }}>
               <span style={{ width: 36, height: 36, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
                 border: (!estSel && k === auj) ? '1px solid var(--o-accent-soft)' : '1px solid transparent',
                 background: estSel ? 'var(--o-accent-fond)' : 'transparent', color: estSel ? '#fff' : 'var(--o-text1)', fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{d.getDate()}</span>
@@ -726,17 +779,17 @@ function GrilleMois({ jourSel, evts, hass, onChoisir, compacte = false }) {
           );
         }
         return (
-          <button key={k} type="button" onClick={() => onChoisir(k)}
+          <button key={k} type="button" onClick={() => onChoisir(k)} data-genre={genre || undefined}
             style={{ height: 104, padding: 8, borderRadius: 14,
               border: estSel ? '1px solid var(--o-accent-soft)' : '1px solid transparent',
-              background: k === auj ? 'rgba(var(--o-accent-rgb),.08)' : 'var(--o-s2)',
+              background: k === auj ? 'rgba(var(--o-accent-rgb),.08)' : lavis ? 'linear-gradient(' + lavis + ',' + lavis + '), var(--o-s2)' : 'var(--o-s2)',
               color: 'var(--o-text)', font: 'inherit', textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4, overflow: 'hidden', opacity: dehors ? .38 : 1, boxSizing: 'border-box' }}>
             <span style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: k === auj ? 'var(--o-accent-soft)' : 'var(--o-text1)' }}>{d.getDate()}</span>
             {duJour.slice(0, MONTRES).map(e => (
-              <span key={e.cle} style={{ display: 'block', padding: '3px 6px', borderRadius: 7, background: 'rgba(' + e.rgb + ',.18)', fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%', boxSizing: 'border-box' }}>{e.heure} {e.titre}</span>
+              <span key={e.cle} style={{ display: 'block', padding: '3px 6px', borderRadius: 7, background: 'rgba(' + e.rgb + ',.18)', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%', boxSizing: 'border-box' }}>{e.heure} {e.titre}</span>
             ))}
             {duJour.length > MONTRES && (
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', paddingLeft: 4 }}>{trN(duJour.length - MONTRES, '+{n} autre', '+{n} autres')}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', paddingLeft: 4 }}>{trN(duJour.length - MONTRES, '+{n} autre', '+{n} autres')}</span>
             )}
           </button>
         );

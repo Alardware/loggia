@@ -181,7 +181,8 @@ test('I6 — la recherche suit le motif de la liste à suggestions : combobox, l
 test('I1 — Piles, Caméras et Scénarios disent qu’ils sont vides', () => {
   const en = lire('src/views/energie.jsx');
   assert.ok(en.includes("{(pilesSurveiller > 0 || pilesFiltre === 'surveiller') && ("), 'le filtre posé disparaît quand sa liste se vide : plus de retour à « Toutes »');
-  assert.ok(en.includes("{pilesVues.length === 0 && (") && en.includes("{tr('Tout va bien')}</div>"));
+  // ASSERTION MODIFIÉE (audit du 08/12, C19) : la liste vide dit ce qu'elle ne montre pas, plus « Tout va bien ».
+  assert.ok(en.includes("{pilesVues.length === 0 && (") && en.includes("{tr('Aucune pile à surveiller')}</div>"));
   const s = lire('src/views/securite.jsx');
   assert.ok(s.includes("{cams.length === 0 && (") && s.includes("{tr('Aucune caméra')}</div>"));
   const v = lire('src/vues/scenarios.jsx');

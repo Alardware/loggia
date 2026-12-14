@@ -51,7 +51,7 @@ async function retirerPlan(hass, etage) {
   if (!r.ok) { const e = new Error('plan_erreur'); e.code = 'plan_erreur'; throw e; }
 }
 
-const legende = { fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)', lineHeight: 1.45 };
+const legende = { fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)', lineHeight: 1.45 };
 
 /**
  * @param etages  [{ id, name }] — vide quand la maison n'en declare pas (le plan est alors « maison »)
@@ -105,7 +105,7 @@ export function FeuilleImportPlan({ hass, etages = [], etage: etageDepart = 'mai
   const r = lu && lu.resume;
   return (
     <BottomSheet onClose={onClose}>
-      <TitreFeuille marge={14}><span style={{ fontSize: 18, fontWeight: 800 }}>{tr('Importer un plan')}</span></TitreFeuille>
+      <TitreFeuille marge={14}><span style={{ fontSize: 18, fontWeight: 700 }}>{tr('Importer un plan')}</span></TitreFeuille>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span style={legende}>{tr('Un modèle 3D de la maison : .glb ou .gltf, ou .obj avec son .mtl et ses images (Sweet Home 3D, Blender, floor3d-card). Il est rangé sur Home Assistant et ne se voit qu’une fois connecté.')}</span>
         {etages.length > 0 && (
@@ -164,7 +164,7 @@ export function FeuilleLienPlan({ hass, objet, zones = [], onLien, onClose }) {
   const poser = (lien) => { onLien(objet.nom, lien); onClose(); };
   return (
     <BottomSheet onClose={onClose}>
-      <TitreFeuille marge={12}><span style={{ fontSize: 18, fontWeight: 800 }}>{tr('Relier cet objet')}</span></TitreFeuille>
+      <TitreFeuille marge={12}><span style={{ fontSize: 18, fontWeight: 700 }}>{tr('Relier cet objet')}</span></TitreFeuille>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text1)', overflowWrap: 'anywhere' }}>
           {objet.nom}

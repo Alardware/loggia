@@ -38,26 +38,28 @@ const ilYA = (s) => new Date(MAINTENANT - s * 1000).toISOString();
 
 test('fmtWatts en français : l’unité se choisit APRÈS l’arrondi', () => {
   assert.equal(langue(), 'fr');
-  assert.equal(fmtWatts(999), '999 W');
-  assert.equal(fmtWatts(999.4), '999 W', 'arrondi en dessous : on reste en watts');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(fmtWatts(999), '999\u00a0W');
+  assert.equal(fmtWatts(999.4), '999\u00a0W', 'arrondi en dessous : on reste en watts');
   assert.equal(sansEspaces(fmtWatts(999.5)), '1,00 kW', 'arrondi à 1000 : c’est un kilowatt, pas « 1 000 W »');
   assert.equal(sansEspaces(fmtWatts(999.6)), '1,00 kW', 'la même puissance ne s’écrit pas de deux façons');
   assert.equal(sansEspaces(fmtWatts('999.6')), '1,00 kW', 'un état de Home Assistant arrive en chaîne');
-  assert.equal(fmtWatts(1000), '1,00 kW', 'au seuil exact, rien ne change');
-  assert.equal(fmtWatts(1240), '1,24 kW');
-  assert.equal(fmtWatts(15000), '15,00 kW');
-  assert.match(fmtWatts(-1500), /^[-−]1,50 kW$/, 'un export garde son signe');
-  assert.match(fmtWatts(-999.6), /^[-−]1,00 kW$/);
-  assert.equal(fmtWatts(0), '0 W');
-  assert.equal(fmtWatts(460), '460 W', 'la tuile de l’Accueil (lot13) ne bouge pas');
+  assert.equal(fmtWatts(1000), '1,00\u00a0kW', 'au seuil exact, rien ne change');
+  assert.equal(fmtWatts(1240), '1,24\u00a0kW');
+  assert.equal(fmtWatts(15000), '15,00\u00a0kW');
+  assert.match(fmtWatts(-1500), /^[-−]1,50\u00a0kW$/, 'un export garde son signe');
+  assert.match(fmtWatts(-999.6), /^[-−]1,00\u00a0kW$/);
+  assert.equal(fmtWatts(0), '0\u00a0W');
+  assert.equal(fmtWatts(460), '460\u00a0W', 'la tuile de l’Accueil (lot13) ne bouge pas');
 });
 
 test('fmtWatts : jamais « -0 W », « — » pour ce qui ne se lit pas', () => {
-  assert.equal(fmtWatts(-0.4), '0 W', 'un onduleur à -0,4 W la nuit');
-  assert.equal(fmtWatts(-0.5), '0 W');
-  assert.match(fmtWatts(-0.6), /^[-−]1 W$/);
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(fmtWatts(-0.4), '0\u00a0W', 'un onduleur à -0,4 W la nuit');
+  assert.equal(fmtWatts(-0.5), '0\u00a0W');
+  assert.match(fmtWatts(-0.6), /^[-−]1\u00a0W$/);
   for (const rien of ['', null, undefined, NaN, Infinity, -Infinity, 'indisponible']) assert.equal(fmtWatts(rien), '—', String(rien));
-  assert.equal(fmtWatts('640'), '640 W', 'un état de Home Assistant arrive en chaîne');
+  assert.equal(fmtWatts('640'), '640\u00a0W', 'un état de Home Assistant arrive en chaîne');
 });
 
 test('relTime en français : « À l’instant », minutes, heures, jours', () => {
@@ -88,11 +90,12 @@ test('fmtWatts et relTime en anglais : le point, et les mots de la langue', asyn
     await new Promise(r => setTimeout(r, 10));
   }
   assert.equal(langue(), 'en', 'le catalogue anglais ne s’est pas chargé');
-  assert.equal(fmtWatts(999.4), '999 W');
-  assert.equal(fmtWatts(999.6), '1.00 kW');
-  assert.equal(fmtWatts(1240), '1.24 kW');
-  assert.match(fmtWatts(-1500), /^[-−]1\.50 kW$/);
-  assert.equal(fmtWatts(-0.4), '0 W');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(fmtWatts(999.4), '999\u00a0W');
+  assert.equal(fmtWatts(999.6), '1.00\u00a0kW');
+  assert.equal(fmtWatts(1240), '1.24\u00a0kW');
+  assert.match(fmtWatts(-1500), /^[-−]1\.50\u00a0kW$/);
+  assert.equal(fmtWatts(-0.4), '0\u00a0W');
   assert.equal(fmtWatts(''), '—');
   aFige(() => {
     assert.equal(relTime(ilYA(30)), 'Just now');

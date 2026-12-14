@@ -19,6 +19,7 @@
  */
 import { tr } from './i18n.js';
 import { PLATEFORMES_ANIMAUX } from './composesboot.js';
+import { electromenagerDe, electroActif, alertesElectro } from './electromenager.js';
 
 const MUETS = ['unavailable', 'unknown'];
 const vivant = (st) => !!st && st.state != null && MUETS.indexOf(String(st.state)) < 0;
@@ -164,6 +165,9 @@ function voitureDe(ids, S, m) {
     ouvrants: de('binary_sensor', OUVRANTS).concat(de('cover', ['door']).filter(id => V.trappeCover.indexOf(tk(id)) < 0)),
     pneus: de('binary_sensor', ['problem']).filter(id => PNEU.test(tk(id))),
     pressions: de('sensor', ['pressure', 'atmospheric_pressure']),
+    // En route (lot C, ADR 0405, M8) : un binaire de classe `moving`, une vitesse — pour ne pas dire « pas branchée » à qui roule.
+    mouvement: de('binary_sensor', ['moving'])[0] || null,
+    vitesse: de('sensor', ['speed'])[0] || null,
     ...detailsVoiture(S, tk, de),
   };
   /* Un INDICE FORT : une position, un verrou, une prise, une charge, ou une batterie de traction et un carburant que leur clé
@@ -185,6 +189,46 @@ function animalDe(ids, m) {
   if (genre === 'litiere' && r.eau) { if (!r.sable) r.sable = r.eau; delete r.eau; }
   return genre ? { genre, ...r } : null;
 }
+
+/* LA CUVE (lot C, M4 ; ADR 0405) : un appareil qui publie un VOLUME STOCKÉ — un capteur de classe `volume_storage`, en litres,
+ * mètres cubes ou gallons (jamais les millilitres d'un lave-linge). Son pourcentage, s'il le publie aussi : un capteur en % sans
+ * classe, hors diagnostic. Ni le ballon d'un chauffe-eau, ni un thermostat, ni un robot : leurs réservoirs ne se commandent pas. */
+const UNITES_CUVE = ['L', 'l', 'm³', 'gal', 'ft³'];
+const PAS_UNE_CUVE = ['water_heater', 'climate', 'vacuum', 'lawn_mower', 'humidifier', 'fan'];
+function cuveDe(ids, S, m) {
+  const attrs = (id) => (S[id] && S[id].attributes) || {};
+  const cls = (id) => attrs(id).device_class || m(id).deviceClass || '';
+  if (ids.some(id => PAS_UNE_CUVE.indexOf(domaine(id)) >= 0)) return null;
+  const capteurs = ids.filter(id => domaine(id) === 'sensor');
+  const volume = capteurs.find(id => cls(id) === 'volume_storage' && UNITES_CUVE.indexOf(attrs(id).unit_of_measurement) >= 0);
+  if (!volume) return null;
+  return { genre: 'cuve', volume, niveau: capteurs.find(id => !cls(id) && attrs(id).unit_of_measurement === '%' && !m(id).category) || null };
+}
+
+/* L'IMPRIMANTE (lot C, M13 ; ADR 0405) : un appareil des intégrations IPP ou Brother, reconnu à SES capteurs — jamais au nom.
+ *  - IPP : l'état (clé `printer`, ou l'attribut `uri_supported`), les marqueurs (clé `marker`, ou l'attribut `marker_type`) ; un
+ *    marqueur de toner USAGÉ (`waste…`) se remplit au lieu de se vider : ce n'est pas une encre. Leur couleur n'est pas publiée.
+ *  - Brother : l'état (clé `status` ou `printer_status`), le toner ou l'encre de chaque couleur (`<couleur>_toner_remaining`,
+ *    `<couleur>_ink_remaining`), les pièces d'usure (`…_remaining_life` : tambour, courroie, four…). */
+const ENCRE_BROTHER = /^(black|cyan|magenta|yellow)_(toner|ink)_remaining$/;
+function imprimanteDe(ids, S, m) {
+  const plateforme = ['ipp', 'brother'].find(p => ids.some(id => m(id).platform === p));
+  if (!plateforme) return null;
+  const tk = (id) => m(id).translationKey || '';
+  const attrs = (id) => (S[id] && S[id].attributes) || {};
+  const capteurs = ids.filter(id => domaine(id) === 'sensor' && m(id).platform === plateforme);
+  const ipp = plateforme === 'ipp';
+  const etat = capteurs.find(id => (ipp ? tk(id) === 'printer' || attrs(id).uri_supported != null : tk(id) === 'status' || tk(id) === 'printer_status')) || null;
+  const encres = ipp
+    ? capteurs.filter(id => (tk(id) === 'marker' || attrs(id).marker_type != null) && !/waste/.test(String(attrs(id).marker_type || '')))
+    : capteurs.filter(id => ENCRE_BROTHER.test(tk(id))).sort((x, y) => COULEURS_ENCRE.indexOf(tk(x).split('_')[0]) - COULEURS_ENCRE.indexOf(tk(y).split('_')[0]));
+  if (!etat && !encres.length) return null;
+  const couleurs = {};
+  encres.forEach(id => { const r = ENCRE_BROTHER.exec(tk(id)); if (r) couleurs[id] = r[1]; });
+  return { genre: 'imprimante', plateforme, etat, encres, couleurs, usures: ipp ? [] : capteurs.filter(id => /_remaining_life$/.test(tk(id))) };
+}
+/** L'ordre des couleurs d'encre, et le nom de chacune. */
+const COULEURS_ENCRE = ['black', 'cyan', 'magenta', 'yellow'];
 
 let CACHE = { index: null, plein: false, liste: [] };
 /**
@@ -211,7 +255,7 @@ export function composesDe(index, S = {}) {
   const visites = [];
   par.forEach((ids, appareil) => {
     ids.sort();
-    const c = voitureDe(ids, S || {}, m) || animalDe(ids, m);
+    const c = voitureDe(ids, S || {}, m) || animalDe(ids, m) || electromenagerDe(ids, S || {}, m) || imprimanteDe(ids, S || {}, m) || cuveDe(ids, S || {}, m);
     if (c) {
       const d = index.deviceMeta && index.deviceMeta.get ? index.deviceMeta.get(appareil) : null;
       liste.push({ appareil, nom: (d && d.name) || null, ...c });
@@ -234,7 +278,8 @@ export function appareilCompose(index, S, d) {
 }
 
 /** Le nom d'un genre, quand l'appareil n'en a pas. */
-export const nomGenre = (genre) => (genre === 'voiture' ? tr('Voiture') : genre === 'litiere' ? tr('Litière') : tr('Fontaine'));
+export const nomGenre = (genre) => (genre === 'voiture' ? tr('Voiture') : genre === 'litiere' ? tr('Litière') : genre === 'cuve' ? tr('Cuve')
+  : genre === 'imprimante' ? tr('Imprimante') : genre === 'electromenager' ? tr('Électroménager') : tr('Fontaine'));
 
 /* ─── Ce que l'écran lit des états ─── */
 const etatDe = (S, id) => (id && S && vivant(S[id]) ? String(S[id].state) : null);
@@ -265,14 +310,49 @@ export const filtreUse = (c, S) => !!c && (allume(S, c.filtreChanger) || [c.filt
 export function composeActif(c, S) {
   if (!c) return false;
   if (c.genre === 'voiture') return voitureEnCharge(c, S);
+  if (c.genre === 'imprimante') return etatDe(S, c.etat) === 'printing';
+  if (c.genre === 'cuve') return false;
+  if (c.genre === 'electromenager') return electroActif(c, S);
   const e = etatDe(S, c.etat);
   return c.genre === 'litiere' && !!e && (e === 'ccp' || e === 'ec' || /^clean/.test(e) || e === 'RUNNING');
+}
+
+/* La cuve presque vide, l'encre presque vide, le bourrage (lot C, M4 et M13 ; ADR 0405) : les seuls points d'attention de ces
+ * deux appareils — rares, et chacun dit quoi faire. L'encre basse (15 %) reste dans la carte ; une imprimante éteinte ou endormie
+ * ne dit rien : ses capteurs se taisent, et ce n'est pas une panne. */
+export const CUVE_BASSE = 10;
+export const ENCRE_VIDE = 5;
+const chiffre = (S, id) => { const n = Number(etatDe(S, id)); return etatDe(S, id) != null && Number.isFinite(n) ? n : null; };
+/** La cuve est-elle presque vide ? Seulement si elle publie son pourcentage. */
+export const cuveBasse = (c, S) => !!c && chiffre(S, c.niveau) != null && chiffre(S, c.niveau) <= CUVE_BASSE;
+/** Le papier coincé : l'état IPP `stopped` et la raison normalisée `media-jam`. */
+export function bourrage(c, S) {
+  if (!c || etatDe(S, c.etat) !== 'stopped') return false;
+  const r = (S[c.etat].attributes || {}).state_reason;
+  return (Array.isArray(r) ? r : [r]).some(x => /media-jam/.test(String(x || '')));
+}
+/** Les cartouches presque vides, lues maintenant. */
+export const encresVides = (c, S) => (c && c.encres ? c.encres.filter(id => chiffre(S, id) != null && chiffre(S, id) <= ENCRE_VIDE) : []);
+
+/* Une voiture électrique presque vide et pas branchée (lot C, M8 ; ADR 0405) : le soir seulement — c'est l'heure de la brancher —,
+ * sous 20 % de la batterie de TRACTION (jamais la 12 V), et seulement si la voiture dit si elle est branchée (une prise ou un état
+ * de charge publiés) : sans cela, on ne sait pas. Branchée (le câble, même sans charge) ou en charge : rien. En route (un binaire
+ * `moving` allumé, une vitesse) : rien non plus — on ne branche pas une voiture qui roule. */
+export const VOITURE_BASSE = 20;
+const enRoute = (c, S) => allume(S, c.mouvement) || (Number(etatDe(S, c.vitesse)) > 0);
+/** Le niveau de la batterie de traction, en % entiers, si la voiture est basse et pas branchée ; null sinon. */
+export function voitureABrancher(c, S) {
+  if (!c || c.genre !== 'voiture' || !c.batterie || (!c.prise && !c.charge)) return null;
+  const n = Number(etatDe(S, c.batterie));
+  if (etatDe(S, c.batterie) == null || !Number.isFinite(n) || n >= VOITURE_BASSE) return null;
+  return voitureBranchee(c, S) || voitureEnCharge(c, S) || enRoute(c, S) ? null : Math.round(n);
 }
 
 /**
  * Les points d'attention des appareils composés (`pointsAttention`, `autres`) : `[{ cle, niveau, titre, sous, vue, haid }]`.
  * Rares et actionnables. La voiture ouverte ou déverrouillée ne se dit que LA NUIT (`nuit`) — le jour, on la charge, on la
- * vide ; un pneu bas, toujours. Le bac plein et l'eau qui manque sont des alertes ; le sable et le filtre, des infos.
+ * vide ; un pneu bas, toujours ; presque vide et pas branchée, le soir (M8). Le bac plein et l'eau qui manque sont des
+ * alertes ; le sable et le filtre, des infos.
  */
 export function alertesComposes(liste, S, { nuit = false } = {}) {
   const out = [];
@@ -285,6 +365,17 @@ export function alertesComposes(liste, S, { nuit = false } = {}) {
       else if (nuit && voitureVerrouillee(c, S) === false) dire('voiture', 'alerte', tr('Voiture déverrouillée la nuit'), c.verrou || c.verrous[0]);
       const pneu = c.pneus.find(id => allume(S, id));
       if (pneu) dire('pneu', 'alerte', tr('Pneu sous-gonflé'), pneu);
+      const basse = nuit ? voitureABrancher(c, S) : null;
+      if (basse != null) dire('recharge', 'alerte', tr('Voiture à {n}\u00a0%, pas branchée', { n: basse }), c.batterie);
+    } else if (c.genre === 'cuve') {
+      if (cuveBasse(c, S)) dire('cuve', 'alerte', tr('Cuve presque vide'), c.niveau);
+    } else if (c.genre === 'electromenager') {
+      // Lot G (ADR 0409 ; M1) : une alerte de l'appareil (sel, rinçage, réservoir), ou son erreur — rien d'autre.
+      alertesElectro(c, S, nom).forEach(p => out.push(p));
+    } else if (c.genre === 'imprimante') {
+      const vides = encresVides(c, S);
+      if (bourrage(c, S)) dire('imprimante', 'alerte', tr('Bourrage papier'), c.etat);
+      else if (vides.length) dire('imprimante', 'alerte', tr('Encre presque vide'), vides[0]);
     } else if (c.genre === 'litiere') {
       if (bacPlein(c, S)) dire('litiere', 'alerte', tr('Bac de la litière plein'), c.bac || c.etat);
       else if (sableBas(c, S)) dire('litiere', 'info', tr('Litière à remettre'), c.sableBas || c.tremie);

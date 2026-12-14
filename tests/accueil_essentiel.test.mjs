@@ -46,10 +46,12 @@ test('une sirene : le domaine siren, ou un interrupteur qui se nomme ainsi', () 
 test('la banniere : l’alarme d’abord, d’un tap vers la vue ; « en ce moment » compte l’essentiel', () => {
   const c = home.slice(home.indexOf('const cases = [];'), home.indexOf('if (!cases.length) return null;'));
   assert.ok(c.indexOf('key="al"') >= 0 && c.indexOf('key="al"') < c.indexOf('key="ex"'), 'l’alarme avant le reseau');
-  assert.ok(c.includes('if (alarmeTuile) cases.push(') && c.includes('<Fi i={alarmeTuile.icone} color={alarmeTuile.couleur} size={17} />') && c.includes("{tr('ALARME')}"), 'la tuile, d’apres tuileAlarme');
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : toutes les tuiles passent par le même dessin (`contenu`), libellés en
+  // casse de phrase ; l'icône de l'alarme garde sa couleur d'état.
+  assert.ok(c.includes('if (alarmeTuile) cases.push(') && c.includes("{contenu(alarmeTuile.icone, <span style={{ color: alarmeTuile.couleur }}>{alarmeTuile.texte}</span>, tr('Alarme'), alarmeTuile.couleur)}"), 'la tuile, d’apres tuileAlarme');
   assert.ok(home.includes("al: () => onNav && onNav('securite'),") && home.includes("libelles = { al: tr('Voir la sécurité'),"), 'un tap mene a la vue Securite');
   assert.ok(home.includes('const alarmeTuile = tuileAlarme(alarmRailId && dashHass && dashHass.states ? dashHass.states[alarmRailId] : null);'), 'd’apres l’etat du panneau');
-  assert.ok(c.includes('if (nEnCours > 0) cases.push(') && c.includes("{tr('EN CE MOMENT')}") && !c.includes('APPAREILS ACTIFS'), 'la tuile compte ce qui tourne vraiment, plus les prises');
+  assert.ok(c.includes('if (nEnCours > 0) cases.push(') && c.includes("{contenu('pulse', <Num v={nEnCours} />, tr('En ce moment'))}") && !c.includes('APPAREILS ACTIFS'), 'la tuile compte ce qui tourne vraiment, plus les prises');
   assert.ok(home.includes("if (al && S[al].state === 'triggered') alerte = true;") && !home.includes("tr('Alarme désarmée')"), 'la phrase des faits ne repete plus l’alarme');
 });
 
@@ -81,7 +83,8 @@ test('« En ce moment » : l’essentiel, calcule avant le rendu', () => {
   /* ASSERTION MODIFIÉE (19/10) : un volet en mouvement, que Home Assistant le dise (`opening` / `closing`) ou que sa course se
    * JOUE à l'écran (`sensJoue`, voletcourse.js) — chez lui, Netatmo ne dit jamais `closing`. */
   assert.ok(m.includes("const sens = e.state === 'opening' ? 'ouverture' : e.state === 'closing' ? 'fermeture' : sensJoue[c.haid] || null;") && m.includes('if (!sens) return;') && !m.includes('ni ouvert ni fermé'), 'un volet en mouvement seulement');
-  assert.ok(home.includes("railPanel(tr('En ce moment'), tr('Lecture, machines, chauffage, volets en mouvement'),"), 'le sous-titre dit ce qu’il montre');
+  // ASSERTION MODIFIÉE (audit du 08/12, A5) : le sous-titre ne vient qu'avec quelque chose à montrer.
+  assert.ok(home.includes("railPanel(tr('En ce moment'), nEnCours ? tr('Lecture, machines, chauffage, volets en mouvement') : null,"), 'le sous-titre dit ce qu’il montre');
 });
 
 test('les modes de l’alarme : l’icone, et le mot qui s’efface au telephone', () => {

@@ -11,7 +11,7 @@ Un appareil a donc sa FICHE, dans la maison :
 
     loggia_appareils = {
         "<id>": {"profil": "1", "format": "tablette", "nom": "", "propre": False,
-                 "compte": "<compte HA>", "vu": 1760700000000},
+                 "piece": "", "compte": "<compte HA>", "vu": 1760700000000},
     }
 
 L'identifiant est tire au hasard par l'ecran et garde dans son stockage. La
@@ -53,6 +53,9 @@ MOTIF_ID = re.compile(r"^[a-z0-9]{8,40}$")
 MOTIF_PROFIL = re.compile(r"^[0-9]{1,3}$")
 FORMATS: frozenset[str] = frozenset({"pc", "tablette", "mobile"})
 NOM_MAX = 40
+# La piece ou se trouve cet ecran (lot F, ADR 0408, C27) : le NOM d'une piece de la maison, tel que `loggia_rooms` le range.
+# Vide, l'ecran n'est dans aucune. Une piece supprimee depuis n'est pas ici une erreur : l'ecran l'ignore.
+PIECE_MAX = 60
 MAX_APPAREILS = 64
 
 # Un appareil SANS NOM qu'on n'a pas revu depuis 90 jours est oublie : un
@@ -90,6 +93,11 @@ def _demande_valide(ident: Any, demande: Any) -> dict[str, Any]:
         if not isinstance(nom, str):
             raise ValueError("nom d'appareil invalide")
         champs["nom"] = nom.strip()[:NOM_MAX]
+    if "piece" in demande:
+        piece = demande["piece"]
+        if piece is not None and not isinstance(piece, str):
+            raise ValueError("piece d'appareil invalide")
+        champs["piece"] = (piece or "").strip()[:PIECE_MAX]
     # « Cet ecran a sa propre mise en page » (ADR 0222), « sa propre
     # apparence » (ADR 0223) : deux choix oui / non, independants.
     for cle in ("propre", "apparence"):

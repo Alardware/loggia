@@ -28,7 +28,7 @@ l'on peut manipuler, avec un profil administrateur pour tout essayer. Elle
 tourne entièrement dans le navigateur : rien n'est envoyé nulle part, et tout
 s'efface à la fermeture de l'onglet.
 
-## Ce que vous obtenez
+## Ce qu'il affiche
 
 Les vues se composent d'après ce que Home Assistant connaît déjà :
 
@@ -44,28 +44,28 @@ Les vues se composent d'après ce que Home Assistant connaît déjà :
 
 Chaque appareil a sa carte, et sa fiche s'ouvre d'un toucher.
 
-**Une vue sans rien à montrer disparaît du menu**, et revient d'elle-même le
+Une vue sans rien à montrer disparaît du menu, et revient d'elle-même le
 jour où l'appareil existe. Paramètres → Vues liste celles qui sont masquées, et
 pourquoi.
 
 Et, sans rien régler :
 
-- **les alertes de sûreté** : fumée, monoxyde de carbone, gaz, fuite d'eau,
+- les alertes de sûreté : fumée, monoxyde de carbone, gaz, fuite d'eau,
   sabotage, en tête de l'écran dès qu'un capteur se déclenche ; la vigilance
   météo à part ;
-- **l'arrivée d'eau** : sur une fuite, la maison ferme la vanne, et ne la
+- l'arrivée d'eau : sur une fuite, la maison ferme la vanne, et ne la
   rouvre jamais seule ;
-- **le journal de chaque pièce** sur vingt-quatre heures ;
-- **les caméras en direct**, sur l'Accueil et dans Sécurité ;
-- **un minuteur d'extinction** sur les lampes et les prises, tenu par Home
+- le journal de chaque pièce sur vingt-quatre heures ;
+- les caméras en direct, sur l'Accueil et dans Sécurité ;
+- un minuteur d'extinction sur les lampes et les prises, tenu par Home
   Assistant même quand aucun écran n'est ouvert ;
-- **un mode ambiant** pour une tablette murale ;
-- **sept langues** : français, anglais, allemand, néerlandais, italien,
+- un mode ambiant pour une tablette murale ;
+- sept langues : français, anglais, allemand, néerlandais, italien,
   espagnol, polonais.
 
 Le même tableau de bord s'adapte à l'écran : sur tablette et téléphone, la
-navigation passe en bas. C'est le TYPE d'appareil qui décide, jamais
-la largeur. Chaque type d'écran garde son propre rangement des
+navigation passe en bas. Ce qui compte, c'est l'appareil (ordinateur,
+tablette ou téléphone), pas la largeur de la fenêtre. Chaque type d'écran garde son propre rangement des
 cartes ; le contenu, lui, se synchronise.
 
 ## Installation
@@ -202,7 +202,7 @@ automation:
 - **Les commandes passent par Home Assistant**, avec ses autorisations :
   un compte ne peut rien faire dans Loggia qu'il ne puisse déjà faire ailleurs.
   Ce qui modifie la configuration de la maison est réservé aux
-  administrateurs (`require_admin`, sur les vingt-et-une commandes WebSocket
+  administrateurs (`require_admin`, sur les vingt-sept commandes WebSocket
   concernées).
 - **Le code administrateur est haché** par l'intégration et n'est jamais
   renvoyé à un écran. Les essais ratés sont limités.
@@ -211,10 +211,9 @@ automation:
   Il n'est ni stocké, ni envoyé ailleurs.
 - **La carte** des personnes et des traceurs prend ses tuiles au relais de
   tuiles de Home Assistant, comme la carte de Home Assistant.
-- **Rien ne sort de chez vous** : ni police distante, ni CDN, ni télémétrie.
-  Une seule exception : sur l'écran des mises à jour, les logos des
-  intégrations viennent de `brands.home-assistant.io`, comme dans Home
-  Assistant.
+- **Ni télémétrie**, ni police ou CDN distants. Seuls les logos des
+  intégrations, sur l'écran des mises à jour, viennent de
+  `brands.home-assistant.io`, comme dans Home Assistant.
 
 ## Développement
 
@@ -234,7 +233,7 @@ chargement : `mode=auto|light|dark`, `lang=<le code d'une des sept langues>`, `t
 (c'est par lui que l'audit de contraste rejoue chaque variante), `vue=<identifiant>` ou `vue=room:<pièce>`,
 `fiche=<entity_id>` (ouvre la fiche d'un appareil).
 Les décisions du projet sont dans `docs/decisions/`, une par fichier, avec leur
-contexte. Les règles de l'interface (cartes, popups, thèmes, textes) sont
+contexte. Les règles de l'interface (cartes, fiches, thèmes, textes) sont
 réunies dans [docs/guide-ux.md](docs/guide-ux.md) : à lire avant de toucher à
 un écran.
 

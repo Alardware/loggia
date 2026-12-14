@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { greffonTailleDuTexte as tailleDuTexte } from './scripts/taille_du_texte.mjs';
 import { greffonVersionDesFeuilles } from './scripts/version_feuilles.mjs';
+import { greffonFeuilleDeLaPage } from './scripts/feuille_de_la_page.mjs';
 
 /* L'orbe (src/orbe.jsx) nait dans un effet a dependances vides : le
  * remplacement a chaud de Vite echange le module sans rejouer cet effet, et
@@ -151,6 +152,9 @@ const config = {
  * une installation — scripts/version_feuilles.mjs. Ajouté ICI, et non dans la liste ci-dessus : tests/taille_texte.test.mjs
  * et tests/orbe.test.mjs lisent cette ligne telle qu'elle est. Les deux constructions l'ont, paquet HACS et démo en ligne. */
 config.plugins.push(greffonVersionDesFeuilles());
+/* Les morceaux chargés à la demande ne redemandent plus la feuille que la page porte déjà (10/12, ADR 0395) —
+ * scripts/feuille_de_la_page.mjs. Ajouté ici pour la même raison. */
+config.plugins.push(greffonFeuilleDeLaPage());
 
 export default defineConfig(({ mode }) => {
   if (mode === 'demo') config.plugins.push(siteEnLigne);

@@ -65,10 +65,12 @@ export function autosuffisance(prod, conso, injection = null, injectionMuette = 
  * garde sa majuscule quand son premier terme manque ; rien de lisible rend
  * une chaîne vide, et l'appelant n'affiche alors pas de ligne. */
 export function resumeEnergie({ conso = null, solaire = null, reseau = null } = {}) {
+  /* Chaque morceau est UNE clé, la puissance en variable : l'allemand ou le polonais y remettent le mot à sa place, ce qu'un
+   * `tr('Consommation') + ' ' + w` interdisait ; trois faits, une phrase à virgules (audit du 10/12, I10 et H4). */
   const s = [
-    lu(conso) != null && tr('Consommation') + ' ' + fmtWatts(conso),
-    lu(solaire) != null && tr('production solaire') + ' ' + fmtWatts(solaire),
-    lu(reseau) != null && tr('réseau') + ' ' + fmtWatts(reseau),
-  ].filter(Boolean).join(' · ');
+    lu(conso) != null && tr('Consommation {w}', { w: fmtWatts(conso) }),
+    lu(solaire) != null && tr('production solaire {w}', { w: fmtWatts(solaire) }),
+    lu(reseau) != null && tr('réseau {w}', { w: fmtWatts(reseau) }),
+  ].filter(Boolean).join(', ');
   return s && s.charAt(0).toUpperCase() + s.slice(1);
 }

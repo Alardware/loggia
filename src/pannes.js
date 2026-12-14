@@ -5,21 +5,13 @@
  * le réseau par lequel il passe (une maille Zigbee, Z-Wave ou Thread, le Wi-Fi, le Bluetooth, le service en ligne d'un
  * fabricant) et, à un administrateur, le chemin de sa page dans Home Assistant (`aidepanne.jsx`). « À surveiller » ne dit que
  * l'intégration ENTIÈRE qui se tait (sa décision du 16/09, redite le 06/11) : une pile vide ou une imprimante qui dort ne s'y
- * montrent pas, leur fiche l'explique. Pur : ni React, ni Home Assistant. */
+ * montrent pas, leur fiche l'explique. Pur : ni React, ni Home Assistant.
+ *
+ * Chargé à la demande avec l'aide de la fiche (lot C, ADR 0405) : seule une entité qui ne répond plus en a besoin. Le nom d'une
+ * intégration, que le rail de l'Accueil lit au démarrage, vit à part (`nomsintegrations.js`). */
 import { tr } from './i18n.js';
-import { estPontZigbee } from './prises.js';
+import { integrationDeLaPanne, nomIntegration } from './nomsintegrations.js';
 
-/* Les noms des intégrations courantes, tels que leurs fabricants les écrivent : des noms propres, qui ne se traduisent pas. */
-const NOMS_INTEGRATIONS = {
-  zha: 'Zigbee (ZHA)', zigbee2mqtt: 'Zigbee2MQTT', deconz: 'deCONZ', hue: 'Philips Hue', zwave_js: 'Z-Wave', matter: 'Matter', thread: 'Thread',
-  mqtt: 'MQTT', esphome: 'ESPHome', shelly: 'Shelly', tasmota: 'Tasmota', tplink: 'TP-Link', wiz: 'WiZ', yeelight: 'Yeelight', lifx: 'LIFX',
-  wled: 'WLED', xiaomi_miio: 'Xiaomi', broadlink: 'Broadlink', sonos: 'Sonos', cast: 'Google Cast', apple_tv: 'Apple TV',
-  androidtv: 'Android TV', androidtv_remote: 'Android TV', samsungtv: 'Samsung TV', webostv: 'LG webOS', tuya: 'Tuya',
-  smartthings: 'SmartThings', netatmo: 'Netatmo', alexa_media: 'Alexa Media', alexa_devices: 'Alexa Devices', nest: 'Google Nest', ring: 'Ring', tado: 'tado°',
-  somfy: 'Somfy', overkiz: 'Overkiz', ecovacs: 'Ecovacs', roborock: 'Roborock', switchbot: 'SwitchBot', nuki: 'Nuki', reolink: 'Reolink',
-  unifiprotect: 'UniFi Protect', xiaomi_ble: 'Xiaomi BLE', bthome: 'BTHome', meross_cloud: 'Meross',
-  sonoff: 'Sonoff', tibber: 'Tibber',
-};
 /* Par où passe le signal : c'est lui qui décide de la piste. Une maille relaie par ses appareils branchés sur secteur. */
 const MAILLES = { zha: 'Zigbee', zigbee2mqtt: 'Zigbee', deconz: 'Zigbee', hue: 'Zigbee', zwave_js: 'Z-Wave', matter: 'Thread', thread: 'Thread' };
 const WIFI = ['esphome', 'shelly', 'tasmota', 'tplink', 'wiz', 'yeelight', 'lifx', 'wled', 'xiaomi_miio', 'broadlink', 'sonos', 'cast', 'apple_tv',
@@ -27,16 +19,6 @@ const WIFI = ['esphome', 'shelly', 'tasmota', 'tplink', 'wiz', 'yeelight', 'lifx
 const NUAGE = ['tuya', 'smartthings', 'netatmo', 'alexa_media', 'alexa_devices', 'nest', 'ring', 'tado', 'somfy', 'overkiz', 'ecovacs', 'roborock', 'meross_cloud', 'sonoff', 'tibber'];
 const BLUETOOTH = ['xiaomi_ble', 'bthome', 'switchbot'];
 
-/** L'intégration qui compte : MQTT derrière un pont Zigbee2MQTT est Zigbee2MQTT (`pont` : `{ fabricant, modele }` de l'appareil par lequel il passe). */
-export function integrationDeLaPanne(plateforme, pont = null) {
-  const p = String(plateforme || '');
-  return p === 'mqtt' && estPontZigbee(pont) ? 'zigbee2mqtt' : p;
-}
-/** Son nom lisible : le nom courant, sinon l'identifiant, sa première lettre en capitale. */
-export function nomIntegration(p) {
-  if (!p) return '';
-  return NOMS_INTEGRATIONS[p] || (p.charAt(0).toUpperCase() + p.slice(1).replace(/_/g, ' '));
-}
 /** Le réseau : 'maille', 'wifi', 'portee_courte' (le Bluetooth), 'service_en_ligne' (un nuage de fabricant) ou null quand on ne sait pas. */
 export function reseauDe(p) {
   if (MAILLES[p]) return 'maille';
@@ -62,11 +44,30 @@ const TITRES = () => ({
   thermostat: tr('Le thermostat ne répond plus'), lecteur: tr('Le lecteur ne répond plus'), camera: tr('La caméra ne répond plus'), appareil: tr('L’appareil ne répond plus'),
 });
 
+/* Le signal Zigbee FAIBLE (lot C, C23 ; ADR 0405) : la qualité du lien (LQI, de 0 à 255) que l'appareil publiait avant de se
+ * taire. Les paliers de lecture d'un lien Zigbee : 180 et plus, très bon ; 130, bon ; 80, juste ; en dessous, faible — c'est
+ * là que les messages se perdent. Seulement quand l'appareil publie lui-même ce capteur (désactivé par défaut dans Home
+ * Assistant) : sans lui, la piste générale de la maille. */
+export const LQI_FAIBLE = 80;
+
+/** Le dernier LQI connu de `liste` (`history/period`) : la dernière valeur numérique, ou null. */
+export function dernierLqi(liste) {
+  const l = Array.isArray(liste) ? liste : [];
+  for (let i = l.length - 1; i >= 0; i--) {
+    const brut = l[i] ? String(l[i].state == null ? '' : l[i].state).trim() : '';
+    const n = Number(brut);
+    if (brut !== '' && Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
 /**
  * L'aide d'une panne : `{ titre, conseil, chemin }`, ou null quand l'entité répond. `chemin` : la page de Home Assistant —
  * celle de l'appareil, sinon celle de l'intégration —, pour un administrateur seulement : ces pages lui sont réservées.
+ * `lqi` : la dernière qualité de lien connue de l'appareil, quand il publie ce capteur (C23) ; sous `LQI_FAIBLE`, sur un
+ * réseau Zigbee, le conseil devient celui du signal faible.
  */
-export function aidePanne({ id, st, plateforme = null, pont = null, appareil = null, estPrise = false, integrationMuette = false, admin = false } = {}) {
+export function aidePanne({ id, st, plateforme = null, pont = null, appareil = null, estPrise = false, integrationMuette = false, admin = false, lqi = null } = {}) {
   if (!id || !st || st.state !== 'unavailable') return null;
   const p = integrationDeLaPanne(plateforme, pont);
   const nom = nomIntegration(p);
@@ -75,11 +76,13 @@ export function aidePanne({ id, st, plateforme = null, pont = null, appareil = n
   let titre = TITRES()[g], conseil;
   if (integrationMuette && nom) {
     titre = tr('{x} ne répond plus', { x: nom });
-    conseil = tr('Tous ses appareils se taisent : c’est l’intégration qu’il faut regarder — sa passerelle, sa connexion ou son compte.');
+    conseil = tr('Tous ses appareils se taisent : c’est l’intégration qu’il faut regarder (sa passerelle, sa connexion ou son compte).');
   } else if (g === 'prise') {
     // Les mots de la fiche d'une prise (chantier Prises), dits aussi ailleurs.
     conseil = (MAILLES[p] === 'Zigbee' ? tr('Vérifiez qu’elle est branchée et à portée du réseau Zigbee.') : tr('Vérifiez qu’elle est branchée et à portée du réseau.'))
       + ' ' + tr('Loggia la reprendra dès qu’elle répond.');
+  } else if (MAILLES[p] === 'Zigbee' && lqi != null && lqi < LQI_FAIBLE) {
+    conseil = tr('Signal faible ({n} sur 255) avant de se taire : rapprochez de lui un appareil Zigbee branché sur secteur, il relaiera le signal.', { n: Math.round(lqi) });
   } else if (res === 'maille') {
     conseil = tr('Vérifiez son alimentation (pile ou prise), et qu’un autre appareil {x} branché sur secteur n’est pas trop loin : c’est par eux que passe le signal.', { x: MAILLES[p] });
   } else if (res === 'wifi') {

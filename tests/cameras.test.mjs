@@ -139,7 +139,9 @@ test('l’Accueil et la fiche dessinent la meme tuile camera', () => {
   // evenement) vit dans `sousCamera`, partagee avec la vue Securite.
   const dS = src.indexOf('function sousCamera(');
   const sous = src.slice(dS, src.indexOf(String.fromCharCode(10) + '}', dS));
-  assert.ok(dS >= 0 && sous.includes("tr('Direct')") && sous.includes("tr('Hors ligne')") && corps.includes('sub: sousCamera(cam.online, cam.evenement || null),'), 'le point d’etat parle la langue du moment');
+  // ASSERTION MODIFIÉE (audit du 08/12, C9) : « Direct » est dit une fois, par le badge (`tag`) — la sous-ligne ne le
+  // répète plus ; elle dit « Hors ligne », l'événement en cours ou le dernier, ou rien.
+  assert.ok(dS >= 0 && !sous.includes("tr('Direct')") && sous.includes("tr('Hors ligne')") && sous.includes('if (!ev) return null;') && corps.includes('sub: sousCamera(cam.online, cam.evenement || null),') && corps.includes("tr('Direct')"), 'le point d’etat parle la langue du moment');
   assert.ok(src.includes('function CameraTile({ c, agrandir = true })'), 'la tuile sait se passer de son bouton');
   assert.ok(src.includes('{live && agrandir && ('), 'le bouton d’agrandissement ne s’affiche que si on le demande');
 });

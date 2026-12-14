@@ -22,12 +22,12 @@ to add.
 ## Try it without installing anything
 
 **[The live demo](https://alardware.github.io/loggia/)** sets up a sample home
-(rooms, lights, shutters, thermostats, robots, scenarios) that you can play
+(rooms, lights, blinds, thermostats, robots, scenarios) that you can play
 with, with an administrator profile to try everything. It runs entirely in the
 browser: nothing is sent anywhere, and everything is wiped when you close the
 tab.
 
-## What you get
+## What it shows
 
 The views build themselves from what Home Assistant already knows:
 
@@ -35,7 +35,7 @@ The views build themselves from what Home Assistant already knows:
 | --- | --- |
 | Home | the house at a glance: rooms, weather, cameras, “Keep an eye on it” |
 | Rooms | the Home Assistant areas that contain a device |
-| Devices | devices by family: lights, shutters, heating, plugs, media, robots and connected devices, sensors |
+| Devices | devices by family: lights, blinds, heating, plugs, media, robots and connected devices, sensors |
 | Scenarios | eight suggested from your devices, plus your own; a scene or a script can be linked |
 | Energy | the Home Assistant Energy dashboard (meter, solar, tracked devices) |
 | Security | alarm, cameras, people, detectors |
@@ -43,27 +43,27 @@ The views build themselves from what Home Assistant already knows:
 
 Each device has its card, and its sheet opens with a tap.
 
-**A view with nothing to show disappears from the menu**, and comes back by
+A view with nothing to show disappears from the menu, and comes back by
 itself the day the device exists. Settings → Views lists the hidden ones, and
 why.
 
 And, with nothing to set up:
 
-- **safety alerts**: smoke, carbon monoxide, gas, water leak, tampering, at the
+- safety alerts: smoke, carbon monoxide, gas, water leak, tampering, at the
   top of the screen as soon as a sensor triggers; weather warnings apart;
-- **the water inlet**: on a leak, the house closes the valve, and never reopens
+- the water inlet: on a leak, the house closes the valve, and never reopens
   it by itself;
-- **each room's log** over twenty-four hours;
-- **live cameras**, on Home and in Security;
-- **a switch-off timer** on lamps and plugs, kept by Home Assistant even when
+- each room's log over twenty-four hours;
+- live cameras, on Home and in Security;
+- a switch-off timer on lamps and plugs, kept by Home Assistant even when
   no screen is open;
-- **an ambient mode** for a wall tablet;
-- **seven languages**: French, English, German, Dutch, Italian, Spanish,
+- an ambient mode for a wall tablet;
+- seven languages: French, English, German, Dutch, Italian, Spanish,
   Polish.
 
 The same dashboard adapts to the screen: on tablets and phones, navigation
-moves to the bottom. It is the device TYPE that decides, never the width.
-Each type of screen keeps its own card layout; the content is synced.
+moves to the bottom. What matters is the device (computer, tablet or phone),
+not the width of the window. Each type of screen keeps its own card layout; the content is synced.
 
 ## Installation
 
@@ -123,7 +123,7 @@ Home Assistant. You point them out on the page concerned: **Edit mode**, then
 
 - **pilot wire** radiators — a `switch` surrounded by helpers (setpoint, mode,
   automatic) that no convention lets anyone guess;
-- the **shutter schedule** (automation mode, days);
+- the **blinds schedule** (automation mode, days);
 - a **pet feeder**: its device, or its tank, its portion and, if needed, the
   script that feeds. Its sheet — Home, Meals, History, and Maintenance when the
   device has consumables — reads the meals from the **device's own schedule**
@@ -192,7 +192,7 @@ automation:
 - **Commands go through Home Assistant**, with its permissions: an account
   can't do anything in Loggia that it couldn't already do elsewhere. What
   changes the configuration of the house is reserved for administrators
-  (`require_admin`, on the twenty-one WebSocket commands concerned).
+  (`require_admin`, on the twenty-seven WebSocket commands concerned).
 - **The administrator code is hashed** by the integration and never sent back
   to a screen. Failed attempts are limited.
 - The Home Assistant access token is only read **for images**: cameras and a
@@ -200,9 +200,9 @@ automation:
   sent anywhere else.
 - **The map** of people and trackers takes its tiles from Home Assistant's own
   tile relay, as Home Assistant's map does.
-- **Nothing leaves your home**: no remote font, no CDN, no telemetry. One
-  exception: on the updates screen, the integration logos come from
-  `brands.home-assistant.io`, as in Home Assistant.
+- **No telemetry**, and no remote font or CDN. Only the integration logos, on
+  the updates screen, come from `brands.home-assistant.io`, as in Home
+  Assistant.
 
 ## Development
 
@@ -222,7 +222,7 @@ check a translation, a theme or a view in a single load: `mode=auto|light|dark`,
 contrast audit replays each variant through it), `vue=<id>` or
 `vue=room:<room>`, `fiche=<entity_id>` (opens a device's sheet).
 The project's decisions are in `docs/decisions/`, one per file, with their
-context (in French). The interface rules (cards, popups, themes, texts) are
+context (in French). The interface rules (cards, sheets, themes, texts) are
 gathered in [docs/guide-ux.md](docs/guide-ux.md) (in French): read them before
 changing a screen.
 

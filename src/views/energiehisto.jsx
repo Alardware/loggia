@@ -13,8 +13,9 @@
  * Rien n'est importé d'`App.jsx` : les briques communes viennent de `ui.jsx`,
  * `format.js` et `i18n.js`, et les identifiants d'entités arrivent en prop.
  */
-import { useState, useRef } from 'react';
-import { Fi, BottomSheet } from '../ui.jsx';
+import { useState, useRef, useEffect, Suspense } from 'react';
+import { lazyRecharge } from '../recharge.js';
+import { Fi, BottomSheet, RondBascule } from '../ui.jsx';
 import { tr, locale } from '../i18n.js';
 import { nombre, symboleMonnaie } from '../format.js';
 import { facteurKwh, kwhDe } from '../unites.js';
@@ -27,23 +28,31 @@ import { EnHistoBarres, EnCalendrier, CalendrierMois } from '../engraphes.jsx';
 import { idsDe } from '../energieparts.js';
 // Les conseils et le moment le moins cher (07/11, usage étape 11).
 import { ConseilsEnergie, useMomentEco } from '../conseilsui.jsx';
+// La facture à ce rythme et l'amortissement des panneaux (lot D, ADR 0406, C16 et M7).
+import { projectionMois, amortissement } from '../energiecomptes.js';
+import { cfgVal, enPrix, enVente } from '../state.js';
+import { tarifsMaison, enDevise } from '../prisesfiche.js';
 
-const CARTE = {
+/* « Et avec un autre contrat ? » (lot D, ADR 0406, C18) : une feuille, et une lecture d'un an, seulement sur demande. */
+const FeuilleContrat = lazyRecharge(() => import('./energiereglages.jsx').then(m => ({ default: m.FeuilleContrat })));
+
+/* Les styles des cartes de la vue, partagés avec « Qui consomme le plus » (lot D, ADR 0406, C15) : un seul dessin. */
+export const CARTE = {
   background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))',
   border: 'var(--o-bw,1px) solid var(--o-bd2)',
   borderRadius: 'var(--o-radius,18px)',
   boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.4))',
   minWidth: 0,
 };
-const CL_ONGLETS = 'o-en-onglets';
-const ONGLETS = { display: 'inline-flex', gap: 2, padding: 3, borderRadius: 12, background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd2)', flexShrink: 0 };
-const onglet = (actif) => ({
+export const CL_ONGLETS = 'o-en-onglets';
+export const ONGLETS = { display: 'inline-flex', gap: 2, padding: 3, borderRadius: 12, background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd2)', flexShrink: 0 };
+export const onglet = (actif) => ({
   height: 30, padding: '0 13px', borderRadius: 10, border: 'none', cursor: 'pointer',
   fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap',
   background: actif ? 'var(--o-accent-fond)' : 'transparent', color: actif ? '#fff' : 'var(--o-text2)',
 });
-const TITRE = { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 500, marginTop: 2 };
-const SURTITRE = { fontSize: 13.5, fontWeight: 700, color: 'var(--o-text2)' };
+export const TITRE = { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 500, marginTop: 2 };
+export const SURTITRE = { fontSize: 13.5, fontWeight: 700, color: 'var(--o-text2)' };
 /* Le titre du calendrier dit CE QU'IL MONTRE : « Consommation par jour ». Les
  * trois mots viennent du catalogue, pas d'une concatenation. */
 const MESURE_NOM = () => ({ conso: tr('Consommation'), prod: tr('Production'), cout: tr('Coût') });
@@ -70,7 +79,7 @@ function lecteurs(hass) {
  * tableau de bord Énergie en déclare plus d'un (resolve.js). Aucun ne vaut pour
  * le tout — on les additionne, sinon on ne lirait que la moitié de la facture.
  */
-function compteursConso(EN) {
+export function compteursConso(EN) {
   /* DEUX COMPTEURS NOMMES D'ABORD. Depuis que la fiche et le tableau de bord
    * se marient (07/10), les deux arrivent ensemble : `consoJourParts` porte
    * les connexions du tableau, qui n'ont pas de nom, et `consoJourHc` /
@@ -94,8 +103,9 @@ function compteursConso(EN) {
  * Rien ne s'affiche si rien ne se lit : ni prix, ni créneau, ni ligne de coût,
  * et la carte n'existe pas (ADR 0030).
  */
-export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = false, prixHa = [], venteHa = [], coutJour = null, revenuJour = null }) {
+export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = false, prixHa = [], venteHa = [], prevision = null, coutJour = null, revenuJour = null }) {
   const { brut, num, unite } = lecteurs(hass);
+  const [contrat, setContrat] = useState(false);
   const dec = (v, d) => nombre(v, d);
   const jour = bornesStat('jour', 0);
   const t0 = jour.debut.getTime(), t1 = jour.fin.getTime();
@@ -179,12 +189,23 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
   // En symbole : « € », pas le « EUR » brut du capteur (audit du 12/11).
   const parKwh = symboleMonnaie(unite(EN.hcPrice) || unite(EN.hpPrice) || (devise + '/kWh'));
   const uniteDe = (id) => symboleMonnaie(unite(id) || devise);
+  /* À CE RYTHME (lot D, ADR 0406, C16) : le coût du mois ramené au mois entier, et l'écart au mois dernier — abonnement
+   * compris des deux côtés. Le coût du mois vient du capteur de la fiche, sinon des statistiques du coût. */
+  const idCout = EN.coutJour || EN.coutMois || null;
+  const moisCourant = useStats(hass, idCout ? [idCout] : [], 'mois', 0, tour);
+  const moisAvant = useStats(hass, idCout ? [idCout] : [], 'mois', 1, tour);
+  const coutMoisLu = num(EN.coutMois) != null ? num(EN.coutMois) : (idCout ? sommeStat(moisCourant.series[idCout]) : null);
+  const rythme = projectionMois({ cout: coutMoisLu, abonnement: num(EN.abonnement), coutAvant: idCout ? sommeStat(moisAvant.series[idCout]) : null });
   const lignes = [
     /* Le COUT DU JOUR vient de l'apercu, qui sait distinguer un compteur
      * journalier d'un index (`jourstat.js`) : les deux cartes disent le meme
      * chiffre, et aucune ne prend un total depuis toujours pour une journee. */
     coutJour != null && { l: tr('Coût du jour'), v: dec(coutJour, 2) + ' ' + uniteDe(EN.coutJour), c: 'var(--o-text)' },
     num(EN.coutMois) != null && { l: tr('Coût du mois'), v: dec(num(EN.coutMois), 2) + ' ' + uniteDe(EN.coutMois), c: 'var(--o-text)' },
+    rythme && { l: tr('À ce rythme, fin du mois'), v: dec(rythme.total, 2) + ' ' + uniteDe(idCout), c: 'var(--o-text)', cle: 'rythme',
+      s: [rythme.ecart != null ? (rythme.ecart > 0 ? tr('+{n} % sur le mois dernier', { n: rythme.ecart }) : rythme.ecart < 0 ? tr('−{n} % sur le mois dernier', { n: -rythme.ecart }) : tr('comme le mois dernier')) : null,
+        rythme.horsAbonnement ? tr('hors abonnement') : null].filter(Boolean).join(' · ') || null,
+      sc: rythme.ecart > 0 ? 'var(--o-bad)' : rythme.ecart < 0 ? 'var(--o-ok)' : 'var(--o-text3)' },
     /* Ce que l'injection a RAPPORTE aujourd'hui, juste sous ce qu'elle a
      * coute : les deux chiffres se lisent ensemble. */
     revenuJour != null && { l: tr('Revente du jour'), v: '+' + dec(revenuJour, 2) + ' ' + (uniteDe(EN.revenuJour) || devise), c: 'var(--o-ok)' },
@@ -245,7 +266,7 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
         </div>
       )}
       {bascule && (
-        <div style={{ marginTop: 6, fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
+        <div style={{ marginTop: 6, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
           {bascule.versHc ? tr('Heures creuses à partir de {h}', { h: heure(bascule.instant) }) : tr('Heures pleines à partir de {h}', { h: heure(bascule.instant) })}
         </div>
       )}
@@ -265,7 +286,7 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
           </div>
           {/* Minuit à minuit. Le dernier repère s'aligne à DROITE : centré sur
             * 100 %, la moitié de « 24h » sortirait de la carte. */}
-          <div aria-hidden="true" style={{ position: 'relative', height: 14, marginTop: 7, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+          <div aria-hidden="true" style={{ position: 'relative', height: 14, marginTop: 7, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
             {[0, 6, 12, 18, 24].map(h => (
               <span key={h} style={h === 24 ? { position: 'absolute', right: 0 } : { position: 'absolute', left: (h / 24 * 100) + '%', transform: h ? 'translateX(-50%)' : 'none' }}>
                 {repereHeure(h)}
@@ -284,16 +305,30 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
         </>
       )}
       {/* Ce qu'on peut en faire, sous la barre (usage étape 11) : le jour rouge, l'électroménager à lancer, « Me prévenir ». */}
-      <ConseilsEnergie hass={hass} EN={EN} eco={eco} devise={devise} />
+      <ConseilsEnergie hass={hass} EN={EN} eco={eco} devise={devise} prevision={prevision} />
       {lignes.length > 0 && (
         <div style={{ marginTop: 18 }}>
           {lignes.map(r => (
-            <div key={r.l} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{r.l}</span>
+            <div key={r.l} data-ligne={r.cle || undefined} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{r.l}{r.s && <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, fontWeight: 500, color: r.sc || 'var(--o-text3)' }}>{r.s}</span>}</span>
               <span style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: r.c }}>{r.v}</span>
             </div>
           ))}
         </div>
+      )}
+      {/* « ET AVEC UN AUTRE CONTRAT ? » (lot D, ADR 0406, C18) : un ou deux prix connus ; pas à plus de deux tarifs (Tempo et
+        * assimilés), que la comparaison ne sait pas rejouer, ni sur un prix qui varie. */}
+      {!multi && !varie && prix.valeur != null && compteursConso(EN).length > 0 && (
+        <button type="button" data-contrat="" onClick={() => setContrat(true)}
+          style={{ alignSelf: 'flex-start', marginTop: 14, minHeight: 36, padding: '0 14px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
+          {tr('Et avec un autre contrat ?')}
+        </button>
+      )}
+      {contrat && (
+        <Suspense fallback={null}>
+          <FeuilleContrat hass={hass} actuel={prix.unique ? 'base' : 'hchp'} prix={prix.unique ? { base: prix.valeur } : { hc: hcLu, hp: hpLu }}
+            abonnement={num(EN.abonnement)} plages={eco.plagesJour || []} compteurs={compteursConso(EN)} onClose={() => setContrat(false)} />
+        </Suspense>
       )}
     </section>
   );
@@ -303,8 +338,8 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
  * chacun, trait pour trait. Seul le bouton qui le porte change d'un format à l'autre. */
 function RailComparer({ allume }) {
   return (
-    <span style={{ position: 'relative', width: 34, height: 20, borderRadius: 999, background: allume ? 'var(--o-accent-fond)' : 'var(--o-well0)', transition: 'background .2s', flexShrink: 0 }}>
-      <span style={{ position: 'absolute', top: 2, left: allume ? 16 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.3)', transition: 'left .25s cubic-bezier(.34,1.56,.64,1)' }} />
+    <span style={{ position: 'relative', width: 34, height: 20, borderRadius: 999, background: allume ? 'var(--o-accent-fond)' : 'var(--o-well0)', transition: 'background var(--o-dur) var(--o-courbe)', flexShrink: 0 }}>
+      <RondBascule on={allume} taille="s" />
     </span>
   );
 }
@@ -419,7 +454,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
             <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
               {totaux.map(x => (
                 <div key={x.l} style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)' }}>{x.l}</div>
+                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{x.l}</div>
                   <div style={{ marginTop: 3, fontSize: 17, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{x.v}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 4 }}>{x.u}</span></div>
                 </div>
               ))}
@@ -463,8 +498,8 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
               tCout != null && { l: tr('Coût'), v: dec(tCout, 2), u: devise },
             ].filter(Boolean).map(x => (
               <div key={x.l} style={{ minWidth: 0, padding: '8px 10px', background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd3)', borderRadius: 14 }}>
-                <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.l}</div>
-                <div style={{ marginTop: 3, fontSize: 14, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{x.v}<span style={{ fontSize: 10, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 2 }}>{x.u}</span></div>
+                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.l}</div>
+                <div style={{ marginTop: 3, fontSize: 14, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{x.v}<span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 2 }}>{x.u}</span></div>
               </div>
             ))}
           </div>
@@ -493,13 +528,13 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
          * passee. Les quatre periodes se lisent desormais pareil. */
         unite="kWh" decimales={periode === 'annee' ? 0 : 1} hauteur={etroit ? 190 : 290} mode="barres" />
       {etroit && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>
           {vu.series.map(s => (
             <span key={s.nom} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: s.couleur }} />{s.nom}</span>
           ))}
           <span style={{ flex: 1 }} />
           <button className="o-doigt" onClick={() => setComparer(v => !v)} aria-pressed={comparer}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: 0, border: 'none', background: 'none', color: 'var(--o-text2)', font: 'inherit', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, height: 36, padding: 0, border: 'none', background: 'none', color: 'var(--o-text2)', font: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
             <RailComparer allume={comparer} />
             {/* Le même mot qu'à l'ordinateur (audit du 12/11) : « Veille » nommait la même bascule au téléphone. */}
             {tr('Comparer')}
@@ -601,7 +636,7 @@ function FeuilleJour({ hass, EN = {}, jour, devise = '\u20ac', onClose }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(104px,1fr))', gap: 10 }}>
             {chiffres.map(x => (
               <div key={x.l} style={CHIFFRE}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.l}</div>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.l}</div>
                 <div style={{ marginTop: 4, fontSize: 20, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                   {dec(x.v, x.d)}<span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 3 }}>{x.u}</span>
                 </div>
@@ -609,11 +644,11 @@ function FeuilleJour({ hass, EN = {}, jour, devise = '\u20ac', onClose }) {
             ))}
           </div>
         ) : (
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)' }}>{h.pret ? tr('pas encore de données') : tr('Chargement…')}</div>
+          <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)' }}>{h.pret ? tr('pas encore de données') : tr('Chargement…')}</div>
         )}
 
         {pointe && (
-          <div style={{ marginTop: 12, fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ marginTop: 12, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
             {tr('Heure la plus chargée')} · {pointe.label} · {dec(pointe.v, 2)} kWh
           </div>
         )}
@@ -796,7 +831,7 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 12, maxWidth: etroit ? 'none' : 340 }}>
             <button className="o-doigt" onClick={() => setMoisRecul(r => Math.min(RECUL_MAX.mois, r + 1))} disabled={moisRecul >= RECUL_MAX.mois} aria-label={tr('Période précédente')}
               style={{ width: 44, height: 38, flexShrink: 0, border: 'var(--o-bw,1px) solid var(--o-bd2)', borderRadius: 11, background: 'var(--o-well)', color: 'var(--o-text1)', cursor: moisRecul >= RECUL_MAX.mois ? 'default' : 'pointer', opacity: moisRecul >= RECUL_MAX.mois ? 0.35 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="angle-small-left" size={15} /></button>
-            <span style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden' }}>{libellePeriode('mois', moisRecul)}</span>
+            <span style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden' }}>{libellePeriode('mois', moisRecul)}</span>
             <button className="o-doigt" onClick={() => setMoisRecul(r => Math.max(0, r - 1))} disabled={moisRecul === 0} aria-label={tr('Période suivante')}
               style={{ width: 44, height: 38, flexShrink: 0, border: 'var(--o-bw,1px) solid var(--o-bd2)', borderRadius: 11, background: 'var(--o-well)', color: 'var(--o-text1)', cursor: moisRecul === 0 ? 'default' : 'pointer', opacity: moisRecul === 0 ? 0.35 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="angle-small-right" size={15} /></button>
           </div>
@@ -831,6 +866,47 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
  * fiche gardent la priorité quand ils existent : une maison qui tient ses
  * propres compteurs sait mieux que nous ce qu'elle veut montrer.
  */
+/* L'AMORTISSEMENT DES PANNEAUX (lot D, ADR 0406, M7) : la production et la revente de chaque mois depuis le début,
+ * lues une fois (vingt ans au plus, au mois) — seulement quand le coût des panneaux est saisi. `{ mois, jours }`, ou null. */
+function useMoisSolaires(hass, prodIds, exportIds, actif) {
+  const [lu, setLu] = useState(null);
+  const vivantHass = useRef(hass);
+  vivantHass.current = hass;
+  const cle = actif && prodIds.length ? prodIds.join('|') + '>' + exportIds.join('|') : '';
+  useEffect(() => {
+    let vivant = true;
+    const h = vivantHass.current;
+    if (!cle || !h || typeof h.callWS !== 'function') { setLu(null); return undefined; }
+    const [prod, exp] = cle.split('>').map(x => x.split('|').filter(Boolean));
+    const fin = new Date(), debut = new Date(fin.getFullYear() - 20, 0, 1);
+    const ids = [...prod, ...exp];
+    h.callWS({ type: 'recorder/statistics_during_period', start_time: debut.toISOString(), end_time: fin.toISOString(), statistic_ids: ids, period: 'month', types: ['change'] })
+      .then((res) => {
+        if (!vivant) return;
+        const S = (vivantHass.current && vivantHass.current.states) || {};
+        const parMois = new Map();
+        const ajouter = (id, cleM) => {
+          const f = facteurKwh((S[id] && S[id].attributes && S[id].attributes.unit_of_measurement) || 'kWh');
+          for (const x of (res && res[id]) || []) {
+            const t = typeof x.start === 'number' ? x.start : Date.parse(x.start);
+            if (!Number.isFinite(t) || typeof x.change !== 'number') continue;
+            const m = parMois.get(t) || { prod: null, export: 0 };
+            m[cleM] = (m[cleM] || 0) + x.change * f;
+            parMois.set(t, m);
+          }
+        };
+        prod.forEach(id => ajouter(id, 'prod'));
+        exp.forEach(id => ajouter(id, 'export'));
+        const tri = [...parMois].sort((a, b) => a[0] - b[0]);
+        const premier = tri.find(([, m]) => m.prod > 0);
+        setLu(premier ? { mois: tri.filter(([t]) => t >= premier[0]).map(([, m]) => m), jours: (Date.now() - premier[0]) / 864e5 } : null);
+      })
+      .catch(() => { if (vivant) setLu(null); });
+    return () => { vivant = false; };
+  }, [cle]);
+  return lu;
+}
+
 export function BilansEnergie({ hass, EN = {}, tour = 0, devise = '€', etroit = false }) {
   const { avail, num, unite, kwh } = lecteurs(hass);
   const dec = (v, d) => nombre(v, d);
@@ -867,11 +943,21 @@ export function BilansEnergie({ hass, EN = {}, tour = 0, devise = '€', etroit 
   const coutMois = avail(EN.coutMois) ? num(EN.coutMois) : (EN.coutJour ? dernierMois([EN.coutJour]) : null);
   const uniteDe = (id) => symboleMonnaie(unite(id) || devise);
 const eco = avail(EN.ecoMois) ? num(EN.ecoMois) : null;
+  /* L'amortissement (M7) : le coût saisi dans les réglages de l'énergie ; le prix d'achat, le moyen des tarifs de la maison ;
+   * le prix de rachat, le plus haut que le tableau Énergie déclare. Rien sans coût, avant 90 jours, ni sans gain. */
+  const coutPanneaux = Number((cfgVal('loggia_energie', null) || {}).installation) || 0;
+  const solaires = useMoisSolaires(hass, prodIds, idsDe(EN, 'injectionJour'), coutPanneaux > 0);
+  const tarifs = tarifsMaison(EN, enPrix(), (id) => num(id));
+  const ventes = enVente().map(p => (p.valeur != null ? p.valeur : num(p.entite))).filter(v => typeof v === 'number' && isFinite(v));
+  const amorti = solaires && tarifs.length ? amortissement({ ...solaires, cout: coutPanneaux, prixAchat: tarifs.reduce((x, t) => x + t.prix, 0) / tarifs.length, prixVente: ventes.length ? Math.max(...ventes) : null }) : null;
+  const codeDevise = (hass && hass.config && hass.config.currency) || 'EUR';
 
   const tuiles = [
     consoMois != null && { l: tr('Consommation du mois'), v: dec(consoMois, 1), u: 'kWh', s: coutMois != null ? dec(coutMois, 2) + ' ' + uniteDe(EN.coutMois || EN.coutJour) : null },
     consoAn != null && { l: tr('Consommation de l’année'), v: dec(consoAn, 0), u: 'kWh', s: null },
     prodAn != null && { l: tr('Production de l’année'), v: dec(prodAn, 0), u: 'kWh', s: eco != null ? tr('{v} économisés', { v: dec(eco, 2) + ' ' + uniteDe(EN.ecoMois) }) : null },
+    amorti && { l: tr('Panneaux remboursés'), v: String(Math.round(amorti.part * 100)), u: '%',
+      s: [amorti.annee ? tr('vers {a}', { a: amorti.annee }) : null, tr('{e} par an', { e: enDevise(Math.round(amorti.gainAn), codeDevise) })].filter(Boolean).join(' · ') },
   ].filter(Boolean);
   if (!tuiles.length) return null;
 
@@ -885,7 +971,7 @@ const eco = avail(EN.ecoMois) ? num(EN.ecoMois) : null;
           <div key={b.l} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.l}</div>
-              {b.s && <div style={{ marginTop: 2, fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.s}</div>}
+              {b.s && <div style={{ marginTop: 2, fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.s}</div>}
             </div>
             <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{b.v}<span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 3 }}>{b.u}</span></div>
           </div>
@@ -897,9 +983,9 @@ const eco = avail(EN.ecoMois) ? num(EN.ecoMois) : null;
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12, marginTop: 24 }}>
       {tuiles.map(b => (
         <div key={b.l} style={{ padding: '14px 16px', borderRadius: 14, background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd3)', minWidth: 0 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)' }}>{b.l}</div>
+          <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)' }}>{b.l}</div>
           <div style={{ marginTop: 7, fontSize: 22, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{b.v}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 4 }}>{b.u}</span></div>
-          {b.s && <div style={{ marginTop: 5, fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.s}</div>}
+          {b.s && <div style={{ marginTop: 5, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.s}</div>}
         </div>
       ))}
     </div>

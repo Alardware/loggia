@@ -156,7 +156,8 @@ test('la page LIVRÉE précharge son boot et ses polices, aux bonnes adresses', 
 });
 
 /* Le budget du boot, le morceau que CHAQUE écran télécharge et évalue avant
- * d'afficher quoi que ce soit (Home Assistant le sert sans compression).
+ * d'afficher quoi que ce soit (Home Assistant le servait sans compression ;
+ * il part compressé depuis le 10/12, ADR 0395, mais s'évalue toujours entier).
  *
  * 1 100 000 octets : la construction du 03/10, lots 1 à 13 compris, pesait
  * 1 050 154 octets ; la marge est la croissance d'une journée d'audit
@@ -180,8 +181,14 @@ test('la page LIVRÉE précharge son boot et ses polices, aux bonnes adresses', 
  * — la feuille d'une carte, le composeur, l'historique des mises en page, la
  * Bibliothèque — et les vues personnalisées quittent le boot, chargées à la
  * demande : 1 055 710 → 1 020 585 octets. La borne descend d'autant, de
- * 1 100 000 à 1 065 000 : la marge reste celle d'avant, environ 44 Ko. */
-const BUDGET_BOOT = 1_065_000;
+ * 1 100 000 à 1 065 000 : la marge reste celle d'avant, environ 44 Ko.
+ *
+ * Le 13/12, les rappels, l'agenda et les listes du rail se montrent dès le
+ * premier écran : leur logique reste au démarrage (1 057 823 → 1 060 705
+ * octets, lots de décembre compris). Choix de l'utilisateur : la borne monte
+ * plutôt que de repousser ces cartes à la demande. 1 065 000 → 1 075 000 :
+ * la marge revient à environ 14 Ko. */
+const BUDGET_BOOT = 1_075_000;
 
 /* TEST AJOUTÉ (chantier IoT, tâche 10, 18/10) : le budget mesure TOUT ce que le démarrage charge. Un module du démarrage importé
  * aussi par un morceau à la demande — la démo important `phaseRobot` de robots.js — sortait du boot dans un morceau PARTAGÉ, que

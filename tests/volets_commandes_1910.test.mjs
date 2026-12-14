@@ -142,7 +142,8 @@ test('point 1 — l’ancienne carte (garage) : ni glissière ni pourcentage san
   const garage = st('cover.garage', 'closed', null, { nom: 'Garage', attributes: { device_class: 'garage', supported_features: 3 } });
   const html = renderToStaticMarkup(createElement(F.RoomCoverCard, { id: 'cover.garage', hass: hassOrdres(ordres, [garage]), onOpen: () => {} }));
   assert.ok(!html.includes('role="slider"'), 'pas de glissière');
-  assert.ok(!/>\d+ %</.test(html), 'pas de pourcentage inventé');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre ; le motif lit les deux espaces.
+  assert.ok(!/>\d+[ \u00a0]%</.test(html), 'pas de pourcentage inventé');
   assert.ok(bouton(html, 'Stop Garage').includes('aria-disabled="true"') && !/ disabled=""/.test(bouton(html, 'Stop Garage')));
   const arbre = capter(F.RoomCoverCard, { id: 'cover.garage', hass: hassOrdres(ordres, [garage]), onOpen: () => {} });
   element(arbre, 'Stop Garage').props.onClick(evt());
@@ -153,7 +154,8 @@ test('point 1 — l’ancienne carte (garage) : ni glissière ni pourcentage san
   // Avec la position : la glissière et le chiffre reviennent.
   const volet = st('cover.velux', 'open', 40, { nom: 'Velux', attributes: { device_class: 'window', supported_features: 15 } });
   const avec = renderToStaticMarkup(createElement(F.RoomCoverCard, { id: 'cover.velux', hass: hassOrdres(ordres, [volet]), onOpen: () => {} }));
-  assert.ok(avec.includes('role="slider"') && avec.includes('>40 %<'));
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre (`fmtPourcent`).
+  assert.ok(avec.includes('role="slider"') && avec.includes('>40\u00a0%<'));
   // La compacte et la standard génériques : ▲ ▼ et Stop suivent le masque.
   const compacte = renderToStaticMarkup(createElement(F.CvCard, { id: 'cover.garage', hass: hassOrdres(ordres, [garage]), onOpen: () => {}, dense: false }));
   assert.ok(bouton(compacte, 'Stop Garage').includes('aria-disabled="true"'));

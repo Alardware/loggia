@@ -1,4 +1,4 @@
-/* Météo-France en entier (01/11, ADR 0309 ; lot 5 du rapport Gladys : D14, W1, W2).
+/* Météo-France en entier (01/11, ADR 0309 ; lot 5 de la revue du 31/10 : D14, W1, W2).
  *
  *  - D14 / W2 : la prévision horaire de Météo-France n'a pas de `precipitation_probability`. Le cadre Risques écrivait
  *    « Pluie 0 % · Neige 0 % » sous l'averse. Sans valeur connue, la case ne s'affiche plus ; les probabilités se lisent dans les

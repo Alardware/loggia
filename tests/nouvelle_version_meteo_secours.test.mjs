@@ -42,8 +42,10 @@ test('le boot se lit dans index.html, et seul un AUTRE boot dit une nouvelle ver
 
 test('la pastille vit dans App, après le bandeau de connexion perdue', () => {
   const app = MONOLITHE;
-  assert.ok(app.includes("import { NouvelleVersion } from './nouvelleversion.jsx';"));
-  const perdue = app.indexOf('{haLost && <div role="alert"');
+  // ASSERTION MODIFIÉE (audit du 10/12, I4) : App prend aussi le bouton « Recharger », commun à la pastille et au bandeau de découverte.
+  assert.ok(app.includes("import { NouvelleVersion, BoutonRecharger } from './nouvelleversion.jsx';"));
+  // ASSERTION MODIFIÉE (planche du 11/12) : le bandeau de connexion perdue passe par `BandeauAlerte`, qui pousse la page.
+  const perdue = app.indexOf('{haLost && <BandeauAlerte>');
   const pastille = app.indexOf('<NouvelleVersion />');
   assert.ok(perdue > 0 && pastille > perdue, 'la pastille manque ou est mal placée');
 });

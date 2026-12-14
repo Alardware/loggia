@@ -5,7 +5,7 @@ import { uniteTemp, versCelsius, wattsDe, deCelsius } from '../unites.js';
 import { consigneClimat, pasConsigne } from '../consigne.js';
 import { commander, planAction as actionsPlan, actionCtx, commanderService } from '../actions.js';
 import { estRefus } from '../refus.js';
-import { Surface, nomCarte, Fi, BottomSheet, NomFeuille, CroixFeuille } from '../ui.jsx';
+import { Surface, nomCarte, Fi, BottomSheet, NomFeuille, CroixFeuille, RondBascule } from '../ui.jsx';
 import { useOptimiste } from '../optimiste.js';
 import { LISERE } from '../styles.js';
 import { nombre } from '../format.js';
@@ -18,7 +18,7 @@ import { quandLumiere } from '../lumieres.js';
 import { lavisCarte, estClimate, readZone, pilotFamille, dec, decMax } from '../app/noyau.jsx';
 import { useHistorique24, BoutonEpingle, Courbe24 } from '../appareils/fiches.jsx';
 import { MenuDeroulant } from '../cartescustom/cartes.jsx';
-import { RM_ICO, RM_CARD, GlypheCarte, RmBascule, railBascule, rondBascule, ChiffreHaut, RM_MILIEU, RM_NAME, RM_SUB, RM_BTN } from './briques.jsx';
+import { RM_ICO, RM_CARD, GlypheCarte, RmBascule, railBascule, ChiffreHaut, RM_MILIEU, RM_NAME, RM_SUB, RM_BTN } from './briques.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Le pont vers le moteur d'actions.
@@ -75,7 +75,8 @@ const RM_POINT = (c) => ({ width: 8, height: 8, borderRadius: '50%', flexShrink:
  * 8 px, et passe sur deux lignes, ENTRE deux mots, si elle ne tient toujours
  * pas, jamais sous les boutons. Un mot ne se coupe jamais (revue du 14/10,
  * R8 : « CONSIG / NE » à 320 px) : un seul mot trop long finit en « … ». */
-const RM_ETIQUETTE = (mot) => ({ fontWeight: 800, letterSpacing: mot.length > 9 ? '.04em' : '.08em', textTransform: 'uppercase', color: 'var(--o-text3)',
+// En casse de phrase (audit du 08/12, A6) : plus de capitales espacées, la graisse d'un nom.
+const RM_ETIQUETTE = (mot) => ({ fontWeight: 700, color: 'var(--o-text3)',
   marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', '--o-taille': (mot.length > 9 ? 9 : 10) + 'px', '--o-n': Math.max(1, mot.length) });
 /* Un mot de mode de plus de 13 lettres passe sur deux lignes ou plus d'une
  * carte étroite : la rangée de 44 px n'y loge plus son étiquette, qui s'efface
@@ -308,11 +309,11 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
         * mot passe en texte masqué, le chiffre reste ce que l'on voit (lot 13
         * de l'audit du 03/10) — et l'étiquette visible, qui le répète, se tait. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--o-pas-ecart, 8px)', marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)', '--o-mot': motLePlusLong(parMode ? motDuMode : consigne) }}>
-        <button aria-label={tr('Baisser la consigne') + ' ' + nom} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(-0.5); else setT(-0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="minus-small" size={16} /></button>
+        <button aria-label={tr('Baisser la consigne de {nom}', { nom })} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(-0.5); else setT(-0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="minus-small" size={16} /></button>
         {/* Le mot d'un mode s'écrit plein, comme celui d'un module ; la consigne d'un thermostat éteint, effacée. */}
         <ValeurEtiquette valeur={parMode ? motDuMode : consigne} dit={parMode ? tr('Mode') : tr('Consigne')} etiquette={etiquette} lue={etiquetteDite}
           long={parMode && motLong(motDuMode)} couleur={parMode || !eteint ? 'var(--o-text)' : 'var(--o-text3)'} />
-        <button aria-label={tr('Monter la consigne') + ' ' + nom} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(0.5); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>
+        <button aria-label={tr('Monter la consigne de {nom}', { nom })} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(0.5); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>
       </div>
     </div>
   );
@@ -587,14 +588,14 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
         * MODE, précédé de son point : il n'a pas de consigne, et « Baisser la
         * consigne » aurait menti. */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--o-pas-ecart, 8px)', marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)', '--o-mot': motLePlusLong(estModule ? motDuMode : consigne) }}>
-        <button aria-label={(estModule ? tr('Mode plus froid') : tr('Baisser la consigne')) + ' ' + nom} disabled={!baisse} onClick={(e) => { e.stopPropagation(); if (estModule) ordonner(moins); else setT(-0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(baisse ? null : RM_INERTE) }}><Fi i="minus-small" size={16} /></button>
+        <button aria-label={estModule ? tr('Mode plus froid pour {nom}', { nom }) : tr('Baisser la consigne de {nom}', { nom })} disabled={!baisse} onClick={(e) => { e.stopPropagation(); if (estModule) ordonner(moins); else setT(-0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(baisse ? null : RM_INERTE) }}><Fi i="minus-small" size={16} /></button>
         {/* Le point du mode ne s'écrit que pour la carte large : la plaque de l'icône porte déjà sa couleur. Un mot de plus de 13 lettres
           * (« Frost protection », « Ochrona przed zamarzaniem ») tient sur deux lignes ou plus d'une carte étroite : son étiquette s'y efface
           * (`motLong`, `data-long`), la rangée garde ses 44 px. */}
         <ValeurEtiquette valeur={estModule ? motDuMode : consigne} dit={estModule ? tr('Mode') : tr('Consigne')} etiquette={etiquette} lue={etiquetteDite}
           long={estModule && motLong(motDuMode)} couleur={estModule || !eteint ? 'var(--o-text)' : 'var(--o-text3)'}
           point={estModule && !mort && motMode(mode) ? <span aria-hidden="true" className="o-chauffage-point o-seul-large" style={RM_POINT(couleurMode(mode))} /> : null} />
-        <button aria-label={(estModule ? tr('Mode plus chaud') : tr('Monter la consigne')) + ' ' + nom} disabled={!monte} onClick={(e) => { e.stopPropagation(); if (estModule) ordonner(plus); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(monte ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>
+        <button aria-label={estModule ? tr('Mode plus chaud pour {nom}', { nom }) : tr('Monter la consigne de {nom}', { nom })} disabled={!monte} onClick={(e) => { e.stopPropagation(); if (estModule) ordonner(plus); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(monte ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>
       </div>
     </div>
   );
@@ -631,25 +632,25 @@ function RoomPilotSheet({ zone, hass, onClose }) {
     <BottomSheet onClose={onClose}>
       {() => (<>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <NomFeuille><span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 800, letterSpacing: '.06em', color: 'var(--o-text2)' }}><Fi i="thermometer-half" size={13} color="var(--o-orange)" />{zone.name.toUpperCase()}</span></NomFeuille>
+          <NomFeuille><span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}><Fi i="thermometer-half" size={13} color="var(--o-orange)" />{zone.name}</span></NomFeuille>
           {estClimate(zone) && <BoutonEpingle id={zone.haid} />}
-          {zone.autoEnt && <span onClick={() => call('input_boolean', z.auto ? 'turn_off' : 'turn_on', { entity_id: zone.autoEnt })} role="switch" tabIndex={0} aria-label={z.auto ? tr('Désactiver la programmation automatique') : tr('Activer la programmation automatique')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); call('input_boolean', z.auto ? 'turn_off' : 'turn_on', { entity_id: zone.autoEnt }); } }} aria-checked={!!z.auto} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}><span style={{ fontSize: 12, fontWeight: 700, color: z.auto ? 'var(--o-accent-soft)' : 'var(--o-text3)' }}>{tr('Auto')}</span><span style={railBascule(!!z.auto)}><span style={rondBascule(!!z.auto)} /></span></span>}
+          {zone.autoEnt && <span onClick={() => call('input_boolean', z.auto ? 'turn_off' : 'turn_on', { entity_id: zone.autoEnt })} role="switch" tabIndex={0} aria-label={z.auto ? tr('Désactiver la programmation automatique') : tr('Activer la programmation automatique')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); call('input_boolean', z.auto ? 'turn_off' : 'turn_on', { entity_id: zone.autoEnt }); } }} aria-checked={!!z.auto} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}><span style={{ fontSize: 12, fontWeight: 700, color: z.auto ? 'var(--o-accent-soft)' : 'var(--o-text3)' }}>{tr('Auto')}</span><span style={railBascule(!!z.auto)}><RondBascule on={!!z.auto} /></span></span>}
           <CroixFeuille />
         </div>
         <div className={mort ? 'o-panne' : undefined} style={{ position: 'relative', width: 230, height: 230, margin: '10px auto 0', borderRadius: mort ? '50%' : undefined }}>
           <svg width="230" height="230" viewBox="0 0 130 130" style={{ position: 'absolute', inset: 0, transform: 'rotate(135deg)' }}>
             <circle cx="65" cy="65" r={R} fill="none" stroke="var(--o-bd1)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} 999`} />
-            <circle cx="65" cy="65" r={R} fill="none" stroke={col} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC * pct} 999`} style={{ transition: 'stroke-dasharray .35s' }} />
+            <circle cx="65" cy="65" r={R} fill="none" stroke={col} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC * pct} 999`} style={{ transition: 'stroke-dasharray var(--o-dur-lente) var(--o-courbe)' }} />
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ fontSize: 46, fontWeight: 800, letterSpacing: '-.02em', color: off ? 'var(--o-text3)' : 'var(--o-text)', lineHeight: 1 }}>{target != null ? <>{dec(target, 1)}<span style={{ fontSize: 25 }}>°</span></> : '—'}</div>
-            {z.current != null && <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 5 }}>{tr('actuel {n}°', { n: decMax(z.current, 1) })}</div>}
-            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', marginTop: 6, textTransform: 'uppercase', color: off || mort ? 'var(--o-text3)' : heating ? 'var(--o-warn2)' : 'var(--o-warn)' }}>{mort ? tr('Indisponible') : off ? tr('ÉTEINT') : heating ? tr('CHAUFFE') : tr('AU REPOS')}</div>
+            {z.current != null && <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', marginTop: 5 }}>{tr('actuel {n}°', { n: decMax(z.current, 1) })}</div>}
+            <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6, color: off || mort ? 'var(--o-text3)' : heating ? 'var(--o-warn2)' : 'var(--o-warn)' }}>{mort ? tr('Indisponible') : off ? tr('Éteint') : heating ? tr('Chauffe') : tr('Au repos')}</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, margin: '10px 0 18px' }}>
           <button aria-label={tr('Baisser la consigne')} disabled={!reglable} onClick={() => setT(-0.5)} style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontSize: 19, fontWeight: 700, cursor: 'pointer', ...(reglable ? null : RM_INERTE) }}>−</button>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', textAlign: 'center', lineHeight: 1.35 }}>{tr('± par')}<br />{tr('pas de 0,5°')}</span>
+          <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', textAlign: 'center', lineHeight: 1.35 }}>{tr('± par')}<br />{tr('pas de 0,5°')}</span>
           <button aria-label={tr('Monter la consigne')} disabled={!reglable} onClick={() => setT(0.5)} style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontSize: 19, fontWeight: 700, cursor: 'pointer', ...(reglable ? null : RM_INERTE) }}>+</button>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -666,7 +667,7 @@ function RoomPilotSheet({ zone, hass, onClose }) {
           </div>
         ); })()}
         {(zone.tempSensor || estClimate(zone)) && (<>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)', margin: '18px 0 9px' }}>{tr('TEMPÉRATURE · 24 H')}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', margin: '18px 0 9px' }}>{tr('Température · 24 h')}</div>
           <Courbe24 points={ptsTemp} couleur="var(--o-orange)" unite="°" />
         </>)}
       </>)}

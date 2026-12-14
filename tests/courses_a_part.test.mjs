@@ -1,4 +1,4 @@
-// La liste de courses à part des rappels (lot 11 Gladys, ADR 0315 ; D20, K1).
+// La liste de courses à part des rappels (lot 11 du 31/10, ADR 0315 ; D20, K1).
 //
 // Une liste d'achats n'a pas de dates : rangée avec les rappels, tout tombait
 // dans « Plus tard ». Une liste de la plateforme `shopping_list` — reconnue à
@@ -218,7 +218,9 @@ test('la démo porte une liste de courses : sa plateforme, des articles sans dat
   const e = d.index().entities.filter(x => x.id === 'todo.courses');
   assert.deepEqual(e.map(x => x.platform), ['shopping_list']);
   const src = lire('src/demo.js');
-  assert.ok(src.includes("states['todo.courses'] = s('2', { friendly_name: etiquette('Courses'), supported_features: 1 | 2 | 4 | 8 });"),
+  /* ASSERTION MODIFIÉE (11/12, ADR 0401) : la liste de la démo garde aussi une note par article (64 : quantité, détail), pour montrer la
+   * pastille de quantité et le champ « Détails » ; elle ne se date toujours pas, ni 16 ni 32. */
+  assert.ok(src.includes("states['todo.courses'] = s('2', { friendly_name: etiquette('Courses'), supported_features: 1 | 2 | 4 | 8 | 64 });"),
     'une liste d’achats ne se date pas : ni 16 ni 32');
   assert.ok(src.includes("states['todo.maison'] = s('4',"), 'le compte suit les tâches de la liste');
   const bloc = src.slice(src.indexOf("    'todo.courses': ["), src.indexOf("    'todo.partagee': ["));

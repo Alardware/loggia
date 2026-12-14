@@ -90,7 +90,7 @@ function Pastille({ nom, seuil }) {
         <span style={{ fontSize: 11, fontWeight: 700, color: mesure.ok ? 'var(--o-ok)' : 'var(--o-bad)' }}>
           {tr('Page {a} · carte {b} · puce {c}', { a: un(mesure.page), b: un(mesure.carte), c: un(mesure.puce) })}
           <br />
-          <span style={{ fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Seuil {s}:1, puce {w}:1', { s: dec(seuil, 1), w: dec(SEUILS.wcag, 1) })}</span>
+          <span style={{ fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Seuil {s}:1, puce {w}:1', { s: dec(seuil, 1), w: dec(SEUILS.wcag, 1) })}</span>
         </span>
       )}
     </div>
@@ -125,7 +125,7 @@ function NuancierView({ loggiaTheme = '', themeMode = 'dark', onPickTheme = null
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, padding: '26px 28px 40px', overflowX: 'hidden' }}>
       <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{tr('Nuancier')}</h1>
-      <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 4 }}>
+      <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 4 }}>
         {tr('Les éléments de base de Loggia sous le thème appliqué. Rien ne pilote la maison ici.')}
       </div>
 
@@ -147,7 +147,7 @@ function NuancierView({ loggiaTheme = '', themeMode = 'dark', onPickTheme = null
           {modes.map(([m, l]) => (
             <button key={m} type="button" aria-pressed={themeMode === m} disabled={!onMode} onClick={() => onMode && onMode(m)} style={puce(themeMode === m)}>{l}</button>
           ))}
-          <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginLeft: 6 }}>
+          <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginLeft: 6 }}>
             {tr('Thème appliqué : {t}', { t: courant.name })}
           </span>
         </div>
@@ -169,7 +169,7 @@ function NuancierView({ loggiaTheme = '', themeMode = 'dark', onPickTheme = null
       <Ligne l={tr('Nom de carte')}><span style={NOM_CARTE}>{tr('Lampe du salon')}</span></Ligne>
       <Ligne l={tr('Sous-titre de carte')}><span style={SOUS_CARTE}>{tr('Allumée · 60 %')}</span></Ligne>
       <Ligne l={tr('Petites capitales')}><span style={{ ...petitesCapitales(10.5), color: 'var(--o-text3)' }}>{tr('Consommation')}</span></Ligne>
-      <Ligne l={tr('Texte courant')}><span style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600 }}>{tr('Le chauffage reprend à 6 h 30.')}</span></Ligne>
+      <Ligne l={tr('Texte courant')}><span style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500 }}>{tr('Le chauffage reprend à 6 h 30.')}</span></Ligne>
 
       <Titre i="square" t={tr('Formes')} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
@@ -212,11 +212,11 @@ function NuancierView({ loggiaTheme = '', themeMode = 'dark', onPickTheme = null
       <Ligne l={tr('Jauge')}><div style={{ width: 260 }}><Gauge pct={62} color="var(--o-accent)" h={6} /></div></Ligne>
       <Ligne l={tr('Chiffre')}><div style={{ width: 200 }}><MetricTile caption={tr('Consommation')} value="2,4" unit="kWh" icon="bolt" /></div></Ligne>
 
-      <Titre i="window-restore" t={tr('Popup')} />
-      <button type="button" style={btnSecondaire} onClick={() => setPopup(true)}>{tr('Ouvrir une popup témoin')}</button>
+      <Titre i="window-restore" t={tr('Fiche')} />
+      <button type="button" style={btnSecondaire} onClick={() => setPopup(true)}>{tr('Ouvrir une fiche témoin')}</button>
       {popup && (
         <BottomSheet onClose={() => setPopup(false)}>
-          <TitreFeuille marge={14}><span style={{ fontSize: 18, fontWeight: 800 }}>{tr('Lampe du salon')}</span></TitreFeuille>
+          <TitreFeuille marge={14}><span style={{ fontSize: 18, fontWeight: 700 }}>{tr('Lampe du salon')}</span></TitreFeuille>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <MetricTile caption={tr('Luminosité')} value="60" unit="%" icon="bulb" pct={60} tone="var(--o-lampe)" />
             <div style={{ display: 'flex', gap: 8 }}>

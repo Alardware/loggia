@@ -26,6 +26,8 @@ CLE = "loggia_enfant"
 MODULE = "enfant"
 # Un lecteur, tel que Home Assistant l'ecrit. Lus par `fullmatch` (26/10) : le `$` de Python accepte un `\n` final.
 LECTEUR = motif("media_player")
+# La personne d'un profil (lot J, ADR 0412, K1) : l'entite `person` que la maison relie a ce profil - jamais deviner par un prenom.
+PERSONNE = motif("person")
 HEURE = re.compile(r"^([01][0-9]|2[0-3]):([0-5][0-9])$")
 
 # Le plafond de volume : de 10 a 100 par pas de 5 a l'ecran ; le serveur accepte tout entier des bornes.
@@ -137,6 +139,10 @@ def lire_profil(ident: str, brut: Any) -> dict[str, Any] | None:
         p["ajouts"] = ajouts
     ecrans = brut.get("ecrans")
     p["ecrans"] = _lecteurs(ecrans) if ecrans is not None else None
+    # Facultative : sans choix, la cle n'existe pas, et la fiche d'une personne ne montre aucune carte d'enfant.
+    personne = brut.get("personne")
+    if isinstance(personne, str) and PERSONNE.fullmatch(personne):
+        p["personne"] = personne
     v = entier(brut.get("volume_max"), VOLUME_MIN, VOLUME_MAX)
     if v is not None:
         p["volume_max"] = v
@@ -223,6 +229,13 @@ def _poser_profil(ident: str, courant: dict[str, Any] | None, patch: dict[str, A
             if liste is None or not all(valide(h) for h in patch["ecrans"]):
                 raise _refus("ecrans : une liste de lecteurs, ou rien")
             p["ecrans"] = liste
+    if "personne" in patch:
+        if patch["personne"] is None:
+            p.pop("personne", None)
+        elif isinstance(patch["personne"], str) and PERSONNE.fullmatch(patch["personne"]):
+            p["personne"] = patch["personne"]
+        else:
+            raise _refus("personne : une personne de Home Assistant, ou rien")
     if "volume_max" in patch:
         v = entier(patch["volume_max"], VOLUME_MIN, VOLUME_MAX)
         if v is None:

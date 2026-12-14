@@ -248,7 +248,8 @@ test('§ 6.6, § 6.8, § 6.9, § 6.10 : une TV éteinte — « Éteinte », « A
   assert.ok(!applis.find(b => b.props.title === 'Netflix'), 'les récentes d’abord, puis l’ordre de l’appareil : Netflix est neuvième');
   const noms = applis.map(b => b.props.title);
   assert.deepEqual(noms.map(n => !!marqueDe(n)).filter(Boolean).length > 0 && noms.map(n => !marqueDe(n)).filter(Boolean).length > 0, true, 'témoin : des marques connues et d’autres pas');
-  assert.deepEqual(applis.map(b => [].concat(b.props.children).some(c => c && c.type && c.type.name === 'Ico')), noms.map(n => !!marqueDe(n)), 'le logo seulement quand la marque est connue ; le nom toujours, jamais des initiales (M18)');
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0397) : `Ico` est un `memo` ; son nom est son `displayName`.
+  assert.deepEqual(applis.map(b => [].concat(b.props.children).some(c => c && c.type && (c.type.displayName || c.type.name) === 'Ico')), noms.map(n => !!marqueDe(n)), 'le logo seulement quand la marque est connue ; le nom toujours, jamais des initiales (M18)');
   assert.ok(applis.every(b => texteDe(b) === b.props.title));
   const tout = bouton(pt, 'Toutes les applis · 19');
   assert.equal(tout.props['aria-expanded'], false);
@@ -445,7 +446,8 @@ test('la coquille (App.jsx) : la vue de la carte, le glyphe, l’épingle, la fi
   assert.equal((MEDIA.match(/<BottomSheet/g) || []).length, 1, 'une seule feuille dans fichemedia.jsx : la coquille des réglages du mode enfant');
   const i2 = MEDIA.indexOf('\nfunction FicheEnfant({ onClose, ...props }) {');
   const coquilleEnfant = MEDIA.slice(i2, MEDIA.indexOf('\n}\n', i2));
-  const f = coquilleEnfant.indexOf('<BottomSheet onClose={onClose}>'), s = coquilleEnfant.indexOf('<Suspense fallback={<div style={{ minHeight: 260 }} />}>'), c2 = coquilleEnfant.indexOf('<ContenuEnfant {...props} />');
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+  const f = coquilleEnfant.indexOf('<BottomSheet onClose={onClose}>'), s = coquilleEnfant.indexOf('<Suspense fallback={<SqueletteFiche hauteur={260} />}>'), c2 = coquilleEnfant.indexOf('<ContenuEnfant {...props} />');
   assert.ok(f >= 0 && s > f && c2 > s && coquilleEnfant.indexOf('</Suspense>') < coquilleEnfant.indexOf('</BottomSheet>'), 'la feuille, puis la frontière DEDANS, puis le contenu');
   assert.ok(MEDIA.includes("const ContenuEnfant = lazyRecharge(() => import('./ficheenfant.jsx'));") && !MEDIA.includes('<Suspense fallback={null}>'), 'le contenu seul est à la demande ; plus de frontière hors de la feuille');
 });

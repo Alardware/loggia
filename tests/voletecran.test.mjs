@@ -125,8 +125,9 @@ test('§ 4, ligne 8 : sans heures du soleil, ou sans état du serveur, le mot d�
   // V12 : le chiffre reste la mesure, seul le mot change.
   assert.equal(phrase(st('open', 1), null), 'Fermé');
   assert.equal(V.vueVolet({ st: st('open', 1) }).pos, 1);
-  assert.deepEqual([V.motPosition(true, false, 1), V.motPosition(false, true, 100), V.motPosition(false, false, 60)], ['Fermé', 'Ouvert', 'Ouvert à 60 %']);
-  assert.equal(phrase(st('open', 60), vol({ a_venir: [] }), etat({ soleil_jours: [] })), 'Ouvert à 60 %');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre par une insécable.
+  assert.deepEqual([V.motPosition(true, false, 1), V.motPosition(false, true, 100), V.motPosition(false, false, 60)], ['Fermé', 'Ouvert', 'Ouvert à 60\u00a0%']);
+  assert.equal(phrase(st('open', 60), vol({ a_venir: [] }), etat({ soleil_jours: [] })), 'Ouvert à 60\u00a0%');
   assert.equal(phrase(st('open', 100), null, null), 'Ouvert');
   assert.equal(phrase(st('closed', 0), null, null), 'Fermé');
   assert.equal(phrase(st('open', 98), null, null), 'Ouvert', '98 % : la butée haute');

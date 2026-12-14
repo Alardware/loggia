@@ -1,4 +1,4 @@
-/* La caméra en grand quand on sonne (C2, lot 8 Gladys, ADR 0312).
+/* La caméra en grand quand on sonne (C2, lot 8 du 31/10, ADR 0312).
  *
  * UNE OPTION DE L'ÉCRAN, décochée par défaut (Paramètres › Apparence, près de
  * la veille : c'est le même écran de couloir). App ne monte ce module que sur

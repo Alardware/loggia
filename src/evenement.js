@@ -154,7 +154,7 @@ export function heureJournal(quand, maintenant = Date.now(), lang = null) {
   return d.toLocaleDateString(l, { day: 'numeric', month: 'short' }) + ' ' + h;
 }
 
-/* ── Ce qui arrive à la porte : la sonnette et le colis (lot 8 Gladys, ADR 0312) ──
+/* ── Ce qui arrive à la porte : la sonnette et le colis (lot 8 du 31/10, ADR 0312) ──
  *
  * UniFi Protect ne dit le colis qu'en entité `event` (clé `package`), et l'appui
  * sur la sonnette aussi (classe `doorbell`, le standard de Home Assistant). Un

@@ -50,7 +50,7 @@ export default function EntetePrises({ hass, titre, prises }) {
   return (
     <div className="o-prises-entete">
       <h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titre}</h2>
-      <span className="o-prises-compte" style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
+      <span className="o-prises-compte" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
         {/* « 1 allumée » d'une PRISE a sa clé (audit du 19/10, point 11e) : le polonais la dit au neutre (« włączone »), une lampe au
           * féminin ; au pluriel, les deux s'accordent pareil (« włączone », « włączonych ») et la clé commune reste. */}
         {allumees === 1 ? trSens('{n} allumée · prise').split('{n}').join('1') : trN(allumees, '{n} allumée', '{n} allumées')}

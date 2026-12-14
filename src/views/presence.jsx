@@ -8,7 +8,7 @@
  * la désarmer parce qu'un téléphone approche en est un, et cette case ne doit
  * pas se cocher distraitement au milieu des autres.
  */
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, Suspense } from 'react';
 import { cvName, RegleEntete, usePli, useEtatServeur, ListeChoix, Bascule } from '../ui.jsx';
 import { ZONE_REGLAGES, CAPITALES, TITRE_PANNEAU } from './parcommun.jsx';
 import { tr, trN, locale, comparerTextes } from '../i18n.js';
@@ -16,6 +16,12 @@ import { raisonEchec } from '../refus.js';
 import { puce } from '../styles.js';
 import { uniteTemp, deCelsius } from '../unites.js';
 import { CLASSES_MOUVEMENT, CLASSES_OUVRANT } from '../attention.js';
+import { ChampHeure } from '../fichecommune.jsx';
+import { imagesQrWifi, compteOrdinaire } from '../state.js';
+import { lazyRecharge } from '../recharge.js';
+
+// La feuille du code Wi-Fi (l'encodeur de code QR et ses tables) ne se télécharge qu'à l'ouverture (ADR 0408, C24).
+const FeuilleWifi = lazyRecharge(() => import('../feuillewifi.jsx').then(m => ({ default: m.FeuilleWifi })));
 
 /* Au niveau du module, et non dans le composant.
  *
@@ -54,7 +60,7 @@ const Rangee = ({ nom, desc, on, cb }) => (
   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
     <span style={{ minWidth: 0 }}>
       <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{nom}</span>
-      {desc ? <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 2 }}>{desc}</span> : null}
+      {desc ? <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 2 }}>{desc}</span> : null}
     </span>
     <Bascule nom={nom} on={on} cb={cb} />
   </div>
@@ -63,6 +69,18 @@ const Rangee = ({ nom, desc, on, cb }) => (
 
 export function PresenceReglages({ hass, cardSt }) {
   const h = hass && typeof hass.callWS === 'function' ? hass : null;
+  // Le Wi-Fi des invités (ADR 0408, C24) : le bouton n'existe que s'il y a de quoi montrer — l'image que la box publie, ou le
+  // réseau qu'un administrateur a réglé ; un administrateur voit aussi de quoi le régler.
+  const [wifiOuvert, setWifiOuvert] = useState(false);
+  const [wifi, setWifi] = useState(null);
+  const admin = !compteOrdinaire(hass);
+  const imagesWifi = imagesQrWifi(hass && hass.states);
+  useEffect(() => {
+    if (!h) return undefined;
+    let vivant = true;
+    h.callWS({ type: 'loggia/wifi/etat' }).then(e => { if (vivant) setWifi(e); }, () => {});
+    return () => { vivant = false; };
+  }, [h, wifiOuvert]);
   // La consigne part telle quelle vers climate.set_temperature (presence.py) : aucune
   // conversion interne, juste le bon label et les bonnes bornes pour l'unite reelle.
   const uT = uniteTemp(null, hass);
@@ -152,11 +170,14 @@ export function PresenceReglages({ hass, cardSt }) {
   const invite = cfg.invite || {};
   const inviteSt = invite.entite && hass && hass.states ? hass.states[invite.entite] : null;
   const inviteOn = !!inviteSt && inviteSt.state === 'on';
+  // L'heure de fin choisie (C25) : le serveur donne son échéance ; la dernière demi-heure passe à l'ambre.
+  const finMin = inviteOn && etat.invite && etat.invite.fin_a ? Math.ceil((etat.invite.fin_a * 1000 - Date.now()) / 60000) : null;
+  const finProche = finMin != null && finMin > 0 && finMin <= 30;
 
   const simu = cfg.simulation || {};
   const label = { fontSize: 12, fontWeight: 700 };
   const ligne = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 };
-  const champ = { padding: '8px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 };
+  const champ = { padding: '8px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 };
 
 
 
@@ -176,10 +197,10 @@ export function PresenceReglages({ hass, cardSt }) {
           on={!!cfg.actif} cb={() => enregistrer({ actif: !cfg.actif })}
           plie={pliPres} onPlier={plierPres} zone="presence-pres-1 presence-pres-2 presence-pres-3 presence-pres-4" />
         {etat.dehors && (
-          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 800, color: 'var(--o-accent-soft)' }}>{tr('Maison en veille en ce moment.')}</div>
+          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--o-accent-soft)' }}>{tr('Maison en veille en ce moment.')}</div>
         )}
         {etat.en_attente && (
-          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 800, color: 'var(--o-warn2)' }}>{tr('Décompte de départ en cours.')}</div>
+          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--o-warn2)' }}>{tr('Décompte de départ en cours.')}</div>
         )}
         {cfg.actif && !pliPres && (
           <div id="presence-pres-1" style={ZONE_REGLAGES}>
@@ -188,13 +209,13 @@ export function PresenceReglages({ hass, cardSt }) {
               <ChampNombre nom={tr('Attendre avant la mise en veille, en minutes')} valeur={cfg.delai_depart != null ? cfg.delai_depart : 5} min={0} max={60}
                 onValide={n => enregistrer({ delai_depart: n })} style={{ ...champ, width: 74 }} />
               <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>
-                {tr('min — un téléphone qui accroche une autre antenne ne doit pas vider la maison')}
+                {tr('min (un téléphone qui accroche une autre antenne ne doit pas vider la maison)')}
               </span>
             </div>
             <div style={{ marginTop: 14 }}>
               <div style={{ ...label, marginBottom: 7 }}>{tr('Qui compte')}</div>
               {gens.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
+                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
                   {tr('Aucune personne dans Home Assistant. Sans personne suivie, la règle ne se déclenche jamais.')}
                 </div>
               )}
@@ -228,7 +249,9 @@ export function PresenceReglages({ hass, cardSt }) {
                 <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>°{uT}</span>
               </div>
             )}
-            <Rangee nom={tr('Armer l’alarme')} desc={alarmes.length === 0 ? tr('Aucune alarme trouvée.') : ''}
+            <Rangee nom={tr('Faire le point au départ')} desc={tr('Une notification dit ce qui est resté ouvert ou allumé, avec un bouton pour éteindre.')}
+              on={dep.bilan !== false} cb={() => enregistrer({ depart: { bilan: dep.bilan === false } })} />
+            <Rangee nom={tr('Armer l’alarme')} desc={alarmes.length === 0 ? tr('Aucune alarme dans Home Assistant : cette règle n’a rien à armer.') : ''}
               on={!!alarme.actif} cb={() => enregistrer({ depart: { alarme: { actif: !alarme.actif, entite: alarme.entite || (alarmes[0] && alarmes[0].id) || '' } } })} />
             {alarme.actif && alarmes.length > 0 && (
               <div style={{ ...ligne, marginTop: 4, paddingBottom: 8 }}>
@@ -263,8 +286,8 @@ export function PresenceReglages({ hass, cardSt }) {
             <div style={{ marginTop: 12, padding: '12px 14px', borderRadius: 14, background: 'rgba(var(--o-warn2-rgb),.10)', border: 'var(--o-bw,1px) solid rgba(var(--o-warn2-rgb),.30)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span style={{ minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 13, fontWeight: 800, color: 'var(--o-warn2)' }}>{tr('Désarmer l’alarme au retour')}</span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 3 }}>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--o-warn2)' }}>{tr('Désarmer l’alarme au retour')}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 3 }}>
                     {tr('Armer parce que la maison se vide est sans risque. La désarmer parce qu’un téléphone approche en est un : qui tient ce téléphone entre dans une maison ouverte.')}
                   </span>
                 </span>
@@ -282,7 +305,7 @@ export function PresenceReglages({ hass, cardSt }) {
       {cfg.actif && !pliPres && (
         <div id="presence-pres-4" style={cardSt}>
           <div style={TITRE_PANNEAU}>{tr('Un seul indice suffit')}</div>
-          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 2 }}>
+          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 2 }}>
             {tr('Pendant le décompte, un mouvement, une porte qui s’ouvre ou une lampe touchée à la main veut dire que quelqu’un est là : le décompte repart de zéro.')}
           </div>
           <div style={{ marginTop: 8 }}>
@@ -293,7 +316,7 @@ export function PresenceReglages({ hass, cardSt }) {
               on={ind.mains !== false} cb={() => enregistrer({ indices: { mains: ind.mains === false } })} />
           </div>
           {etat.indices && etat.indices.dernier && (
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8 }}>
               {/* Le genre arrive du serveur en français — « mouvement »,
                 * « ouverture », « main » (presence.py) — et s'affichait tel
                 * quel : « Last clue : mouvement » (audit du 03/10). Les trois
@@ -322,7 +345,7 @@ export function PresenceReglages({ hass, cardSt }) {
       {cfg.actif && !pliPres && (<>
       <div id="presence-invite" style={cardSt}>
         <div style={TITRE_PANNEAU}>{tr('Mode invité')}</div>
-        <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 2 }}>
+        <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 2 }}>
           {tr('Quelqu’un garde la maison sans téléphone suivi : allumé, la maison ne se met pas en veille et l’extinction du coucher attend. Il se coupe seul trente minutes après le retour d’un habitant.')}
         </div>
         <div style={ligne}>
@@ -331,17 +354,43 @@ export function PresenceReglages({ hass, cardSt }) {
             options={[{ id: '', label: tr('Aucun interrupteur') }, ...interrupteurs.map(a => ({ id: a.id, label: a.nom }))]} style={{ ...champ, minWidth: 200 }} />
         </div>
         {!invite.entite && (
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8 }}>
             {tr('Aucun interrupteur désigné : créez une entrée « Interrupteur » (input_boolean) nommée Invité dans Home Assistant, puis désignez-la ici.')}
+          </div>
+        )}
+        {invite.entite && (
+          <div style={ligne}>
+            <span style={{ ...label, minWidth: 88 }}>{tr('Se coupe à')}</span>
+            <ChampHeure valeur={invite.fin || ''} aLaSortie nom={tr('Heure de fin du mode invité')}
+              onValide={v => enregistrer({ invite: { fin: v } })} />
+            {invite.fin && (
+              <button type="button" onClick={() => enregistrer({ invite: { fin: '' } })} style={puce(false)}>{tr('Retirer l’heure')}</button>
+            )}
+          </div>
+        )}
+        {invite.entite && (
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 6 }}>
+            {tr('Le mode se coupe tout seul à cette heure, sans vous déranger. « 01:00 » veut dire cette nuit, après minuit.')}
+          </div>
+        )}
+        {(imagesWifi.length > 0 || (wifi && wifi.regle) || admin) && (
+          <div style={{ ...ligne, marginTop: 10 }}>
+            <span style={{ ...label, minWidth: 88 }}>{tr('Wi-Fi des invités')}</span>
+            <button type="button" onClick={() => setWifiOuvert(true)} style={puce(false)}>
+              {imagesWifi.length > 0 || (wifi && wifi.regle) ? tr('Montrer le code') : tr('Régler le Wi-Fi des invités')}
+            </button>
           </div>
         )}
         {invite.entite && (
           <div style={{ ...ligne, marginTop: 10 }}>
             <button type="button" aria-pressed={inviteOn}
               onClick={() => { if (hass && typeof hass.callService === 'function') hass.callService('input_boolean', inviteOn ? 'turn_off' : 'turn_on', { entity_id: invite.entite }); }}
-              style={puce(inviteOn)}>{inviteOn ? tr('Invité en ce moment') : tr('Pas d’invité')}</button>
+              style={puce(inviteOn)}>{inviteOn ? (invite.fin ? tr('Invité jusqu’à {h}', { h: invite.fin }) : tr('Invité en ce moment')) : tr('Pas d’invité')}</button>
+            {finProche && (
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)' }}>{tr('Plus que {n} min', { n: finMin })}</span>
+            )}
             {inviteOn && etat.invite && etat.invite.coupure_prevue && (
-              <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Un habitant est rentré : le mode se coupera dans la demi-heure.')}</span>
+              <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Un habitant est rentré : le mode se coupera dans la demi-heure.')}</span>
             )}
           </div>
         )}
@@ -349,6 +398,7 @@ export function PresenceReglages({ hass, cardSt }) {
       </>)}
 
       {err && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-bad)' }}>{err}</div>}
+      {wifiOuvert && <Suspense fallback={null}><FeuilleWifi hass={hass} images={imagesWifi} admin={admin} onClose={() => setWifiOuvert(false)} /></Suspense>}
     </div>
   );
 }

@@ -116,7 +116,8 @@ test('point D : un repas de source inconnue se titre « Repas » au singulier �
 test('I25 : l’Historique de sa maquette — « 7 DERNIERS JOURS », une rangée par repas ; les barres partent', () => {
   const h = (p = {}) => renderToStaticMarkup(createElement(M.OngletHistorique, { semaine: D.septJoursRepas(LIGNES(), { noms: NOMS, maintenant: T }), chargee: true, erreur: false, aveugle: false, maintenant: T, ...p }));
   const html = h();
-  assert.match(html, /text-transform:uppercase[^"]*">7 derniers jours</, 'le panneau en petites capitales');
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
+  assert.match(html, /font-weight:700;line-height:1\.2;color:var\(--o-text3\)">7 derniers jours</, 'le panneau en casse de phrase');
   assert.match(html, /font-size:20px;font-weight:800[^"]*">2 repas · 18 g</, '« 2 repas · 18 g » en 20 / 800');
   assert.match(html, /min-width:44px;height:36px[^"]*">Auj\.</, 'le jour dans son badge, qui s’élargit au mot');
   assert.ok(html.includes('>Croquettes matin et soir<') && html.includes('>Aujourd’hui 07:30<'), 'le nom de l’automatisation, et le moment');
@@ -163,7 +164,8 @@ test('I24 : Repas — « Programme de l’appareil » dit qui sert, son mode ouv
 
 test('I24 : « VOS AUTOMATISATIONS » — nom 14 / 700, heures 17 / 800, la note seulement quand elle sert ; « Associer » à l’accent', () => {
   const html = repas();
-  assert.match(html, /text-transform:uppercase[^"]*">Vos automatisations</, 'le titre en petites capitales');
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : l'étiquette s'écrit en casse de phrase — 12 px à 700 (`etiquette`, styles.js).
+  assert.match(html, /font-weight:700;line-height:1\.2;color:var\(--o-text3\)">Vos automatisations</, 'le titre en casse de phrase');
   assert.ok(!html.includes('Les automatisations de Home Assistant qui commandent ce distributeur.'), 'la phrase que sa maquette n’a pas');
   assert.match(html, /font-size:14px;font-weight:700[^"]*">Croquettes matin et soir</);
   assert.match(html, /font-size:17px;font-weight:800[^"]*">07:30 · 19:00</);

@@ -11,17 +11,21 @@
  *  - en bas à droite, le DESSIN (dessinouverture.jsx), 56 × 70 ;
  *  - ouverte, la carte entière passe à l'ambre (sa règle : la couleur d'une maquette s'applique EN ENTIER) — le lavis en biais, le
  *    liseré, la plaque ; muette, elle s'éteint à 0,6 et garde le liseré qui respire (`o-panne`, ADR 0048).
+ * Fenêtre BASCULÉE (lot G, ADR 0409) : quand la poignée de son appareil dit « basculée » (basculee.js), l'état devient « Basculée depuis
+ * 4 min » — depuis le geste de la poignée —, le dessin incline le vantail ; le contact reste maître d'ouvert ou fermé.
  * L'heure vient de l'historique du jour (`useJournee`, une lecture par tuile, refaite quand elle change), jamais de
  * `last_changed` seul (ADR 0031).
  * Toucher la carte ouvre sa popup (ficheouverture.jsx) ; elle ne commande rien.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Fi, Surface, nomCarte } from './ui.jsx';
 import { tr } from './i18n.js';
 import { LISERE } from './styles.js';
 import { LAVIS, lav } from './theme.js';
 import { RM_CARD_HAUT, RM_ICO, RM_NAME, RM_SOUS_PLAQUE } from './cartes/briques.jsx';
-import { SURF_CARTE } from './app/noyau.jsx';
+import { SURF_CARTE, useHass } from './app/noyau.jsx';
+import { LOGGIA_INDEX, entitesAppareilDe } from './state.js';
+import { poigneeDe } from './basculee.js';
 import { Ico } from './icones.jsx';
 import { useJournee, minuitDe } from './journeelue.js';
 import { couleurPile, niveauPile } from './attention.js';
@@ -45,8 +49,16 @@ export default function CarteOuverture({ id, hass, nom, ico = null, pile = null,
   const S = (hass && hass.states) || {};
   const st = S[id] || null;
   const classe = ((st && st.attributes) || {}).device_class;
-  // Relue quand la porte change : refermée, sa lecture du matin dirait encore « depuis 08:05 ».
-  const jour = useJournee(hass, [id], st ? st.last_changed : null);
+  // La poignée de l'appareil, quand il en a une : un `sensor` à trois positions. Suivie à part — la carte ne se dessine pas pour elle sinon.
+  const index = LOGGIA_INDEX;
+  const ids = useMemo(() => (index ? entitesAppareilDe(id) : []), [id, index]);
+  const poignee0 = poigneeDe(ids, S);
+  const vivant = useHass(poignee0 ? [poignee0.id] : []);
+  const E = vivant && vivant.states ? vivant.states : S;
+  const poignee = poignee0 ? poigneeDe(ids, E) : null;
+  const stP = poignee ? E[poignee.id] : null;
+  // Relue quand la porte ou sa poignée change : refermée, sa lecture du matin dirait encore « depuis 08:05 ».
+  const jour = useJournee(hass, poignee ? [id, poignee.id] : [id], (st ? st.last_changed : '') + (stP ? '|' + stP.last_changed : ''));
   const lu = jour && jour !== 'erreur' ? jour : null;
   const ouverte = !!(st && st.state === 'on');
   // « Ouverte depuis 4 min » vieillit sur place : un rendu par demi-minute tant qu'elle est ouverte.
@@ -56,7 +68,8 @@ export default function CarteOuverture({ id, hass, nom, ico = null, pile = null,
     const iv = setInterval(() => setTic(x => x + 1), 30000);
     return () => clearInterval(iv);
   }, [ouverte]);
-  const v = vueTuileOuverture({ st, etats: lu ? lu.etats[id] || [] : null, debut: lu ? lu.debut : minuitDe(Date.now()), faible: !ouverte && pile != null && niveauPile(pile) != null });
+  const bascule = poignee && poignee.bascule ? { etats: lu ? lu.etats[poignee.id] || [] : null, st: stP } : null;
+  const v = vueTuileOuverture({ st, etats: lu ? lu.etats[id] || [] : null, debut: lu ? lu.debut : minuitDe(Date.now()), faible: !ouverte && pile != null && niveauPile(pile) != null, bascule });
   const ouvrable = !!onOpen && !v.muet;
   // Ouverte, l'ambre en entier : le lavis en biais de sa maquette (135°), au réglage « Teinte » de l'Apparence (`lav`).
   const fond = v.ouvert && LAVIS ? { background: `linear-gradient(135deg, rgba(var(--o-warn-rgb),${lav(0.16)}), rgba(var(--o-warn-rgb),${lav(0.03)})), ${SURF_CARTE}` } : null;
@@ -68,7 +81,7 @@ export default function CarteOuverture({ id, hass, nom, ico = null, pile = null,
         border: v.ouvert ? 'var(--o-bw,1px) solid rgba(var(--o-warn-rgb),.5)' : LISERE, ...(v.muet ? { opacity: 0.6 } : null) }}>
       {ouvrable && <Surface onClick={() => onOpen(id)} label={nomCarte(nom, null, [v.etat, v.sous].filter(Boolean).join(', '))} />}
       <span className="o-ouv-dessin" aria-hidden="true" style={{ position: 'absolute', right: 14, bottom: 10, pointerEvents: 'none' }}>
-        <DessinOuverture type={dessinOuverture(classe)} etat={v.muet ? 'muette' : v.ouvert ? 'ouverte' : 'fermee'} hauteur={70} />
+        <DessinOuverture type={dessinOuverture(classe)} etat={v.muet ? 'muette' : v.bascule ? 'basculee' : v.ouvert ? 'ouverte' : 'fermee'} hauteur={70} />
       </span>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={{ ...plaque, position: 'relative', pointerEvents: 'none' }}>{ico ? <Ico name={ico} size={17} /> : null}</span>
@@ -78,7 +91,7 @@ export default function CarteOuverture({ id, hass, nom, ico = null, pile = null,
         <div className="o-gab-nom" style={RM_NAME}>{nom}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 4, minWidth: 0 }}>
           {v.ouvert && <span className="o-ouv-pouls" aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: 'var(--o-warn)' }} />}
-          <span className="o-gab-phrase" style={{ '--o-n': String(v.etat).length + (v.ouvert ? 3 : 0), fontSize: 13, fontWeight: 600, color: encre, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.etat}</span>
+          <span className="o-gab-phrase" style={{ '--o-n': String(v.etat).length + (v.ouvert ? 3 : 0), fontSize: 13, fontWeight: 500, color: encre, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.etat}</span>
         </div>
         {v.sous && <div className="o-gab-phrase o-ouv-sous" style={{ '--o-n': String(v.sous).length, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.sous}</div>}
       </div>

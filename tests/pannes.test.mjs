@@ -4,7 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { aidePanne, integrationDeLaPanne, nomIntegration, reseauDe, genrePanne } from '../src/pannes.js';
+// ASSERTION MODIFIÉE (13/12, ADR 0405) : le nom d'une intégration vit à part (`nomsintegrations.js`, lu au démarrage par le rail) ;
+// l'aide d'une panne, elle, se charge à la demande avec la fiche d'une entité muette.
+import { aidePanne, reseauDe, genrePanne } from '../src/pannes.js';
+import { integrationDeLaPanne, nomIntegration } from '../src/nomsintegrations.js';
 
 const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const MUET = { state: 'unavailable', attributes: {} };

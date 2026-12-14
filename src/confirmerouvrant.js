@@ -1,4 +1,4 @@
-/* ── Ouvrir un portail ou un garage : un second toucher (chantier du 20/11, A9 ; Gladys X6 ; ADR 0385) ──
+/* ── Ouvrir un portail ou un garage : un second toucher (chantier du 20/11, A9 ; revue du 30/10, X6 ; ADR 0385) ──
  *
  * Un doigt qui glisse sur la carte d'un portail ou d'une porte de garage, et la maison s'ouvre. Pour ces deux ouvrants — la classe
  * `gate` ou `garage` de Home Assistant, jamais un nom —, OUVRIR se fait en deux temps, comme « Relancer l'intégration » ou « Redémarrer

@@ -76,7 +76,8 @@ test('un seul localeCompare dans src/ : celui de comparerTextes', () => {
 
 test('l’horloge de carte parle la langue de l’écran, pas celle du navigateur', () => {
   const app = MONOLITHE;
-  const horloge = app.slice(app.indexOf('function CvClock()'), app.indexOf('function CvBigSensor('));
+  // ASSERTION MODIFIÉE (audit du 08/12, C8) : l'horloge reçoit `compacte` (le gabarit compact ou standard).
+  const horloge = app.slice(app.indexOf('function CvClock({ compacte = false })'), app.indexOf('function CvBigSensor('));
   assert.ok(horloge.includes("d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })"), 'l’heure');
   assert.ok(horloge.includes("d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })"), 'le jour');
 });

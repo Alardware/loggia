@@ -148,7 +148,7 @@ export function vueSecurite(ids, S, noms) {
   const phrase = sonnent.length ? tr(mots(sonnent[0])[1]) + ' · ' + nom(sonnent[0])
     : muets.length === 1 ? tr('{nom} ne répond plus', { nom: nom(muets[0]) })
       : muets.length ? tr('{n} détecteurs ne répondent plus', { n: muets.length })
-        : trN(ids.length, '{n} détecteur · rien à signaler', '{n} détecteurs · rien à signaler');
+        : trN(ids.length, '{n} détecteur, rien à signaler', '{n} détecteurs, rien à signaler');
   const puces = [
     ...sonnent.map(id => ({ t: tr(mots(id)[1]) + ' · ' + nom(id), glyphe: glyphe(id), ton: 'bad' })),
     ...muets.map(id => ({ t: nom(id) + ' · ' + tr('muet'), glyphe: 'shield-exclamation', ton: 'warn' })),
@@ -166,14 +166,14 @@ export function delaiCourt(ms) {
 }
 
 /**
- * Présence (C24, § 3.3 ; § 19.3 : les caméras comprises) : un détecteur allumé — « Mouvement · {pièce} · en ce moment », une
- * présence « Quelqu'un · {pièce} » ; sinon le dernier mouvement du journal dans l'heure — « Mouvement · {pièce} · il y a {n}
- * min » ; sinon « Rien depuis {durée} », et sans rien dans les 24 h du journal, « Rien depuis plus de 24 h ». Sans préposition
+ * Présence (C24, § 3.3 ; § 19.3 : les caméras comprises) : un détecteur allumé — « {pièce} · mouvement en ce moment », une
+ * présence « Quelqu'un · {pièce} » ; sinon le dernier mouvement du journal dans l'heure — « {pièce} · mouvement il y a {n}
+ * min » (un seul point médian, entre la pièce et ce qui s'y passe : audit du 10/12, H4) ; sinon « Rien depuis {durée} », et sans rien dans les 24 h du journal, « Rien depuis plus de 24 h ». Sans préposition
  * devant la pièce : « dans {pièce} » demanderait au polonais de décliner un nom. Toujours en neutre — du mouvement chez soi
  * n'est pas un problème — : la plaque prend l'accent pendant un mouvement, et rien n'est « à regarder ». La forme courte, pour
  * la carte étroite : « {pièce} · {n} min ». `derniers` : { id → instant (ms) } du JOURNAL, jamais `last_changed` (ADR 0031) — la
  * carte ET la popup le lisent (audit du 19/10, M19).
- * La SONNETTE (§ 19.3) : « Quelqu’un à la porte · en ce moment », puis « … · il y a {n} min » dans l'heure — elle passe devant le
+ * La SONNETTE (§ 19.3) : « Quelqu’un à la porte en ce moment », puis « … il y a {n} min » dans l'heure — elle passe devant le
  * mouvement de sa propre caméra, qui la suit toujours ; un mouvement AILLEURS, plus récent, reprend la phrase. `ctx` (celui de
  * `membresGroupes`) la reconnaît (`estSonnette`) ; sans lui, une `occupancy` reste une présence.
  */
@@ -195,18 +195,18 @@ export function vuePresence(ids, S, noms, derniers, maintenant, ctx = null) {
   const porte = !sonneEnCours && sonnee && !ids.some(id => ailleurs(id) && quand(id) != null && quand(id) > sonnee[1]) ? sonnee : null;
   let phrase, courte;
   if (sonneEnCours) {
-    phrase = tr('Quelqu’un à la porte · en ce moment');
+    phrase = tr('Quelqu’un à la porte en ce moment');
     courte = tr('À la porte') + ' · ' + tr('en ce moment');
   } else if (porte) {
     const n = Math.max(1, Math.round((maintenant - porte[1]) / 60000));
-    phrase = tr('Quelqu’un à la porte · il y a {n} min', { n });
+    phrase = tr('Quelqu’un à la porte il y a {n} min', { n });
     courte = tr('À la porte') + ' · ' + tr('{n} min', { n });
   } else if (actif) {
-    phrase = presence(actif) ? tr('Quelqu’un · {piece}', { piece: nom(actif) }) : tr('Mouvement · {piece} · en ce moment', { piece: nom(actif) });
+    phrase = presence(actif) ? tr('Quelqu’un · {piece}', { piece: nom(actif) }) : tr('{piece} · mouvement en ce moment', { piece: nom(actif) });
     courte = nom(actif) + ' · ' + (presence(actif) ? tr('occupé') : tr('en ce moment'));
   } else if (dernier && maintenant - dernier[1] < 3600000) {
     const n = Math.max(1, Math.round((maintenant - dernier[1]) / 60000));
-    phrase = tr('Mouvement · {piece} · il y a {n} min', { piece: nom(dernier[0]), n });
+    phrase = tr('{piece} · mouvement il y a {n} min', { piece: nom(dernier[0]), n });
     courte = nom(dernier[0]) + ' · ' + tr('{n} min', { n });
   } else phrase = courte = dernier && maintenant - dernier[1] < 86400000 ? tr('Rien depuis {d}', { d: delaiCourt(maintenant - dernier[1]) }) : tr('Rien depuis plus de 24 h');
   const etat = (id) => (estMuet(S[id]) ? tr('muet') : S[id].state === 'on' ? (presence(id) ? tr('occupé') : tr('en ce moment')) : quand(id) != null ? delaiCourt(maintenant - quand(id)) : null);

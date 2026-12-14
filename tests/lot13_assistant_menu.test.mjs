@@ -75,7 +75,8 @@ test('l’assistant se choisit dans la liste de Loggia, plus dans un menu fait m
   const b = boutonListe(html);
   assert.ok(b, 'le nom de l’en-tête n’ouvre pas une liste (aria-haspopup="listbox")');
   // Le nom commence par ce qui se lit — le titre — et dit à quoi sert le bouton.
-  assert.ok(b.includes('aria-label="Alpha — ' + tr('Choisir l’assistant') + '"'), 'le nom ne commence plus par le titre affiché');
+  // ASSERTION MODIFIÉE (audit du 10/12, H12) : plus de tiret long collé dans le nom, un deux-points (`{a} : {b}`).
+  assert.ok(b.includes('aria-label="Alpha : ' + tr('Choisir l’assistant') + '"'), 'le nom ne commence plus par le titre affiché');
   assert.ok(b.includes('title="' + tr('Choisir l’assistant') + '"'), 'la bulle au survol est partie');
   assert.ok(!/\sdisabled/.test(b), 'au repos, le choix est figé');
   // Le dessin : le titre et son chevron, sans fond ni bordure.

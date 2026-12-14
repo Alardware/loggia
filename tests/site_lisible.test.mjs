@@ -15,7 +15,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,6 +63,82 @@ test('l’en-tête du site : une description, une adresse canonique, des donnée
   assert.equal(ld.isAccessibleForFree, true);
   assert.equal(ld.author.name, 'Guillaume Alard');
   assert.ok(ld.license.endsWith('/LICENSE'));
+  /* Audit du 10/12, S8 : une catégorie de la liste de Google, le lien vers le dépôt (« loggia » est aussi un mot
+   * d'architecture), la capture de S3. Et JAMAIS de note ni d'avis : Loggia n'en a pas de vrais. */
+  assert.equal(ld.applicationCategory, 'HomeApplication');
+  assert.deepEqual(ld.sameAs, ['https://github.com/Alardware/loggia']);
+  assert.equal(ld.screenshot, SITE + 'partage.jpg');
+  assert.ok(!/aggregateRating|"review"|ratingValue|reviewCount/.test(brut), 'une note ou un avis inventé dans les données structurées');
+});
+
+test('l’image de partage : la vraie démo, en 1200 × 630, servie par le site seulement (audit du 10/12, S3)', () => {
+  const t = lire('site', '_tete.html');
+  assert.ok(t.includes('<meta property="og:image" content="' + SITE + 'partage.jpg" />'));
+  assert.ok(t.includes('<meta property="og:image:width" content="1200" />') && t.includes('<meta property="og:image:height" content="630" />'));
+  const alt = (t.match(/<meta property="og:image:alt" content="([^"]+)"/) || [])[1] || '';
+  assert.ok(alt.length >= 40 && alt.includes('démonstration'), 'og:image:alt doit décrire l’image en une phrase');
+  assert.ok(t.includes('<meta name="twitter:card" content="summary_large_image" />'));
+  // Le fichier : un JPEG, aux dimensions annoncées (lues dans son marqueur SOF), léger.
+  const img = readFileSync(join(RACINE, 'site', 'partage.jpg'));
+  assert.ok(img[0] === 0xff && img[1] === 0xd8, 'partage.jpg n’est pas un JPEG');
+  assert.ok(img.length <= 200 * 1024, 'partage.jpg pèse ' + img.length + ' octets');
+  let i = 2, dims = null;
+  while (i < img.length - 9 && !dims) {
+    if (img[i] !== 0xff) { i++; continue; }
+    const m = img[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) dims = [img.readUInt16BE(i + 7), img.readUInt16BE(i + 5)];
+    else i += 2 + img.readUInt16BE(i + 2);
+  }
+  assert.deepEqual(dims, [1200, 630], 'partage.jpg ne mesure pas 1200 × 630');
+  // Jamais dans `public/`, que toutes les constructions copient et que HACS livre.
+  assert.ok(!existsSync(join(RACINE, 'public', 'partage.jpg')), 'l’image de partage partirait dans le paquet HACS');
+});
+
+test('le titre posé au démarrage redit celui que sert la page, Home Assistant compris (audit du 10/12, S1)', () => {
+  const titre = 'Loggia — tableau de bord pour Home Assistant (démonstration)';
+  assert.ok(titre.includes('Home Assistant'));
+  // Le titre servi (vite.config.js) et celui que l'amorce pose : le même texte.
+  assert.ok(lire('vite.config.js').includes("'<title>" + titre + "</title>'"), 'le titre servi a changé');
+  const main = lire('src', 'main.jsx');
+  assert.ok(main.includes("document.title = (cat && cat['" + titre + "'])\n      || '" + titre + "';"), 'le titre posé au démarrage ne redit plus le titre servi');
+  assert.equal((main.match(/document\.title\s*=/g) || []).length, 1, 'un autre titre se pose au démarrage');
+  assert.ok(!main.includes("'Loggia — démonstration'"), 'l’ancien titre, sans « Home Assistant », revient');
+});
+
+test('le titre de la démo garde « Home Assistant » dans les sept langues (audit du 10/12, S1)', async () => {
+  const titre = 'Loggia — tableau de bord pour Home Assistant (démonstration)';
+  for (const code of ['en', 'de', 'nl', 'it', 'es', 'pl']) {
+    const cat = (await import('../src/langues/' + code + '.js')).default;
+    assert.ok(typeof cat[titre] === 'string', code + ' : traduction absente du titre de la démo');
+    assert.ok(cat[titre].includes('Home Assistant') && cat[titre].startsWith('Loggia — '), code + ' : ' + cat[titre]);
+  }
+});
+
+test('llms.txt dit dans quelle langue la démo s’ouvre (audit du 10/12, S2)', () => {
+  const l = lire('site', 'llms.txt');
+  assert.ok(l.includes("the playable demo, in the visitor's browser language when it is one of the seven, French otherwise"));
+  assert.ok(!/French by default/i.test(l), 'la démo ne s’ouvre pas en français par défaut : elle suit le navigateur');
+  // Ce que la phrase décrit : la langue du navigateur, le français pour une langue hors des sept.
+  const main = lire('src', 'main.jsx');
+  assert.ok(main.includes('navigator.language') && main.includes('if (CHARGEURS[probable])'));
+});
+
+test('le plan du site ne date rien : mieux vaut pas de date qu’une date fausse (audit du 10/12, S5)', () => {
+  assert.ok(!lire('site', 'sitemap.xml').includes('lastmod'), 'une date <lastmod> revient : la tenir à jour par un test, ou la retirer');
+});
+
+test('une adresse inconnue tombe sur une page de Loggia, pas sur celle de GitHub (audit du 10/12, S7)', () => {
+  const h = lire('site', '404.html');
+  assert.ok(h.includes('<html lang="fr">') && h.includes('<div lang="fr">') && h.includes('<div lang="en">'), 'en français et en anglais');
+  assert.ok(h.includes('<meta name="viewport" content="width=device-width, initial-scale=1" />'));
+  assert.equal(h.split('<h1').length - 1, 1);
+  assert.ok(!/<script/i.test(h), 'la page 404 se lit sans JavaScript');
+  assert.ok(h.includes('<a href="/loggia/">'), 'un lien vers la démo');
+  // Servie à n'importe quelle profondeur : chaque chemin part de la racine du site, rien ne se charge d'ailleurs.
+  for (const m of h.matchAll(/(?:href|src)="([^"]+)"/g)) assert.ok(m[1].startsWith('/loggia/'), 'chemin relatif ou externe dans 404.html : ' + m[1]);
+  // Hors du paquet HACS, et hors du plan du site.
+  assert.ok(!existsSync(join(RACINE, 'public', '404.html')), '404.html partirait dans le paquet HACS');
+  assert.ok(!lire('site', 'sitemap.xml').includes('404'));
 });
 
 test('sans JavaScript, la page dit ce qu’est Loggia et où aller — en français et en anglais', () => {
@@ -152,7 +228,8 @@ test('aucune image sans texte alternatif, et celles qui disent quelque chose ont
   // Le flux d'une caméra porte le nom de la caméra, sous ses trois formes.
   const cam = lire('src', 'camera.jsx');
   assert.ok(cam.includes("const dit = nom ? tr('Caméra {x}, en direct', { x: nom }) : tr('Flux de la caméra');"));
-  assert.ok(cam.includes('<video ref={vidRef} aria-label={dit}') && cam.includes('<img ref={imgRef} alt={dit}') && cam.includes('kind="camera" alt={dit} />'));
+  // ASSERTION MODIFIÉE (10/12, ADR 0398, P11b) : la vignette porte aussi `actif`, sa place à l'écran.
+  assert.ok(cam.includes('<video ref={vidRef} aria-label={dit}') && cam.includes('<img ref={imgRef} alt={dit}') && cam.includes('kind="camera" alt={dit} actif={vueVignette} />'));
   const app = MONOLITHE;
   assert.ok(app.includes('online={c.online} nom={c.label} />') && app.includes('online={online} nom={nom} />'), 'les tuiles ne donnent plus le nom de la caméra');
   // L'icône météo dit la condition — plus « météo », et jamais alt vide + étiquette.

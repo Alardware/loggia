@@ -7,6 +7,7 @@
  * le voir à 8 % explique un retour manqué. La pile ne change rien au compte « à la maison » (règle de sûreté).
  */
 import { tr } from './i18n.js';
+import { dureeMinutes } from './format.js';
 
 const MUETS = ['unknown', 'unavailable', ''];
 const PLUS = 4;
@@ -39,4 +40,21 @@ export function telephoneDe(st, plateforme) {
 export function chargeDe(st) {
   const n = st && MUETS.indexOf(String(st.state)) < 0 ? parseFloat(st.state) : NaN;
   return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+/** La pile du téléphone d'une personne, en pour cent, ou null (lot J, ADR 0412, K3) : le capteur `battery` de l'APPAREIL de son
+ * traceur — `voisin(traceur)` le trouve —, jamais un nom. Une pile basse n'est qu'une information : elle ne retire personne de la
+ * maison et ne devient jamais un point « à regarder ». */
+export function pileDuTelephone(S, haid, plateforme, voisin) {
+  const tel = telephoneDe(S && S[haid], plateforme);
+  const pile = tel ? voisin(tel) : null;
+  return pile ? chargeDe(S[pile]) : null;
+}
+
+/** « depuis 35 min », « depuis 1 h 25 », « depuis 3 j » : le temps passé depuis `dernierChangement` (`last_changed` de la personne). */
+export function depuisTexte(dernierChangement, maintenant = Date.now()) {
+  const t = Date.parse(dernierChangement || '');
+  if (!Number.isFinite(t)) return '';
+  const min = Math.max(1, Math.floor((maintenant - t) / 60000));
+  return tr('depuis {t}', { t: min >= 1440 ? tr('{n} j', { n: Math.floor(min / 1440) }) : dureeMinutes(min) });
 }

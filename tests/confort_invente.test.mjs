@@ -60,7 +60,8 @@ test('l’écran d’avant la connexion garde ses valeurs de vitrine', () => {
 
 test('la vue Pièce, la fiche et l’Accueil ne prêtent plus rien du modèle', () => {
   assert.ok(!app.includes(': base.temp') && !app.includes(': base.hum'), 'la vue Pièce reprend encore les valeurs du modèle');
-  assert.ok(app.includes("temp: lv && lv.temp != null ? dec(lv.temp, 1) + '°' : null, hum: lv && lv.hum != null ? Math.round(lv.hum) + '%' : null,"), 'une mesure absente de la vue Pièce ne reste pas null');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre, l'espace selon la langue (`fmtPourcent`).
+  assert.ok(app.includes("temp: lv && lv.temp != null ? dec(lv.temp, 1) + '°' : null, hum: lv && lv.hum != null ? fmtPourcent(lv.hum) : null,"), 'une mesure absente de la vue Pièce ne reste pas null');
   // ASSERTION MODIFIÉE (chantier Capteurs, tâche 1) : la fiche de confort est chargée à la demande, de son propre fichier.
   const fc = readFileSync(join(RACINE, 'src', 'ficheconfort.jsx'), 'utf8');
   const d = fc.indexOf('export default function RoomComfortModal(');

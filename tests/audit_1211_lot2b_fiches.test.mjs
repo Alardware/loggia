@@ -89,7 +89,7 @@ test('B20 — huit options ou moins : les puces comme avant ; les préréglages 
   const puces = m.trouver(e => e.type === 'button' && e.props['aria-pressed'] !== undefined);
   assert.deepEqual(puces.map(b => b.props.children), huit);
   assert.deepEqual(puces.filter(b => b.props['aria-pressed']).map(b => b.props.children), ['P3']);
-  // Les préréglages d'un thermostat ne changent pas (tests/gladys_lot14_lecture.test.mjs épingle la chaîne).
+  // Les préréglages d'un thermostat ne changent pas (tests/revue_3110_lot14_lecture.test.mjs épingle la chaîne).
   const f = lire('src/appareils/fiches.jsx');
   assert.ok(f.includes('<FichePuces options={presets.map('), 'les puces des préréglages sont parties');
   assert.ok(!f.includes('<select'), 'un <select> natif : tout menu est une ListeChoix');

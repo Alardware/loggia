@@ -1,7 +1,7 @@
 /* Les pièces d'une carte au gabarit : la bascule, la jauge, les chiffres, les ouvrants, les piles, le glyphe.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useRef, useEffect } from 'react';
-import { kbSlider, Fi } from '../ui.jsx';
+import { kbSlider, Fi, RondBascule } from '../ui.jsx';
 import { glyphePile } from '../piles.js';
 import { motsSurete, couleurPile } from '../attention.js';
 import { CARTE_MAISON, ICONE_CARTE, NOM_CARTE, SOUS_CARTE } from '../styles.js';
@@ -12,9 +12,10 @@ import { iconeChoisie } from '../app/noyau.jsx';
 /* Cartes de la vue Pièce — style Loggia, format de la maquette : tuiles de même hauteur,
    une seule grille, actions au pied de carte. Autonomes : pilotent une entité par son id. */
 // SANS BORDURE (retour 31/08, toutes les cartes) : l'ombre et le lavis suffisent.
-// Le gabarit vit dans `styles.js` (plan M1) ; l'animation, elle, est propre
-// aux cartes de l'Accueil, qui changent d'etat sous les yeux.
-const RM_CARD = { ...CARTE_MAISON, transition: 'all .3s' };
+// Le gabarit vit dans `styles.js` (plan M1). Sa transition « all » d'autrefois
+// ne servait plus : la règle commune d'index.css (`.o-rmcard`, `!important`) anime
+// les cadres sur la charte du mouvement (audit du 09/12, T3).
+const RM_CARD = CARTE_MAISON;
 const RM_ICO = (bg, col) => ({ ...ICONE_CARTE, background: bg, color: col });
 // `position: relative` sur CHAQUE bouton, jamais sur sa rangée (relecture du
 // lot 13) : peint après la surface d'une carte (`Surface`, ui.jsx), il reçoit
@@ -81,23 +82,24 @@ const RM_AMBRE = 'var(--o-bascule-lampe)';
  * programmation automatique d'une zone de chauffage, « Ne pas juger cette mesure ». Elles portent chacune leur geste (une garde,
  * un libellé qui change, une rangée entière qui bascule) et ne peuvent pas devenir `RmBascule` : elles lisent donc son dessin,
  * écrit ici une seule fois, et elle aussi. L'appelant pose le curseur, l'effacement, et la couleur quand ce n'est pas le bleu. */
-const railBascule = (on, couleur = RM_BLEU) => ({ width: 46, height: 26, borderRadius: 14, background: on ? couleur : 'rgba(150,162,184,.2)', position: 'relative', flexShrink: 0, transition: 'background .25s' });
-const rondBascule = (on) => ({ position: 'absolute', top: 3, left: on ? 23 : 3, width: 20, height: 20, borderRadius: '50%', background: '#fff', boxShadow: '0 2px 5px rgba(0,0,0,.35)', transition: 'left .32s cubic-bezier(.34,1.56,.64,1)' });
+// Le rail éteint se tire du gris du thème (audit du 08/12, C18) : écrit en dur, il restait le même gris bleuté sous tous les thèmes.
+const railBascule = (on, couleur = RM_BLEU) => ({ width: 46, height: 26, borderRadius: 14, background: on ? couleur : 'color-mix(in srgb, var(--o-text3) 22%, transparent)', position: 'relative', flexShrink: 0, transition: 'background var(--o-dur) var(--o-courbe)' });
+/* Sa pastille n'est plus écrite ici : c'est `RondBascule` (ui.jsx), la seule de Loggia (audit du 08/12, T4). */
 /* `inerte` : la bascule reste dessinée, s'efface et ne répond plus — celle
  * d'une prise muette (chantier Prises, § 3.1). Elle garde son arrêt de
  * propagation : un appui sur elle n'ouvre pas la fiche non plus. `className` :
  * l'écriture où elle vit, quand une carte n'en montre qu'une (`o-seul-large`,
  * passe téléphone). Elle n'arrête que SES touches, Entrée et Espace (audit du 12/11, B8) : en les arrêtant toutes, une fiche
  * dont le focus était sur elle ne recevait plus Échap — elle ne se fermait plus — ni Tab, qui n'y bouclait plus.
- * Son dessin vient de `railBascule` et `rondBascule`, juste au-dessus (lot 5c). `position` reste ÉCRITE sur elle : c'est ce qui
+ * Son dessin vient de `railBascule`, juste au-dessus (lot 5c), et de `RondBascule` (ui.jsx). `position` reste ÉCRITE sur elle : c'est ce qui
  * la fait passer au-dessus de la surface de sa carte (lot 13), et cela se lit ici, pas dans un dessin partagé. */
 function RmBascule({ on, nom, onToggle, couleur = RM_BLEU, inerte = false, className = undefined }) {
   return (
-    <span className={className} role="switch" aria-checked={!!on} aria-disabled={inerte || undefined} tabIndex={0} aria-label={(on ? tr('Éteindre') : tr('Allumer')) + ' ' + nom}
+    <span className={className} role="switch" aria-checked={!!on} aria-disabled={inerte || undefined} tabIndex={0} aria-label={on ? tr('Éteindre {nom}', { nom }) : tr('Allumer {nom}', { nom })}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); if (!inerte) onToggle(e); } }}
       onClick={(e) => { e.stopPropagation(); if (!inerte) onToggle(e); }}
       style={{ ...railBascule(on, couleur), position: 'relative', cursor: inerte ? 'default' : 'pointer', opacity: inerte ? .4 : 1, display: 'inline-block' }}>
-      <span style={rondBascule(on)} />
+      <RondBascule on={on} />
     </span>
   );
 }
@@ -167,7 +169,14 @@ function RmJauge({ v, couleur, grade = null, actif = true, label = '', onCommit,
   // La borne du geste : le plafond s'il y en a un, 100 sinon ; au pas demandé.
   const haut = plafond == null ? 100 : Math.max(min, Math.min(100, Math.round(plafond)));
   const borner = (x) => Math.max(min, Math.min(haut, Math.round(x / pas) * pas));
-  const largeur = (x) => `calc((100% - ${RM_JAUGE_RESERVE}px) * ${x / 100})`;
+  /* Le remplissage et le repère glissent par `transform` (audit du 10/12, H8) : ils animaient `width` et `left`, et chaque image
+   * recalculait la mise en page de la carte. Le remplissage est une barre de la largeur utile, décalée vers la gauche de ce qui
+   * manque (la piste, `overflow: hidden`, coupe le reste et garde ses bouts arrondis) ; le repère vit sur un rail de la même
+   * largeur, posé à 6 px, que l'on décale de la valeur (un pourcentage de `translateX` se compte sur l'élément lui-même).
+   * `gauche` reste pour ce qui ne bouge pas : la zone et le trait du plafond. */
+  const LARGEUR_UTILE = `calc(100% - ${RM_JAUGE_RESERVE}px)`;
+  const decale = (x) => `translateX(${x - 100}%)`;
+  const glisseRepere = (x) => `translateX(${x}%)`;
   const gauche = (x) => `calc((100% - ${RM_JAUGE_RESERVE}px) * ${x / 100} + 6px)`;
   const grand = piste > 24;
   /* Le geste en cours (passe bis 3 du 17/10, point 1) : de quoi l'ARRÊTER, sans ordre. Une barre qui s'en va sous le doigt (une Echo
@@ -187,7 +196,7 @@ function RmJauge({ v, couleur, grade = null, actif = true, label = '', onCommit,
     const calc = (x) => borner((x - r.left) / Math.max(1, r.width - RM_JAUGE_RESERVE) * 100);
     let n = calc(e.clientX), dit;
     // Le chiffre de l'appelant suit le doigt (`onGlisse`) : une fois par valeur (`dit`), et `n` est déjà borné au plafond.
-    const paint = () => { if (fill) { fill.style.transition = 'none'; fill.style.width = largeur(n); } if (kn) { kn.style.transition = 'none'; kn.style.left = gauche(n); kn.style.opacity = '1'; } if (onGlisse && n !== dit) { dit = n; onGlisse(n); } };
+    const paint = () => { if (fill) { fill.style.transition = 'none'; fill.style.transform = decale(n); } if (kn) { kn.style.transition = 'none'; kn.style.transform = glisseRepere(n); kn.style.opacity = '1'; } if (onGlisse && n !== dit) { dit = n; onGlisse(n); } };
     paint(); el.classList.add('o-sliding'); try { el.setPointerCapture(e.pointerId); } catch {}
     el.onpointermove = (ev) => { n = calc(ev.clientX); paint(); };
     const end = () => { enCours.current = null; el.classList.remove('o-sliding'); el.onpointermove = null; el.onpointerup = null; el.onpointercancel = null; if (fill) fill.style.transition = ''; if (kn) kn.style.transition = ''; };
@@ -196,8 +205,8 @@ function RmJauge({ v, couleur, grade = null, actif = true, label = '', onCommit,
     // Arrêté sans ordre (`pointercancel`, la barre démontée ou inerte) : le dessin `vu` revient (null : démontée, plus rien à peindre), le doigt s'en va.
     const arreter = (vu) => {
       end();
-      if (vu && fill) fill.style.width = vu.eteinte || vu.val == null ? '0px' : largeur(vu.val);
-      if (vu && kn) { kn.style.left = gauche(vu.val == null ? min : vu.val); kn.style.opacity = vu.val == null ? '0' : '1'; }
+      if (vu && fill) fill.style.transform = vu.eteinte || vu.val == null ? decale(0) : decale(vu.val);
+      if (vu && kn) { kn.style.transform = glisseRepere(vu.val == null ? min : vu.val); kn.style.opacity = vu.val == null ? '0' : '1'; }
       if (onGlisse) onGlisse(null);
     };
     el.onpointercancel = () => arreter({ val, eteinte });
@@ -210,16 +219,18 @@ function RmJauge({ v, couleur, grade = null, actif = true, label = '', onCommit,
    * chiffre (`onGlisse`) suivent la touche, et UN ordre part au relâcher (`kbSlider`, `differe`), le doigt s'en va après. */
   const peindre = (el, n) => {
     const fill = el && el.querySelector ? el.querySelector('[data-fill]') : null, kn = el && el.querySelector ? el.querySelector('[data-knob]') : null;
-    if (fill) fill.style.width = eteinte && n == null ? '0px' : largeur(n);
-    if (kn) { kn.style.left = gauche(n); kn.style.opacity = '1'; }
+    if (fill) fill.style.transform = eteinte && n == null ? decale(0) : decale(n);
+    if (kn) { kn.style.transform = glisseRepere(n); kn.style.opacity = '1'; }
   };
   const clavier = rafale ? { differe: true, apercu: (n, el) => { peindre(el, n); if (onGlisse) onGlisse(n); } } : {};
   const commettre = rafale ? (n) => { try { onCommit(n); } finally { if (onGlisse) onGlisse(null); } } : onCommit;
   const kb = actif ? kbSlider(label, val, commettre, { min, max: haut, ...(pas !== 1 ? { step: pas } : {}), etat: etat || (eteinte ? tr('Éteinte') : null), ...clavier }) : {};
   const dessin = (
     <>
-      <span data-fill style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: eteinte || val == null ? 0 : largeur(val), borderRadius: piste / 2, background: grade || couleur, transition: 'width .3s' }} />
-      <span data-knob style={{ position: 'absolute', top: grand ? 7 : 5, bottom: grand ? 7 : 5, width: grand ? 4 : 3, borderRadius: 2, background: eteinte ? 'var(--o-text3)' : couleur, left: gauche(val == null ? min : val), opacity: val == null ? 0 : undefined, transition: 'left .3s' }} />
+      <span data-fill style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGEUR_UTILE, borderRadius: piste / 2, background: grade || couleur, transform: decale(eteinte || val == null ? 0 : val), transition: 'transform var(--o-dur-rapide) var(--o-courbe)' }} />
+      <span data-knob style={{ position: 'absolute', top: 0, bottom: 0, left: 6, width: LARGEUR_UTILE, pointerEvents: 'none', transform: glisseRepere(val == null ? min : val), opacity: val == null ? 0 : undefined, transition: 'transform var(--o-dur-rapide) var(--o-courbe)' }}>
+        <span style={{ position: 'absolute', left: 0, top: grand ? 7 : 5, bottom: grand ? 7 : 5, width: grand ? 4 : 3, borderRadius: 2, background: eteinte ? 'var(--o-text3)' : couleur }} />
+      </span>
       {(eteinte == null || val == null || val < 95) && <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: (piste - (grand ? 5 : 4)) / 2, width: grand ? 5 : 4, height: grand ? 5 : 4, borderRadius: '50%', background: 'var(--o-text3)', opacity: .6 }} />}
       {/* Le plafond du mode enfant (§ 6.1) : la zone hachurée jusqu'à la fin (le motif vit dans la feuille, `o-jauge-plafond` — passe bis du
         * 17/10, point 14 : la place du boot), son cadenas quand elle est assez large, le trait de 2 px. */}
@@ -280,39 +291,6 @@ const FAMILLES_BINAIRES = () => ({
   gas: tr('Gaz'), moisture: tr("Fuite d'eau"), safety: tr('Sécurité'), motion: tr('Mouvement'), occupancy: tr('Présence'), presence: tr('Présence'), tamper: tr('Sabotage'), vibration: tr('Vibration'),
 });
 
-/* L'illustration d'un ouvrant, en filigrane de sa carte — posee comme celle
- * des plantes, en bas a droite, derriere le texte (retour user du 15/09 :
- * « l'illustration en arriere-plan qui m'indique visuellement si c'est ouvert
- * ou ferme ») : une fenetre a deux battants ou une porte, grise fermee,
- * ambre entrouverte avec le battant qui pivote. Trait fin, un voile leger sur
- * le battant, rien d'opaque ; le dessin ne prend pas le tap. */
-function IlluOuvrant({ type, ouvert, taille = 0 }) {
-  /* `taille` : le petit dessin de la plaque d'une rangée de la popup Ouvertures (chantier Capteurs, § 4.2) — 28 px de haut, à pleine
-   * opacité, dans la plaque et non plus en filigrane. */
-  const style = taille ? { display: 'block', height: taille, width: 'auto', color: ouvert ? 'var(--o-warn)' : 'var(--o-text3)' }
-    : { position: 'absolute', right: 8, bottom: 8, height: 100, width: 'auto', color: ouvert ? 'var(--o-warn)' : 'var(--o-text3)', opacity: ouvert ? .6 : .28, pointerEvents: 'none' };
-  const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinejoin: 'round', strokeLinecap: 'round' };
-  if (type === 'fenetre') {
-    return (
-      <svg aria-hidden="true" viewBox="0 0 64 80" style={style} {...trait}>
-        <rect x="3" y="3" width="58" height="74" rx="3" />
-        <line x1="32" y1="3" x2="32" y2="77" />
-        {ouvert
-          ? <><polygon points="6,6 28,16 28,64 6,74" fill="rgba(255,204,68,.14)" /><circle cx="24" cy="40" r="1.8" fill="currentColor" /></>
-          : <><line x1="3" y1="40" x2="61" y2="40" /><circle cx="28" cy="40" r="1.8" fill="currentColor" /></>}
-      </svg>
-    );
-  }
-  return (
-    <svg aria-hidden="true" viewBox="0 0 64 84" style={style} {...trait}>
-      <rect x="10" y="3" width="44" height="78" rx="2" />
-      {ouvert
-        ? <><polygon points="14,8 50,2 50,82 14,76" fill="rgba(255,204,68,.14)" /><circle cx="44" cy="44" r="2" fill="currentColor" /></>
-        : <circle cx="46" cy="44" r="2" fill="currentColor" />}
-    </svg>
-  );
-}
-
 /* Le repere pile d'un capteur, en haut a droite (retour user du 15/09 :
  * « c'est quoi ce petit carre partout ? pour les capteurs remplace-le par la
  * batterie ») : l'icone au niveau et le pourcentage, à la règle de la maison
@@ -368,4 +346,4 @@ const GlypheCarte = ({ id, size = 19, anime = false, selon = null, children }) =
   return mien ? <Ico name={selon ? selon(mien) : mien} size={size} anime={anime} /> : children;
 };
 
-export { RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_ICO, RM_BTN, RM_NAME, RM_SUB, RM_MILIEU, RM_AMBRE, railBascule, rondBascule, RmBascule, EM_CHIFFRE, EM_UNITE, emChiffre, ChiffreHaut, RmJauge, BIN_ETATS, FAMILLES_BINAIRES, IlluOuvrant, PileRepere, JaugePile, ROOM_GENERIQUES, GlypheCarte };
+export { RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_ICO, RM_BTN, RM_NAME, RM_SUB, RM_MILIEU, RM_AMBRE, railBascule, RmBascule, EM_CHIFFRE, EM_UNITE, emChiffre, ChiffreHaut, RmJauge, BIN_ETATS, FAMILLES_BINAIRES, PileRepere, JaugePile, ROOM_GENERIQUES, GlypheCarte };

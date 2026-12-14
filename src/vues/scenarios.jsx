@@ -1,6 +1,7 @@
 /* La vue Scénarios et la fiche d’un scénario.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useState, Suspense } from 'react';
+import { SqueletteGrille } from '../squelettes.jsx';
 import { useRangerLibre } from '../glisser.js';
 import { lazyRecharge } from '../recharge.js';
 import { Fi } from '../ui.jsx';
@@ -58,7 +59,7 @@ function ScenariosView({ hass, edit = false }) {
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{tr('Scénarios')}</h1>
-            <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 5 }}>{sc.err && !liste.length ? sc.err
+            <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 5 }}>{sc.err && !liste.length ? sc.err
               /* Rien encore lancé (audit du 12/11) : le compte seul — « 9 scénarios · dernier lancement — » ne disait rien de plus. */
               : libelleDernier(dernier, Date.now(), locale()) === '—' ? trN(liste.length, '{n} scénario', '{n} scénarios')
                 : trN(liste.length, '{n} scénario · dernier lancement {x}', '{n} scénarios · dernier lancement {x}', { x: libelleDernier(dernier, Date.now(), locale()).toLowerCase() }) /* accordé : « 1 scénarios » au singulier (audit du 12/11) */}</div>
@@ -76,7 +77,7 @@ function ScenariosView({ hass, edit = false }) {
                 * style en ligne, il cachait le focus du bouton au clavier
                 * (audit du 03/10). */}
               {/* La clé sur la CARTE, un bouton : son appui long la range, son clic la lance (05/11, étape 5). */}
-              <CarteScenario s={s} noms={sc.noms} enCours={sc.enCours === s.id} onLancer={sc.lancer} dataId={s.id} sansDernier={edit} className={edit ? 'o-pointille' : undefined} style={edit ? { '--o-pointille': '.45', opacity: s.masque ? .45 : 1 } : null} />
+              <CarteScenario s={s} noms={sc.noms} enCours={sc.enCours === s.id} onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} sansDernier={edit} className={edit ? 'o-pointille' : undefined} style={edit ? { '--o-pointille': '.45', opacity: s.masque ? .45 : 1 } : null} />
               {/* Les outils prennent la place du repere « dernier lancement » : en bas,
                 * ils mordaient sur les puces des cartes etroites (vu en demo, 16/09). */}
               {edit && (
@@ -100,7 +101,7 @@ function ScenariosView({ hass, edit = false }) {
           * lot 4, I1). Une erreur s'écrit déjà sous le titre ; en édition,
           * « Ajouter un scénario » tient la place. */}
         {!edit && sc.etat && !sc.err && !liste.length && (
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Aucun scénario')}</div>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucun scénario')}</div>
         )}
         {/* La bibliothèque Hue arrive à la première ouverture (scenes.jsx,
           * 11/10) : le repli tient sa place, pour que rien ne saute — 534 px,
@@ -108,7 +109,7 @@ function ScenariosView({ hass, edit = false }) {
           * s'affiche dès l'ouverture. Plus étroite, elle est plus haute (766 à
           * 768 px, 1 149 à 375) mais elle ferme la vue : rien au-dessus ne
           * bouge, seule la page s'allonge. */}
-        <Suspense fallback={<div style={{ marginTop: 8, minHeight: 534 }} />}>
+        <Suspense fallback={<div style={{ marginTop: 8, minHeight: 534 }}><SqueletteGrille hauteur={150} style={{ gap: 16 }} /></div>}>
           <ScenesContent hass={hass} />
         </Suspense>
       </div>

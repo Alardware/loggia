@@ -44,7 +44,8 @@ test('§ 4, la phrase longue : chaque ligne, en entier', () => {
   assert.equal(L({ ligne: 6, mouvement: mvt('fermeture', '2026-10-12T20:24:00+02:00', 0) }), 'Fermeture à 20:24 · coucher du soleil');
   assert.equal(L({ ligne: 6, mouvement: mvt('fermeture', '2026-10-12T19:54:00+02:00', -30) }), 'Fermeture à 19:54 · coucher du soleil −30 min', 'le vrai signe moins');
   assert.equal(L({ ligne: 7 }), 'Manuel · ne suit pas le soleil');
-  assert.equal(L({ ligne: 8 }, { pos: 60 }), 'Ouvert à 60 %');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre par une insécable.
+  assert.equal(L({ ligne: 8 }, { pos: 60 }), 'Ouvert à 60\u00a0%');
 });
 
 test('la rangée « Prochain mouvement » : la protection, le mouvement utile, le prochain prévu, sinon rien', () => {

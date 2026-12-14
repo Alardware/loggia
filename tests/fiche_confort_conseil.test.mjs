@@ -38,9 +38,10 @@ test('H2 : des mesures « Bon » restent idéales — ni CO₂ élevé à 600 pp
 });
 
 test('H2 : la mesure qui s’écarte le plus donne le conseil', () => {
-  assert.ok(conseil(21, 45, 1200).includes('Niveau de CO2 élevé, pensez à aérer la pièce.'), 'CO₂ moyen à 1 200 ppm');
-  assert.ok(conseil(16.5, 45, 600).includes('Il fait frais, un peu de chauffage ?'), '16,5 °C : frais');
-  assert.ok(conseil(27.5, 45, 600).includes('Il fait chaud, pensez à ventiler ou rafraîchir.'), '27,5 °C : chaud');
-  assert.ok(conseil(21, 75, 600).includes('Air humide, aérez pour assainir.'), '75 % : humide');
-  assert.ok(conseil(21, 25, 600).includes('Air un peu sec, pensez à humidifier.'), '25 % : sec');
+  // ASSERTION MODIFIÉE (audit du 09/12, W12).
+  assert.ok(conseil(21, 45, 1200).includes('Niveau de CO2 élevé : aérez la pièce.'), 'CO₂ moyen à 1 200 ppm');
+  assert.ok(conseil(16.5, 45, 600).includes('Il fait frais : chauffer un peu ?'), '16,5 °C : frais');
+  assert.ok(conseil(27.5, 45, 600).includes('Il fait chaud : ventilez ou rafraîchissez la pièce.'), '27,5 °C : chaud');
+  assert.ok(conseil(21, 75, 600).includes('Air humide : ouvrez quelques minutes.'), '75 % : humide');
+  assert.ok(conseil(21, 25, 600).includes('Air un peu sec : humidifiez la pièce.'), '25 % : sec');
 });

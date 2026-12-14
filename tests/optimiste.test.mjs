@@ -168,13 +168,16 @@ test('tout ce qui dit l’etat d’un volet passe par le meme verdict', () => {
   // Les cinq marques de la carte : lavis, icone, pourcentage, sous-titre, mot.
   assert.ok(APP.includes('...(!ferme && LAVIS ? {'), 'le lavis violet retombe sur la position brute');
   assert.ok(APP.includes("...RM_ICO(!ferme ? 'rgba(var(--o-purple-rgb),.16)' : 'var(--o-s1)', !ferme ? 'var(--o-purple)' : 'var(--o-text3)')"), 'l’icone retombe sur la position brute');
-  assert.ok(APP.includes("color: ferme ? 'var(--o-text3)' : 'var(--o-text)' }}>{pos} %"), 'le pourcentage retombe sur la position brute');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le pourcentage passe par `fmtPourcent`, qui le lie à « % ».
+  assert.ok(APP.includes("color: ferme ? 'var(--o-text3)' : 'var(--o-text)' }}>{fmtPourcent(pos)}"), 'le pourcentage retombe sur la position brute');
   // ASSERTION MODIFIÉE (audit du 12/11, lot 4, E24) : muet, la phrase est rouge, comme celle d'une lumière.
   assert.ok(APP.includes("color: mort ? 'var(--o-bad)' : !ferme ? 'var(--o-purple)' : 'var(--o-text3)' }}>{sub}"), 'le sous-titre retombe sur la position brute');
-  assert.ok(APP.includes("ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n} %', { n: pos })"), 'la carte ne dit plus « Fermé » sur le verdict');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre, dans la valeur de la clé.
+  assert.ok(APP.includes("ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n}\\u00A0%', { n: pos })"), 'la carte ne dit plus « Fermé » sur le verdict');
   // La feuille, sa puce, la pastille de la piece et le compte de la vue.
   // ASSERTION MODIFIÉE (13/11, audit du 12/11, lot 2a, B7) : en mouvement, la feuille le dit ; arrêtée, le même verdict qu'avant.
-  assert.ok(APP.includes("const etatTxt = mouvement === 'opening' ? tr('Ouverture…') : mouvement === 'closing' ? tr('Fermeture…') : ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n} %', { n: pos });"), 'la feuille du volet');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre par une insécable, comme sur la carte.
+  assert.ok(APP.includes("const etatTxt = mouvement === 'opening' ? tr('Ouverture…') : mouvement === 'closing' ? tr('Fermeture…') : ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n}\\u00A0%', { n: pos });"), 'la feuille du volet');
   // ASSERTION MODIFIÉE (13/11, audit du 12/11, lot 2a, B7) : en mouvement, la puce choisie est celle où il va.
   assert.ok(APP.includes("const chip = mouvement === 'opening' ? 'ouvert' : mouvement === 'closing' ? 'ferme' : ferme ? 'ferme' : coverOuvert(pos) ? 'ouvert' : pos === 50 ? 'mi' : null;"), 'la puce de la feuille');
   assert.ok(APP.includes('return !coverFerme(st, p != null ? Math.round(p) : '), 'la pastille de la tuile piece');

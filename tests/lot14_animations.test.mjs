@@ -92,7 +92,10 @@ test('chaque point LIVE déclare son rayon, bordure comprise', () => {
   for (const f of fichiers) {
     for (const m of (f === 'App.jsx' ? MONOLITHE : lire('src', f)).matchAll(/className="o-livedot"[^>]*?style=\{\{([^}]*)\}\}/g)) sites.push([f, m[1]]);
   }
-  assert.equal(sites.length, 3, 'la cloche, la tuile caméra, la carte caméra d’une pièce');
+  // ASSERTION MODIFIÉE (audit du 08/12, A11) : la cloche montre le nombre de non lues, fixe — plus de point qui bat.
+  // Restent les caméras (leur lot décide de leur point). Aucun ne doit revenir dans l'en-tête.
+  assert.ok(sites.length <= 2, 'un point LIVE de plus : ' + sites.map(s => s[0]).join(', '));
+  assert.ok(!lire('src', 'chrome', 'entete.jsx').includes('o-livedot'), 'le point qui bat est revenu sur la cloche');
   for (const [f, st] of sites) {
     const w = Number(st.match(/width: ([\d.]+)/)[1]);
     const r = st.match(/'--o-point-r': ([\d.]+)/);

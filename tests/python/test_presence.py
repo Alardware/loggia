@@ -651,7 +651,8 @@ def test_l_interrupteur_invite_se_lit_en_pur(module):
 
 def test_les_defauts_du_mode_invite(creer):
     p = creer({}, {})
-    assert p.cfg["invite"] == {"entite": ""}
+    # ASSERTION MODIFIÉE (13/12, ADR 0402) : l'invité a maintenant une heure de fin choisie (C25), vide par défaut.
+    assert p.cfg["invite"] == {"entite": "", "fin": ""}
 
 
 def test_mode_invite_allume_la_maison_n_est_jamais_vide(creer, rdv):
@@ -732,7 +733,9 @@ def test_l_interrupteur_est_ecoute_et_declare_au_socle(creer, monkeypatch):
     lancer(p._async_reabonner())
     assert ["input_boolean.invite", "person.a"] in suivis
     assert "input_boolean.invite" in p.regles._pilotees.get("presence", set())
-    assert lancer(p.async_etat())["invite"] == {"entite": "input_boolean.invite", "present": True, "coupure_prevue": False}
+    # ASSERTION MODIFIÉE (13/12, ADR 0402) : l'état dit aussi l'heure de fin choisie et son échéance (C25).
+    assert lancer(p.async_etat())["invite"] == {"entite": "input_boolean.invite", "present": True, "coupure_prevue": False,
+                                                "fin": "", "fin_a": None}
 
 
 def test_des_telephones_muets_ne_valent_pas_un_retour(module):

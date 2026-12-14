@@ -116,7 +116,8 @@ test('le rail : UNE carte Agenda a la place de deux (02/10)', () => {
   assert.ok(d.includes('const [agendaOuvert, setAgendaOuvert] = useState(false);'), 'la feuille a son etat');
   assert.ok(d.includes('<CarteAgenda hass={dashHass} evenements={agenda || []} jourChoisi={jourChoisi}'),
     'la carte recoit les evenements et le jour choisi');
-  assert.ok(d.includes('onOuvrir={() => setAgendaOuvert(true)} lever={leverAg} />'),
+  // ASSERTION MODIFIÉE (11/12, ADR 0401) : la ligne « Dans N jours » ouvre la feuille SUR ce jour (`onOuvrirJour`).
+  assert.ok(d.includes('onOuvrir={() => setAgendaOuvert(true)} onOuvrirJour={(k) => { setJourChoisi(k); setAgendaOuvert(true); }} lever={leverAg} />'),
     'le bouton ouvre la feuille, et la pastille doree porte le prochain soleil');
   assert.ok(d.includes('moment: railMoment, rappels: railRappels, agenda: railAgenda,'),
     'la carte occupe la section « agenda » du rail');

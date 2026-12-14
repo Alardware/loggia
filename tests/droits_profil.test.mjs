@@ -31,8 +31,10 @@ const NOT_ADMIN = { code: 'not_admin', message: 'reglages reserves aux administr
 const UNAUTHORIZED = { code: 'unauthorized', message: 'Unauthorized' };
 // Une coupure : la bibliothèque rejette le message entier, son code rangé sous `error`.
 const COUPURE = { type: 'result', success: false, error: { code: 3, message: 'Connection lost' } };
-const PANNE = 'Enregistrement impossible — le composant ne répond pas.';
-const MAISON = (k) => `« ${k} » non enregistré — ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer`;
+// ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+const PANNE = 'Enregistrement impossible. Le composant ne répond pas.';
+// ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+const MAISON = (k) => `« ${k} » non enregistré. Ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer.`;
 
 test('le refus d’une clé de la maison ne s’annonce plus comme une panne', () => {
   assert.ok(estRefus(NOT_ADMIN));
@@ -48,7 +50,8 @@ test('require_admin ne nomme rien : l’écran nomme la clé qu’il écrivait',
   assert.equal(raisonEchec(UNAUTHORIZED, 'loggia_volets'), MAISON('loggia_volets'));
   assert.ok(!raisonEchec(UNAUTHORIZED, 'loggia_volets').includes('Unauthorized'), 'le mot anglais de Home Assistant revient à l’écran');
   // Sans clé connue : la forme sans nom — jamais la panne.
-  assert.equal(raisonEchec(UNAUTHORIZED), 'Réglage non enregistré — il appartient à la maison, et seul un administrateur Home Assistant peut le changer');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(raisonEchec(UNAUTHORIZED), 'Réglage non enregistré. Il appartient à la maison, et seul un administrateur Home Assistant peut le changer.');
 });
 
 test('une coupure reste une panne : elle ne se fait pas passer pour un refus', () => {
@@ -63,9 +66,11 @@ test('un autre refus garde son motif, dans une phrase traduite', () => {
    * se dit par son code depuis l'audit du 03/10 (refus_codes.test.mjs). */
   const illisible = { code: 'invalid_format', message: 'famille inconnue : arrosage' };
   assert.equal(raisonEchec(illisible, 'loggia_scenarios'),
-    'Réglage non enregistré — le composant l’a refusé : famille inconnue : arrosage');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Réglage non enregistré. Le composant l’a refusé : famille inconnue : arrosage');
   const trop = { code: 'payload_too_large', message: 'valeur trop volumineuse pour loggia_volets (300000 > 262144 octets)' };
-  assert.equal(raisonEchec(trop, 'loggia_volets'), '« loggia_volets » non enregistré — trop volumineux',
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(raisonEchec(trop, 'loggia_volets'), '« loggia_volets » non enregistré : trop volumineux',
     'un plafond se dit dans la langue de l’écran, et nomme la clé que l’écran écrivait');
 });
 
@@ -84,7 +89,8 @@ test('« Observer sans agir » : quatre refus ne s’avalent plus', async () => 
 
 test('les sections des trois droits passent par le même motif', () => {
   const par = lire('src', 'views', 'parametres.jsx');
-  assert.ok(!par.includes(".catch(() => setMsg(tr('Enregistrement impossible — le composant ne répond pas.')))"),
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(!par.includes(".catch(() => setMsg(tr('Enregistrement impossible. Le composant ne répond pas.')))"),
     'les alertes annoncent de nouveau une panne sur un refus');
   // ASSERTION MODIFIÉE (relecture du 03/11) : le refus a son propre bandeau en haut (`setRefus`), plus le message de l'essai.
   assert.ok(par.includes("setRefus(raisonEchec(e, 'loggia_alertes'))"), 'le refus des alertes ne nomme plus sa clé');

@@ -30,29 +30,30 @@ const VanneContent = lazyRecharge(() => import('../vanne.jsx'));
  * Ni l'une ni l'autre n'est un `role="button"` autour de sa commande (lot 13 de l'audit du 03/10) : la surface (ADR 0074) porte
  * « ouvrir la fiche » sous ce que la carte affiche, et la puce, positionnée, passe au-dessus d'elle en nommant l'appareil. */
 const PLAQUE_DISTRIBUTEUR = ['rgba(var(--o-piece-ambre-rgb),.18)', 'var(--o-piece-ambre)'];
-// Le mini « Distribuer » de la compacte : celui d'un robot (`miniAccent` de `CvCard`), le bleu plein et le blanc.
+/* Le mini « Distribuer » de la compacte : celui d'un robot (`miniAccent` de `CvCard`), le bleu plein et le blanc. 38 × 26 à l'œil,
+ * 44 px au doigt par `o-doigt` (audit du 08/12, C11) : sa zone sensible n'avait pas été étendue. */
 const RM_MINI_DISTRIBUER = { position: 'relative', width: 38, height: 26, borderRadius: 10, border: 'none', background: 'var(--o-accent-fond)', color: '#fff', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
 
 function RoomFeederCard({ v, onOpen, chip = false }) {
   const g = v.ration == null ? null : v.ration.toLocaleString(locale(), { maximumFractionDigits: 1 });
   const mot = g ? tr('Distribuer {g} g', { g }) : tr('Distribuer');
-  const label = nomCarte(v.nom, v.phrase.texte, v.pct == null ? null : tr('réservoir {p} %', { p: v.pct }));
+  const label = nomCarte(v.nom, v.phrase.texte, v.pct == null ? null : tr('réservoir {p}\u00A0%', { p: v.pct }));
   const [fond, encre] = v.mort && v.raison !== 'reservoir' ? ['var(--o-s1)', 'var(--o-text3)'] : PLAQUE_DISTRIBUTEUR;
   // Un geste en vol : la puce reste à sa place, choisie, et ne fait rien (`aria-disabled`, le focus reste).
   const puce = (style, enfants) => (
-    <button type="button" aria-label={mot + ' ' + v.nom} title={mot} aria-disabled={v.enVol ? 'true' : undefined}
-      onClick={(e) => { e.stopPropagation(); v.distribuer(); }} className={chip ? undefined : 'o-rmbtn'} style={{ ...style, ...(v.enVol ? RM_PUCE_CHOISIE : null) }}>{enfants}</button>
+    <button type="button" aria-label={tr('{geste} {nom}', { geste: mot, nom: v.nom })} title={mot} aria-disabled={v.enVol ? 'true' : undefined}
+      onClick={(e) => { e.stopPropagation(); v.distribuer(); }} className={chip ? 'o-doigt' : 'o-rmbtn'} style={{ ...style, ...(v.enVol ? RM_PUCE_CHOISIE : null) }}>{enfants}</button>
   );
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (v.mort ? ' o-panne' : '')}
-        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: 'pointer', background: SURF_CARTE, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'all .25s' }}>
+        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: 'pointer', background: SURF_CARTE, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         {onOpen && <Surface onClick={() => onOpen()} label={label} />}
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
           <span className="o-cvico" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fond, color: encre }}><Fi i="paw" size={15} /></span>
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
           </div>
           {v.pct != null && <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'var(--o-text2)' }}>{pourcentTexte(v.pct)}</span>}
           {/* Le bouton SEUL est positionné, pas la rangée : le nom et le réservoir restent sous la surface, un appui dessus ouvre la fiche.

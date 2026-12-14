@@ -1,4 +1,4 @@
-"""Le clavier de l'Apple TV dans l'index (lot 12 du rapport Gladys, M3 ; ADR 0316).
+"""Le clavier de l'Apple TV dans l'index (lot 12 de la revue du 31/10, M3 ; ADR 0316).
 
 Le service `apple_tv.set_keyboard_text` ne prend pas d'entite mais l'entree de
 configuration. Le composant la pose sur le binaire `keyboard_focused` de

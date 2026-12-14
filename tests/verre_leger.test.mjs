@@ -165,8 +165,9 @@ test('Auto dit ce qu’il a retenu ; Plein et Léger disent leur coût', () => {
   const d = PAR.slice(PAR.indexOf('const descVerre'), PAR.indexOf("tr('Suit la fluidité de l’appareil');", PAR.indexOf('const descVerre')));
   assert.ok(d.includes("verre === 'plein' ? tr('Flou calculé en direct derrière chaque carte')"));
   assert.ok(d.includes("verre === 'leger' ? tr('Fond flouté une seule fois, pour les tablettes anciennes')"));
-  assert.ok(d.includes("veIci === 'plein' ? tr('Suit la fluidité de l’appareil · ici : plein')"), 'les phrases du ciel, reprises telles quelles');
-  assert.ok(d.includes("veIci === 'leger' ? tr('Suit la fluidité de l’appareil · ici : léger')"));
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou une parenthèse au lieu du point qui collait deux idées.
+  assert.ok(d.includes("veIci === 'plein' ? tr('Suit la fluidité de l’appareil (ici : plein)')"), 'les phrases du ciel, reprises telles quelles');
+  assert.ok(d.includes("veIci === 'leger' ? tr('Suit la fluidité de l’appareil (ici : léger)')"));
   for (const lg of ['en', 'de', 'nl', 'it', 'es', 'pl']) {
     const cat = lire('src', 'langues', lg + '.js');
     for (const k of ['Verre des cartes', 'Plein', 'Flou calculé en direct derrière chaque carte', 'Fond flouté une seule fois, pour les tablettes anciennes']) {
@@ -195,9 +196,10 @@ test('en CSS, Léger retire le flou des cartes — et garde ce qui flotte', () =
   const photo = de('html.loggia-verre-leger .o-fond-photo');
   // ASSERTIONS MODIFIÉES (14/11, audit des thèmes, F1) : le flou est celui du THÈME (`--o-flou` — Frosted Glass : 8 / 10 px),
   // avec le flou de Loggia pour repli ; la photo et les cartes lisent le même jeton, elles ne peuvent plus diverger.
-  assert.match(photo, /filter: var\(--o-flou, blur\(16px\) saturate\(1\.35\)\);/);
+  // ASSERTIONS MODIFIÉES (audit du 08/12, T12) : le repli est le cran « carte » de l'échelle des flous (16 px).
+  assert.match(photo, /filter: var\(--o-flou, blur\(var\(--o-flou-carte\)\) saturate\(1\.35\)\);/);
   assert.match(photo, /inset: -\d+px !important/, 'le bord flou déborde de l’écran');
-  assert.match(css, /html\.loggia-frosted \[style\*="--o-surfA"\] \{ -webkit-backdrop-filter: var\(--o-flou, blur\(16px\) saturate\(1\.35\)\); backdrop-filter: var\(--o-flou, blur\(16px\) saturate\(1\.35\)\); \}/,
+  assert.match(css, /html\.loggia-frosted \[style\*="--o-surfA"\] \{ -webkit-backdrop-filter: var\(--o-flou, blur\(var\(--o-flou-carte\)\) saturate\(1\.35\)\); backdrop-filter: var\(--o-flou, blur\(var\(--o-flou-carte\)\) saturate\(1\.35\)\); \}/,
     'le flou du Plein a changé : celui de la photo doit le suivre');
   // Aucune couleur nouvelle : seulement les jetons du thème.
   assert.ok(!regles.some(l => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(l.split('rgba(0,0,0,.32)').join(''))),

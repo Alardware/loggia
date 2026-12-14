@@ -166,7 +166,8 @@ test('le résumé d’accueil s’enroule à côté de la pastille, pas dessous'
   // sa propre colonne.
   // Le résumé commence par le compte des points à surveiller s'il y en a
   // (ADR 0028 ; ticket #34, réponse « B ») — toujours dans SA colonne.
-  assert.match(bloc, /<span style=\{\{ flex: 1, minWidth: 0 \}\}>\{\[\.\.\.\(attentionLigne \? \[resumeAttention\(points\)\] : \[\]\), \.\.\.faits\.txt\]\.join/,
+  // ASSERTION MODIFIÉE (audit du 10/12, H5) : la ligne passe par `ligneFaits`, toujours dans SA colonne.
+  assert.match(bloc, /<span style=\{\{ flex: 1, minWidth: 0 \}\}>\{ligneFaits\(attentionLigne \? resumeAttention\(points\) : null, faits,/,
     'le résumé redevient un nœud texte nu : il rebasculera sous la pastille');
   // Et la pastille s'aligne sur la première ligne, pas au milieu du bloc.
   assert.match(bloc, /alignItems: 'flex-start'/, 'la pastille se recentre sur tout le bloc');

@@ -104,7 +104,7 @@ export default function NavigateurMedias({ id, hass, onClose }) {
   const remonter = () => setPile(p => (p.length > 1 ? p.slice(0, -1) : p));
 
   const btnRond = { width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'var(--o-s1)', color: 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
-  const message = { fontSize: 13, fontWeight: 600, color: 'var(--o-text1)', opacity: .82, padding: '22px 4px', textAlign: 'center' };
+  const message = { fontSize: 13, fontWeight: 500, color: 'var(--o-text1)', opacity: .82, padding: '22px 4px', textAlign: 'center' };
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
@@ -115,8 +115,8 @@ export default function NavigateurMedias({ id, hass, onClose }) {
             </button>
           )}
           <span style={{ flex: 1, minWidth: 0 }}>
-            <NomFeuille><span style={{ display: 'block', fontSize: 15, fontWeight: 800, letterSpacing: '-.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{niveau.titre}</span></NomFeuille>
-            {pile.length > 1 && <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--o-text1)', opacity: .82, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pile.slice(0, -1).map(x => x.titre).join(' · ')}</span>}
+            <NomFeuille><span style={{ display: 'block', fontSize: 15, fontWeight: 700, letterSpacing: '-.01em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{niveau.titre}</span></NomFeuille>
+            {pile.length > 1 && <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', opacity: .82, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pile.slice(0, -1).map(x => x.titre).join(' · ')}</span>}
           </span>
           <CroixFeuille />
         </div>
@@ -139,7 +139,7 @@ export default function NavigateurMedias({ id, hass, onClose }) {
               return (
                 <div key={(c.media_content_id || '') + i}
                   style={{ display: 'flex', alignItems: 'center', borderRadius: 13, overflow: 'hidden',
-                    background: parti ? 'rgba(var(--o-accent-rgb),.16)' : 'var(--o-s1)', transition: 'background .2s' }}>
+                    background: parti ? 'rgba(var(--o-accent-rgb),.16)' : 'var(--o-s1)', transition: 'background var(--o-dur) var(--o-courbe)' }}>
                 <button onClick={() => ouvrir(c)} disabled={!utile}
                   style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 12px', minHeight: 52,
                     border: 'none', background: 'transparent', color: 'var(--o-text1)',
@@ -149,7 +149,7 @@ export default function NavigateurMedias({ id, hass, onClose }) {
                     * album plus vite que son titre. */}
                   {c.thumbnail
                     ? <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0, backgroundImage: `url("${c.thumbnail}")`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-                    : <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0, background: 'rgba(255,255,255,.06)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    : <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 8, flexShrink: 0, background: 'var(--o-s1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Fi i={MEDIA_ICONES[c.media_class] || (c.can_expand ? 'folder' : 'music-alt')} size={14} />
                     </span>}
                   <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</span>

@@ -227,7 +227,8 @@ class _Lecture:
         return out
 
 
-async def _admin(hass: Any, user_id: Any) -> bool:
+async def est_admin(hass: Any, user_id: Any) -> bool:
+    """Ce compte est-il administrateur ? Inconnu, illisible : non."""
     if not isinstance(user_id, str) or not user_id:
         return False
     try:
@@ -235,6 +236,7 @@ async def _admin(hass: Any, user_id: Any) -> bool:
     except Exception:  # noqa: BLE001
         return False
     return bool(getattr(compte, "is_admin", False)) if compte is not None else False
+
 
 
 async def decouvrir(hass: Any) -> list[dict[str, Any]]:
@@ -258,7 +260,7 @@ async def decouvrir(hass: Any) -> list[dict[str, Any]]:
             "person": haid,
             "nom": str(attrs.get("friendly_name") or haid),
             "present": str(getattr(st, "state", "")) == "home",
-            "admin": await _admin(hass, user_id),
+            "admin": await est_admin(hass, user_id),
             "appareils": lecture.telephones(attrs.get("device_trackers"), user_id),
         })
     return out

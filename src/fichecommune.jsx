@@ -26,25 +26,29 @@ import { Fi, Bascule, NomFeuille, CroixFeuille } from './ui.jsx';
 import { vacOption } from './state.js';
 import { commanderService } from './actions.js';
 import { useOptimiste } from './optimiste.js';
-import { petitesCapitales, LISERE } from './styles.js';
+import { etiquette, LISERE } from './styles.js';
 import { ongletVoisin } from './choix.js';
 import { nomJour, heureValide } from './robots.js';
 import { SOUS } from './fichekit.js';
 import { AidePanneFiche } from './aidepanne.jsx';
+import { lireHistoriques } from './historiquegroupe.js';
+import { pointsDeListe, joursRestants, dureeRestante } from './restant.js';
+import { useRemplacements, derniersRemplacements, dateRemplacement } from './remplacements.js';
 
 /* ════════════ Les styles (copies de ficherobot.jsx) ════════════ */
 
 const FOND = 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))';
 // Le liseré du réglage (04/10), comme les panneaux de Paramètres et du robot.
 export const PANNEAU = { background: FOND, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: '18px 20px', boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', boxSizing: 'border-box', minWidth: 0 };
-// Les titres de bloc de la fiche du distributeur sont des petites capitales depuis sa maquette (étape 2 du chantier IoT) : le titre
-// en italique de section est parti avec eux.
-export const PETITES_CAPITALES = petitesCapitales(10.5);
+// Les titres de bloc des fiches. Petites capitales depuis la maquette du distributeur (étape 2 du chantier IoT), ils s'écrivent en
+// casse de phrase depuis l'audit du 08/12 (A6) : 12 px à 700, mis à l'échelle du réglage de taille par `etiquette` (styles.js). Le nom
+// reste, pour ne pas toucher les fiches qui l'importent.
+export const PETITES_CAPITALES = etiquette(12);
 /* Le repère gauche d'un historique sur 7 jours : sept phrases ENTIÈRES — « domenica
  * scorsa » s'accorde —, lues au rendu. Une seule copie pour le chauffage et les
  * volets (25/10) : chacune avait la sienne. */
 export const JOURS_DERNIERS = () => [tr('lundi dernier'), tr('mardi dernier'), tr('mercredi dernier'), tr('jeudi dernier'), tr('vendredi dernier'), tr('samedi dernier'), tr('dimanche dernier')];
-// Le bouton doux du socle (« Confirmer ? », « Retour ») ; la fiche du distributeur ne le lit plus (étape 2 du chantier IoT) : il n'est plus exporté.
+// Le bouton doux du socle (« Supprimer ? », « Retour ») ; la fiche du distributeur ne le lit plus (étape 2 du chantier IoT) : il n'est plus exporté.
 const BOUTON_DOUX = { padding: '9px 14px', borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, background: 'var(--o-s1)', color: 'var(--o-text1)', fontFamily: 'inherit' };
 export const CHAMP_HEURE = { padding: '9px 12px', borderRadius: 12, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 15, fontWeight: 700, fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums', colorScheme: 'inherit' };
 // Une ligne de liste dans un panneau : le filet du dessus sauf pour la première.
@@ -56,17 +60,19 @@ export const filet = (i) => (i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none');
 /* Un geste qui ne se rattrape pas (remettre un compteur à neuf, supprimer un
  * repas, copier une journée du planning de chauffe sur la semaine) : deux
  * appuis. `nom` nomme le bouton quand `libelle` ne dit pas tout (« Lun – ven »
- * : « Copier cette journée sur : Lun – ven ») ; armé, « Confirmer ? » se lit,
- * et c'est lui qui se dit. `style` : le dessin de qui l'emploie (la puce de
- * 40 px du planning) — le fond, l'encre et le rouge d'armement restent les
- * siens. */
+ * : « Copier cette journée sur : Lun – ven ») ; armé, il garde son verbe et
+ * pose la question — « Supprimer ? », « Remplacé ? » (audit du 10/12, I2) :
+ * « Confirmer ? » ne disait plus ce que le second appui allait faire. Armé et
+ * nommé, son nom devient la question entière (« Copier cette journée sur :
+ * Lun – ven ? »). `style` : le dessin de qui l'emploie (la puce de 40 px du
+ * planning) — le fond, l'encre et le rouge d'armement restent les siens. */
 export function BoutonConfirme({ libelle, onConfirme, nom = null, style = null }) {
   const [arme, setArme] = useState(false);
   useEffect(() => { if (!arme) return undefined; const t = setTimeout(() => setArme(false), 4000); return () => clearTimeout(t); }, [arme]);
-  const nomme = nom && !arme ? nom : undefined;
+  const nomme = nom ? (arme ? tr('{action} ?', { action: nom }) : nom) : undefined;
   return (
     <button type="button" aria-label={nomme} title={nomme} onClick={() => { if (arme) { setArme(false); onConfirme(); } else setArme(true); }}
-      style={{ ...BOUTON_DOUX, ...style, background: arme ? 'rgba(var(--o-bad-rgb),.16)' : 'var(--o-s1)', color: arme ? 'var(--o-bad)' : 'var(--o-text1)' }}>{arme ? tr('Confirmer ?') : libelle}</button>
+      style={{ ...BOUTON_DOUX, ...style, background: arme ? 'rgba(var(--o-bad-rgb),.16)' : 'var(--o-s1)', color: arme ? 'var(--o-bad)' : 'var(--o-text1)' }}>{arme ? tr('{action} ?', { action: libelle }) : libelle}</button>
   );
 }
 
@@ -82,9 +88,9 @@ const nomPas = (nom, geste) => (nom ? tr('{a} : {b}', { a: nom, b: geste }) : ge
 const BORNE = { transform: 'none' };
 export const PasAPas = ({ valeur, moins, plus, peutMoins = true, peutPlus = true, nom = null }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: 4, borderRadius: 12, background: 'var(--o-well)', flexShrink: 0 }}>
-    <button type="button" onClick={peutMoins ? moins : undefined} aria-disabled={peutMoins ? undefined : true} aria-label={nomPas(nom, tr('Moins'))} style={{ width: 32, height: 32, borderRadius: 9, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 16, fontWeight: 800, opacity: peutMoins ? 1 : .4, ...(peutMoins ? null : BORNE) }}>−</button>
+    <button type="button" onClick={peutMoins ? moins : undefined} aria-disabled={peutMoins ? undefined : true} aria-label={nomPas(nom, tr('Moins'))} style={{ width: 32, height: 32, borderRadius: 9, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 16, fontWeight: 700, opacity: peutMoins ? 1 : .4, ...(peutMoins ? null : BORNE) }}>−</button>
     <span style={{ minWidth: 64, padding: '0 6px', textAlign: 'center', fontSize: 13.5, fontWeight: 800, whiteSpace: 'nowrap' }}>{valeur}</span>
-    <button type="button" onClick={peutPlus ? plus : undefined} aria-disabled={peutPlus ? undefined : true} aria-label={nomPas(nom, tr('Plus'))} style={{ width: 32, height: 32, borderRadius: 9, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 16, fontWeight: 800, opacity: peutPlus ? 1 : .4, ...(peutPlus ? null : BORNE) }}>+</button>
+    <button type="button" onClick={peutPlus ? plus : undefined} aria-disabled={peutPlus ? undefined : true} aria-label={nomPas(nom, tr('Plus'))} style={{ width: 32, height: 32, borderRadius: 9, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 16, fontWeight: 700, opacity: peutPlus ? 1 : .4, ...(peutPlus ? null : BORNE) }}>+</button>
   </span>
 );
 
@@ -132,7 +138,7 @@ export function LigneReglage({ hass, r, motOption = null }) {
  * décor, jamais sur un texte qui dit l'état (05/10). */
 export const PuceJour = ({ j, on, onClick, taille = 30, disabled = false, attenue = false }) => (
   <button type="button" onClick={onClick} aria-pressed={on} disabled={disabled} aria-label={nomJour(j, locale(), 'long')} title={nomJour(j, locale(), 'long')}
-    style={{ width: taille, height: taille, borderRadius: '50%', border: 'none', cursor: disabled ? 'default' : 'pointer', flexShrink: 0, padding: 0, fontSize: 11.5, fontWeight: 800, fontFamily: 'inherit', opacity: attenue ? .55 : 1,
+    style={{ width: taille, height: taille, borderRadius: '50%', border: 'none', cursor: disabled ? 'default' : 'pointer', flexShrink: 0, padding: 0, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', opacity: attenue ? .55 : 1,
       background: on ? 'var(--o-accent-fond)' : 'var(--o-s2)', color: on ? '#fff' : 'var(--o-text3)' }}>{nomJour(j, locale(), 'narrow')}</button>
 );
 
@@ -263,13 +269,13 @@ export function EnteteFiche({ nom, reglages = false, enReglages = false, onRegla
           * plutôt que d'être tranché en « Futterautom / at ». */}
         <NomFeuille><div style={{ fontSize: 19, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', hyphens: 'auto', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{enReglages ? tr('Réglages') : nom}</div></NomFeuille>
         {/* Le gris secondaire : le tertiaire tombait à 4,16:1 en clair (05/10). */}
-        {enReglages && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>}
+        {enReglages && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>}
         {/* `break-word`, pas `anywhere` : à 320 px en allemand, « Schlafzimmer · Lautsprecher » se coupait en « Schlafzimm / er » — `anywhere`
           * laisse la colonne rétrécir sous le mot le plus long. Un mot ne se coupe qu'en dernier recours, quand il ne tient pas même seul sur
           * sa ligne — et alors avec un trait d'union, à la règle de la langue (`hyphens`), comme le nom au-dessus : « Kinder-modus » dans la
           * colonne de 72 px d'une TV à 320 px (passe bis du 17/10, point 12). */}
-        {!enReglages && sousNom && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, minWidth: 0, overflowWrap: 'break-word', hyphens: 'auto' }}>{sousNom}</div>}
-        {!enReglages && panne && <div role="status" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{panne}</div>}
+        {!enReglages && sousNom && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, minWidth: 0, overflowWrap: 'break-word', hyphens: 'auto' }}>{sousNom}</div>}
+        {!enReglages && panne && <div role="status" style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{panne}</div>}
       </div>
       {!enReglages && epingle}
       {!enReglages && reglages && (
@@ -391,17 +397,58 @@ const PANNEAU_PLAT = { background: 'var(--o-s3)', border: LISERE, borderRadius: 
 // « Remplacé » et les puces de sa question : la puce de sa maquette (`ChipButton`, rayon 10 ; passe bis du 18/10, point 13).
 const PUCE_RANGEE = { height: 36, padding: '0 12px', borderRadius: 10, border: 'none', cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', color: 'var(--o-text1)' };
 
+/**
+ * Les jours qui restent à des niveaux en % (lot C, C21 ; ADR 0405) : `demandes` — `[{ id, niveau, seuil = 0, saut = 15, depuis }]` —, leur
+ * historique lu UNE fois pour tous (`lireHistoriques`) sur `jours` jours, la pente de `restant.js`. Rend `{ id: jours }`, seulement
+ * pour ceux qu'on sait estimer et qui n'ont pas déjà touché leur seuil ; rien sans `callApi` (les tests, un écran sans historique).
+ */
+export function useJoursRestants(hass, demandes, jours = 30) {
+  const [lu, setLu] = useState({});
+  const hRef = useRef(hass);
+  hRef.current = hass;
+  const cle = demandes.map(d => d.id).filter(Boolean).sort().join(',');
+  useEffect(() => {
+    const h = hRef.current;
+    if (!cle || !h || typeof h.callApi !== 'function') return undefined;
+    let vivant = true;
+    lireHistoriques(h, new Date(Date.now() - jours * 86400000).toISOString(), cle.split(','))
+      .then((r) => { if (vivant) setLu(r || {}); }, () => {});
+    return () => { vivant = false; };
+  }, [cle, jours]);
+  const out = {};
+  demandes.forEach((d) => {
+    // `depuis` (lot J, K18) : un remplacement NOTÉ coupe l'historique, même quand l'appareil ne remonte pas de lui-même à 100 %.
+    const j = lu[d.id] ? joursRestants(pointsDeListe(lu[d.id]).filter(pt => !d.depuis || pt.t >= d.depuis), { niveau: d.niveau, seuil: d.seuil || 0, saut: d.saut || 15 }) : null;
+    if (j != null && j > 0) out[d.id] = j;
+  });
+  return out;
+}
+
 export function OngletEntretien({ hass, pieces, compteurs = [], phrase = null }) {
-  const [question, setQuestion] = useState(null); // la pièce dont on demande la remise à 100 %
-  const presser = (id) => { setQuestion(null); commanderService(hass, id, 'button', 'press', { entity_id: id }); };
+  const [question, setQuestion] = useState(null); // la pièce dont on demande le remplacement
+  const { lignes, noter } = useRemplacements(hass, pieces.map(p => p.id));
+  const derniers = derniersRemplacements(lignes);
+  // Le temps qui reste à une pièce en % dont l'appareil ne dit pas lui-même la durée (C21) : « environ 5 semaines » sous son nom.
+  // Un remplacement noté repart de sa date (K18) : l'historique d'AVANT ne compte plus.
+  const restants = useJoursRestants(hass, pieces.filter(p => p.pct != null && !p.texte).map(p => ({ id: p.id, niveau: p.pct, depuis: derniers[p.id] ? derniers[p.id].t * 1000 : 0 })));
+  // Avec le bouton de l'appareil, on le presse (un geste, sous les droits du compte) ; sans lui, on ne presse rien. Dans les deux cas
+  // le carnet note ce que l'on a DIT — et si le compteur a été remis, ou reste à remettre dans l'application de l'appareil.
+  // Un plan refusé (`null`, tout de suite) n'a rien pressé : rien n'est noté.
+  const remplace = (p) => {
+    setQuestion(null);
+    if (!p.reset) { noter(p.id, p.nom, false); return; }
+    if (commanderService(hass, p.reset, 'button', 'press', { entity_id: p.reset }) !== null) noter(p.id, p.nom, true);
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {phrase && <div style={{ fontSize: 12.5, color: 'var(--o-text2)', lineHeight: 1.45, textWrap: 'pretty' }}>{phrase}</div>}
       {pieces.length > 0 && (
         <div style={{ ...PANNEAU_PLAT, padding: 0, overflow: 'hidden' }}>
-          {pieces.map((p, i) => {
-            const remplacer = p.reset && p.pct !== 100;
+          {pieces.map((q, i) => {
+            const p = !q.texte && restants[q.id] ? { ...q, texte: dureeRestante(restants[q.id]) } : q;
+            const remplacer = p.pct !== 100;
             const demande = remplacer && question === p.id;
+            const dernier = derniers[p.id];
             return (
               <div key={p.id} style={{ padding: '14px 16px', borderTop: filet(i) }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -410,8 +457,10 @@ export function OngletEntretien({ hass, pieces, compteurs = [], phrase = null })
                     {/* Le sous-texte ne porte la couleur que s'il est le SEUL signal — des jours sans pourcentage (le distributeur) ; sous un
                       * pourcentage et sa barre, il reste gris : « 43 h sur 60 h » d'une pièce à 28 % passait à l'ambre chez lui (passe bis 2). */}
                     {p.texte && <span style={{ display: 'block', fontSize: 12, color: p.pct == null && p.niveau && p.niveau !== 'bon' ? ENCRE_USURE[p.niveau] : 'var(--o-text2)', marginTop: 2 }}>{p.texte}</span>}
+                    {dernier && <span data-remplace="" style={{ display: 'block', fontSize: 12, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Remplacé le {date}', { date: dateRemplacement(dernier.t) })}</span>}
+                    {dernier && !dernier.remise && remplacer && <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text3)', marginTop: 2 }}>{tr('Remettez le compteur dans l’application de l’appareil')}</span>}
                   </span>
-                  {p.pct != null && <span style={{ fontSize: 16, fontWeight: 800, color: ENCRE_USURE[p.niveau], fontVariantNumeric: 'tabular-nums' }}>{p.pct + ' %'}</span>}
+                  {p.pct != null && <span style={{ fontSize: 16, fontWeight: 800, color: ENCRE_USURE[p.niveau], fontVariantNumeric: 'tabular-nums' }}>{p.pct + '\u00a0%'}</span>}
                   {remplacer && !demande && <button type="button" onClick={() => setQuestion(p.id)} style={PUCE_RANGEE}>{tr('Remplacé')}</button>}
                 </div>
                 {p.pct != null && (
@@ -420,15 +469,27 @@ export function OngletEntretien({ hass, pieces, compteurs = [], phrase = null })
                   </div>
                 )}
                 {demande && (
-                  <div role="group" aria-label={tr('Remettre {piece} à 100 % ?', { piece: p.nom })} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700 }}>{tr('Remettre {piece} à 100 % ?', { piece: p.nom })}</span>
+                  <div role="group" aria-label={p.reset ? tr('Remettre {piece} à 100 % ?', { piece: p.nom }) : tr('Noter le remplacement de {piece} ?', { piece: p.nom })} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700 }}>{p.reset ? tr('Remettre {piece} à 100 % ?', { piece: p.nom }) : tr('Noter le remplacement de {piece} ?', { piece: p.nom })}</span>
                     <button type="button" onClick={() => setQuestion(null)} style={{ ...PUCE_RANGEE, height: 40 }}>{tr('Annuler')}</button>
-                    <button type="button" onClick={() => presser(p.reset)} style={{ ...PUCE_RANGEE, height: 40, background: 'var(--o-accent-fond)', color: '#fff' }}>{tr('Oui, 100 %')}</button>
+                    <button type="button" onClick={() => remplace(p)} style={{ ...PUCE_RANGEE, height: 40, background: 'var(--o-accent-fond)', color: '#fff' }}>{p.reset ? tr('Oui, 100 %') : tr('Noter')}</button>
+                    {!p.reset && <span style={{ flexBasis: '100%', fontSize: 12, color: 'var(--o-text2)', lineHeight: 1.4 }}>{tr('Remettez le compteur dans l’application de l’appareil')}</span>}
                   </div>
                 )}
               </div>
             );
           })}
+        </div>
+      )}
+      {lignes.length > 0 && (
+        <div style={{ ...PANNEAU_PLAT, padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: '12px 16px 8px', fontSize: 12, fontWeight: 800, color: 'var(--o-text2)' }}>{tr('Remplacements')}</div>
+          {lignes.slice(0, 10).map((l, i) => (
+            <div key={l.t + l.piece + i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 16px', borderTop: filet(1), fontSize: 13 }}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.nom}</span>
+              <span style={{ flexShrink: 0, color: 'var(--o-text2)' }}>{dateRemplacement(l.t)}</span>
+            </div>
+          ))}
         </div>
       )}
       {compteurs.length > 0 && (
@@ -451,8 +512,8 @@ export function PageReglagesAppareil({ hass, nom, libelleNom, reglages, fiche = 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640 }}>
       <div style={{ ...PANNEAU, padding: '4px 0' }}>
         <div style={{ padding: '13px 18px' }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{libelleNom}</div>
-          <div style={{ fontSize: 15.5, fontWeight: 800, marginTop: 2 }}>{nom}</div>
+          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{libelleNom}</div>
+          <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 2 }}>{nom}</div>
         </div>
         {avant}
         {reglages.principaux.map(r => <LigneReglage key={r.id} hass={hass} r={r} motOption={motOption} />)}
@@ -461,7 +522,7 @@ export function PageReglagesAppareil({ hass, nom, libelleNom, reglages, fiche = 
         <div style={{ ...PANNEAU, padding: '4px 0' }}>
           {fiche.map((l, i) => (
             <div key={l.cle} style={{ ...LIGNE, gap: 12, borderTop: filet(i) }}>
-              <span style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--o-text2)' }}>{l.nom}</span>
+              <span style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--o-text2)' }}>{l.nom}</span>
               <span style={{ fontSize: 14, fontWeight: 800, textAlign: 'right', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.valeur}</span>
             </div>
           ))}

@@ -183,6 +183,23 @@ test('le filet lit src/ en entier, sous-dossiers compris', () => {
   assert.equal(noms.filter(n => n.startsWith('views/')).length, vues.length, 'une vue échappe au filet');
 });
 
+/* Ce qu'une page finit par demander dans `assets/`, de proche en proche —
+ * même parcours que `parcourir()` dans pack_frontend.py. Passer le même `vus`
+ * à deux appels réunit deux pages en un seul parcours. */
+function atteints(dossier, depart, vus = new Set()) {
+  const aVoir = [...depart];
+  while (aVoir.length) {
+    const f = aVoir.pop();
+    if (vus.has(f)) continue;
+    vus.add(f);
+    const p = join(dossier, f);
+    if (!/\.(js|css)$/.test(f) || !existsSync(p)) continue;
+    aVoir.push(...[...readFileSync(p, 'utf8')
+      .matchAll(/["'/]([A-Za-z0-9._-]+\.(?:js|css|jpg|jpeg|png|webp|svg|woff2?))/g)].map(m => m[1]));
+  }
+  return vus;
+}
+
 test('le paquet livre ne traine pas les bundles des compilations passees', () => {
   // Chaque compilation depose des bundles au hash different. La retenue de
   // `pack_frontend.py` ne portait que sur la famille `index-*` ; toutes les
@@ -199,27 +216,40 @@ test('le paquet livre ne traine pas les bundles des compilations passees', () =>
   // le poids ne se voit ni au lint ni aux tests.
   const dossier = join(RACINE, 'custom_components', 'loggia', 'frontend', 'assets');
   const fichiers = readdirSync(dossier).filter(f => /\.(js|css)$/.test(f));
-  const parFamille = {};
-  for (const f of fichiers) {
+  // La famille inclut l'extension : `retenir()` traite `index-*.js` et
+  // `index-*.css` separement, et les melanger fausserait le compte.
+  const familleDe = f => {
     const ext = f.slice(f.lastIndexOf('.'));
     const base = f.slice(0, f.lastIndexOf('.'));
-    if (!base.includes('-')) continue;
-    // La famille inclut l'extension : `retenir()` traite `index-*.js` et
-    // `index-*.css` separement, et les melanger fausserait le compte.
-    const famille = base.slice(0, base.lastIndexOf('-')) + ext;
-    parFamille[famille] = (parFamille[famille] || 0) + 1;
+    return base.includes('-') ? base.slice(0, base.lastIndexOf('-')) + ext : null;
+  };
+  const parFamille = {};
+  for (const f of fichiers) {
+    const famille = familleDe(f);
+    if (famille) parFamille[famille] = (parFamille[famille] || 0) + 1;
   }
   /* La borne est `GARDE` de pack_frontend.py, lue ici meme : le chiffre est
    * passe de 3 a 2 le 23/09 (plan, point M2) et ce test le suivra sans qu'on y
-   * pense. `retenir()` compte les proteges dans le quota, donc une famille ne
-   * depasse jamais `GARDE` — le bundle du jour est l'un des deux. */
+   * pense. `GARDE` compte des GENERATIONS : la page du jour et celle d'avant.
+   *
+   * Une generation d'une famille n'est pas toujours UN fichier. Vite nomme un
+   * bundle d'apres son module, extension otee : `reglagesair.js` (le calcul) et
+   * `reglagesair.jsx` (le dessin, chantier du 20/11) donnent tous deux
+   * `reglagesair-<hash>.js`. Chaque page en reclame alors deux, et la famille en
+   * porte quatre sans rien trainer — ce test les a pris pour une accumulation le
+   * 09/12. La borne est donc `GARDE` fois ce qu'une page en atteint au plus. */
   const pack = readFileSync(join(RACINE, 'scripts', 'pack_frontend.py'), 'utf8');
   const garde = Number((pack.match(/^GARDE\s*=\s*(\d+)/m) || [])[1]);
   assert.ok(garde >= 1 && garde <= 3, 'GARDE illisible ou hors de propos dans pack_frontend.py');
-  const trop = Object.entries(parFamille).filter(([, n]) => n > garde);
+  const html = join(RACINE, 'custom_components', 'loggia', 'frontend', 'index.html');
+  const duJour = atteints(dossier, [...readFileSync(html, 'utf8').matchAll(/assets\/([A-Za-z0-9._-]+)/g)].map(m => m[1]));
+  const dAvant = atteints(dossier, fichiers.filter(f => /^index-.+\.js$/.test(f) && !duJour.has(f)));
+  const modules = famille => Math.max(1, ...[duJour, dAvant].map(page =>
+    fichiers.filter(f => page.has(f) && familleDe(f) === famille).length));
+  const trop = Object.entries(parFamille).filter(([famille, n]) => n > garde * modules(famille));
   assert.deepEqual(trop, [],
     `des familles de bundles s’accumulent dans le paquet livré (GARDE = ${garde}) : ` +
-    trop.map(([f, n]) => `${f} (${n} copies)`).join(', '));
+    trop.map(([f, n]) => `${f} (${n} copies pour ${modules(f)} module(s))`).join(', '));
 });
 
 test('le paquet livre ne traine pas les bundles d’un module disparu', () => {
@@ -240,29 +270,15 @@ test('le paquet livre ne traine pas les bundles d’un module disparu', () => {
   const html = join(RACINE, 'custom_components', 'loggia', 'frontend', 'index.html');
   const fichiers = readdirSync(dossier);
 
-  /* Ce que l’index.html du paquet finit par demander, de proche en proche —
-   * même parcours que `parcourir()` dans pack_frontend.py.
+  /* Ce que l’index.html du paquet finit par demander, de proche en proche.
    *
    * Puis ce que demande la page d’AVANT (audit du 03/10) : son entrée est
    * l’autre `index-*.js` du paquet, celui que la page du jour n’atteint pas.
    * `pack_frontend.py` la protège entière, y compris un module que le build
    * du jour ne produit plus — il n’est pas mort tant qu’elle le réclame. */
-  const vus = new Set();
-  const fermer = depart => {
-    const aVoir = [...depart];
-    while (aVoir.length) {
-      const f = aVoir.pop();
-      if (vus.has(f)) continue;
-      vus.add(f);
-      const p = join(dossier, f);
-      if (!/\.(js|css)$/.test(f) || !existsSync(p)) continue;
-      aVoir.push(...[...readFileSync(p, 'utf8')
-        .matchAll(/["'/]([A-Za-z0-9._-]+\.(?:js|css|jpg|jpeg|png|webp|svg|woff2?))/g)].map(m => m[1]));
-    }
-  };
-  fermer([...readFileSync(html, 'utf8').matchAll(/assets\/([A-Za-z0-9._-]+)/g)].map(m => m[1]));
+  const vus = atteints(dossier, [...readFileSync(html, 'utf8').matchAll(/assets\/([A-Za-z0-9._-]+)/g)].map(m => m[1]));
   const precedente = fichiers.filter(f => /^index-.+\.js$/.test(f) && !vus.has(f));
-  fermer(precedente);
+  atteints(dossier, precedente, vus);
 
   /* Un fichier hors des deux pages n’est le reste d’un module DISPARU que si
    * AUCUN fichier vu de même extension ne partage son début de nom — c’est le

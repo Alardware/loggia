@@ -336,12 +336,18 @@ test('la voiture, la litière et la fontaine : une carte par appareil dans Objet
 test('le démarrage n’en garde qu’un relais : la découverte, les coquilles, les cartes et les popups se chargent à la demande', () => {
   const b = src('composesboot.js');
   assert.ok(b.includes("enRoute = import('./composes.js')"), 'la découverte, à la demande');
-  assert.ok(b.includes("m.deviceClass === 'distance' || PLATEFORMES_ANIMAUX.indexOf(m.platform) >= 0"), 'et seulement s’il y a de quoi la nourrir');
+  // ASSERTION MODIFIÉE (13/12, ADR 0405) : la cuve (volume stocké) et l'imprimante (IPP, Brother) ouvrent aussi la porte.
+  assert.ok(b.includes("m.deviceClass === 'distance' || m.deviceClass === 'volume_storage' || PLATEFORMES_COMPOSES.indexOf(m.platform) >= 0"), 'et seulement s’il y a de quoi la nourrir');
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : les plateformes d'électroménager ouvrent aussi la porte.
+  assert.ok(b.includes("PLATEFORMES_COMPOSES = PLATEFORMES_ANIMAUX.concat('ipp', 'brother', PLATEFORMES_ELECTRO)"));
   const c = src('cartes/compose.jsx');
   assert.ok(c.includes("const voiture = () => import('../voiture.jsx');") && c.includes("const animaux = () => import('../animaux.jsx');"));
   assert.ok(src('appareils/fiches.jsx').includes("const CarteCompose = lazyRecharge(() => import('../cartes/compose.jsx').then(m => ({ default: m.CarteCompose })));"));
   // Seuls des morceaux chargés à la demande importent la découverte, les coquilles et les cartes.
-  const A_LA_DEMANDE = ['cartes/compose.jsx', 'voiture.jsx', 'voiturevue.js', 'animaux.jsx', 'animauxvue.js', 'ecranveille.jsx'];
+  // ASSERTION MODIFIÉE (13/12, ADR 0405) : la cuve et l'imprimante (`reserves.jsx`, `reservesvue.js`) sont un morceau de plus,
+  // chargé par `cartes/compose.jsx` comme la voiture et les animaux.
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : l'électroménager (`electromenager.jsx`) est un morceau de plus, chargé par `cartes/compose.jsx`.
+  const A_LA_DEMANDE = ['cartes/compose.jsx', 'voiture.jsx', 'voiturevue.js', 'animaux.jsx', 'animauxvue.js', 'ecranveille.jsx', 'reserves.jsx', 'reservesvue.js', 'electromenager.jsx'];
   for (const f of fichiersSrc()) {
     if (A_LA_DEMANDE.indexOf(f) >= 0) continue;
     assert.ok(!/from '(\.\.?\/)+(composes|cartes\/compose|compose|voiture|animaux|voiturevue|animauxvue|departfeuille)\.jsx?'/.test(src(f)), f + ' tire au démarrage un morceau du lot 6');

@@ -229,7 +229,8 @@ test('protégée : le cadenas « Protégée », et la bascule demande avant de c
   assert.ok(APP.includes("? <div className=\"o-gab-phrase\" style={{ ...RM_SUB, fontSize: 12.5, fontWeight: 700, color: 'var(--o-text1)' }}>{tr('Couper la prise ?')}</div>"),
     'la question prend la place de la phrase');
   assert.ok(APP.includes('<div role="group" aria-label={tr(\'Couper la prise ?\')} data-demande="" style={{ display: \'flex\', gap: 8, marginTop: \'auto\', paddingTop: 10 }}>'));
-  assert.ok(APP.includes("aria-label={tr('Couper') + ' ' + v.nom} title={tr('Couper')} onClick={(e) => { e.stopPropagation(); defaireDemande(racine.current, setDemande); v.commander(false); }}"));
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par `tr('Couper {nom}')`.
+  assert.ok(APP.includes("aria-label={tr('Couper {nom}', { nom: v.nom })} title={tr('Couper')} onClick={(e) => { e.stopPropagation(); defaireDemande(racine.current, setDemande); v.commander(false); }}"));
   // ASSERTION MODIFIÉE (passe téléphone, tâche 5) : leurs glyphes sont partis avec la demande d'une carte étroite (`o-prise-ico`, `o-prise-mot`).
   assert.ok(APP.includes("className=\"o-rmbtn\" style={{ ...RM_PRISE_BTN, color: 'var(--o-bad)' }}>{tr('Couper')}</button>") && !APP.includes('o-prise-ico') && !APP.includes('o-prise-mot'),
     '« Couper » en rouge : son mot');
@@ -490,7 +491,8 @@ test('la compacte (§ 3.3) : sa disposition, la phrase, la puissance, le glyphe 
   assert.ok(html.startsWith('<div class="o-piece o-cvdense o-cvcarte"'), 'la compacte de la maison, telle quelle');
   assert.equal(surface(html), 'Prise PC Bureau (Atlas), En marche depuis 08:50', 'la surface : le nom et la phrase, comme toute compacte (lot 13)');
   assert.ok(html.includes('>En marche depuis 08:50<') && html.includes('color:var(--o-text2)'), 'la phrase du § 4 en sous-titre');
-  assert.ok(/<span class="o-cvpuissance" style="[^"]*">146 W<\/span><span role="switch" aria-checked="true"/.test(html), 'la puissance, juste avant la bascule, lue après la surface');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : `fmtWatts` lie le nombre et son unité.
+  assert.ok(/<span class="o-cvpuissance" style="[^"]*">146\u00a0W<\/span><span role="switch" aria-checked="true"/.test(html), 'la puissance, juste avant la bascule, lue après la surface');
   assert.ok(html.includes('class="o-cvpastille" style="background:rgba(var(--o-piece-ambre-rgb),.16);color:var(--o-piece-ambre)"'), 'la pastille ambre du PC');
   assert.ok(html.includes('linear-gradient(180deg,rgba(var(--o-piece-ambre-rgb),'), 'le lavis de son appareil');
   assert.ok(APP.includes("const vp = useVuePrise(hass, id, label, dom === 'switch' && !cvEstLumiere(id) && priseDe(hass && hass.states, id).prise, { jour: false });"),

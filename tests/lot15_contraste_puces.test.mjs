@@ -42,7 +42,8 @@ test('aucun texte quasi noir sur le fond d’accent — sauf deux icônes', () =
   assert.deepEqual(fautes, [], 'du quasi-noir sur un fond plein, là où le blanc est calculé pour tenir');
   // Les six boutons pleins de l'audit, nommément.
   assert.ok(lire('src', 'ui.jsx').includes("background: accent ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: accent ? '#fff' : 'var(--o-text1)',"), 'editBtn (Restaurer)');
-  assert.ok(lire('src', 'Onboarding.jsx').includes("fontSize: 13, fontWeight: 800, background: 'var(--o-accent-fond)', color: '#fff',"), 'Commencer, Continuer, Ouvrir l’Accueil');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : un titre, un bouton, un nom : 800 devient 700.
+  assert.ok(lire('src', 'Onboarding.jsx').includes("fontSize: 13, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff',"), 'Commencer, Continuer, Ouvrir l’Accueil');
   assert.ok(bloc(APP, 'function BandeauEdition(', NL + 'function ').includes("background: accent ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: accent ? '#fff' : 'var(--o-text1)'"), 'Ajouter une carte');
   // ASSERTION MODIFIÉE (audit du 19/10) : la fiche d'une pièce est chargée à la demande (fichepiece.jsx).
   for (const [code, f] of [[APP, 'function CardEditSheet('], [lire('src', 'fichepiece.jsx'), 'export default function FichePiece('], [lire('src', 'fichescenario.jsx'), 'export default function FicheScenario(']]) { // ASSERTION MODIFIÉE (contre-relecture du lot 3 des capteurs) : la fiche d'un scénario est chargée à la demande — fichescenario.jsx.

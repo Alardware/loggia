@@ -1,4 +1,4 @@
-"""Les capteurs de Meteo-France que la fiche meteo lit (01/11, ADR 0309 ; lot 5 du rapport Gladys : D14, W1, W2).
+"""Les capteurs de Meteo-France que la fiche meteo lit (01/11, ADR 0309 ; lot 5 de la revue du 31/10 : D14, W1, W2).
 
 La prevision horaire de Meteo-France, dans Home Assistant, n'a pas de
 `precipitation_probability` : la fiche ecrivait « Pluie 0 % · Neige 0 % » sous

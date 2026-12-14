@@ -25,7 +25,29 @@ function useRegard(grace) {
   return regardee;
 }
 
-export function HaImage({ hass, haid, refreshMs = 2000, kind = 'camera', fit = 'cover', alt = '' }) {
+/* À l'écran ou non, à `grace` ms près (rapidité sur appareils lents, 10/12, ADR 0398, P11b). Au téléphone, une caméra plus bas
+ * dans la page gardait son direct ouvert — ou relisait une vignette toutes les deux secondes — sans que personne la voie. Comme
+ * sous la veille : sortie de l'écran, elle s'arrête ; le direct tient `grace`, pour qu'un défilement rapide ne coupe rien ; de
+ * retour, la vignette part aussitôt, puis le direct. Une caméra jamais encore venue à l'écran ne négocie rien. `el` : l'élément
+ * qui tient sa place. Sans `IntersectionObserver`, toujours à l'écran, comme avant. */
+export function useALEcran(el, grace = 0) {
+  const [vue, setVue] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    let t = null;
+    let dejaVue = false;
+    const o = new IntersectionObserver((es) => {
+      const dedans = es[es.length - 1].isIntersecting;
+      clearTimeout(t);
+      if (dedans) { dejaVue = true; setVue(true); } else if (dejaVue && grace > 0) t = setTimeout(() => setVue(false), grace); else setVue(false);
+    }, { rootMargin: '100px 0px' });
+    o.observe(el);
+    return () => { clearTimeout(t); o.disconnect(); };
+  }, [el, grace]);
+  return vue;
+}
+
+export function HaImage({ hass, haid, refreshMs = 2000, kind = 'camera', fit = 'cover', alt = '', actif = true }) {
   const [src, setSrc] = useState(null);
   const token = hass && hass.auth && hass.auth.data ? hass.auth.data.access_token : null;
   /* Le jeton se LIT au moment de l'appel, il n'est plus une dependance.
@@ -42,7 +64,8 @@ export function HaImage({ hass, haid, refreshMs = 2000, kind = 'camera', fit = '
    * deux secondes, toute la nuit. Sans grâce : une vignette n'a rien à
    * renégocier, le retour en relit une aussitôt — la dernière reste affichée
    * en attendant. */
-  const regardee = useRegard(0);
+  // `actif` : la caméra est à l'écran (P11b) ; hors de l'écran, la dernière image reste et plus rien ne se télécharge.
+  const regardee = useRegard(0) && actif;
   useEffect(() => {
     if (!haid || !authentifie) { setSrc(null); return; }
     if (!regardee) return;
@@ -149,7 +172,11 @@ export function CamLive({ hass, haid, online: enLigne = true, nom = '' }) {
    * maintenant après `GRACE_DIRECT` (30 s, le pourquoi dans regard.js) : un
    * retour rapide ne coupe rien, un retour tardif renégocie (quelques
    * secondes, 12 au plus). */
-  const regardee = useRegard(GRACE_DIRECT);
+  // La place de la caméra, et si elle est à l'écran : tout de suite pour la vignette, après la grâce pour le direct (P11b).
+  const [cadre, setCadre] = useState(null);
+  const vueVignette = useALEcran(cadre, 0);
+  const vueDirect = useALEcran(cadre, GRACE_DIRECT);
+  const regardee = useRegard(GRACE_DIRECT) && vueDirect;
   useEffect(() => {
     let cancelled = false, cleanupRtc = null;
     setMode('loading');
@@ -289,13 +316,14 @@ export function CamLive({ hass, haid, online: enLigne = true, nom = '' }) {
   const dit = nom ? tr('Caméra {x}, en direct', { x: nom }) : tr('Flux de la caméra');
   return (
     <>
+      <span ref={setCadre} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} />
       <video ref={vidRef} aria-label={dit} autoPlay muted playsInline style={{ ...cover, display: mode === 'video' ? 'block' : 'none' }} />
       <img ref={imgRef} alt={dit} style={{ ...cover, display: mode === 'mjpeg' ? 'block' : 'none' }} />
-      {mode === 'snap' && <HaImage hass={hass} haid={haid} refreshMs={2000} kind="camera" alt={dit} />}
+      {mode === 'snap' && <HaImage hass={hass} haid={haid} refreshMs={2000} kind="camera" alt={dit} actif={vueVignette} />}
       {/* Au réveil, la dernière vue en attendant la piste : HaImage ne
         * télécharge rien tant que personne ne regarde (son propre regard), et
         * se démonte quand le direct revient. Le premier chargement ne change pas. */}
-      {mode === 'loading' && reprise && <HaImage hass={hass} haid={haid} refreshMs={2000} kind="camera" alt={dit} />}
+      {mode === 'loading' && reprise && <HaImage hass={hass} haid={haid} refreshMs={2000} kind="camera" alt={dit} actif={vueVignette} />}
       {/* Les commandes de la caméra, au-dessus du bouton qui agrandit : le son (seulement si le flux en porte, et seulement
         * en direct vidéo — l'instantané n'en a pas) et, dans la fiche, la croix d'une caméra motorisée. */}
       {mode === 'video' && <BoutonSon vidRef={vidRef} nom={nom} />}

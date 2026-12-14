@@ -50,12 +50,13 @@ test('§ 8 : chaque état de la maquette, à 20:40', () => {
   assert.equal(heure(Date.parse(matin.last_changed)), '08:00');
 });
 
-test('M1 B, M14 : la paire jumelle — deux appareils, deux intégrations, UNE carte ; huit cartes dans Multimédia', () => {
+test('M1 B, M14 : la paire jumelle — deux appareils, deux intégrations, UNE carte ; neuf cartes dans Multimédia', () => {
   const m = maisonMediasDemo({ quand: A(20, 40) });
   const { ix, liste } = lecteurs(m);
   assert.notEqual(ix.entityMeta.get(OFF).deviceId, ix.entityMeta.get(HACS).deviceId, 'deux appareils au registre, comme chez lui');
   assert.deepEqual([ix.deviceMeta.get(ix.entityMeta.get(OFF).deviceId).integration, ix.deviceMeta.get(ix.entityMeta.get(HACS).deviceId).integration], ['alexa_devices', 'alexa_media']);
-  assert.deepEqual(liste.map(x => x.haid).sort(), [ATV, BUREAU, OFF, CUISINE, SHOW, PARTOUT, 'media_player.salon', 'media_player.tv_salon'].sort(), 'huit cartes : la TV et l’Enceinte du salon restent');
+  assert.deepEqual(liste.map(x => x.haid).sort(), [ATV, BUREAU, OFF, CUISINE, SHOW, PARTOUT, 'media_player.salon', 'media_player.tv_salon', 'media_player.console_salon'].sort(), 'neuf cartes : la TV et l’Enceinte du salon restent, la console du salon s’y ajoute');
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : la démo porte maintenant une console (Xbox du salon, lot G, M22) pour son temps de jeu — neuf cartes, plus huit.
   const dot = liste.find(x => x.haid === OFF);
   assert.deepEqual([dot.ma, dot.alexa, dot.annonce, dot.annonceHacs, dot.modele, dot.area], [HACS, true, 'notify.chambre_echo_dot_annoncer', HACS, 'Echo Dot (3e génération)', 'Chambre'], 'l’officielle garde la carte, la HACS commande, « Annoncer » est à l’officielle');
   const cuisine = liste.find(x => x.haid === CUISINE);

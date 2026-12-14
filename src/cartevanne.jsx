@@ -38,7 +38,7 @@ const SURF = 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))';
 /** Le gabarit des cartes IoT d'App.jsx, recopié : `RM_CARD`, `RM_ICO`, `RM_MILIEU`, `RM_NAME`, `RM_SUB`, `RM_PUCE_ROBOT` (sur
  *  `RM_BTN`), `RM_PUCE_CHOISIE`, `SURF_CARTE` et `lavisCarte`. */
 export const GABARIT = {
-  carte: { ...CARTE_MAISON, transition: 'all .3s' },
+  carte: CARTE_MAISON,
   ico: (bg, col) => ({ ...ICONE_CARTE, background: bg, color: col }),
   milieu: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'end', marginTop: 'var(--o-milieu-haut, 14px)' },
   nom: NOM_CARTE, sub: SOUS_CARTE,
@@ -77,13 +77,13 @@ export default function CarteVanne({ id, hass: vue, nom = null, chip = false, on
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (v.mort ? ' o-panne' : '')}
-        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: v.lavis ? g.lavis('var(--o-bad-rgb)', .14, .03) : g.surf, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'all .25s' }}>
+        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: v.lavis ? g.lavis('var(--o-bad-rgb)', .14, .03) : g.surf, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         {onOpen && <Surface onClick={() => onOpen(id)} label={label} />}
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
           {plaque({ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fond, color: encre }, 15)}
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
           </div>
         </div>
       </div>

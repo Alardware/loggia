@@ -37,9 +37,13 @@ test('la région du toast d’échec est toujours montée : c’est son texte qu
   assert.ok(!/\{toast && <div role=/.test(app), 'le toast redevient une région montée avec son texte : il ne se dit pas');
   // Le toast reste pour l'œil, juste après sa région, et ne se lit pas deux fois.
   const r = app.indexOf(REGION);
-  const t = app.indexOf('{toast && <div aria-hidden="true" style={{');
-  assert.ok(t > r && t - r < 200, 'le toast visible n’est plus caché aux lecteurs d’écran, ou s’est éloigné de sa région');
-  assert.ok(app.includes('toastTRef.current = setTimeout(() => { setToast(null); dernierToast.current = null; }, 5000);'), 'les 5 s d’affichage');
+  // ASSERTION MODIFIÉE (audit du 10/12, H7) : le visuel est le bandeau commun `BandeauRefus`, dont le texte est caché aux
+  // lecteurs d'écran (la région le dit déjà) ; il reste jusqu'à un appui (croix, ou « Réessayer ») au lieu de partir à 5 s.
+  const t = app.indexOf('{toast && <BandeauRefus texte={toast} rejouer={rejouer} onFermer={fermerToast} croix={<Fi i="cross" size={12} />} />}');
+  assert.ok(t > r && t - r < 200, 'le toast visible s’est éloigné de sa région');
+  const bandeau = lire('src', 'chrome', 'bandeauannuler.jsx');
+  assert.ok(/<span aria-hidden="true"[^>]*>\{texte\}<\/span>/.test(bandeau), 'le texte du bandeau se lirait une seconde fois');
+  assert.ok(!app.includes('}, 5000);') && !app.includes('toastTRef'), 'le refus repart encore seul au bout de 5 s');
 });
 
 test('une feuille ouverte ne rend pas la région d’annonce inerte', () => {

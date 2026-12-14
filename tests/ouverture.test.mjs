@@ -106,7 +106,8 @@ test('la journée garde sa vraie longueur : 25 heures au passage à l’heure d�
 });
 
 test('la tuile relit sa journée quand la porte change ; la popup voit l’ouverture de la veille pour son alerte', () => {
-  assert.match(lire('src/carteouverture.jsx'), /useJournee\(hass, \[id\], st \? st\.last_changed : null\)/);
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : la tuile lit aussi la poignée d'une fenêtre basculée (lot G, M9) — la même lecture, relue quand l'un OU l'autre change.
+  assert.match(lire('src/carteouverture.jsx'), /useJournee\(hass, poignee \? \[id, poignee\.id\] : \[id\], \(st \? st\.last_changed : ''\) \+ \(stP \? '\|' \+ stP\.last_changed : ''\)\)/);
   assert.match(lire('src/journeelue.js'), /export function useJournee\(hass, ids, relire = null\)[\s\S]*\}, \[connecte, sig, jour, relire\]\);/);
   assert.match(lire('src/ficheouverture.jsx'), /const depuisAlerte = depuis != null \? depuis : etats \? depuisQuand\(etats, semaine\.debut, st\) : null;/);
 });

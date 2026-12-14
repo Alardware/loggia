@@ -812,7 +812,7 @@ test('B11 : une flèche tenue sur la barre de la carte — le chiffre suit, UN `
   assert.deepEqual(w.appels, [], 'quatre répétitions : rien ne part');
   m.rendre();
   assert.equal(de(m, 'ChiffreLumiere').props.bri, 80, 'le chiffre suit la touche (100 → 80, par pas de 5)');
-  assert.ok(fill.style.width && kn.style.left, 'la barre est peinte sous la touche');
+  assert.ok(fill.style.transform && kn.style.transform, 'la barre est peinte sous la touche'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   barre.arbre.props.onKeyUp({ currentTarget: el });
   assert.deepEqual(w.appels, ['light.turn_on light.bureau brightness_pct=80'], 'UN ordre, au relâcher');
   m.rendre();

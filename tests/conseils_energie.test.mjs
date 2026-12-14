@@ -167,7 +167,8 @@ test('posé, le rappel se lit en bleu plein et s’annule d’un appui ; sans t�
   await poserEtats({ prises: prisesLv(), rappels: { rappels: [{ id: 'r1', quand: debut / 1000, entite: LV, sorte: 'hc' }], maintenant: Date.now() / 1000, peut: true, calme: null } });
   let html = rendre(eco, {});
   assert.ok(html.includes('Prévenu à ' + h) && html.includes('aria-pressed="true"') && html.includes('var(--o-accent-fond)'));
-  assert.ok(html.includes('aria-label="Prévenu à ' + h + ' — annuler"'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(html.includes('aria-label="Prévenu à ' + h + '. Annuler"'));
   await poserEtats({ prises: prisesLv(), rappels: { rappels: [], maintenant: Date.now() / 1000, peut: false, calme: null } });
   html = rendre(eco, {});
   assert.ok(html.includes('À lancer en heures creuses') && !html.includes('Me prévenir'), 'le conseil reste, la puce part');
@@ -210,7 +211,8 @@ test('la carte du tarif, la fiche, le journal et la démo portent le geste', () 
   const histo = lire('src/views/energiehisto.jsx');
   assert.ok(histo.includes("import { ConseilsEnergie, useMomentEco } from '../conseilsui.jsx';"));
   assert.ok(histo.includes('const bascule = mo ? { versHc: !mo.enCours, instant: mo.enCours ? mo.fin : mo.debut } : prochainTarif(plages, Date.now(), enHc);'));
-  assert.ok(histo.includes('<ConseilsEnergie hass={hass} EN={EN} eco={eco} devise={devise} />'));
+  // ASSERTION MODIFIÉE (13/12, ADR 0406) : la carte reçoit aussi la prévision solaire, pour le conseil « Soleil de… à… » (M6).
+  assert.ok(histo.includes('<ConseilsEnergie hass={hass} EN={EN} eco={eco} devise={devise} prevision={prevision} />'));
   const fiche = lire('src/ficheprise.jsx');
   assert.ok(fiche.indexOf('<RangeeMomentEco hass={hass} id={id} enCycle={!!(e && e.cycle)} />') > fiche.indexOf("{alerte('prevenir')}"),
     'sous « Prévenir à la fin du cycle », dans le bloc de l’électroménager suivi');

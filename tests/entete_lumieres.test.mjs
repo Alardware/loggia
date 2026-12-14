@@ -84,7 +84,8 @@ test('§ 3.4 : « 4 allumées sur 6 », ou « Toutes éteintes » ; la rangée e
   poser();
   const h = html();
   assert.ok(h.startsWith('<div class="o-lumieres-entete"><h2 style="margin:0;font-family:var(--o-serif, Newsreader, serif);font-style:italic;font-size:19px;font-weight:400;color:var(--o-text2)">Lumières</h2>'), 'le titre du filtre');
-  assert.ok(h.includes('<span class="o-lumieres-compte" tabindex="-1" style="font-size:12px;font-weight:600;color:var(--o-text3)">4 allumées sur 6</span>'));
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le texte courant passe de 600 à 500.
+  assert.ok(h.includes('<span class="o-lumieres-compte" tabindex="-1" style="font-size:12px;font-weight:500;color:var(--o-text3)">4 allumées sur 6</span>'));
   assert.ok(html(['light.bureau']).includes('>1 allumée sur 1<'), 'le singulier');
   assert.ok(html(['light.chambre', 'light.morte']).includes('>Toutes éteintes<'));
   assert.ok(!h.includes('<button'), 'la règle Nuit pas encore lue : pas de puce');
@@ -190,7 +191,8 @@ test('§ 3.4 : un module à la demande, un hass vivant, un repli de la même hau
   const d = APP.indexOf("actuel === 'lumieres' ? (");
   const bloc = APP.slice(d, APP.indexOf('</Suspense>', d));
   assert.ok(bloc.includes('fallback={<div className="o-lumieres-entete">') && bloc.includes('{titreFiltre}</h2>'), 'le repli : la rangée et son titre');
-  assert.ok(bloc.includes('<span className="o-lumieres-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 600 }}>{\'\\u00a0\'}</span>'), 'un compte VIDE à la même police');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le texte courant passe de 600 à 500.
+  assert.ok(bloc.includes('<span className="o-lumieres-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 500 }}>{\'\\u00a0\'}</span>'), 'un compte VIDE à la même police');
   assert.ok(CSS.includes('.o-lumieres-entete { display: flex; align-items: center; gap: 12px; min-height: 40px; }'), '40 px, la hauteur de la puce, qu’elle soit là ou non');
   assert.ok(CSS.includes('.o-lumieres-compte { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }'), 'UNE ligne');
   assert.ok(CSS.includes('@media (max-width: 560px) { .o-lumieres-tout-mot { display: none; } }'), 'au téléphone, l’icône seule — le seuil des puces des volets');

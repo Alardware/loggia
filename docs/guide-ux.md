@@ -635,3 +635,197 @@ seulement si l'intégration Open Plantbook publie ses actions.
 
 **Tenu par.** `src/purificateur.js` › `vuePurificateur` · ADR 0387 · `tests/purificateur_commandes.test.mjs` ·
 `src/especes.js` › `plantbookDisponible` · ADR 0390 · `tests/plantes_especes.test.mjs`
+
+---
+
+## 11. Le chargement
+
+### 47. Une attente a la forme de ce qui arrive
+
+**La règle.** Tant qu'une page, une vue ou le contenu d'une fiche n'est pas arrivé, des formes grises tiennent sa place, à
+la hauteur qu'il prendra, sans texte ni chiffre. Elles n'apparaissent qu'après un court délai, pulsent en opacité
+seulement, restent immobiles sous « réduire les animations » et « Animations réduites », et disparaissent dès que le
+contenu est là. Une feuille chargée tout entière à la demande et les surcouches (assistant, code, accueil des nouveaux)
+n'en ont pas : un cadre provisoire rejouerait leur ouverture une seconde fois.
+
+**Pourquoi.** Sur une tablette murale ou un téléphone lent, une vue met plusieurs secondes à arriver : un écran vide fait
+croire que rien ne se passe, et un chiffre inventé le temps du chargement trompe (ADR 0394).
+
+**Oui.** `<Suspense fallback={<SqueletteFiche hauteur={260} />}>` dans une feuille ; `<SqueletteVue />` sous l'en-tête d'une
+vue ; le squelette de l'Accueil dans `index.html`, avant que Loggia démarre.
+**Non.** `fallback={null}` ou une `<div>` vide de 260 px sous l'en-tête d'une fiche ; une tuile « 0 W » le temps que la
+mesure arrive.
+
+**Tenu par.** `src/squelettes.jsx` › `SqueletteFiche` · `src/squelettes.jsx` › `SqueletteVue` · ADR 0394, 0396 ·
+`tests/squelettes_1012.test.mjs`
+
+---
+
+## 12. La réactivité
+
+### 48. Ce qu'on touche répond d'abord
+
+**La règle.** Une frappe, un appui ou un choix de menu se voit tout de suite ; ce qu'il entraîne de lourd suit dès que
+l'appareil est libre. Une liste qui se refait à chaque lettre suit la valeur différée, jamais un délai fixe. Une longue
+grille montre son premier écran de cartes, puis la suite par tranches — toute d'un coup en édition, où l'on range. Un
+petit dessin sans état (icône, glyphe, pastille) ne se redessine que si ses props changent ; jamais `memo` sur ce qui lit
+la langue ou un réglage au rendu, qu'un changement de langue doit pouvoir redessiner.
+
+**Pourquoi.** Sur un téléphone lent, la frappe traînait derrière les doigts et l'ouverture d'Objets gelait l'écran plus
+de cinq secondes : une réponse qui tarde fait appuyer deux fois.
+
+**Oui.** `const qVue = useDeferredValue(q)` dans la recherche ; `visibles.slice(0, nMontrees)` dans Objets ;
+`export const Fi = memo(function Fi(…), memesProps)`.
+**Non.** Un `setTimeout` de 200 ms sur chaque lettre, qui ralentit aussi un ordinateur rapide ; `memo` sur `Num`, qui
+lit le séparateur décimal de la langue.
+
+**Tenu par.** `src/partranches.js` › `useParTranches` · `src/memes.js` › `memesProps` · `src/chrome/entete.jsx` ›
+`SearchSheet` · ADR 0397 · `tests/reactivite_1012.test.mjs`
+
+### 49. Un geste groupé se voit comme un geste sur une carte
+
+**La règle.** Un geste qui commande plusieurs appareils d'un coup — la tuile d'une pièce, « Tout éteindre », une action
+du moment, « Avant de partir » — se montre tout de suite par l'avance des cartes : celle des lumières, la course des
+volets, chaque volet recevant l'ordre qu'il accepte. Après une commande qui aboutit, l'écran relit l'état sans attendre
+le relevé suivant. L'avance expire si la maison ne confirme pas (règle 37).
+
+**Pourquoi.** Sur un appareil lent, la tuile restait jusqu'à deux secondes sur l'ancien état après l'appui, et le
+bouton des volets attendait que Home Assistant dise `closing` — chez certains, jamais : on appuyait une seconde fois.
+
+**Oui.** `avancerSiParti(commanderService(…), ids, on, S)` sur la tuile ; `bougerVolets(hass, ids, monter)`.
+**Non.** `commanderService(hass, volets, 'cover', 'close_cover', …)` d'un bloc, sans course : rien ne bouge à l'écran.
+
+**Tenu par.** `src/cartes/volet.jsx` › `bougerVolets` · `src/relecture.js` › `commandeEnvoyee` · ADR 0398 ·
+`tests/commandes_1012.test.mjs`
+
+### 50. Hors de l'écran, rien ne tourne
+
+**La règle.** Une caméra sortie de l'écran s'arrête : la vignette aussitôt, le direct après la grâce de la veille, pour
+qu'un défilement rapide ne coupe rien. Une image loin de l'écran (pochette, photo de plante, logo d'une liste) ne se
+charge qu'en y arrivant ; une image visible dès l'ouverture se charge tout de suite. Toute image se décode hors du fil
+principal.
+
+**Pourquoi.** Au téléphone, une caméra plus bas dans la page gardait son direct ouvert sans que personne la voie, et les
+pochettes se téléchargeaient loin de l'écran, au détriment de ce qu'on regarde.
+
+**Oui.** `const regardee = useRegard(GRACE_DIRECT) && vueDirect` ; `<img loading="lazy" decoding="async">` sur une
+pochette.
+**Non.** `loading="lazy"` sur la photo de l'écran de veille, qui doit être prête pour le fondu.
+
+**Tenu par.** `useALEcran` (le lecteur de caméra) · ADR 0398 · `tests/cameras_ecran_1012.test.mjs` ·
+`tests/commandes_1012.test.mjs`
+
+## 13. Les messages
+
+### 51. Un échec reste jusqu'à un appui, et dit qui a échoué
+
+**La règle.** Le bandeau d'un refus de Home Assistant ne part pas seul : il reste jusqu'à un appui sur sa croix. Il nomme
+l'appareil quand l'appel le connaît, compte les appareils d'un geste groupé, et propose « Réessayer » quand le geste peut
+se rejouer. Le détail technique va à la console, jamais à l'écran.
+
+**Pourquoi.** Un refus qui disparaissait en quelques secondes passait inaperçu ; et « Home Assistant a refusé » sans nom
+laissait chercher lequel des appareils n'avait pas suivi.
+
+**Oui.** `tr('{nom} : Home Assistant a refusé ou n’a pas répondu.', { nom })`, avec la croix et « Réessayer ».
+**Non.** `setTimeout(() => setToast(null), 4000)` ; `String(e.message)` dans le bandeau.
+
+**Tenu par.** `src/chrome/bandeauannuler.jsx` › `BandeauRefus` · ADR 0399 · `tests/audit_1012.test.mjs` ·
+`tests/commandes_1012.test.mjs`
+
+### 52. Une confirmation garde son verbe
+
+**La règle.** Un bouton qui demande un second appui dit, armé, ce que ce second appui va faire : son propre libellé suivi
+de « ? » (« Supprimer ? », « Ouvrir le portail ? »).
+
+**Pourquoi.** « Confirmer ? » ne disait plus quoi : sur une feuille à plusieurs boutons rouges, on ne savait pas lequel on
+venait d'armer.
+
+**Oui.** `tr('{action} ?', { action: libelle })`.
+**Non.** `tr('Confirmer ?')`.
+
+**Tenu par.** `src/fichecommune.jsx` › `BoutonConfirme` · ADR 0399 · `tests/audit_1211_lot3bis_profil.test.mjs`
+
+### 53. L'unité tient à son nombre
+
+**La règle.** Entre un nombre et son unité (« % », « °C », « W », « kWh »), une espace insécable, jusque dans les clés de
+traduction (`\u00A0`). Un nom de commande est une phrase entière à traduire, jamais un verbe collé au nom d'un appareil.
+
+**Pourquoi.** Une fin de ligne coupait « 45 » de son « % », et « Fermer » + nom ne se traduit pas dans les langues qui
+mettent le verbe à la fin.
+
+**Oui.** `fmtPourcent(v)` ; `tr('Ouvert à {n}\u00A0%', { n })` ; `tr('Fermer {nom}', { nom })`.
+**Non.** `Math.round(v) + '%'` ; `tr('Fermer') + ' ' + nom`.
+
+**Tenu par.** `src/format.js` › `fmtPourcent` · ADR 0399 · `tests/tout_tr_traduit.test.mjs` ·
+`tests/lot16_watts_partout.test.mjs`
+
+## 14. Ce que le système demande
+
+### 54. Le réglage du système a le dernier mot
+
+**La règle.** Quand l'appareil demande un contraste renforcé, des couleurs forcées ou moins de transparence, Loggia suit,
+pour tous les thèmes et sans JavaScript : filets plus marqués et gris secondaires ramenés au second texte, choisi et focus
+marqués aux couleurs du système, plus aucun flou derrière les cartes. Ces règles ne font que foncer ou simplifier : elles
+ne repassent jamais sous ce que la garde de contraste a tenu.
+
+**Pourquoi.** Le contraste élevé de Windows effaçait le choisi d'une puce (qui ne se distinguait que par son fond), et
+rien ne répondait à « contraste renforcé » ni à « réduire la transparence ».
+
+**Oui.** Dans `src/index.css`, un filet tiré de l'encre du thème : `--o-bd1: color-mix(in srgb, var(--o-text) 46%,
+transparent)` ; un choisi marqué `outline: 2px solid Highlight`.
+**Non.** Une couleur en dur dans ces blocs ; un réglage du système ignoré parce que le thème est en verre.
+
+**Tenu par.** `--o-bd1` · `--o-text3` · ADR 0400 · `tests/fenetre_et_systeme.test.mjs`
+
+## 15. Le repos des appareils
+
+### 55. Hors ligne n'est pas une panne
+
+**La règle.** Un appareil qui s'éteint ou s'endort de lui-même (une imprimante, une tablette, un écran) se dit « Hors ligne
+depuis 14:20 », en gris : jamais en rouge, jamais en point d'attention. Il garde ses dernières valeurs connues, lues dans son
+historique, sans couleur d'alerte. Le rouge reste à ce qui demande d'agir : un bourrage, une encre vide, un appareil arrêté.
+
+**Pourquoi.** Une imprimante passe la plupart de son temps éteinte. La dire en panne chaque soir apprend à ignorer le rouge — et
+le jour d'un vrai défaut, plus personne ne le voit.
+
+**Oui.** La carte de l'imprimante éteinte : la plaque grise, « Hors ligne depuis 14:20 », ses jauges en gris au dernier niveau
+connu ; aucun point « Encre presque vide » tant qu'elle dort.
+**Non.** « Indisponible » en rouge sur la carte, la classe `o-panne`, ou une alerte tirée d'un niveau lu avant qu'elle s'éteigne.
+
+**Tenu par.** `src/reservesvue.js` › `vueImprimante` · ADR 0405 · `tests/lotc_appareils.test.mjs`
+
+## 16. Les secrets
+
+### 56. Un secret reste là où il est gardé
+
+**La règle.** Un mot de passe que Loggia doit pouvoir montrer (le Wi-Fi des invités) est gardé par le serveur, et lui seul. Tout
+compte apprend qu'il existe (son nom, sa sécurité) ; seul un administrateur le lit, à la demande, quand il ouvre la feuille qui
+le montre. Il est masqué d'abord, se recache seul au bout de trente secondes, et n'est écrit ni dans le stockage du navigateur,
+ni dans un journal, ni dans une adresse, ni dans un message d'erreur. Un refus dit le champ en cause, jamais la valeur.
+
+**Pourquoi.** Un secret copié dans le navigateur d'une tablette murale y reste pour tous ceux qui passent devant, et un message
+d'erreur qui le reprend l'envoie dans les journaux. Une valeur qui n'est qu'en mémoire le temps d'une feuille disparaît avec elle.
+
+**Oui.** La feuille du Wi-Fi des invités : le code à scanner d'abord, le mot de passe masqué dessous, un œil pour le voir, un
+bouton pour le copier ; fermée, il n'existe plus nulle part côté écran.
+**Non.** Garder le mot de passe dans les réglages partagés, le renvoyer dans la réponse d'une écriture, ou le citer dans une erreur.
+
+**Tenu par.** `src/feuillewifi.jsx` › `FeuilleWifi` · ADR 0408 · `tests/lotf_ecrans.test.mjs`
+
+## 17. Les alertes de confort
+
+### 57. Une alerte naît d'une durée, ne se répète pas, et tient dans une seule notification
+
+**La règle.** Une alerte de confort (le froid, l'humidité, le CO₂, les particules, le bruit) ne naît que si la mesure tient au-delà de son
+seuil pendant un délai ; elle ne se redit jamais parce que le temps passe, seulement quand la mesure s'aggrave d'un pas ; elle ne finit
+qu'après un retour de marge. Ce qui dure tient dans UNE notification, qui se remplace et s'efface quand tout est revenu. Chaque famille
+est éteinte tant que la personne ne l'a pas allumée, et seul un danger (le gel) sonne seul.
+
+**Pourquoi.** Une alerte répétée à cadence fixe s'apprend par cœur et ne se lit plus ; trois alertes qui arrivent ensemble font trois
+téléphones qui sonnent. Un seuil franchi une minute ne dit rien ; une pièce qui oscille autour du sien ne doit pas rouvrir l'alerte.
+
+**Oui.** « À surveiller : Chambre : froid, 14 °C », une seule fois, avec « Reporter 4 h » et « Compris » ; la liste se corrige sans bruit
+quand l'humidité redescend, puis disparaît.
+**Non.** Un « rappel » toutes les dix minutes, une notification par pièce, une famille allumée d'office, ou un « tout va bien » quand tout est revenu.
+
+**Tenu par.** `src/views/confortepisodes.jsx` › `ConfortReglages` · ADR 0413 · `tests/lotk_confort.test.mjs`

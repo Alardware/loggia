@@ -1,5 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Quatre thèmes retirés le 19/11 (sa demande : « supprime les thèmes givre, plume wine, lavande et the Projekt »).
+// Quatre thèmes retirés le 19/11 (sa demande : « supprime les thèmes givre, plume wine, lavande et the Projekt »),
+// puis Brume le 14/12 (« le thème Brume je suis pas fan, enlève-le »).
 //
 // Un thème tient sur trois endroits : son preset (theme.js ou themes-bleus.js), sa carte du sélecteur (PRESET_META) et sa
 // place dans NATIFS. Les trois partent ensemble. Un écran qui en gardait un retombe sur le thème par défaut, et Paramètres
@@ -16,14 +17,17 @@ const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lire = (...p) => readFileSync(join(RACINE, ...p), 'utf8').replace(/\r\n/g, '\n');
 const theme = lire('src', 'theme.js'), bleus = lire('src', 'themes-bleus.js');
 const par = lire('src', 'views', 'parametres.jsx'), app = MONOLITHE;
-const RETIRES = ['givre', 'plum', 'lavande', 'projekt'];
+// ASSERTION MODIFIÉE (14/12, sa demande : « le thème Brume je suis pas fan, enlève-le ») : Brume rejoint les retirés.
+const RETIRES = ['givre', 'plum', 'lavande', 'projekt', 'brume'];
 
-test('les quatre thèmes n’ont plus ni preset, ni carte, ni place dans les listes', () => {
+test('les thèmes retirés n’ont plus ni preset, ni carte, ni place dans les listes', () => {
   for (const id of RETIRES) {
     assert.ok(!theme.includes('\n  ' + id + ': {'), id + ' : son preset est encore dans theme.js');
     assert.ok(!bleus.includes('\n  ' + id + ': {'), id + ' : son preset est encore dans themes-bleus.js');
     assert.ok(!par.includes("{ id: '" + id + "'"), id + ' : sa carte est encore dans le sélecteur');
   }
+  // Brume (14/12) : ni son nom, ni sa pastille, ni sa description ne restent dans Paramètres.
+  assert.ok(!/APERCU_BRUME|'brume'|Verre dépoli sur ardoise/.test(par), 'Brume a laissé une trace dans Paramètres');
   const l = (nom) => JSON.parse(par.match(new RegExp('const ' + nom + ' = (\\[[^\\]]*\\]);'))[1].replace(/'/g, '"'));
   assert.deepEqual(l('NATIFS'), ['', 'prisme', 'saphir', 'acier', 'atrium', 'ios', 'google', 'neumorphix']);
   assert.deepEqual(l('COMMU'), ['frosted', 'onedark', 'dracula', 'github', 'tokyo', 'nightowl', 'material']);

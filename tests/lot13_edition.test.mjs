@@ -88,8 +88,9 @@ test('la section et la tuile de pièce de l’Accueil : une surface en édition,
   assert.ok(d.includes("aria-label={(estOption(id) ? tr('Retirer') : tr('Masquer')) + ' ' + (ACC_NOMS()[id] || id)}"), 'le × nomme sa section');
   const p = bloc('function CartePieceEdition(');
   assert.equal(compte(p, /style=\{\{ position: 'relative', display: 'flex'/g), 4, 'les quatre rangées de commandes de la carte de pièce');
-  assert.equal(compte(p, /aria-label=\{tr\('Modifier'\) \+ ' ' \+ p\.name\}/g), 2, 'Modifier nomme la pièce');
-  assert.equal(compte(p, /aria-label=\{\(confirme \? tr\('Confirmer \?'\) : tr\('Supprimer'\)\) \+ ' ' \+ p\.name\}/g), 2, 'Supprimer aussi, et son second appui');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10, I2) : une clé entière qui nomme la pièce ; armé, le second appui garde son verbe.
+  assert.equal(compte(p, /aria-label=\{tr\('Modifier \{x\}', \{ x: p\.name \}\)\}/g), 2, 'Modifier nomme la pièce');
+  assert.equal(compte(p, /aria-label=\{confirme \? tr\('\{action\} \?', \{ action: tr\('Supprimer \{x\}', \{ x: p\.name \}\) \}\) : tr\('Supprimer \{x\}', \{ x: p\.name \}\)\}/g), 2, 'Supprimer aussi, et son second appui');
 });
 
 test('les favoris de l’Accueil en édition : la TUILE partagee, comme les vues', () => {

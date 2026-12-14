@@ -158,7 +158,8 @@ test('l’Accueil : la rangee des scenarios, et « Gerer » cliquable malgre le 
   assert.ok(a.includes('const liste = scenariosAccueil(sc.tous);'), 'seuls les scenarios cochés « Sur l’Accueil »');
   // ASSERTION MODIFIÉE (05/11, étape 5) : hors édition, la rangée se range par un appui long (`{...ranger}`), chaque carte porte sa clé (`dataId`).
   // ASSERTION MODIFIÉE (11/11, ADR 0343) : des pastilles, plus des cartes compactes.
-  assert.ok(a.includes('<PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} dataId={s.id} />'), 'des pastilles');
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : la pastille reçoit aussi `onArreter` (script lié qui tourne).
+  assert.ok(a.includes('<PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} />'), 'des pastilles');
   // En edition, `Sec` pose pointer-events none sur le contenu d'une section :
   // le bouton doit se remettre en auto, sinon le clic tombe sur la section
   // et part en glisser (bug vu sur HA le 16/09).
@@ -172,7 +173,8 @@ test('la carte suit le gabarit : disque teinte en haut a gauche, dernier lanceme
   assert.ok(c.includes("borderRadius: '50%'") && c.includes('background: `rgba(${t.rgb},.22)`') && c.includes('<Ico name={s.icone || \'sparkles\'}'), 'le disque teinté porte l’icône');
   assert.ok(c.includes("{!sansDernier && <span") && c.includes("libelleDernier(s.dernier, Date.now(), locale())"), 'le repère haut-droit = dernier lancement, effacé en édition');
   assert.ok(c.includes("height: compacte ? 88 : 184") && c.includes("boxSizing: 'border-box', borderRadius: 'var(--o-radius,18px)', border: LISERE,"), 'deux tailles, le liseré DANS la carte (04/10)');
-  assert.ok(app.includes("const PUCE_SCN = { fontSize: 11, fontWeight: 700, padding: '4px 9px', borderRadius: 9,"), 'des puces à l’arrondi 9');
+  // ASSERTION MODIFIÉE (audit du 10/12, H3) : les puces à 12 px, le plancher d'un libellé.
+  assert.ok(app.includes("const PUCE_SCN = { fontSize: 12, fontWeight: 700, padding: '4px 9px', borderRadius: 9,"), 'des puces à l’arrondi 9');
 });
 
 test('les puces de la carte ne se coupent pas en plein mot sur un telephone', () => {
@@ -205,7 +207,9 @@ test('la vue Scenarios : cartes standard, edition avec fleches et crayon, la bib
   assert.ok(v.includes("sansDernier={edit}") && v.includes("position: 'absolute', right: 12, top: 12"), 'les outils prennent la place du repère');
   assert.ok(v.includes("<ScenesContent hass={hass} />"), 'les ambiances Hue restent, dessous');
   // Chargées à la demande depuis le 11/10 : elles attendent sous un repli qui garde leur place.
-  assert.match(v, /<Suspense fallback=\{<div style=\{\{ marginTop: 8, minHeight: \d+ \}\} \/>\}>\s*<ScenesContent hass=\{hass\} \/>\s*<\/Suspense>/,
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli garde sa hauteur, et porte la grille grise
+  // commune au lieu d'un vide.
+  assert.match(v, /<Suspense fallback=\{<div style=\{\{ marginTop: 8, minHeight: \d+ \}\}><SqueletteGrille [^>]*\/><\/div>\}>\s*<ScenesContent hass=\{hass\} \/>\s*<\/Suspense>/,
     'les ambiances Hue, chargées à la demande, n’ont plus de repli qui tienne leur place : la page sauterait à leur arrivée');
   // Les fleches rangent sur CE type d'ecran : l'ordinateur au composant, les autres chez eux (ADR 0052).
   assert.ok(v.includes("sc.ordonner(ids);") && !v.includes('sc.ordonner(ids).catch'), 'l’ordre se range par les flèches, et son refus ne s’avale plus');

@@ -122,7 +122,8 @@ test('§ 3.1 : les lignes de « Où » — ses scripts, l’association à faire
   const changee = R.lignesPieces({ pieces: { ...PIECES, carte_changee: true, autres_cartes: [{ carte: 'Étage', n: 3 }, { carte: 'Cave', n: 1 }] }, admin: false });
   assert.deepEqual(cles(changee), [['carte', 'var(--o-warn)'], ['ailleurs', 'var(--o-text2)'], ['ailleurs', 'var(--o-text2)']]);
   assert.deepEqual(changee.map(l => l.texte), ['La carte du robot a changé : refaites l’association dans Home Assistant.',
-    '3 pièces sur une autre carte (Étage) — changez de carte dans les réglages du robot.', '1 pièce sur une autre carte (Cave) — changez de carte dans les réglages du robot.']);
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    '3 pièces sur une autre carte (Étage). Changez de carte dans les réglages du robot.', '1 pièce sur une autre carte (Cave). Changez de carte dans les réglages du robot.']);
   assert.equal(changee[0].glyphe, 'triangle-warning');
   /* ASSERTION MODIFIÉE (passe bis du 20/10, point 8) : avec ses scripts ET une carte refaite, la seule ligne est « scripts » — les
    * puces sont ses interrupteurs, la carte du robot n'y change rien. */

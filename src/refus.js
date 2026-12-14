@@ -115,41 +115,41 @@ const nombre = (x) => (/^\d+$/.test(x) ? Number(x) : x);
 const REFUS = {
   /* Ce qui nomme une CLÉ : celle du composant, sinon celle que l'écran écrivait. */
   not_admin: (k) => (k
-    ? tr('« {k} » non enregistré — ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer', { k })
-    : tr('Réglage non enregistré — il appartient à la maison, et seul un administrateur Home Assistant peut le changer')),
+    ? tr('« {k} » non enregistré. Ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer.', { k })
+    : tr('Réglage non enregistré. Il appartient à la maison, et seul un administrateur Home Assistant peut le changer.')),
   payload_too_large: (k) => (k
-    ? tr('« {k} » non enregistré — trop volumineux', { k })
-    : tr('Réglage non enregistré — trop volumineux')),
-  code_admin_requis: () => tr('Profil non changé — le code administrateur est requis'),
+    ? tr('« {k} » non enregistré : trop volumineux', { k })
+    : tr('Réglage non enregistré : trop volumineux')),
+  code_admin_requis: () => tr('Profil non changé : le code administrateur est requis'),
   /* Jamais défini, aucun code n'ouvre rien (audit du 28/10, ADR 0279). */
-  code_non_defini: () => tr('Aucun code administrateur n’est défini — un administrateur de Home Assistant doit le créer'),
+  code_non_defini: () => tr('Aucun code administrateur n’est défini. Un administrateur de Home Assistant doit le créer.'),
   /* Les bornes des volets (audit du 19/10, volets.py `_valider_patch`). */
   volets_decalage_hors_bornes: (k) => (k
-    ? tr('« {k} » non enregistré — un décalage va de −120 à +240 minutes', { k })
-    : tr('Décalage non enregistré — il va de −120 à +240 minutes')),
-  volets_seuil_vent: () => tr('Seuil de vent non enregistré — il doit être plus grand que zéro'),
+    ? tr('« {k} » non enregistré. Un décalage va de −120 à +240 minutes.', { k })
+    : tr('Décalage non enregistré. Il va de −120 à +240 minutes.')),
+  volets_seuil_vent: () => tr('Seuil de vent non enregistré. Il doit être plus grand que zéro.'),
   /* Un patch de la règle Nuit mal formé (`verifier_patch`, nuit.py ; audit du 19/10, seconde tranche, B14) : une liste
    * de lampes qui n'en est pas une, des jours hors de 0 à 6. Le composant nomme la clé (« veilleuse.lampes »,
    * « coucher.jours ») après les deux-points ; rien ne s'est écrit. Un code NOMMÉ, à lui : `invalid_format` reste le
    * refus générique, que l'écran ne sait pas dire (tests/refus_codes.test.mjs). */
   nuit_format: (k) => (k
-    ? tr('« {k} » non enregistré — le réglage de la nuit n’a pas la forme attendue', { k })
-    : tr('Réglage de la nuit non enregistré — il n’a pas la forme attendue')),
+    ? tr('« {k} » non enregistré. Le réglage de la nuit n’a pas la forme attendue.', { k })
+    : tr('Réglage de la nuit non enregistré. Il n’a pas la forme attendue.')),
   /* Ce qui nomme une LIMITE : celle du composant, le seul à la connaître.
    * Sans elle, la phrase aurait un trou à la place du nombre : `null`, et
    * l'appelant retombe sur son dernier recours. */
-  trop_de_scenarios: (k, n) => (typeof n === 'number' ? tr('Scénario non enregistré — {n} scénarios personnels au plus', { n }) : null),
-  trop_d_actions: (k, n) => (typeof n === 'number' ? tr('Scénario non enregistré — {n} actions au plus', { n }) : null),
+  trop_de_scenarios: (k, n) => (typeof n === 'number' ? tr('Scénario non enregistré : {n} scénarios personnels au plus', { n }) : null),
+  trop_d_actions: (k, n) => (typeof n === 'number' ? tr('Scénario non enregistré : {n} actions au plus', { n }) : null),
   // La maison telle qu'elle est (06/11, étape 8) : cent appareils au plus — une pièce en retient moins.
-  trop_d_etats: (k, n) => (typeof n === 'number' ? tr('Scénario non enregistré — {n} appareils au plus : choisissez une pièce', { n }) : null),
-  trop_de_plannings: (k, n) => (typeof n === 'number' ? tr('Planning non enregistré — {n} plannings au plus', { n }) : null),
+  trop_d_etats: (k, n) => (typeof n === 'number' ? tr('Scénario non enregistré. {n} appareils au plus : choisissez une pièce.', { n }) : null),
+  trop_de_plannings: (k, n) => (typeof n === 'number' ? tr('Planning non enregistré : {n} plannings au plus', { n }) : null),
   /* Le planning de Loggia du distributeur (ADR 0155, 05/10). `trop_de_repas`
    * nomme sa limite (MAX_REPAS, distributeurs.py), comme les plannings du robot. */
-  trop_de_repas: (k, n) => (typeof n === 'number' ? tr('Planning non enregistré — {n} repas au plus', { n }) : null),
+  trop_de_repas: (k, n) => (typeof n === 'number' ? tr('Planning non enregistré : {n} repas au plus', { n }) : null),
   /* Les deux plafonds des rappels (rappels.py, audit du 12/11, S7d) : celui du compte et celui de la maison, chacun sa
    * phrase — un seul refus disait « 10 rappels au plus » à un compte qui n'en avait aucun, la maison étant pleine. */
-  trop_de_rappels: (k, n) => (typeof n === 'number' ? tr('Rappel non enregistré — vous avez déjà {n} rappels, le maximum', { n }) : null),
-  trop_de_rappels_maison: (k, n) => (typeof n === 'number' ? tr('Rappel non enregistré — la maison a déjà {n} rappels, le maximum', { n }) : null),
+  trop_de_rappels: (k, n) => (typeof n === 'number' ? tr('Rappel non enregistré : vous avez déjà {n} rappels, le maximum', { n }) : null),
+  trop_de_rappels_maison: (k, n) => (typeof n === 'number' ? tr('Rappel non enregistré : la maison a déjà {n} rappels, le maximum', { n }) : null),
   /* `ajout_refuse` nomme sa RAISON : `commande` (Loggia ne sait pas commander
    * ce distributeur) ou `source` (le programme de l'appareil ou une
    * automatisation distribue déjà). Le geste ordinaire qui le provoque : une
@@ -158,8 +158,8 @@ const REFUS = {
    * (`async_enregistrer` part de REFUS_SOURCE) — et celle qui ne promet rien
    * de faux : « déjà programmés » n'invite pas à réessayer (05/10). */
   ajout_refuse: (k) => (k === 'commande'
-    ? tr('Repas non ajouté — Loggia ne sait pas commander ce distributeur')
-    : tr('Repas non ajouté — l’appareil ou vos automatisations programment déjà les repas')),
+    ? tr('Repas non ajouté. Loggia ne sait pas commander ce distributeur.')
+    : tr('Repas non ajouté. L’appareil ou vos automatisations programment déjà les repas.')),
   /* Le planning de chauffe (plan 2) : les quatre refus qu'une CARTE peut
    * recevoir d'une reprise en main (`loggia/chauffage/main`), qui ne nomme
    * jamais une place de la semaine — dits sans lieu. Les autres, ceux de la
@@ -190,9 +190,9 @@ const REFUS = {
   /* Un bouton sans fil n'appelle que les gestes de la maison (interrupteurs.py, lot 8 de l'audit du 28/10, B3) : le
    * « Service libre » refuse un domaine hors de la liste, et le refus nomme le service. */
   interrupteur_service_refuse: (k) => (k
-    ? tr('« {k} » non enregistré — un bouton sans fil ne peut pas appeler ce service', { k })
-    : tr('Geste non enregistré — un bouton sans fil ne peut pas appeler ce service')),
-  interrupteur_geste_illisible: () => tr('Geste non enregistré — il est mal formé'),
+    ? tr('« {k} » non enregistré. Un bouton sans fil ne peut pas appeler ce service.', { k })
+    : tr('Geste non enregistré. Un bouton sans fil ne peut pas appeler ce service.')),
+  interrupteur_geste_illisible: () => tr('Geste non enregistré. Il est mal formé.'),
 };
 
 /** Des refus de plus, que seul un module chargé à la demande peut recevoir —
@@ -224,13 +224,13 @@ export function texteRefus(e, quoi = '') {
  * refus se dit pareil partout.
  */
 export function raisonEchec(e, quoi = '') {
-  if (!estRefus(e)) return tr('Enregistrement impossible — le composant ne répond pas.');
+  if (!estRefus(e)) return tr('Enregistrement impossible. Le composant ne répond pas.');
   // `unauthorized` est le refus de la maison, sans la clé : la table le lit
   // comme `not_admin`, et nomme celle que l'écran écrivait.
   const lu = texteRefus(e.code === 'unauthorized' ? { code: 'not_admin' } : e, quoi);
   /* Le dernier recours : un code que la table ne connaît pas garde son
    * motif, dans une phrase traduite. */
-  return lu || tr('Réglage non enregistré — le composant l’a refusé : {x}', { x: e.message || e.code });
+  return lu || tr('Réglage non enregistré. Le composant l’a refusé : {x}', { x: e.message || e.code });
 }
 
 /**

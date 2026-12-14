@@ -44,7 +44,8 @@ test('les trois écrans qui montrent un motif le traduisent à l’affichage', (
   const par = lire('src', 'views', 'parametres.jsx');
   assert.ok(par.includes('sub={why ? tr(why) : sub}'), 'Paramètres → Vues : les vues principales');
   assert.ok(par.includes("sub={why ? tr(why) : (DESC_SECONDAIRE[h.vid] || '')}"), 'Paramètres → Vues : les vues secondaires');
-  assert.ok(lire('src', 'Onboarding.jsx').includes('{tr(views[v].reason)}'), 'le premier lancement');
+  // ASSERTION MODIFIÉE (audit du 10/12, I12) : la raison passe dans `tr('{a} ({b})', …)`, toujours traduite à l'affichage.
+  assert.ok(lire('src', 'Onboarding.jsx').includes('b: tr(views[v].reason) })}'), 'le premier lancement');
 });
 
 test('aucune fuite relevée le 03/10 ne revient dans App.jsx', () => {

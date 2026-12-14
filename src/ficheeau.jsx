@@ -94,7 +94,7 @@ export default function FicheEau({ id, hass, onFiche = null, epingle = null, Gly
           <div style={{ minWidth: 0 }}>
             <div style={{ ...PETITES_CAPITALES }}>{tr('Température de l’eau')}</div>
             <div style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.1, marginTop: 4, fontVariantNumeric: 'tabular-nums', color: v.mort ? 'var(--o-text3)' : 'var(--o-text)' }}>{v.mort ? tr('Indisponible') : degres(v.actuelle)}</div>
-            {!v.mort && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{enMarche ? phrase : tr('Arrêt')}</div>}
+            {!v.mort && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{enMarche ? phrase : tr('Arrêt')}</div>}
           </div>
           {marche && !v.mort && (
             <button type="button" onClick={basculer} aria-label={(enMarche ? tr('Arrêter') : tr('Mettre en marche')) + ' ' + v.nom}
@@ -109,7 +109,7 @@ export default function FicheEau({ id, hass, onFiche = null, epingle = null, Gly
           <div style={RANGEE}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('Consigne')}</div>
-              {v.min != null && v.max != null && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{tr('De {min} à {max}', { min: degres(v.min), max: degres(v.max) })}</div>}
+              {v.min != null && v.max != null && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{tr('De {min} à {max}', { min: degres(v.min), max: degres(v.max) })}</div>}
             </div>
             <button type="button" style={ROND} aria-label={tr('Baisser la consigne')} disabled={consigne != null && v.min != null && consigne <= v.min} onClick={() => regler(-v.pas)}><Fi i="minus-small" size={16} /></button>
             <span aria-live="polite" style={{ minWidth: 56, textAlign: 'center', fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{degres(consigne)}</span>
@@ -130,13 +130,13 @@ export default function FicheEau({ id, hass, onFiche = null, epingle = null, Gly
           <div style={RANGEE}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('Mode absence pendant les vacances')}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Levé douze heures avant le retour, pour retrouver l’eau chaude')}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Levé douze heures avant le retour, pour retrouver l’eau chaude')}</div>
               {option == null && etat && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)', marginTop: 4 }}>{tr('Home Assistant doit être redémarré après la mise à jour.')}</div>}
               {err && <div role="status" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)', marginTop: 4 }}>{err}</div>}
             </div>
-            {option == null ? <span aria-busy="true" style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-text3)' }}>…</span>
+            {option == null ? <span aria-busy="true" style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text3)' }}>…</span>
               : admin ? <span aria-busy={envoi ? 'true' : undefined}><Bascule on={option} nom={tr('Mode absence pendant les vacances')} cb={reglerOption} /></span>
-                : <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-text2)' }}>{option ? tr('Activé') : tr('Désactivé')}</span>}
+                : <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>{option ? tr('Activé') : tr('Désactivé')}</span>}
           </div>
         </div>
       )}

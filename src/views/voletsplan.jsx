@@ -213,12 +213,12 @@ export function VoletsContent({ hass, edit = false, onEnt, embarque = false }) {
               {bloc.titre && (edit
                 ? <EditableCard plat ed={ed} id={bloc.titre} nom={nomDe(bloc.titre)} onEdit={setCardEdit}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '9px 12px' }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.1em', color: 'var(--o-text3)' }}>{String(nomDe(bloc.titre)).toUpperCase()}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{nomDe(bloc.titre)}</span>
                       <span style={{ height: 1, flex: 1, background: 'var(--o-bd3)' }} />
                     </div>
                   </EditableCard>
                 : <div style={{ display: 'flex', alignItems: 'center', gap: 16, margin: '4px 0 0' }}>
-                    <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.1em', color: 'var(--o-text3)' }}>{String(nomDe(bloc.titre)).toUpperCase()}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{nomDe(bloc.titre)}</span>
                     <span style={{ height: 1, flex: 1, background: 'var(--o-bd3)' }} />
                   </div>)}
               <div className="grid-roomdev grid-dense" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(232px,1fr))', columnGap: 16, rowGap: 8 }}>

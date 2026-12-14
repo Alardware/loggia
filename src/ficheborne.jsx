@@ -76,7 +76,7 @@ export default function FicheBorneContenu({ borne, hass, nom = null, onFiche = n
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, color: v.etat === 'charge' ? 'var(--o-ok)' : v.etat === 'defaut' ? 'var(--o-bad)' : v.mort ? 'var(--o-text3)' : 'var(--o-text)' }}>{v.phrase.texte}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>
               {[v.watts != null ? fmtWatts(v.watts) : null, v.depuis ? tr('Branchée depuis {h}', { h: heureCourte(v.depuis) }) : null].filter(Boolean).join(' · ') || '—'}
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function FicheBorneContenu({ borne, hass, nom = null, onFiche = n
         <div data-session="" style={{ ...PANNEAU, ...RANGEE }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('Charge en cours')}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Depuis le branchement')}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Depuis le branchement')}</div>
           </div>
           <span style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{nombre(kwh, 1)}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 4 }}>kWh</span></span>
         </div>
@@ -110,7 +110,7 @@ export default function FicheBorneContenu({ borne, hass, nom = null, onFiche = n
         <div data-derniere="" style={{ ...PANNEAU, ...RANGEE }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('Dernière charge')}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{quand.charAt(0).toUpperCase() + quand.slice(1)}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{quand.charAt(0).toUpperCase() + quand.slice(1)}</div>
           </div>
           <span style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{nombre(derniere.kwh, 1)}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 4 }}>kWh</span></span>
         </div>
@@ -120,7 +120,7 @@ export default function FicheBorneContenu({ borne, hass, nom = null, onFiche = n
           <div style={RANGEE}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ ...PETITES_CAPITALES }}>{tr('Courant maximum')}</div>
-              {v.courant.min != null && v.courant.max != null && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tr('De {min} à {max}', { min: v.courant.min + ' ' + v.courant.unite, max: v.courant.max + ' ' + v.courant.unite })}</div>}
+              {v.courant.min != null && v.courant.max != null && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{tr('De {min} à {max}', { min: v.courant.min + ' ' + v.courant.unite, max: v.courant.max + ' ' + v.courant.unite })}</div>}
             </div>
             <button type="button" style={ROND} aria-label={tr('Baisser le courant')} disabled={courant != null && courant <= v.courant.min} onClick={() => regler(-1)}><Fi i="minus-small" size={16} /></button>
             <span aria-live="polite" style={{ minWidth: 56, textAlign: 'center', fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{courant != null ? courant + ' ' + v.courant.unite : '—'}</span>

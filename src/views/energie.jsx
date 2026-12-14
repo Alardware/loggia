@@ -9,11 +9,13 @@
  * celui d'App.jsx, déplacé sans retouche. */
 
 import { useState, useEffect, useRef, Suspense } from 'react';
+import { SqueletteBloc } from '../squelettes.jsx';
 import { useRangerLibre } from '../glisser.js';
 import { lazyRecharge } from '../recharge.js';
 import { formatEcran } from '../disposition.js';
 import { wattsDe, kwhDe, facteurKwh } from '../unites.js';
 import { REDUCE_MOTION, Fi, Anim, MetricTile } from '../ui.jsx';
+import { lireCalme } from '../calme.js';
 import { pilesMaison } from '../piles.js';
 import { AnneauEnergie } from '../anneau.jsx';
 import { armerReleve } from '../releve.js';
@@ -21,18 +23,20 @@ import { consoJourKwh, autosuffisance, resumeEnergie } from '../bilan.js';
 import { compteurDuJour, useTotauxJour, totalDuJour } from '../jourstat.js';
 import { tuileEau, tuileGaz } from '../energievolumes.js';
 import { fmtWatts, symboleMonnaie } from '../format.js';
-import { LOGGIA_INDEX, enPrix, enVente, enHaids, enBatteries, enPrevisionSolaire } from '../state.js';
+import { LOGGIA_INDEX, enPrix, enVente, enHaids, enBatteries, enPrevisionSolaire, cfgVal } from '../state.js';
 // Les sources qui se comptent à plusieurs, et la batterie au sens de Loggia (chantier G3, ADR 0302).
 import { idsDe, sommeLue } from '../energieparts.js';
-// Electricity Maps, à sa clé (lot 14 Gladys, ADR 0319).
+// Electricity Maps, à sa clé (lot 14 du 31/10, ADR 0319).
 import { capteursCarbone, valeurCarbone, uniteCarbone } from '../carbone.js';
 import { puissanceBatterie, niveauBatterie, reserveBatterieKwh, autonomieBatterie, consoPourAutonomie, texteAutonomie } from '../energiebatterie.js';
 import { usePrevisionSolaire } from '../previsionsolaire.js';
+// La charge du disjoncteur et le soleil à venir (lot D, ADR 0406, C17 et M6).
+import { souscriptionDecouverte, chargeDisjoncteur, prevuContreProduit } from '../energiecomptes.js';
 import energyHomeImg from '../assets/energy/home.webp';
 import energySolarImg from '../assets/energy/solar.webp';
 import energyEvImg from '../assets/energy/ev-car-home.webp';
 import energyBatImg from '../assets/energy/battery.webp';
-import { tr, trN } from '../i18n.js';
+import { tr, trN, trSens } from '../i18n.js';
 import { OUTILS_VUES } from '../outilsvues.js';
 
 // Emprunté au monolithe (outilsvues.js) : App.jsx le pose avant le premier rendu.
@@ -70,6 +74,13 @@ const BilansEnergie = lazyRecharge(() => import('./energiehisto.jsx').then(m => 
 const SectionHistorique = lazyRecharge(() => import('./energiehisto.jsx').then(m => ({ default: m.SectionHistorique })));
 
 const EnergieCalendrier = lazyRecharge(() => import('./energiehisto.jsx').then(m => ({ default: m.EnergieCalendrier })));
+
+/* « Qui consomme le plus » (lot D, ADR 0406, C15) : ses statistiques ne se lisent qu'en approchant de l'écran. */
+const QuiConsomme = lazyRecharge(() => import('./energieclasse.jsx').then(m => ({ default: m.QuiConsomme })));
+
+/* Les réglages de l'énergie (lot D, ADR 0406) : la puissance souscrite et le coût des panneaux, quand la découverte ne
+ * les trouve pas. En édition seulement : la découverte d'abord, un réglage complète. */
+const FeuilleReglagesEnergie = lazyRecharge(() => import('./energiereglages.jsx').then(m => ({ default: m.FeuilleReglagesEnergie })));
 
 const RAD = Math.PI / 180;
 
@@ -112,7 +123,9 @@ const SCENE = { x0: 133.33, w: CHIP_RESEAU_X + 46 + 6 - 133.33, h: 250, mx: 133.
 
 const SCENE_RATIO = (SCENE.w / SCENE.h).toFixed(4);
 
-/* Le mot d'une pastille s'écrit à l'encre de l'îlot sombre (`o-sombre`, index.css) : son fond est sombre dans tous les thèmes. */
+/* Le fond d'une pastille est un jeton du thème (audit du 08/12, C5) : le marine écrit en dur faisait des
+ * pilules sombres en thème clair. Son mot prend l'encre du thème, plus celle de l'îlot sombre. */
+const FOND_PASTILLE = 'var(--o-well2)';
 /* La taille du texte (tailletexte.js) : la pilule est tracée à la mesure de son mot, elle grandit donc avec lui, en entier,
  * autour de son centre. */
 const PASTILLE_GRANDIT = { transform: 'scale(var(--o-texte, 1))', transformBox: 'fill-box', transformOrigin: 'center' };
@@ -121,10 +134,12 @@ const Chip = ({ x, y, color, txt, icon, live = false }) => {
   return (
     <g transform={`translate(${x - w / 2} ${y - 11})`}>
       <g style={PASTILLE_GRANDIT}>
-        {live && !REDUCE_MOTION && <rect x="-3" y="-3" width={w + 6} height="28" rx="14" fill="none" stroke={color} strokeWidth="1.4" opacity=".45"><animate attributeName="opacity" values=".45;.08;.45" dur="2.4s" repeatCount="indefinite" /><animate attributeName="x" values="-3;-6;-3" dur="2.4s" repeatCount="indefinite" /><animate attributeName="y" values="-3;-6;-3" dur="2.4s" repeatCount="indefinite" /><animate attributeName="width" values={`${w + 6};${w + 12};${w + 6}`} dur="2.4s" repeatCount="indefinite" /><animate attributeName="height" values="28;34;28" dur="2.4s" repeatCount="indefinite" /></rect>}
-        <rect width={w} height="22" rx="11" fill="rgba(8,13,22,.9)" stroke={color} strokeWidth="1.6" />
+        {/* Le halo d'une pastille « en direct » est une animation SVG, que la règle `html.loggia-calme` n'atteint pas : « Animations
+          * réduites » de l'appareil se lit ici (audit du 08/12, C6). */}
+        {live && !REDUCE_MOTION && !lireCalme() && <rect x="-3" y="-3" width={w + 6} height="28" rx="14" fill="none" stroke={color} strokeWidth="1.4" opacity=".45"><animate attributeName="opacity" values=".45;.08;.45" dur="2.4s" repeatCount="indefinite" /><animate attributeName="x" values="-3;-6;-3" dur="2.4s" repeatCount="indefinite" /><animate attributeName="y" values="-3;-6;-3" dur="2.4s" repeatCount="indefinite" /><animate attributeName="width" values={`${w + 6};${w + 12};${w + 6}`} dur="2.4s" repeatCount="indefinite" /><animate attributeName="height" values="28;34;28" dur="2.4s" repeatCount="indefinite" /></rect>}
+        <rect width={w} height="22" rx="11" fill={FOND_PASTILLE} stroke={color} strokeWidth="1.6" />
         <g transform="translate(13 11)">{(CHIP_ICONS[icon] || CHIP_ICONS.sun)(color)}</g>
-        <text x={(w + 22) / 2 - 1} y="15" textAnchor="middle" fontSize="11" fontWeight="800" className="o-sombre" fill="var(--o-text)" fontFamily="var(--o-font)">{txt}</text>
+        <text x={(w + 22) / 2 - 1} y="15" textAnchor="middle" fontSize="11" fontWeight="800" fill="var(--o-text)" fontFamily="var(--o-font)">{txt}</text>
       </g>
     </g>
   );
@@ -173,9 +188,9 @@ const HouseChip = ({ x, y, color, txt, glyph }) => {
   return (
     <g transform={`translate(${x - w / 2} ${y - 11 * k})`}>
       <g style={PASTILLE_GRANDIT}>
-        <rect width={w} height={22 * k} rx={11 * k} fill="rgba(8,13,22,.9)" stroke={color} strokeWidth={1.6 * k} />
+        <rect width={w} height={22 * k} rx={11 * k} fill={FOND_PASTILLE} stroke={color} strokeWidth={1.6 * k} />
         <g transform={`translate(${13 * k} ${11 * k}) scale(${k})`}>{glyph}</g>
-        <text x={(w + 22 * k) / 2 - k} y={15 * k} textAnchor="middle" fontSize={11 * k} fontWeight="800" className="o-sombre" fill="var(--o-text)" fontFamily="var(--o-font)">{txt}</text>
+        <text x={(w + 22 * k) / 2 - k} y={15 * k} textAnchor="middle" fontSize={11 * k} fontWeight="800" fill="var(--o-text)" fontFamily="var(--o-font)">{txt}</text>
       </g>
     </g>
   );
@@ -201,7 +216,8 @@ const CHIP_CAR = (c) => (
 function EnergyHouseSchema({ solarW = 47, homeW = 907, surplusW = 954, evW = 0, evBranche = false, batW = 0, batSoc = null, batPresente = false, solarPresente = true, format = 'pc' }) {
   const netGridW = surplusW > 0 ? -surplusW : (homeW - solarW);
   const gridImporting = netGridW > 0, gridFlowW = Math.abs(netGridW);
-  // Palette calquée sur la vidéo de réf : solaire=jaune, maison=rose, réseau=violet.
+  // Les flux parlent du sujet (audit du 08/12, T1) : réseau gris-bleu, maison neutre chaud ; les pastilles
+  // de la maison et du pylône prennent la couleur de leur flux.
   const C = { solar: 'var(--o-flux-solaire)', home: 'var(--o-flux-maison)', grid: 'var(--o-flux-reseau)', ev: 'var(--o-flux-ve)', bat: 'var(--o-flux-batterie)' };
   // Une batterie se charge ET se decharge. Le trace va de la batterie vers le
   // montant : direct = decharge, inverse = charge.
@@ -228,10 +244,10 @@ function EnergyHouseSchema({ solarW = 47, homeW = 907, surplusW = 954, evW = 0, 
    * qu'elle occupe dans le repère. */
   return (
     <div className="o-en-house" style={{ position: 'absolute', top: 0, left: 0, height: '100%', aspectRatio: '960 / 720' }}>
-      <img src={energyHomeImg} alt="" draggable={false} style={layer} />
-      {solarPresente && <img src={energySolarImg} alt="" draggable={false} style={layer} />}
-      {evBranche && <img src={energyEvImg} alt="" draggable={false} style={layer} />}
-      {batPresente && <img src={energyBatImg} alt="" draggable={false} style={layer} />}
+      <img src={energyHomeImg} alt="" decoding="async" draggable={false} style={layer} />
+      {solarPresente && <img src={energySolarImg} alt="" decoding="async" draggable={false} style={layer} />}
+      {evBranche && <img src={energyEvImg} alt="" decoding="async" draggable={false} style={layer} />}
+      {batPresente && <img src={energyBatImg} alt="" decoding="async" draggable={false} style={layer} />}
       <svg viewBox="0 0 960 720" preserveAspectRatio="xMidYMid meet" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
         <defs>
           <FluxArrow id="flux-solar" color={C.solar} />
@@ -295,12 +311,12 @@ function PastillesEnergie({ solarW = 0, gridW = 0, exportW = 0, homeW = 0, appW 
         * celle des panneaux sans capteur de production. Elles affichaient
         * « 0 W » et « ↓ 0 W » juste au-dessus des chiffres qui, eux, disaient
         * « — » (ADR 0030). */}
-      {homeW != null && <Chip icon="house" x={352} y={200} color="var(--o-cyan)" txt={fmtKW(homeW)} />}
+      {homeW != null && <Chip icon="house" x={352} y={200} color="var(--o-flux-maison)" txt={fmtKW(homeW)} />}
       {/* AU BOUT DU CABLE (08/10). Elle etait posee a 478, vingt-six unites
         * apres l'endroit ou le cable du reseau s'arrete (452) : du temps de
         * l'arc, ce vide a droite etait occupe par la courbe. Elle elargissait
         * le cadre d'autant, et donc retrecissait la maison. */}
-      {gridW != null && <Chip icon="pylon" x={CHIP_RESEAU_X} y={168} color="var(--o-purple)" txt={(exportW > 5 ? '↑ ' : '↓ ') + fmtKW(exportW > 5 ? exportW : gridW)} live={(exportW > 5 ? exportW : gridW) > 5} />}
+      {gridW != null && <Chip icon="pylon" x={CHIP_RESEAU_X} y={168} color="var(--o-flux-reseau)" txt={(exportW > 5 ? '↑ ' : '↓ ') + fmtKW(exportW > 5 ? exportW : gridW)} live={(exportW > 5 ? exportW : gridW) > 5} />}
     </svg>
   );
 }
@@ -365,6 +381,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   const ranger = useRangerLibre({ actif: !edit, onRanger: (cle, cible) => ed.move(cle, ed.ids.indexOf(cible) - ed.ids.indexOf(cle)) });
   const [enAdd, setEnAdd] = useState(false);
   const [cardEdit, setCardEdit] = useState(null);
+  const [reglages, setReglages] = useState(false);
   // Les piles et batteries de la maison (19/09) : leurs cartes a cinq barres,
   // apres les postes — la plus basse d'abord (piles.js).
   const dc = useDomainCards(hass);
@@ -406,6 +423,12 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   const exporting = surplusW > 5;
   const importW = Math.max(0, gridDrawW);
   const gridNetW = exporting ? surplusW : importW;
+  /* LA CHARGE DU DISJONCTEUR (lot D, ADR 0406, C17) : ce que tire le réseau, rapporté à la puissance souscrite — saisie
+   * dans les réglages de l'énergie, sinon découverte (un capteur en kVA ou en VA qui ne mesure pas). Ni l'une ni l'autre :
+   * rien, jamais un chiffre supposé. */
+  const kvaSaisi = Number((cfgVal('loggia_energie', null) || {}).kva) || 0;
+  const souscrit = kvaSaisi > 0 ? { kva: kvaSaisi } : souscriptionDecouverte(S || {}, Object.keys(S || {}), (id) => (LOGGIA_INDEX && LOGGIA_INDEX.entityMeta && LOGGIA_INDEX.entityMeta.get(id)) || null);
+  const charge = !exporting && souscrit ? chargeDisjoncteur(importW, souscrit.kva) : null;
   /* Le TOUR de relecture : toutes les cinq minutes, l'historique et les
    * statistiques se relisent. Rien quand la page est cachee, le tour manque au
    * retour (releve.js) ; quitter la vue coupe le minuteur. Sans lui, sur une
@@ -585,7 +608,9 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   const jetons = [
     solarAvail && { icone: 'sun', couleur: 'var(--o-gold)', v: fmtW(solarW), label: tr('Solaire') },
     batPresente && { icone: 'battery-full', couleur: 'var(--o-purple)', v: batW != null ? fmtW(Math.abs(batW)) : (batSoc != null ? batSoc + ' %' : '—'), label: (batW > 0 ? tr('Charge') : batW < 0 ? tr('Décharge') : tr('En veille')) + (batSoc != null ? ' · ' + batSoc + ' %' : ''), sous: autonomie },
-    reseauLu && { icone: 'bolt', couleur: exporting ? 'var(--o-ok)' : 'var(--o-accent-soft)', v: fmtW(gridNetW), label: exporting ? tr('Vente réseau') : tr('Achat réseau') },
+    reseauLu && { icone: 'bolt', couleur: exporting ? 'var(--o-ok)' : 'var(--o-accent-soft)', v: fmtW(gridNetW), label: exporting ? tr('Vente réseau') : tr('Achat réseau'),
+      sous: charge ? tr('{p} % de vos {k} kVA', { p: charge.pct, k: dec(souscrit.kva, souscrit.kva % 1 ? 1 : 0) }) : null,
+      teinte: charge ? (charge.niveau === 'rouge' ? 'var(--o-bad)' : charge.niveau === 'orange' ? 'var(--o-orange)' : 'var(--o-text2)') : null },
     evBranche && { icone: 'car-side', couleur: 'var(--o-ok)', v: evW != null ? fmtW(evW) : '—', label: tr('Véhicule') },
   ].filter(Boolean);
 
@@ -606,13 +631,20 @@ function EnergieContent({ hass, edit = false, onEnt }) {
    * a 820 px (`@media (max-width: 820px)`). */
   const etroit = !useWide(761);
 
+  /* PRÉVU CONTRE PRODUIT (lot D, ADR 0406, M6) : sous « Prévu aujourd'hui », ce qui reste à venir et si la journée suit la
+   * prévision. Rien la nuit, rien tant que la prévision n'attendait pas encore 0,2 kWh. */
+  const pcp = prevision.aujourdhui != null ? prevuContreProduit(prevision.heures, prodJour) : null;
+  const soleil = pcp ? {
+    s: [tr('Encore {v} kWh à venir', { v: dec(pcp.reste, 1) }), pcp.statut === 'avance' ? tr('en avance') : pcp.statut === 'retard' ? tr('en retard sur la prévision') : pcp.statut === 'ligne' ? tr('dans la ligne') : null].filter(Boolean).join(' · '),
+    c: pcp.statut === 'retard' ? 'var(--o-orange)' : pcp.statut === 'avance' ? 'var(--o-ok)' : 'var(--o-text3)',
+  } : null;
   const statsJour = [
     prodJour != null && { l: tr('Production du jour'), v: dec(prodJour, 1), u: 'kWh' },
     autoPct != null && { l: tr('Autosuffisance'), v: String(autoPct), u: '%' },
     totalToday != null && { l: tr('Réseau importé'), v: dec(totalToday, 1), u: 'kWh' },
     injJour != null && { l: tr('Réseau exporté'), v: dec(injJour, 1), u: 'kWh' },
     // La production PRÉVUE (E7), après ce qui s'est passé : aujourd'hui, puis demain.
-    prevision.aujourdhui != null && { l: tr('Prévu aujourd’hui'), v: dec(prevision.aujourdhui, 1), u: 'kWh' },
+    prevision.aujourdhui != null && { l: tr('Prévu aujourd’hui'), v: dec(prevision.aujourdhui, 1), u: 'kWh', ...soleil },
     prevision.demain != null && { l: tr('Prévu demain'), v: dec(prevision.demain, 1), u: 'kWh' },
   ].filter(Boolean);
 
@@ -638,7 +670,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
     <>
       <div style={etroit ? { display: 'flex', alignItems: 'flex-end', gap: 10 } : undefined}>
         <div style={etroit ? { flex: 1, minWidth: 0 } : undefined}>
-          <div style={{ fontSize: etroit ? 12.5 : 13, fontWeight: etroit ? 700 : 600, color: 'var(--o-text2)' }}>{tr('Consommation du jour')}</div>
+          <div style={{ fontSize: etroit ? 12.5 : 13, fontWeight: etroit ? 700 : 500, color: 'var(--o-text2)' }}>{tr('Consommation du jour')}</div>
           <div style={{ marginTop: 6, fontSize: etroit ? 28 : 34, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {totalToday != null ? <Num v={totalToday} d={1} /> : '—'}<span style={{ fontSize: etroit ? 12 : 14, fontWeight: 700, color: 'var(--o-text2)', marginLeft: etroit ? 4 : 5 }}>kWh</span>
           </div>
@@ -646,13 +678,13 @@ function EnergieContent({ hass, edit = false, onEnt }) {
         {coutJour != null && (etroit
           ? <div style={{ textAlign: 'right', lineHeight: 1.3 }}>
             <div style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}><Num v={coutJour} d={2} suffix={' ' + deviseJour} /></div>
-            <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{tr('Coût du jour')}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{tr('Coût du jour')}</div>
           </div>
           : <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>
             <span style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-accent-rgb),.14)', color: 'var(--o-accent-soft)' }}><Fi i="euro" size={15} /></span>
             <span style={{ minWidth: 0, lineHeight: 1.3 }}>
               <span style={{ display: 'block', fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}><Num v={coutJour} d={2} suffix={' ' + deviseJour} /></span>
-              <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Coût du jour')}</span>
+              <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Coût du jour')}</span>
             </span>
           </div>)}
       </div>
@@ -664,8 +696,9 @@ function EnergieContent({ hass, edit = false, onEnt }) {
           <div key={s.l} style={etroit
             ? { minWidth: 0, padding: '10px 12px', background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd3)', borderRadius: 14 }
             : { minWidth: 0 }}>
-            <div style={{ fontSize: etroit ? 11 : 12.5, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.l}</div>
+            <div style={{ fontSize: etroit ? 11 : 12.5, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.l}</div>
             <div style={{ marginTop: etroit ? 4 : 5, fontSize: etroit ? 18 : 22, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{s.v}<span style={{ fontSize: etroit ? 11 : 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: etroit ? 3 : 4 }}>{s.u}</span></div>
+            {s.s && <div data-soleil="" style={{ marginTop: 4, fontSize: 11.5, fontWeight: 500, color: s.c, textWrap: 'pretty' }}>{s.s}</div>}
           </div>
         ))}
       </div>
@@ -675,7 +708,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   /* La pastille du reseau : a droite du titre au telephone, au bout de la barre
    * d'onglets au large. Deux places, un seul dessin. */
   const pastilleReseau = reseauLu ? (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '5px 11px', borderRadius: 999, fontSize: etroit ? 10.5 : 11, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', whiteSpace: 'nowrap', background: exporting ? 'rgba(var(--o-ok-rgb),.13)' : 'rgba(var(--o-accent-rgb),.13)', color: exporting ? 'var(--o-ok)' : 'var(--o-accent-soft)' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '5px 11px', borderRadius: 999, fontSize: etroit ? 11.5 : 12, fontWeight: 700, whiteSpace: 'nowrap', background: exporting ? 'rgba(var(--o-ok-rgb),.13)' : 'rgba(var(--o-accent-rgb),.13)', color: exporting ? 'var(--o-ok)' : 'var(--o-accent-soft)' }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />{(exporting ? tr('Surplus') : tr('Import')) + ' ' + fmtW(gridNetW)}
     </span>
   ) : null;
@@ -685,12 +718,13 @@ function EnergieContent({ hass, edit = false, onEnt }) {
 
   return (
     <div className="loggia-content" style={{ padding: '26px 28px 56px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {edit && <BandeauEdition ed={ed} onAjouter={() => setEnAdd(true)} ajouterLabel={tr('Ajouter un poste')} onEnt={onEnt} entLabel={tr('Entités du schéma')} />}
+      {edit && <BandeauEdition ed={ed} onAjouter={() => setEnAdd(true)} ajouterLabel={tr('Ajouter un poste')}
+        extra={<button type="button" onClick={() => setReglages(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, fontWeight: 700, fontSize: 12.5, cursor: 'pointer', flexShrink: 0, background: 'var(--o-s1)', color: 'var(--o-text1)', border: 'var(--o-bw,1px) solid var(--o-bd2)' }}><Fi i="settings-sliders" size={13} />{tr('Réglages de l’énergie')}</button>} onEnt={onEnt} entLabel={tr('Entités du schéma')} />}
 
       <div className="o-en-head" style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: etroit ? '1 1 100%' : '1 1 320px', minWidth: 0, display: etroit ? 'flex' : 'block', alignItems: 'flex-end', gap: 10 }}>
           <h1 className="o-en-titre" style={{ flex: etroit ? 1 : undefined, minWidth: 0, margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500, lineHeight: 1.1 }}>{tr('L’énergie')}</h1>
-          {!etroit && ligneEnTete && <div style={{ fontSize: 13.5, color: 'var(--o-text2)', fontWeight: 600, marginTop: 6, textWrap: 'pretty' }}>{ligneEnTete}</div>}
+          {!etroit && ligneEnTete && <div style={{ fontSize: 13.5, color: 'var(--o-text2)', fontWeight: 500, marginTop: 6, textWrap: 'pretty' }}>{ligneEnTete}</div>}
           {etroit && pastilleReseau}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -703,7 +737,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
                 <button key={id} onClick={() => setOnglEn(id)} aria-pressed={onglEn === id}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 30, padding: '0 13px', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', background: onglEn === id ? 'var(--o-accent-fond)' : 'transparent', color: onglEn === id ? '#fff' : 'var(--o-text2)' }}>
                   {lb}
-                  {badge > 0 && <span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, fontWeight: 800, background: onglEn === id ? 'rgba(255,255,255,.22)' : 'rgba(var(--o-bad-rgb),.16)', color: onglEn === id ? '#fff' : 'var(--o-bad)' }}>{badge}</span>}
+                  {badge > 0 && <span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, background: onglEn === id ? 'rgba(255,255,255,.22)' : 'rgba(var(--o-bad-rgb),.16)', color: onglEn === id ? '#fff' : 'var(--o-bad)' }}>{badge}</span>}
                 </button>
               ))}
             </div>
@@ -726,7 +760,9 @@ function EnergieContent({ hass, edit = false, onEnt }) {
         <div style={{ flex: '2 1 620px', minWidth: 0, display: 'flex' }}><section style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', borderRadius: 'var(--o-radius,18px)', border: 'var(--o-bw,1px) solid var(--o-bd2)', boxShadow: 'var(--o-shadow)', padding: '22px 24px 24px' }}>
           <div className="o-en-cartehead" style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
             <div className="o-en-cartetitre" style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--o-text2)' }}>{tr('Aperçu')}</div>
+              {/* Sa clé à lui (audit du 08/12, W14) : « Aperçu » servait aussi à l'aperçu d'un thème, et l'anglais disait « At a glance »
+                * aux deux ; ici, « Overview ». */}
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--o-text2)' }}>{trSens('Aperçu · énergie')}</div>
               <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 500, marginTop: 2 }}>{titreApercu}</div>
             </div>
             <div className="o-en-onglets" style={{ display: 'inline-flex', gap: 2, padding: 3, borderRadius: 12, background: 'var(--o-well)', border: 'var(--o-bw,1px) solid var(--o-bd2)', flexShrink: 0 }}>
@@ -737,7 +773,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
                 </button>
               ))}
             </div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', background: solarActive ? 'rgba(var(--o-gold-rgb),.13)' : 'var(--o-s2)', color: solarActive ? 'var(--o-gold)' : 'var(--o-text3)' }}><Fi i="sun" size={11} />{solarActive ? tr('Solaire actif') : tr('Solaire inactif')}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', background: solarActive ? 'rgba(var(--o-gold-rgb),.13)' : 'var(--o-s2)', color: solarActive ? 'var(--o-gold)' : 'var(--o-text3)' }}><Fi i="sun" size={11} />{solarActive ? tr('Solaire actif') : tr('Solaire inactif')}</span>
           </div>
 
           {/* Les deux faces de l'aperçu occupent la MÊME place : la synthèse
@@ -747,11 +783,11 @@ function EnergieContent({ hass, edit = false, onEnt }) {
             <div style={{ display: (etroit && faceApercu === 'maison') ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, visibility: faceApercu === 'maison' ? 'hidden' : 'visible' }}>
               <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26, padding: '14px 0 4px' }}>
                 <AnneauEnergie classe="o-en-anneau" pct={partPropre} couleur={couleurAnneau} mix={mix} taille={216}>
-                  <span style={{ position: 'relative', fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text)', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}>{tr('Consommation')}</span>
+                  <span style={{ position: 'relative', fontSize: 12, fontWeight: 700, color: 'var(--o-text)', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}>{tr('Consommation')}</span>
                   <div style={{ position: 'relative', textShadow: '0 1px 4px rgba(0,0,0,.3)', fontSize: 42, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                     {consoLue ? <Num v={consoW} fmt={fmtW} /> : '—'}
                   </div>
-                  <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800, color: 'var(--o-text)', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--o-ok)' }} />{tr('En direct')}</span>
+                  <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--o-text)', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--o-ok)' }} />{tr('En direct')}</span>
                 </AnneauEnergie>
                 {jetons.length > 0 && (
                   <div className="o-en-jetons" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -760,8 +796,8 @@ function EnergieContent({ hass, edit = false, onEnt }) {
                         <span style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', background: hx(j.couleur, 0.15), color: j.couleur }}><Fi i={j.icone} size={13} /></span>
                         <span style={{ lineHeight: 1.2 }}>
                           <span style={{ display: 'block', fontSize: 13.5, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{j.v}</span>
-                          <span style={{ display: 'block', fontSize: 10.5, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{j.label}</span>
-                          {j.sous && <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: 'var(--o-purple)', whiteSpace: 'nowrap' }}>{j.sous}</span>}
+                          <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{j.label}</span>
+                          {j.sous && <span data-sous={j.teinte ? 'disjoncteur' : undefined} style={{ display: 'block', fontSize: 12, fontWeight: 700, color: j.teinte || 'var(--o-purple)', whiteSpace: 'nowrap' }}>{j.sous}</span>}
                         </span>
                       </div>
                     ))}
@@ -814,15 +850,22 @@ function EnergieContent({ hass, edit = false, onEnt }) {
         )}
         <div style={{ flex: '1 1 300px', minWidth: 0, display: 'flex' }}><div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
           <Suspense fallback={<div style={{ flex: 1, minHeight: 320 }} />}>
-            <CarteTarif hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} prixHa={enPrix()} venteHa={enVente()} coutJour={coutJour} revenuJour={revenuJour} />
+            <CarteTarif hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} prixHa={enPrix()} venteHa={enVente()} coutJour={coutJour} revenuJour={revenuJour} prevision={prevision} />
           </Suspense>
         </div></div>
       </div>
 
       {/* L'HISTORIQUE, pleine largeur. */}
-      <Suspense fallback={<div style={{ minHeight: 360 }} />}>
+      <Suspense fallback={<SqueletteBloc hauteur={360} />}>
         <SectionHistorique hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} />
       </Suspense>
+
+      {/* QUI CONSOMME LE PLUS (lot D, ADR 0406, C15) : en approchant de l'écran ; sans appareil suivi, rien. */}
+      <QuandVisible hauteur={320}>
+        <Suspense fallback={null}>
+          <QuiConsomme hass={hass} EN={EN} prixHa={enPrix()} tour={tourEn} etroit={etroit} ouvrir={dc.ouvrir} />
+        </Suspense>
+      </QuandVisible>
 
       {/* UNE RANGÉE DE TUILES RESTE SUR UNE LIGNE (audit du 12/11, sa règle). Au téléphone, la grille passait trois tuiles sur deux
         * rangées (2 + 1) : elles se partagent la ligne, serrées (`serre` : moins de rembourrage, le libellé sans capitales ni glyphe),
@@ -847,7 +890,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
             <div style={{ flex: 1, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Postes de consommation')}</div>
-            {ed.ids.length > 0 && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{tr('{v} suivis en direct', { v: fmtW(totalPostes) })}</div>}
+            {ed.ids.length > 0 && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{tr('{v} suivis en direct', { v: fmtW(totalPostes) })}</div>}
           </div>
           <div ref={ed.gridRef} {...ranger} className="grid-edevices" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(220px,1fr))', gap: 14 }}>
             {ed.ids.map((k) => { const d = posteDe(k); const di = ed.ids.indexOf(k); const w = Math.round(numW(d.power)); const kwh = avail(d.kwh) ? numKwh(d.kwh) : null; const on = w > 5;
@@ -866,7 +909,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
                 <div style={{ position: 'relative', marginTop: 'auto', paddingTop: 16, fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
                 <div style={{ position: 'relative', marginTop: 4, fontSize: 17, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: on ? 'var(--o-accent-soft)' : 'var(--o-text2)' }}>{avail(d.power) ? <Num v={w} fmt={fmtW} /> : '—'}</div>
                 {/* L'énergie du jour inconnue, la ligne se tait (audit du 12/11) : un « — » seul sous la puissance ne disait rien. */}
-                {kwh != null && <div style={{ position: 'relative', marginTop: 3, fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('{n} kWh jour', { n: dec(kwh, 2) })}</div>}
+                {kwh != null && <div style={{ position: 'relative', marginTop: 3, fontSize: 11.5, fontWeight: 500, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('{n} kWh jour', { n: dec(kwh, 2) })}</div>}
               </div>);
               if (!edit) return <Anim key={k} id={k} i={di} base={160} className={ed.estLarge(k) ? 'o-cvw2' : ''}>{carte}</Anim>;
               return <EditableCard key={k} ed={ed} id={k} nom={d.name} onEdit={setCardEdit} hass={hass} taille={false}>{carte}</EditableCard>;
@@ -881,7 +924,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
       {/* LE CALENDRIER, du même module à la demande que l'historique — et seulement en approchant de l'écran (point 4) :
         * il lit douze mois de compteurs, tout en bas de la page. */}
       <QuandVisible hauteur={280}>
-        <Suspense fallback={<div style={{ minHeight: 280 }} />}>
+        <Suspense fallback={<SqueletteBloc hauteur={280} />}>
           <EnergieCalendrier hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} />
         </Suspense>
       </QuandVisible>
@@ -893,7 +936,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Piles et batteries')}</div>
-              <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)' }}>{trN(piles.length, '{n} capteur', '{n} capteurs')}</div>
+              <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)' }}>{trN(piles.length, '{n} capteur', '{n} capteurs')}</div>
             </div>
             {/* Le filtre reste là tant qu'il est posé : une pile qui se remet
               * vidait « À surveiller », et le choix disparaissait avec — plus
@@ -903,7 +946,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
                 {[['toutes', tr('Toutes'), piles.length], ['surveiller', tr('À surveiller'), pilesSurveiller]].map(([id, lb, n]) => (
                   <button key={id} onClick={() => setPilesFiltre(id)} aria-pressed={pilesFiltre === id}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 30, padding: '0 13px', border: 'none', borderRadius: 10, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', background: pilesFiltre === id ? 'var(--o-accent-fond)' : 'transparent', color: pilesFiltre === id ? '#fff' : 'var(--o-text2)' }}>
-                    {lb}<span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 10.5, fontWeight: 800, background: pilesFiltre === id ? 'rgba(255,255,255,.22)' : 'var(--o-s1)', color: pilesFiltre === id ? '#fff' : 'var(--o-text2)' }}>{n}</span>
+                    {lb}<span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, background: pilesFiltre === id ? 'rgba(255,255,255,.22)' : 'var(--o-s1)', color: pilesFiltre === id ? '#fff' : 'var(--o-text2)' }}>{n}</span>
                   </button>
                 ))}
               </div>
@@ -912,13 +955,19 @@ function EnergieContent({ hass, edit = false, onEnt }) {
           <div className="o-piles grid-objets grid-dense" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(225px,1fr))', columnGap: 16, rowGap: 8 }}>
             {pilesVues.map((p, i) => <Anim key={p.id} i={i} base={200}>{dc.card(p.id)}</Anim>)}
           </div>
-          {/* Une liste vide le DIT, au lieu de rester blanche (I1). */}
+          {/* Une liste vide le DIT, au lieu de rester blanche (I1) : ce qui est vide, pas « Tout va bien », la formule que la carte d'un
+            * groupe bannit (audit du 08/12, C19). */}
           {pilesVues.length === 0 && (
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Tout va bien')}</div>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucune pile à surveiller')}</div>
           )}
         </>
       )}
       {dc.sheets}
+      {reglages && (
+        <Suspense fallback={null}>
+          <FeuilleReglagesEnergie hass={hass} solaire={solarAvail} decouvert={souscrit && !kvaSaisi ? souscrit.kva : null} onClose={() => setReglages(false)} />
+        </Suspense>
+      )}
 
     </div>
   );

@@ -87,7 +87,8 @@ test('V3 et V4 — sous la veille les boucles du tableau de bord sont en pause, 
   assert.ok(css.includes('html.loggia-calme ' + boucles + ','));
   assert.ok(MONOLITHE.includes('className="loggia-main"'), 'le conteneur visé par la pause a changé de nom');
   // Les noms que la feuille vise sont bien ceux que le code pose en ligne.
-  assert.ok(lire('src', 'attention.js').includes("'pulse 1.2s infinite'"));
+  // ASSERTION MODIFIÉE (audit du 10/12, H9) : le point du danger bat trois fois puis se tient ; le nom visé reste « pulse 1.2s ».
+  assert.ok(lire('src', 'attention.js').includes("'pulse 1.2s var(--o-courbe) 3'"));
   assert.ok(lire('src', 'anneau.jsx').includes("animation: 'lgWave '"));
   assert.ok(lire('src', 'views', 'energie.jsx').includes('animation: `loggia-energy-flow '));
 });

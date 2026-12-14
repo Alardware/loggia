@@ -1,4 +1,4 @@
-/* Chantier G1 (30/10), défauts D7 et D8 de la comparaison avec Gladys (audit/gladys-integrations-3010.md ; ADR 0300).
+/* Chantier G1 (30/10), défauts D7 et D8 de la revue du 30/10 (ADR 0300).
  *
  * D7 — un chauffe-eau (`water_heater`) s'écrivait par son état BRUT, en anglais — « eco » dans les sept langues — et comptait
  *      « actif » faute de `hvac_action`. Sur la carte générique : ses sept modes standard traduits, un mode du fabricant tel quel,

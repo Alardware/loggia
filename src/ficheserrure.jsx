@@ -64,7 +64,7 @@ export default function FicheSerrure({ id, hass }) {
           droite={mort ? <FicheIndispo /> : <RmBascule on={locked} nom={nom} onToggle={() => agir(locked ? 'unlock' : 'lock')} />} />
         {pave(['lock', 'unlock'])}
         {ouvre && <FicheRangee titre={tr('Ouvrir')} desc={tr('Tire le pêne : la porte s’ouvre')}
-          droite={<BoutonConfirme libelle={tr('Ouvrir')} nom={tr('Ouvrir') + ' ' + nom} onConfirme={() => agir('open')} />} />}
+          droite={<BoutonConfirme libelle={tr('Ouvrir')} nom={tr('Ouvrir {nom}', { nom })} onConfirme={() => agir('open')} />} />}
         {ouvre && pave(['open'])}
         <RangeePile n={pileDe(S, id)} />
         <RangeeDernier st={st} />

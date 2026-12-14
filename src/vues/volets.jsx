@@ -1,6 +1,7 @@
 /* La vue Volets (modes et planning).
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { Suspense } from 'react';
+import { SqueletteVue } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { voletMode, voletDays } from '../lectures.js';
 import { estVolet } from '../voletecran.js';
@@ -27,13 +28,13 @@ function ViewHead({ titre, sous, badge, rgb = 'var(--o-ok-rgb)' }) {
     <div className="o-obj-head" style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
       <div style={{ minWidth: 0 }}>
         <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{titre}</h1>
-        {sous && <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 5 }}>{sous}</div>}
+        {sous && <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 5 }}>{sous}</div>}
       </div>
       <span style={{ flex: 1 }} />
       {badge && (
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
           background: `rgba(${rgb},.14)`, color: `rgb(${rgb})` }}>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: `rgb(${rgb})` }} />{String(badge).toUpperCase()}
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: `rgb(${rgb})` }} />{badge}
         </span>
       )}
     </div>
@@ -56,8 +57,9 @@ function BarGroup({ label, sous, children }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 8px 5px 11px', borderRadius: 10, background: 'var(--o-s2)' }}>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{label}</div>
-        {sous && <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{sous}</div>}
+        {/* Libellé à 12 px, sous-ligne à 11 (audit du 10/12, H3) ; hauteurs de ligne fixées (14 + 13 px) pour que le groupe garde ses 37 px dans la barre de 59. */}
+        <div style={{ fontSize: 12, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{label}</div>
+        {sous && <div style={{ fontSize: 11, fontWeight: 500, lineHeight: '13px', color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{sous}</div>}
       </div>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>{children}</div>
     </div>
@@ -106,7 +108,7 @@ function VoletsView({ hass, edit = false, onEnt }) {
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Header />
-      <Suspense fallback={<div className="loggia-content" style={{ padding: '26px 28px 56px' }} />}>
+      <Suspense fallback={<SqueletteVue />}>
         <VoletsContent hass={hass} edit={edit} onEnt={onEnt} />
       </Suspense>
     </main>

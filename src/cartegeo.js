@@ -1,4 +1,4 @@
-/* ── La carte des personnes et des traceurs : ce qu'elle pose (lot 16 du rapport Gladys ; ADR 0321) ──
+/* ── La carte des personnes et des traceurs : ce qu'elle pose (lot 16 de la revue du 31/10 ; ADR 0321) ──
  *
  * « Reporter la map de Home Assistant dans Loggia » : une popup, la carte de HA
  * redessinée avec Leaflet (feuillecarte.jsx, chargée à la demande). Ce module

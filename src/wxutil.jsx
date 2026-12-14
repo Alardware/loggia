@@ -12,7 +12,8 @@
  * plutot que servies depuis  : la demo et une installation neuve les
  * ont aussi. */
 import { meteoAnimee } from './calme.js';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { memo, useEffect, useRef, useSyncExternalStore } from 'react';
+import { memesProps } from './memes.js';
 /* Le jeu SOMBRE en fichiers lui aussi (04/11) : 26 Ko de dessins dans le boot, qui n'avait plus que 2 Ko de
  * marge. Une image météo arrive par sa propre requête, comme le jeu clair depuis le 25/10. */
 import wxClearDay from './assets/wx/clear-day.svg?no-inline';
@@ -126,7 +127,8 @@ const nomMeteo = (wx) => tr(WX_NOMS[wx] || 'Nuageux');
 /* Une icône FIGÉE : le SVG dessiné une fois dans un canvas. Une image SVG
  * posée sur un canvas rend sa PREMIÈRE image, animations comprises — c'est
  * exactement ce qu'on veut ici, et cela ne coûte plus rien ensuite. */
-function IcoFigee({ src, size, nom }) {
+// `memo` (ADR 0397, memes.js) : le canvas ne se redessine que si l'image, la taille ou le nom changent.
+const IcoFigee = memo(function IcoFigee({ src, size, nom }) {
   const ref = useRef(null);
   useEffect(() => {
     const cv = ref.current;
@@ -147,7 +149,8 @@ function IcoFigee({ src, size, nom }) {
   // croit interactif.
   // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role
   return <canvas ref={ref} className="o-wx-ico" role="img" aria-label={nom} style={{ width: size, height: size, display: 'block' }} />;
-}
+}, memesProps);
+IcoFigee.displayName = 'IcoFigee'; // esbuild renomme la fonction gardée (« IcoFigee2 ») : le nom reste lisible.
 
 /* L'icône météo.
  *
@@ -201,7 +204,7 @@ export function haWeatherLabel(cond) {
  * pluie qui tombe, etoiles, halo de soleil, eclair — dans la vignette meme,
  * derriere le chiffre. Une poignee de spans en transform/opacity, rien
  * d'autre ; l'interrupteur « Effets meteo animes » et prefers-reduced-motion
- * la coupent net. Idee reprise du Weather Showcase de GlassHome. */
+ * la coupent net. */
 export function WxMini({ wx, on }) {
   if (!on || REDUCE_MOTION || !meteoAnimee()) return null;
   const S = { position: 'absolute', pointerEvents: 'none' };

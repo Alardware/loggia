@@ -77,7 +77,8 @@ test('« Je pars » passe par la feuille, les autres scénarios partent tout de 
   // ASSERTION MODIFIÉE (21/11, ADR 0386) : la feuille se charge à la demande (`departfeuille.jsx`) ; sa coquille reste dans app/depart.jsx.
   const f = src('app/depart.jsx') + src('departfeuille.jsx');
   assert.ok(f.includes('onClick={() => sc.partir(sc.avant)}'), 'c’est la feuille qui lance');
-  assert.ok(f.includes("'cover', 'close_cover'"), 'un portail se ferme d’ici');
+  // ASSERTION MODIFIÉE (10/12, ADR 0398, P10b) : l'ordre que le volet ou le portail ACCEPTE, et sa course sur les cartes tout de suite.
+  assert.ok(f.includes('const fermer = (id) => { bougerVolets(hass, [id], false); };'), 'un portail se ferme d’ici');
   assert.ok(!/tr\('Annuler'\)/.test(f), 'pas d’« Annuler » qui ne fait que fermer : la croix suffit');
   for (const v of ['accueil/briques.jsx', 'vues/scenarios.jsx']) assert.ok(src(v).includes('<FeuilleDepart hass={hass} sc={sc} />'), v);
 });

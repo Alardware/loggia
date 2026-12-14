@@ -58,5 +58,6 @@ test('trois actions au plus, et le soir les volets avant « Bonne nuit »', () =
 
 test('le bandeau les montre sous sa phrase, hors du mode édition', () => {
   assert.ok(DASHBOARD.includes("{!editMode && <ActionsMoment hass={a && a.hass} lumieres={(faits && faits.lum) || 0} />}"));
-  assert.ok(DASHBOARD.includes('return { txt: out, alerte, lum };'), 'le nombre de lumières allumées ne sort plus du calcul des faits');
+  // ASSERTION MODIFIÉE (audit du 10/12, H5) : les faits disent aussi « tout est éteint », lu sur le même compte.
+  assert.ok(DASHBOARD.includes('return { txt: out, alerte, lum, eteint: lum === 0 };'), 'le nombre de lumières allumées ne sort plus du calcul des faits');
 });

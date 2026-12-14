@@ -20,7 +20,8 @@ test('l’onglet Presence designe un input_boolean, et le bascule sans se l’ap
 
 test('cote serveur : la maison n’est jamais vide, le coucher attend, et la coupure passe par le socle', () => {
   const p = lire('custom_components/loggia/presence.py');
-  assert.ok(p.includes('"invite": {"entite": ""}') && p.includes('INVITE_COUPURE = 30 * 60'), 'la designation et la demi-heure');
+  // ASSERTION MODIFIÉE (13/12, ADR 0402) : la section « invite » porte aussi l'heure de fin (« fin », vide d'office) ; la désignation et la demi-heure restent.
+  assert.ok(p.includes('"invite": {"entite": "", "fin": ""}') && p.includes('INVITE_COUPURE = 30 * 60'), 'la designation et la demi-heure');
   assert.ok(p.includes('vide = absents and not invite'), 'allume, la maison n’est jamais vide');
   assert.ok(p.includes('await self._async_service("input_boolean", "turn_off", [entite],'), 'la coupure passe par le socle : une main qui a rallume le gele');
   const n = lire('custom_components/loggia/nuit.py');

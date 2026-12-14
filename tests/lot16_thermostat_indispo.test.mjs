@@ -70,7 +70,8 @@ const blocPanne = (html) => {
 };
 // Le bloc de l'appareil (CONSIGNE, ses − / +), pas toute la fiche ni une rangée.
 const surLeBlocConsigne = (html) => { const b = blocPanne(html);
-  return b.includes('CONSIGNE') && b.includes('aria-label="Monter la consigne"') && !b.includes('Coupe la zone'); };
+  // ASSERTION MODIFIÉE (audit du 10/12, H1) : l'étiquette du bloc en casse de phrase.
+  return b.includes('>Consigne<') && b.includes('aria-label="Monter la consigne"') && !b.includes('Coupe la zone'); };
 
 test('témoin : vivante, la fiche dit son état, sa bascule et sa puce', () => {
   const html = fiche(vivant());

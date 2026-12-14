@@ -55,8 +55,9 @@ MODULE = "rappels"
 # Ce qu'un rappel peut nommer : une prise (l'electromenager qu'on lancera).
 ENTITE = motif_de(("switch",))
 # Le moment que le rappel annonce : le debut des heures creuses, ou celui du
-# creux d'un prix qui varie (`fenetreMoinsChere`, tarif.js).
-SORTES = ("hc", "creux")
+# creux d'un prix qui varie (`fenetreMoinsChere`, tarif.js), ou la meilleure
+# fenetre de soleil de la prevision (lot D, ADR 0406, M6 ; energiecomptes.js).
+SORTES = ("hc", "creux", "soleil")
 # (regle du journal, gabarit du telephone), par (sorte, prise nommee) : une
 # table de messages, la forme que la garde des traductions sait lire
 # (tests/python/test_lot16_alertes_traduites.py).
@@ -65,6 +66,8 @@ MESSAGES = {
     ("hc", False): ("rappel", "Les heures creuses commencent"),
     ("creux", True): ("rappel", "{nom} : le moment le moins cher commence"),
     ("creux", False): ("rappel", "Le moment le moins cher commence"),
+    ("soleil", True): ("rappel", "{nom} : le soleil arrive sur vos panneaux"),
+    ("soleil", False): ("rappel", "Le soleil arrive sur vos panneaux"),
 }
 
 MAX_PAR_COMPTE = 10
@@ -113,7 +116,7 @@ def poser(table: dict, quand: Any, sorte: Any, entite: Any, par: Any, maintenant
     if not maintenant + AVANCE_MIN <= quand <= maintenant + HORIZON:
         raise ValueError("quand : dans les prochaines 24 h")
     if sorte not in SORTES:
-        raise ValueError("sorte : hc ou creux")
+        raise ValueError("sorte : hc, creux ou soleil")
     if entite is not None and not entite_valide(entite):
         raise ValueError("entite : une prise")
     if not isinstance(par, str) or not par:

@@ -190,7 +190,7 @@ const RM_MEDIA_PUCE = { ...RM_BTN, flex: 'none', width: 44, height: 44, padding:
 const CLASSE_PUCE_LECTEUR = 'o-rmbtn o-puce-lecteur';
 function PuceLecture({ v }) {
   return (
-    <button type="button" aria-label={(v.playing ? tr('Mettre en pause') : tr('Lire')) + ' ' + v.nom} title={v.playing ? tr('Mettre en pause') : tr('Lire')}
+    <button type="button" aria-label={v.playing ? tr('Mettre en pause {nom}', { nom: v.nom }) : tr('Lire {nom}', { nom: v.nom })} title={v.playing ? tr('Mettre en pause') : tr('Lire')}
       onClick={(e) => { e.stopPropagation(); v.lecture(); }} className={CLASSE_PUCE_LECTEUR} style={RM_MEDIA_PUCE}>
       <Fi i={v.playing ? 'pause' : 'play'} size={14} />
     </button>
@@ -214,7 +214,7 @@ const resteTexte = (budget, bloque, reprise) => (bloque === 'coucher' ? tr('Repr
 function BoutonMarche({ on, nom, onToggle, sansIcone = false }) {
   const mot = on ? tr('Éteindre') : tr('Allumer');
   return (
-    <button type="button" className={CLASSE_PUCE_LECTEUR} aria-label={mot + ' ' + nom} title={mot} onClick={(e) => { e.stopPropagation(); onToggle(); }}
+    <button type="button" className={CLASSE_PUCE_LECTEUR} aria-label={on ? tr('Éteindre {nom}', { nom }) : tr('Allumer {nom}', { nom })} title={mot} onClick={(e) => { e.stopPropagation(); onToggle(); }}
       style={{ ...RM_MEDIA_PUCE, flex: 1, width: 'auto', minWidth: 0, padding: sansIcone ? '0 4px' : '0 14px', gap: 8, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap', ...(on ? { background: 'var(--o-accent-fond)', color: '#fff' } : null) }}>
       {sansIcone ? null : <Fi i="power" size={13} />}<span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{mot}</span>
     </button>
@@ -263,7 +263,7 @@ function RoomMediaCard({ id, hass, onOpen, label = null }) {
           {/* `onError` n'est pas une interaction : c'est le repli quand la pochette ne charge pas. */}
           {bloque ? <Fi i={bloque === 'coucher' ? 'moon' : 'hourglass-end'} size={17} /> : pochette ? (
             /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- voir le commentaire ci-dessus */
-            <img src={pochette} alt="" onError={() => setArtKo(l.art)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            <img src={pochette} alt="" loading="lazy" decoding="async" onError={() => setArtKo(l.art)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           ) : <GlypheCarte id={id} size={17}><Fi i={glypheLecteur(l)} size={17} /></GlypheCarte>}
         </span>
         {/* Les aides du mode enfant arrivent à la demande (carteenfant.jsx, `CarteEnfant quoi=…`) : leur repli ne dessine rien — la plaque
@@ -299,14 +299,14 @@ function RoomMediaCard({ id, hass, onOpen, label = null }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 {/* `etatVolume` : « Muet », « max 40 % » sous un plafond, pour le lecteur d'écran (passe bis du 17/10, point 9). */}
                 <RmJauge v={v.vol} couleur={v.muted ? 'var(--o-text3)' : 'var(--o-accent)'} grade={v.muted ? 'transparent' : GRADE_VOLUME} eteinte={false} zone={44} marge={0} plafond={v.plafond}
-                  etat={etatVolume(v.muted, v.plafond)} label={tr('Volume') + ' ' + v.nom} onCommit={v.volume} onGlisse={v.suivre} />
+                  etat={etatVolume(v.muted, v.plafond)} label={tr('Volume {nom}', { nom: v.nom })} onCommit={v.volume} onGlisse={v.suivre} />
               </div>
             )}
             {tvMarche && <BoutonMarche on={v.on} nom={v.nom} onToggle={() => v.marche(!v.on)} sansIcone={!!puce} />}
           </>) : bloque ? (
             <Suspense fallback={null}><CarteEnfant quoi="revient" bloque={bloque} reprise={v.reprise} style={RM_MEDIA_PUCE} /></Suspense>
           ) : tvMarche ? <BoutonMarche on={v.on} nom={v.nom} onToggle={() => v.marche(!v.on)} /> : (
-            <button type="button" className={CLASSE_PUCE_LECTEUR} aria-label={tr('Allumer') + ' ' + v.nom} title={tr('Allumer')} onClick={(e) => { e.stopPropagation(); v.marche(true); }}
+            <button type="button" className={CLASSE_PUCE_LECTEUR} aria-label={tr('Allumer {nom}', { nom: v.nom })} title={tr('Allumer')} onClick={(e) => { e.stopPropagation(); v.marche(true); }}
               style={{ ...RM_MEDIA_PUCE, width: 'auto', padding: '0 14px', gap: 8, fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap' }}>
               <Fi i="power" size={13} /><span>{tr('Allumer')}</span>
             </button>
@@ -322,9 +322,9 @@ function RoomMediaCard({ id, hass, onOpen, label = null }) {
           {temps ? <Suspense fallback={null}><CarteEnfant quoi="pied" budget={temps} bloque={bloque} texte={texteTemps} /></Suspense>
             : pied && !tvMarche && v.vol != null && (
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div data-volume="" style={{ fontSize: 11.5, fontWeight: 800, lineHeight: '14px', color: v.muted ? 'var(--o-text2)' : v.bute && v.plafond != null ? 'var(--o-accent-soft)' : v.plafond != null ? 'var(--o-text2)' : 'var(--o-accent-soft)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{texteVolume}</div>
+              <div data-volume="" style={{ fontSize: 11.5, fontWeight: 700, lineHeight: '14px', color: v.muted ? 'var(--o-text2)' : v.bute && v.plafond != null ? 'var(--o-accent-soft)' : v.plafond != null ? 'var(--o-text2)' : 'var(--o-accent-soft)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{texteVolume}</div>
               <RmJauge v={v.vol} couleur={v.muted ? 'var(--o-text3)' : 'var(--o-accent)'} grade={v.muted ? 'transparent' : GRADE_VOLUME} eteinte={false} marge={6} plafond={v.plafond}
-                etat={etatVolume(v.muted, v.plafond)} label={tr('Volume') + ' ' + v.nom} onCommit={v.volume} onGlisse={v.suivre} />
+                etat={etatVolume(v.muted, v.plafond)} label={tr('Volume {nom}', { nom: v.nom })} onCommit={v.volume} onGlisse={v.suivre} />
             </div>
           )}
           {tvMarche && <BoutonMarche on={v.on} nom={v.nom} onToggle={() => v.marche(!v.on)} />}

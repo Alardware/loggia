@@ -1,4 +1,4 @@
-/* ── La carte des personnes et des traceurs (lot 16 du rapport Gladys ; ADR 0321) ──
+/* ── La carte des personnes et des traceurs (lot 16 de la revue du 31/10 ; ADR 0321) ──
  *
  * « Reporter la map de Home Assistant dans Loggia » : une POPUP, la carte de HA
  * redessinée avec la même bibliothèque (Leaflet), le même fond, la même façon
@@ -169,7 +169,7 @@ function Carte({ marqueurs, zones, choisi, onChoisir, focus }) {
 function Visage({ m }) {
   return (
     <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
-      background: m.img ? `url("${m.img}") center/cover` : 'var(--o-s1)', color: m.maison ? 'var(--o-ok)' : 'var(--o-text2)', fontSize: 11, fontWeight: 800 }}>
+      background: m.img ? `url("${m.img}") center/cover` : 'var(--o-s1)', color: m.maison ? 'var(--o-ok)' : 'var(--o-text2)', fontSize: 11, fontWeight: 700 }}>
       {!m.img && (m.genre === 'traceur' ? <Fi i="marker" size={14} /> : initiales(m.nom))}
     </span>
   );
@@ -198,10 +198,10 @@ export default function FeuilleCarte({ onClose, suivies = null, focus = null, au
   const liste = [...marqueurs, ...sansPosition];
   return (
     <BottomSheet onClose={onClose}>
-      <TitreFeuille marge={12}><span style={{ fontSize: 17, fontWeight: 800 }}>{tr('Localisation')}</span></TitreFeuille>
+      <TitreFeuille marge={12}><span style={{ fontSize: 17, fontWeight: 700 }}>{tr('Localisation')}</span></TitreFeuille>
       {marqueurs.length > 0
         ? <Carte marqueurs={marqueurs} zones={zones} choisi={choisi} onChoisir={setChoisi} focus={focus} />
-        : <div style={{ ...PANNEAU, padding: 18, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Aucune personne suivie ni aucun traceur n’a de position dans Home Assistant.')}</div>}
+        : <div style={{ ...PANNEAU, padding: 18, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Aucune personne suivie ni aucun traceur n’a de position dans Home Assistant.')}</div>}
       {liste.length > 0 && (
         <div style={{ ...PANNEAU, marginTop: 12, overflow: 'hidden' }}>
           {liste.map((m, i) => {

@@ -90,7 +90,8 @@ test('la salutation de l’Accueil dit l’unité de la maison, pas « °C » en
   const app = MONOLITHE;
   assert.ok(!app.includes('a.inTemp.toFixed(1)}°C'), 'le « °C » en dur est revenu dans la salutation');
   // ASSERTION MODIFIÉE (12/11, audit) : une espace insécable entre le nombre et « °C », qui partait seul à la ligne au téléphone.
-  assert.ok(app.includes("{a && a.inTemp != null ? ` · ${dec(a.inTemp, 1)}\\u00a0°${a.inTempUnite}` : ''"), 'la salutation lit l’unité calculée avec la moyenne');
+  // ASSERTION MODIFIÉE (audit du 10/12, H5, H11) : la température entre dans `ligneFaits` par `fmtDegres`, qui lie le nombre à « °C » ou « °F ».
+  assert.ok(app.includes('a && a.inTemp != null ? fmtDegres(a.inTemp, a.inTempUnite) : null'), 'la salutation lit l’unité calculée avec la moyenne');
   assert.ok(app.includes('const inTempUnite = uniteTemp(null, hass);') && app.includes('const inTemp = moyenneTemperatures(indoor.map(r => ({ v: r.temp, unite: uniteTemp(r.tempId && S[r.tempId] ? S[r.tempId].attributes : null, hass) })), inTempUnite);'), 'chaque pièce passe par le Celsius avant la moyenne');
   assert.ok(app.includes('rooms, inTemp, inTempUnite, inHum,'), 'l’unité voyage avec la valeur');
 });

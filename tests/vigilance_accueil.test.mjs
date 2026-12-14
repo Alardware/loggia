@@ -1,4 +1,4 @@
-/* La vigilance sur l'Accueil (01/11, ADR 0310 ; lot 6 du rapport Gladys : W3).
+/* La vigilance sur l'Accueil (01/11, ADR 0310 ; lot 6 de la revue du 31/10 : W3).
  *
  *  - UNE lecture du niveau (attention.js, `lireVigilance`) : le widget, la popup, la carte Vigilance, les notifications, le point
  *    et le rail la lisent. Météo-France : l'état est le niveau, les attributs les phénomènes. MeteoAlarm : la couleur de

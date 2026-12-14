@@ -47,8 +47,8 @@
  *    `.o-bar` rendrait le dernier collant ; son seul enfant est le groupe.
  */
 import { useState, useEffect, useRef, useId } from 'react';
-import { tr } from './i18n.js';
-import { BottomSheet } from './ui.jsx';
+import { tr, trN, locale } from './i18n.js';
+import { BottomSheet, cvName, useEtatServeur } from './ui.jsx';
 import { compteOrdinaire } from './state.js';
 import { useOptimiste } from './optimiste.js';
 import { raisonEchec, enregistrerRefus } from './refus.js';
@@ -117,10 +117,83 @@ function useVivant() {
   return vivant;
 }
 
+/* ── La simulation de présence (lot B3, ADR 0404) : une ligne qui dit si elle agit, et le plan du jour ──
+ *
+ * Le serveur (`habitee.py`) fait tout : il choisit les lampes, tire les créneaux, allume, éteint — dashboard fermé. Cet écran LIT
+ * son état (`loggia/habitee/etat`) et ne commande rien. La ligne tient dans la feuille des Vacances (ci-dessous) et en tête des
+ * réglages de la simulation (views/habitee.jsx, qui reprend `VueSimulation` d'ici : un seul dessin pour les deux écrans, et aucun
+ * morceau de plus à charger au démarrage — le module de la barre est déjà chargé à la demande).
+ *
+ *  - « Simulation : active, N lampes » quand elle agit ; sinon la raison pour laquelle elle n'agit pas — case décochée, maison
+ *    pas en Vacances, quelqu'un est là, mode invité, aucune personne suivie : on ne cherche pas pourquoi rien ne bouge.
+ *  - Le plan du jour : chaque lampe, ses heures, et ce qu'il en est (allumée en ce moment, sautée et pourquoi).
+ *  - En « Observer sans agir », elle le dit : rien ne s'allume, tout est noté. */
+const heureDe = (ts) => new Date(ts * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+
+/** La phrase d'une simulation : son état (`etat.code`, `habitee.py` `_async_conditions`) en une ligne. */
+function phraseSimulation(etat) {
+  const n = Array.isArray(etat.lampes) ? etat.lampes.length : 0;
+  switch (etat.code) {
+    case 'active': return n > 0 ? trN(n, 'Simulation : active, {n} lampe', 'Simulation : active, {n} lampes') : tr('Simulation : aucune lampe de vie à allumer');
+    case 'pas_en_vacances': return tr('Simulation : prête, elle démarre avec les vacances');
+    case 'quelqu_un_est_la': return tr('Simulation : en pause, quelqu’un est là');
+    case 'invite': return tr('Simulation : en pause, le mode invité est allumé');
+    case 'personne_suivie': return tr('Simulation : inactive, aucune personne suivie');
+    default: return tr('Simulation : désactivée');
+  }
+}
+
+/** Ce qu'il en est d'un créneau, en un mot : allumée en ce moment, ou la raison pour laquelle il n'a pas eu lieu. */
+function motDuCreneau(c) {
+  if (c.etat === 'en_cours') return tr('Allumée');
+  return c.raison ? tr(c.raison) : '';
+}
+
+/** La ligne et son plan, pour un état déjà lu (`etat` : la réponse de `loggia/habitee/etat`). Rien tant qu'il n'est pas lu. */
+export function VueSimulation({ hass, etat }) {
+  if (!etat || typeof etat !== 'object') return null;
+  const plan = etat.code === 'active' && etat.plan && Array.isArray(etat.plan.creneaux) ? etat.plan.creneaux : null;
+  const creneaux = plan ? [...plan].sort((a, b) => a.debut - b.debut) : [];
+  const nom = (haid) => cvName(hass && hass.states ? hass.states[haid] : null, haid);
+  return (
+    <div className="o-simulation" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <div role="status" style={{ fontSize: 12.5, fontWeight: 700, color: etat.code === 'active' ? 'var(--o-accent-soft)' : 'var(--o-text2)' }}>{phraseSimulation(etat)}</div>
+      {etat.code === 'active' && etat.simule && (
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn2)' }}>{tr('Observer sans agir')}</div>
+      )}
+      {plan && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Plan du jour')}</div>
+          {creneaux.length === 0 && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucun créneau à venir aujourd’hui')}</div>}
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {creneaux.map((c) => {
+              const fini = c.etat === 'fini' || c.etat === 'saute';
+              return (
+                <li key={c.lampe + c.debut} style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, fontSize: 12, fontWeight: 500, color: fini ? 'var(--o-text3)' : 'var(--o-text1)' }}>
+                  <span style={{ fontWeight: 700 }}>{nom(c.lampe)}</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{heureDe(c.debut) + ' – ' + heureDe(c.fin)}</span>
+                  {motDuCreneau(c) && <span style={{ color: c.etat === 'en_cours' ? 'var(--o-accent-soft)' : 'var(--o-text3)', fontWeight: 700 }}>{motDuCreneau(c)}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** La ligne d'une feuille : elle lit l'état toute seule, et se tait si le serveur ne le rend pas (un Home Assistant pas encore
+ *  redémarré après la mise à jour n'a pas la commande : pas de phrase, plutôt qu'une erreur au milieu des Vacances). */
+function LigneSimulation({ hass }) {
+  const { etat } = useEtatServeur(hass, 'loggia/habitee/etat', 15000, tr('Réglages indisponibles.'));
+  return <VueSimulation hass={hass} etat={etat} />;
+}
+
 // La barre et son groupe, au dessin de ceux des Scènes (scenes.jsx, `QuickBox`).
 const BARRE = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px', borderRadius: 'var(--o-radius,18px)', background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)' };
 const GROUPE = { display: 'flex', alignItems: 'center', gap: 10, padding: '5px 8px 5px 11px', borderRadius: 10, background: 'var(--o-s2)' };
-const LIBELLE = { fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' };
+const LIBELLE = { fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' };
 const RANGEE = { display: 'flex', gap: 4 };
 /* Une puce : 27 px de haut, celle du menu des Scènes — le groupe en fait 37,
  * la barre 59. Choisie, le bleu plein et le texte blanc (la règle des puces) ;
@@ -128,13 +201,13 @@ const RANGEE = { display: 'flex', gap: 4 };
 const PUCE = (on, inerte) => ({ boxSizing: 'border-box', minHeight: 27, padding: '5px 10px', borderRadius: 10, border: 'none', cursor: inerte ? 'default' : 'pointer',
   fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: on ? 'var(--o-accent-fond)' : 'transparent', color: on ? '#fff' : 'var(--o-text2)',
   opacity: inerte && !on ? 0.4 : 1 });
-const PHRASE = { fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.45, marginTop: 8 };
+const PHRASE = { fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.45, marginTop: 8 };
 const ALERTE = { fontSize: 12, fontWeight: 700, color: 'var(--o-bad)', lineHeight: 1.45, marginTop: 8 };
 // Le champ de la date, celui du formulaire d'un événement (formevenement.jsx).
 const CHAMP = { padding: '10px 12px', borderRadius: 12, background: 'var(--o-s2)', color: 'var(--o-text)', border: 'var(--o-bw,1px) solid var(--o-bd2)', fontSize: 13,
-  fontWeight: 600, fontFamily: 'inherit', boxSizing: 'border-box', minHeight: 44, width: '100%' };
+  fontWeight: 500, fontFamily: 'inherit', boxSizing: 'border-box', minHeight: 44, width: '100%' };
 const BOUTON = (envoi) => ({ width: '100%', padding: '12px 16px', minHeight: 44, borderRadius: 14, border: 'none', cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit',
-  background: 'var(--o-accent-fond)', color: '#fff', fontSize: 13, fontWeight: 800, opacity: envoi ? 0.6 : 1 });
+  background: 'var(--o-accent-fond)', color: '#fff', fontSize: 13, fontWeight: 700, opacity: envoi ? 0.6 : 1 });
 
 /**
  * La feuille des Vacances : « Jusqu’au » (facultatif) et « Partir en
@@ -144,7 +217,7 @@ const BOUTON = (envoi) => ({ width: '100%', padding: '12px 16px', minHeight: 44,
  * demande ferme la feuille ; refusée, la feuille reste ouverte et dit pourquoi
  * — la date se corrige sur place.
  */
-function FeuilleVacances({ maison, maintenant, onPartir, fermer }) {
+function FeuilleVacances({ hass, maison, maintenant, onPartir, fermer }) {
   const idJour = useId();
   const vivant = useVivant();
   const [jour, setJour] = useState(() => {
@@ -172,6 +245,8 @@ function FeuilleVacances({ maison, maintenant, onPartir, fermer }) {
         <input id={idJour} aria-labelledby={idJour + 'n'} type="date" value={jour} min={demain} onChange={(e) => { setJour(e.target.value); setErr(''); }} style={CHAMP} />
         <div style={{ ...PHRASE, marginTop: 6 }}>{jour ? tr('Le jour du retour, la maison repasse au Planning dès minuit.') : tr('Sans date, la maison reste en Vacances jusqu’à ce qu’on la remette au Planning.')}</div>
       </div>
+      {/* La simulation de présence (lot B3, ADR 0404) : elle dit si elle jouera, et le plan du jour — rien à régler ici. */}
+      <LigneSimulation hass={hass} />
       {err && <div role="alert" style={{ ...ALERTE, marginTop: 0 }}>{err}</div>}
       <button type="button" onClick={partir} disabled={envoi} style={BOUTON(envoi)}>{envoi ? tr('Envoi…') : tr('Partir en vacances')}</button>
     </div>
@@ -238,11 +313,11 @@ export default function BarreMaison({ hass, etat }) {
         </div>
       </div>
       {fermee && <div style={PHRASE}>{tr('La maison est en Été : seul un administrateur peut en sortir.')}</div>}
-      {sansPlanning && <div style={PHRASE}>{tr('{mode} — aucun planning allumé', { mode: regime[2] })}</div>}
+      {sansPlanning && <div style={PHRASE}>{tr('{mode} : aucun planning allumé', { mode: regime[2] })}</div>}
       {err && <div role="alert" style={ALERTE}>{err}</div>}
       {feuille && (
         <BottomSheet onClose={() => setFeuille(false)} title={tr('Vacances')}>
-          {(fermer) => <FeuilleVacances maison={maison} maintenant={etat && etat.maintenant} onPartir={(fin) => envoyer('vacances', fin)} fermer={fermer} />}
+          {(fermer) => <FeuilleVacances hass={hass} maison={maison} maintenant={etat && etat.maintenant} onPartir={(fin) => envoyer('vacances', fin)} fermer={fermer} />}
         </BottomSheet>
       )}
     </div>

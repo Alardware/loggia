@@ -59,7 +59,7 @@ function HeureAiguilles({ hass }) {
   const date = sansPoint(d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }));
   return (
     <div className="o-w-temps" role="img" aria-label={tr('Heure') + ' ' + h + ':' + m} style={{ ...CARTE_RAIL, padding: '12px 14px 12px' }}>
-      <div style={{ ...PETITES_CAPITALES, fontSize: 10.5, color: 'var(--o-text2)', textAlign: 'center' }}>{date}</div>
+      <div style={{ ...PETITES_CAPITALES, color: 'var(--o-text2)', textAlign: 'center' }}>{date}</div>
       <div className="o-w-cadran" aria-hidden="true" style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '2px 0' }}>
         {/* Les chiffres, très pâles, derrière les aiguilles : l'heure se lit deux fois. */}
         <div className="o-w-chiffres-fond" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.62em', fontWeight: 800, lineHeight: 1, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums', color: 'var(--o-text)', opacity: .09 }}>
@@ -147,8 +147,8 @@ export function Co2Rail({ hass, capteur, seuil, action = null, onAgir = null }) 
     <div className="o-w-air" style={{ ...CARTE_RAIL, padding: '14px 14px 12px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-.01em' }}>CO₂</div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, lineHeight: 1.35 }}>{capteur && capteur.piece ? capteur.piece + ' · ' : ''}{tr('Aérer au-dessus de {n} ppm', { n: seuil })}</div>
+          <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-.01em' }}>CO₂</div>
+          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, lineHeight: 1.35 }}>{capteur && capteur.piece ? capteur.piece + ' · ' : ''}{tr('Aérer au-dessus de {n} ppm', { n: seuil })}</div>
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
           <div style={{ ...PETITES_CAPITALES, textTransform: 'none' }}>24 h</div>
@@ -164,12 +164,12 @@ export function Co2Rail({ hass, capteur, seuil, action = null, onAgir = null }) 
             background: val == null ? 'var(--o-s2)' : dernier ? (haut ? 'var(--o-warn)' : 'var(--o-accent-fond)') : (haut ? 'rgba(var(--o-warn-rgb),.45)' : 'rgba(var(--o-accent-rgb),.22)') }} />;
         })}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
         <span>{avant}</span><span>{milieu}</span><span>{apres}</span>
       </div>
       {action && (
         <button type="button" onClick={() => { if (onAgir) onAgir(action); }}
-          style={{ marginTop: 12, width: '100%', padding: '12px 14px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13.5, fontWeight: 800, fontFamily: 'inherit', background: 'var(--o-accent-fond)', color: '#fff' }}>{action.libelle}</button>
+          style={{ marginTop: 12, width: '100%', padding: '12px 14px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13.5, fontWeight: 700, fontFamily: 'inherit', background: 'var(--o-accent-fond)', color: '#fff' }}>{action.libelle}</button>
       )}
     </div>
   );

@@ -152,7 +152,7 @@ const CLES_HA = {
   'Aspirateur': 'C:vacuum:name',
   'Télécommande': 'C:remote:name',
   'Paramètres': 'P:config',
-  'APERÇU': 'P:home',
+  'Aperçu': 'P:home', // en casse de phrase (audit du 10/12, H1)
   'ENTITÉ': 'M:entity.entity-picker.entity',
   'CHAÎNE': 'M:media-browser.class.channel',
   'Langue': 'M:media-browser.tts.language',

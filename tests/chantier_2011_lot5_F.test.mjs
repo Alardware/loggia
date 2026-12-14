@@ -392,7 +392,8 @@ test('rendu — un climatiseur : deux menus ; un ventilateur : sa vitesse ; un h
   const humide = rendre(hass, 'humidifier.air');
   assert.match(humide, /data-reglage="humidite"/);
   assert.match(humide, /data-reglage="mode"/);
-  assert.match(humide, /Humidité 47 %/);
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre par une insécable.
+  assert.match(humide, /Humidité 47\u00a0%/);
   assert.match(humide, /52 %/);
 });
 

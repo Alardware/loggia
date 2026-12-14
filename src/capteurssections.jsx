@@ -136,7 +136,7 @@ export default function SectionsCapteurs({ hass, titre, objets, cellule, dehors,
     {/* La rangée commune de 40 px (19/10) : le titre au niveau de celui des Lumières, pas 11 px plus haut. */}
     <div className="o-objets-entete">
       <h2 style={TITRE_FILTRE}>{titre}</h2>
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
+      <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
         {trN(objets.length, '{n} carte', '{n} cartes') + (regarder ? ' · ' + trN(regarder, '{n} à regarder', '{n} à regarder') : '')}
       </span>
     </div>

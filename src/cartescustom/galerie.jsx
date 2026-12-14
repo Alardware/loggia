@@ -26,14 +26,52 @@ import { heureJournal } from '../evenement.js';
 import { cleJour } from '../agenda.js';
 import { tr, locale, trN } from '../i18n.js';
 import { decMax, cvEstLumiere, useGardeSwitch, lavisCarte, hx, useAgenda, Segment } from '../app/noyau.jsx';
-import { RM_ICO, RM_NAME, RmBascule } from '../cartes/briques.jsx';
+import { RM_ICO, RM_NAME, RM_SUB, RmBascule } from '../cartes/briques.jsx';
+/* Le chiffre en haut à droite d'une carte au gabarit de la maison (règle 1) : l'heure de l'horloge, la température de la météo. */
+const GAB_CHIFFRE = { fontSize: 26, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+/* Le gabarit de la maison pour les cartes d'une vue perso (audit du 08/12, C8 ; règles 1 et 2). Standard (184) : l'icône en haut à
+ * gauche, le chiffre en haut à droite, le nom sous l'icône, la phrase ensuite. Compacte (88) : la rangée des cartes compactes —
+ * l'icône, le nom et la phrase, le chiffre au bout. Que des `span` : le gros interrupteur le pose dans son bouton. Le dessin ne prend
+ * pas le tap, la surface de la carte le reçoit. La phrase peut venir en enfant (`children`) : celle du gros interrupteur change à
+ * l'appui (« Couper la prise ? »), et se lit ainsi dans l'arbre de la carte. */
+function GabaritCv({ icone, chiffre = null, nom, sous: sousProp = null, sousCouleur = null, compacte = false, children = null }) {
+  const sous = sousProp != null ? sousProp : children;
+  const sousStyle = { ...RM_SUB, display: 'block', ...(sousCouleur ? { color: sousCouleur } : null) };
+  if (compacte) {
+    return (
+      <span style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, height: '100%', width: '100%', minWidth: 0, pointerEvents: 'none' }}>
+        {icone}
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ ...RM_NAME, display: 'block' }}>{nom}</span>
+          {sous && <span style={sousStyle}>{sous}</span>}
+        </span>
+        {chiffre != null && <span style={{ ...GAB_CHIFFRE, fontSize: 20, flexShrink: 0 }}>{chiffre}</span>}
+      </span>
+    );
+  }
+  return (
+    <>
+      <span style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, width: '100%', pointerEvents: 'none' }}>
+        {icone}
+        {chiffre != null && <span style={GAB_CHIFFRE}>{chiffre}</span>}
+      </span>
+      <span style={{ position: 'relative', display: 'block', marginTop: 12, width: '100%', minWidth: 0, pointerEvents: 'none' }}>
+        <span style={{ ...RM_NAME, display: 'block' }}>{nom}</span>
+        {sous && <span style={sousStyle}>{sous}</span>}
+      </span>
+    </>
+  );
+}
 import { useDemandeCoupure } from '../cartes/prise.jsx';
 import { useHistorique24, jusquAMaintenant, useDomainCards, FicheRangee } from '../appareils/fiches.jsx';
 import { CamSheet, CV_CADRE, texteDate, PlugIcon, cvIcoEntite, OUVRANT_DCS, ouvrantsDe, CvCard, CvAlarm } from './cartes.jsx';
 import { jourAgenda, APPAREIL_ACTIF } from '../accueil/briques.jsx';
 
 /* Carte caméra STANDARD (1×1) du catalogue : le flux dans une case de
- * grille, badge LIVE, nom en pied, l'agrandissement en popup. */
+ * grille, badge « Direct » (traduit, audit du 08/12 C9 : il était écrit
+ * « LIVE » en clair), nom en pied, l'agrandissement en popup. Le fond d'avant
+ * l'image est un jeton (C18) : le bleu nuit écrit en dur restait sombre sous
+ * les thèmes clairs. */
 function CvCamera({ id, hass, label = null }) {
   const st = hass && hass.states ? hass.states[id] : null;
   const nom = label || cvName(st, id);
@@ -41,17 +79,17 @@ function CvCamera({ id, hass, label = null }) {
   const vivant = !!(hass && hass.connection);
   const [grand, setGrand] = useState(false);
   return (
-    <div className={'o-piece' + (!online ? ' o-panne' : '')} style={{ position: 'relative', height: '100%', minHeight: 172, borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', background: 'linear-gradient(160deg,#16202e,#0b0f16)', border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
+    <div className={'o-piece' + (!online ? ' o-panne' : '')} style={{ position: 'relative', height: '100%', minHeight: 172, borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', background: 'var(--o-well2)', border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
       {vivant
         ? <CamLive hass={hass} haid={id} online={online} nom={nom} />
         : <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--o-text3)' }}><Fi i="video-camera" size={30} /></div>}
       {/* Toute la carte agrandit, comme la tuile de l'Accueil (20/09). */}
       <button type="button" aria-label={tr('Agrandir') + ' ' + nom} onClick={() => setGrand(true)}
         style={{ position: 'absolute', inset: 0, zIndex: 2, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }} />
-      <div className="o-livebadge" style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 9px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(6px)', fontSize: 10, fontWeight: 800, letterSpacing: '.05em', color: '#fff' }}><span className="o-livedot" style={{ width: 6, height: 6, '--o-point-r': 3, borderRadius: '50%', background: 'var(--o-bad)' }} />LIVE</div>
+      <div className="o-livebadge" style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 9px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 11, fontWeight: 700, color: '#fff' }}><span className="o-livedot" style={{ width: 6, height: 6, '--o-point-r': 3, borderRadius: '50%', background: 'var(--o-bad)' }} />{online ? tr('Direct') : tr('Hors ligne')}</div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '24px 12px 10px', background: 'linear-gradient(to top,rgba(0,0,0,.72),transparent)', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</span>
-        <span style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0 }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" /></svg></span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</span>
+        <span style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0 }}><Fi i="expand" size={14} /></span>
       </div>
       {grand && <CamSheet haid={id} nom={nom} hass={hass} onClose={() => setGrand(false)} />}
     </div>
@@ -119,7 +157,7 @@ function CvTemplateCard({ def, hass }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{def.name || tr('Carte template') /* le repli de `nomCarte`, dans la langue de l'écran (audit du 03/10) */}</div>
           {err
-            ? <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-bad)', marginTop: 4, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 96, overflow: 'auto' }}>{err}</div>
+            ? <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-bad)', marginTop: 4, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 96, overflow: 'auto' }}>{err}</div>
             : <div style={{ fontSize: 15, fontWeight: 700, marginTop: 4, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 132, overflowY: 'auto', lineHeight: 1.45, opacity: attente ? .45 : 1 }}>{attente ? '…' : (out === '' ? '—' : out)}</div>}
         </div>
       </div>
@@ -152,17 +190,19 @@ function cvTypesPour(id) {
 }
 const CV_TYPE_NOMS = () => ({ compacte: tr('Compacte'), riche: tr('Standard'), gros: tr('Gros interrupteur'), chiffre: tr('Grand chiffre'), jauge: tr('Jauge'), graph: tr('Graphique 24 h'), journal: tr('Journal'), personne: tr('Présence'), meteo: tr('Météo'), agenda: tr('Agenda'), alarme: tr('Alarme'), horloge: tr('Horloge'), presence: tr('Présence maison'), ouvrants: tr('Ouvrants'), energiemaison: tr('Énergie maison'), air: tr('Qualité air'), alarmeseule: tr('Alarme (seule)'), activite: tr('Activité récente'), camera: tr('Caméra'), calendrier: tr('Calendrier'), localisation: tr('Localisation'), chips: tr('Chips (groupe)'), chip: tr('Chip') });
 
-/* Horloge : l'heure de la maison, sans entité — la carte se suffit. */
-function CvClock() {
+/* Horloge : l'heure de la maison, sans entité — la carte se suffit. Au gabarit de la maison (audit du 08/12, C8) : l'icône en
+ * haut à gauche, l'heure en haut à droite, le jour en titre sous l'icône — plus la pile centrée « gros chiffre, libellé ». Le jour
+ * prend sa majuscule par le code : `text-transform: capitalize` en mettait une à chaque mot (« Mardi 9 Décembre »). */
+function CvClock({ compacte = false }) {
   const [, tic] = useState(0);
   useEffect(() => { const iv = setInterval(() => tic(n => n + 1), 15000); return () => clearInterval(iv); }, []);
   const d = new Date();
   const h = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   const jour = d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <div style={{ ...CV_CADRE, alignItems: 'center', justifyContent: 'center', height: '100%' }}>
-      <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{h}</div>
-      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6, textTransform: 'capitalize' }}>{jour}</div>
+    <div className="o-piece" style={{ ...CV_CADRE, height: '100%' }}>
+      <GabaritCv compacte={compacte} icone={<span style={RM_ICO('var(--o-s1)', 'var(--o-text2)')}><Fi i="clock" size={16} /></span>}
+        chiffre={h} nom={jour.charAt(0).toLocaleUpperCase(locale()) + jour.slice(1)} />
     </div>
   );
 }
@@ -249,7 +289,7 @@ function CvGauge({ id, hass, onOpen = null }) {
       <div style={{ position: 'relative', width: 120, height: 104, flexShrink: 0 }}>
         <svg width="120" height="120" viewBox="0 0 120 120" style={{ position: 'absolute', top: -4 }}>
           <path d={arc(1)} fill="none" stroke="var(--o-s1)" strokeWidth="9" strokeLinecap="round" />
-          {!mort && pct > 0.005 && <path d={arc(pct)} fill="none" stroke={col} strokeWidth="9" strokeLinecap="round" style={{ transition: 'stroke .3s' }} />}
+          {!mort && pct > 0.005 && <path d={arc(pct)} fill="none" stroke={col} strokeWidth="9" strokeLinecap="round" style={{ transition: 'stroke var(--o-dur) var(--o-courbe)' }} />}
         </svg>
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 6 }}>
           <span style={{ fontSize: 25, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{valeur}</span>
@@ -263,7 +303,7 @@ function CvGauge({ id, hass, onOpen = null }) {
 
 /* Gros interrupteur : toute la carte est le bouton — pensée pour la tablette
  * murale, où viser un petit toggle est une corvée. */
-function CvBigToggle({ id, hass }) {
+function CvBigToggle({ id, hass, compacte = false }) {
   const st = hass && hass.states ? hass.states[id] : null;
   // Muet — `unavailable` OU `unknown` — : la règle des cartes (`enPanne` ; audit du 19/10, point 3), il ne se commande pas.
   const mort = enPanne(id, st);
@@ -291,56 +331,65 @@ function CvBigToggle({ id, hass }) {
     setDemande(false);
     commander(hass, id, on ? 'turn_off' : 'turn_on');
   };
+  /* Au gabarit de la maison (audit du 08/12, C8) : l'icône en haut à gauche, le nom dessous, l'état ensuite ; toute la carte reste
+   * le bouton. Plus de halo autour de l'icône allumée : le lavis de la carte et la couleur de l'icône disent « allumé ». */
   return (
-    <button className={'o-piece' + (mort ? ' o-panne' : '')} onClick={toggle} disabled={mort} aria-label={enDemande ? tr('Couper') + ' ' + nom : undefined}
-      style={{ ...CV_CADRE, height: '100%', minHeight: 150, width: '100%', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: mort ? 'default' : 'pointer', opacity: mort ? .55 : 1, transition: 'all .25s',
+    <button className={'o-piece' + (mort ? ' o-panne' : '')} onClick={toggle} disabled={mort} aria-label={enDemande ? tr('Couper {nom}', { nom }) : undefined}
+      style={{ ...CV_CADRE, height: '100%', width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', cursor: mort ? 'default' : 'pointer', opacity: mort ? .55 : 1,
         ...(on ? { background: lavisCarte(rgbTok) } : {}) }}>
-      <span style={{ width: 52, height: 52, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: on ? `rgba(${rgbTok},.2)` : 'var(--o-s1)', color: on ? txtCol : 'var(--o-text3)', boxShadow: on ? `0 0 22px rgba(${rgbTok},.4)` : 'none', transition: 'all .25s', flexShrink: 0 }}>
-        {String(id).indexOf('switch.') === 0 && !lum ? <PlugIcon size={23} /> : <Fi i="power" size={23} />}
-      </span>
-      <span style={{ fontSize: 14, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{nom}</span>
-      <span style={{ fontSize: 12, fontWeight: 700, color: enDemande ? 'var(--o-text1)' : on ? txtCol : 'var(--o-text3)' }}>{mort ? tr('Indisponible') : enDemande ? tr('Couper la prise ?') : on ? tr('Allumé') : tr('Éteint')}</span>
+      <GabaritCv compacte={compacte} nom={nom}
+        icone={<span style={RM_ICO(on ? `rgba(${rgbTok},.2)` : 'var(--o-s1)', on ? txtCol : 'var(--o-text3)')}>{String(id).indexOf('switch.') === 0 && !lum ? <PlugIcon size={17} /> : <Fi i="power" size={16} />}</span>}
+        sousCouleur={enDemande ? 'var(--o-text1)' : on ? txtCol : 'var(--o-text3)'}>
+        {mort ? tr('Indisponible') : enDemande ? tr('Couper la prise ?') : on ? tr('Allumé') : tr('Éteint')}
+      </GabaritCv>
       {/* La question s'annonce (point 13) ; le bouton porte alors le nom « Couper … ». */}
       <span className="o-vh" aria-live="polite">{enDemande ? tr('Couper la prise ?') : ''}</span>
     </button>
   );
 }
 
-/* Présence : la personne, son état, depuis quand. */
-function CvPerson({ id, hass }) {
+/* Présence : la personne, son état, depuis quand. Au gabarit de la maison (audit du 08/12, C8) : l'avatar à la place de l'icône,
+ * le nom dessous, l'état ensuite ; un appui ouvre sa fiche (règle 5). La présence se dit par l'anneau et la pastille, sans halo. */
+function CvPerson({ id, hass, onOpen = null, compacte = false }) {
+  const [fiche, setFiche] = useState(false);
   const st = hass && hass.states ? hass.states[id] : null;
   const a = (st && st.attributes) || {};
   const nom = cvName(st, id);
   const home = !!st && st.state === 'home';
   const img = a.entity_picture || null;
+  // Dans une zone, son nom ; un traceur muet, « Inconnu » (G1-D8) — plus « Absent » pour tout ce qui n'est pas la maison.
+  const etat = motPresence(st) + (st && st.last_changed ? ' · ' + relTime(st.last_changed).toLowerCase() : '');
   return (
-    <div className="o-piece" style={{ ...CV_CADRE, height: '100%', minHeight: 150, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-      <span style={{ position: 'relative', width: 58, height: 58, flexShrink: 0 }}>
-        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', borderRadius: '50%', background: img ? `url("${img}") center/cover` : 'var(--o-s1)', color: home ? 'var(--o-text2)' : 'var(--o-text3)', fontSize: 19, fontWeight: 800, boxShadow: home ? '0 0 0 2.5px var(--o-ok), 0 0 12px rgba(var(--o-ok-rgb),.5)' : '0 0 0 2px var(--o-bd1)', opacity: home || !img ? 1 : .55 }}>{!img && nom.charAt(0).toUpperCase()}</span>
-        <span style={{ position: 'absolute', right: -1, bottom: -1, width: 14, height: 14, borderRadius: '50%', background: home ? 'var(--o-ok)' : 'var(--o-text3)', border: '2.5px solid var(--o-surfA)' }} />
-      </span>
-      <span style={{ fontSize: 14, fontWeight: 800 }}>{nom}</span>
-      {/* Dans une zone, son nom ; un traceur muet, « Inconnu » (G1-D8) — plus « Absent » pour tout ce qui n'est pas la maison. */}
-      <span style={{ fontSize: 12, fontWeight: 700, color: home ? 'var(--o-ok)' : 'var(--o-text3)' }}>{motPresence(st)}{st && st.last_changed ? ' · ' + relTime(st.last_changed).toLowerCase() : ''}</span>
+    <div className="o-piece" style={{ ...CV_CADRE, height: '100%', position: 'relative' }}>
+      {onOpen && <Surface onClick={() => setFiche(true)} label={nomCarte(nom, etat)} />}
+      {fiche && <Suspense fallback={null}><FichePersonne id={id} hass={hass} onClose={() => setFiche(false)} onEntite={(x) => { setFiche(false); onOpen(x); }} /></Suspense>}
+      <GabaritCv compacte={compacte} nom={nom} sous={etat} sousCouleur={home ? 'var(--o-ok)' : 'var(--o-text3)'} icone={
+        <span style={{ position: 'relative', width: 38, height: 38, flexShrink: 0 }}>
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', borderRadius: '50%', background: img ? `url("${img}") center/cover` : 'var(--o-s1)', color: home ? 'var(--o-text2)' : 'var(--o-text3)', fontSize: 15, fontWeight: 700, boxShadow: home ? '0 0 0 2px var(--o-ok)' : '0 0 0 2px var(--o-bd1)', opacity: home || !img ? 1 : .55 }}>{!img && nom.charAt(0).toUpperCase()}</span>
+          <span style={{ position: 'absolute', right: -1, bottom: -1, width: 11, height: 11, borderRadius: '50%', background: home ? 'var(--o-ok)' : 'var(--o-text3)', border: '2px solid var(--o-surfA)' }} />
+        </span>} />
     </div>
   );
 }
 
-/* Météo : la vignette animée de l'accueil, en carte. */
-function CvWeather({ id, hass }) {
+/* Météo : au gabarit de la maison (audit du 08/12, C8) — l'icône du temps en haut à gauche, la température en haut à droite, le
+ * nom dessous, le temps en mots ; un appui ouvre la fiche météo de sa maquette (règle 5), comme le widget du rail. Le petit ciel
+ * animé de l'Accueil reste en fond. */
+function CvWeather({ id, hass, onOpen = null, compacte = false }) {
   const st = hass && hass.states ? hass.states[id] : null;
   const a = (st && st.attributes) || {};
   const S = (hass && hass.states) || {};
   const nuit = S['sun.sun'] ? S['sun.sun'].state === 'below_horizon' : false;
   const wx = st ? haWeatherMode(st.state, nuit) : 'clouds';
+  const nom = cvName(st, id);
+  const temp = a.temperature != null ? Math.round(a.temperature) + '°' : '—';
+  const mots = st ? haWeatherLabel(st.state) : '';
   return (
-    <div className="o-piece" style={{ ...CV_CADRE, height: '100%', minHeight: 150, position: 'relative', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+    <div className="o-piece" style={{ ...CV_CADRE, height: '100%', position: 'relative', overflow: 'hidden' }}>
       <WxMini wx={wx} on={true} />
-      <WeatherIco wx={wx} size={52} />
-      <div style={{ position: 'relative', textAlign: 'center' }}>
-        <div style={{ fontSize: 28, fontWeight: 800 }}>{a.temperature != null ? Math.round(a.temperature) : '—'}°</div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{st ? haWeatherLabel(st.state) : ''}</div>
-      </div>
+      {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(nom, temp, mots)} />}
+      <GabaritCv compacte={compacte} nom={nom} sous={mots} chiffre={temp}
+        icone={<span style={RM_ICO('var(--o-s1)', 'var(--o-text2)')}><WeatherIco wx={wx} size={24} /></span>} />
     </div>
   );
 }
@@ -376,7 +425,7 @@ function chipTexte(id, st) {
   if (d === 'climate') return a.current_temperature != null ? decMax(a.current_temperature, 1) + '°' : (a.temperature != null ? decMax(a.temperature, 1) + '°' : '');
   if (d === 'cover') return a.current_position != null ? a.current_position + ' %' : (s === 'open' ? tr('Ouvert') : tr('Fermé'));
   if (d === 'media_player') return s === 'playing' ? (a.media_title || tr('Lecture')) : '';
-  if (d === 'alarm_control_panel') return s === 'disarmed' ? tr('Désarmée') : s === 'triggered' ? tr('ALERTE') : tr('Armée');
+  if (d === 'alarm_control_panel') return s === 'disarmed' ? tr('Désarmée') : s === 'triggered' ? tr('Alerte') : tr('Armée');
   // La zone telle quelle (G1-D8) ; un traceur muet a déjà rendu « — » plus haut.
   if (d === 'person' || d === 'device_tracker') return motPresence(st);
   // Un chauffe-eau, sa phrase (G1-D7) : « Éco · 52° → 55° », plus « eco » brut.
@@ -475,9 +524,9 @@ function CvChips({ x = null, hass, dc = null, demo = null }) {
       {/* Elles défilent plutôt que de rétrécir : une pastille illisible ne dit
         * rien, et la rangée doit tenir sur 88 px quelle que soit la largeur. */}
       <div className="o-chipsrow" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', width: '100%' }}>
-        {chips.length === 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Aucune pastille — le crayon en ajoute.')}</span>}
+        {chips.length === 0 && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucune pastille. Le crayon en ajoute.')}</span>}
         {chips.map((c, i) => {
-          const st = { display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '7px 11px', borderRadius: 10, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 800, border: 'none', background: c.vif ? hx(c.col, .14) : 'var(--o-s1)', color: c.vif ? c.col : 'var(--o-text2)' };
+          const st = { display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '7px 11px', borderRadius: 10, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, border: 'none', background: c.vif ? hx(c.col, .14) : 'var(--o-s1)', color: c.vif ? c.col : 'var(--o-text2)' };
           const dedans = <>{<Fi i={c.ic} size={12} color={c.vif ? c.col : 'var(--o-text3)'} />}{c.txt}</>;
           // Chaque pastille ouvre la fiche de son entité — la vitrine de la
           // bibliothèque est le seul cas sans fiche à ouvrir. Son nom dit
@@ -502,7 +551,7 @@ function CvAgenda({ id, hass }) {
         * Une ligne, tronquée — et `flexShrink: 0`, sans quoi `overflow: hidden`
         * ramène sa hauteur minimale à 0 et la colonne qui déborde l'écrase. */}
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8, flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cvName(st, id)} · {tr('7 prochains jours')}</div>
-      {events.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, padding: '10px 0' }}>{tr('Rien de prévu')}</div>}
+      {events.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, padding: '10px 0' }}>{tr('Rien de prévu')}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {events.slice(0, 3).map((e, i) => {
           const { jour, heure } = jourAgenda(e);
@@ -512,7 +561,7 @@ function CvAgenda({ id, hass }) {
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 10px', borderRadius: 10, background: i === 0 ? 'rgba(var(--o-accent-rgb),.1)' : 'var(--o-s1)' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.summary}</div>
-                <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text2)' }}>{jour}</div>
+                <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--o-text2)' }}>{jour}</div>
               </div>
               <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, color: i === 0 ? 'var(--o-accent-soft)' : 'var(--o-text2)' }}>{heure || tr('Tâche')}</span>
             </div>
@@ -558,12 +607,12 @@ function CvActivite({ hass, demoEvents = null }) {
       </div>
       {/* De l'AIR entre l'en-tête et les lignes — règle dure, comme partout. */}
       <div style={{ flex: 1, minHeight: 12 }} />
-      {events.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, padding: '10px 0' }}>{tr('Rien à raconter')}</div>}
+      {events.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, padding: '10px 0' }}>{tr('Rien à raconter')}</div>}
       {events.slice(0, 4).map((e, i) => (
         <div key={(e.when || 0) + '|' + i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: pastille(e.entity_id) }} />
           <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.message || (nomDe(e.entity_id) + ' ' + etatJournal(e.entity_id, e.state, S, events.findIndex(x => x.entity_id === e.entity_id) === i).toLowerCase())}{e.n > 1 ? ' ·×' + e.n : ''}</span>
-          <span style={{ fontSize: 11, fontWeight: 600, flexShrink: 0, color: 'var(--o-text3)' }}>{heure(e.when)}</span>
+          <span style={{ fontSize: 11, fontWeight: 500, flexShrink: 0, color: 'var(--o-text3)' }}>{heure(e.when)}</span>
         </div>
       ))}
     </div>
@@ -584,12 +633,12 @@ function CvJournal({ id, hass }) {
   return (
     <div className="o-piece" style={{ ...CV_CADRE, height: '100%', overflow: 'hidden' }}>
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cvName(st, id)}</div>
-      <div style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 600, marginBottom: 4 }}>{tr('Journal')}</div>
-      {events.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, padding: '10px 0' }}>{tr('Rien à raconter')}</div>}
+      <div style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 500, marginBottom: 4 }}>{tr('Journal')}</div>
+      {events.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, padding: '10px 0' }}>{tr('Rien à raconter')}</div>}
       {events.slice(0, 3).map((e, i) => (
         <div key={(e.when || 0) + '|' + i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
           <span style={{ flex: 1, fontSize: 12, fontWeight: 700, color: 'var(--o-text1)' }}>{e.state != null ? etatJournal(id, e.state, S, i === 0) : (e.message || '')}{e.n > 1 ? ' ·×' + e.n : ''}</span>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', flexShrink: 0, whiteSpace: 'nowrap' }}>{heureJournal(e.when)}</span>
+          <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', flexShrink: 0, whiteSpace: 'nowrap' }}>{heureJournal(e.when)}</span>
         </div>
       ))}
     </div>
@@ -670,7 +719,7 @@ function CvHistory({ id, hass, demoPoints = null, onOpen = null }) {
       )}
       <div style={{ position: 'relative', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
       <div style={{ position: 'relative', fontSize: 25, fontWeight: 800, marginTop: 2 }}>{valeur}<span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 4 }}>{unite}</span></div>
-      <div style={{ position: 'relative', marginTop: 'auto', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)' }}>
+      <div style={{ position: 'relative', marginTop: 'auto', fontSize: 11, fontWeight: 500, color: 'var(--o-text3)' }}>
         {date != null ? null : points === null ? tr('Chargement…') : points === 'erreur' ? tr('Historique indisponible pour le moment') : points.length < 2 ? tr("Pas d'historique sur 24 h")
           : estEnergie ? tr('{n} sur 24 h', { n: decMax(totalJour, 1) + ' ' + (a.unit_of_measurement || 'kWh') })
             : (tr('min {a} · max {b}', { a: decMax(vmin, 1), b: decMax(vmax, 1) }))}
@@ -729,7 +778,7 @@ function CvAir({ hass }) {
   const [txt, col] = vAir ? [vAir.t, vAir.c] : ['—', 'var(--o-text3)'];
   const tuile = (l, v) => v != null && (
     <div style={{ flex: 1, minWidth: 0, padding: '5px 9px', borderRadius: 10, background: 'var(--o-s1)' }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--o-text3)' }}>{l}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
       {/* « 45 µg/m³ » est plus long que « 45 µg » : une tuile étroite le finit en « … » plutôt que de déborder (E26). */}
       <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v}</div>
     </div>
@@ -739,13 +788,14 @@ function CvAir({ hass }) {
       {/* Gabarit maison : icône hg, verdict hd, TITRE SOUS L'ICÔNE. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={RM_ICO(hx(col, .14), col)}><Fi i="smog" size={16} /></span>
-        <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: hx(col, .14), color: col }}>{txt}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: hx(col, .14), color: col }}>{txt}</span>
       </div>
       <div style={{ marginTop: 8 }}>
         <div style={RM_NAME}>{tr('Qualité air')}</div>
         <div style={{ fontSize: 19, fontWeight: 800, marginTop: 1 }}>{air.co2V != null ? air.co2V : '—'}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 5 }}>ppm CO₂</span></div>
         <div style={{ height: 5, borderRadius: 4, background: 'var(--o-bd1)', margin: '6px 0 7px', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: Math.min(100, (air.co2V || 0) / 20) + '%', background: col, borderRadius: 4, transition: 'width .3s' }} />
+          {/* Une barre pleine décalée de ce qui manque, plus une largeur qui s'anime (audit du 10/12, H8). */}
+          <div style={{ height: '100%', width: '100%', background: col, borderRadius: 4, transform: `translateX(${Math.min(100, (air.co2V || 0) / 20) - 100}%)`, transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {tuile(tr('COV'), air.vocV != null ? air.vocV + ' ' + air.vocU : null)}
@@ -756,8 +806,9 @@ function CvAir({ hass }) {
     </div>
   );
 }
-/* La feuille Présence, toute la maisonnée sans limite (ADR 0088) : son propre module, chargé au premier toucher (lot 16 Gladys, ADR 0321). */
+/* La feuille Présence, toute la maisonnée sans limite (ADR 0088) : son propre module, chargé au premier toucher (lot 16 du 31/10, ADR 0321). */
 const FeuillePresence = lazyRecharge(() => import('./feuillepresence.jsx'));
+const FichePersonne = lazyRecharge(() => import('../fichepersonne.jsx'));
 /* Présence : toute la maisonnée. Jusqu'à trois personnes, une ligne chacune —
  * avatar, où, depuis quand. À partir de quatre, la ligne déborderait le format
  * standard (deux rangées de 88 px, règle du projet) : une grille d'avatars,
@@ -787,8 +838,8 @@ function CvPresence({ hass, gens = null }) {
   const etat = (p) => p.mot;
   const avatar = (p, taille) => (
     <span aria-hidden="true" style={{ position: 'relative', width: taille, height: taille, flexShrink: 0 }}>
-      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', borderRadius: '50%', background: p.img ? `url("${p.img}") center/cover` : 'var(--o-s1)', fontSize: 10, fontWeight: 800, color: p.home ? 'var(--o-text2)' : 'var(--o-text3)', opacity: p.home || !p.img ? 1 : .55 }}>{!p.img && p.name.slice(0, 2).toUpperCase()}</span>
-      <span style={{ position: 'absolute', right: -2, bottom: -2, width: 9, height: 9, borderRadius: '50%', background: p.home ? 'var(--o-ok)' : 'var(--o-text3)', border: '2px solid var(--o-surfA)', boxShadow: p.home ? '0 0 6px rgba(var(--o-ok-rgb),.6)' : 'none' }} />
+      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', borderRadius: '50%', background: p.img ? `url("${p.img}") center/cover` : 'var(--o-s1)', fontSize: 11, fontWeight: 700, color: p.home ? 'var(--o-text2)' : 'var(--o-text3)', opacity: p.home || !p.img ? 1 : .55 }}>{!p.img && p.name.slice(0, 2).toUpperCase()}</span>
+      <span style={{ position: 'absolute', right: -2, bottom: -2, width: 9, height: 9, borderRadius: '50%', background: p.home ? 'var(--o-ok)' : 'var(--o-text3)', border: '2px solid var(--o-surfA)' }} />
     </span>
   );
   return (<>
@@ -809,12 +860,12 @@ function CvPresence({ hass, gens = null }) {
       </div>
       <div style={{ marginTop: 8 }}>
         <div style={RM_NAME}>{tr('Présence')}</div>
-        {liste.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, padding: '10px 0' }}>{tr('Personne de configuré')}</div>}
+        {liste.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, padding: '10px 0' }}>{tr('Personne de configuré')}</div>}
         {liste.length <= 3 && liste.map((p) => (
           <div key={p.haid} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', marginTop: 2 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: p.img ? `url("${p.img}") center/cover` : 'var(--o-s1)', fontSize: 10, fontWeight: 800, color: p.home ? 'var(--o-text2)' : 'var(--o-text3)', opacity: p.home || !p.img ? 1 : .55 }}>{!p.img && p.name.slice(0, 2).toUpperCase()}</span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} id={did + p.haid}>{p.name}<span className="o-presence-ou" style={{ fontWeight: 600, color: 'var(--o-text3)' }}> · {etat(p)}</span></span>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: p.home ? 'var(--o-ok)' : 'var(--o-text3)', boxShadow: p.home ? '0 0 6px rgba(var(--o-ok-rgb),.6)' : 'none' }} />
+            <span style={{ width: 22, height: 22, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: p.img ? `url("${p.img}") center/cover` : 'var(--o-s1)', fontSize: 11, fontWeight: 700, color: p.home ? 'var(--o-text2)' : 'var(--o-text3)', opacity: p.home || !p.img ? 1 : .55 }}>{!p.img && p.name.slice(0, 2).toUpperCase()}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} id={did + p.haid}>{p.name}<span className="o-presence-ou" style={{ fontWeight: 500, color: 'var(--o-text3)' }}> · {etat(p)}</span></span>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: p.home ? 'var(--o-ok)' : 'var(--o-text3)' }} />
           </div>
         ))}
         {liste.length > 3 && (
@@ -823,13 +874,13 @@ function CvPresence({ hass, gens = null }) {
               <div key={p.haid} role="listitem" title={p.name + ' · ' + etat(p)} aria-label={p.name + ' · ' + etat(p)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0 }}>
                 {/* 26 px, 34 quand la carte est large (`--pres-av`, index.css ; audit du 12/11). */}
                 {avatar(p, 'var(--pres-av, 26px)')}
-                <span className="o-presence-nom" aria-hidden="true" style={{ maxWidth: '100%', fontSize: 10.5, fontWeight: 700, color: p.home ? 'var(--o-text1)' : 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+                <span className="o-presence-nom" aria-hidden="true" style={{ maxWidth: '100%', fontSize: 11, fontWeight: 700, color: p.home ? 'var(--o-text1)' : 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
               </div>
             ))}
             {liste.length > 8 && (
               <div role="listitem" title={trN(liste.length - 7, '{n} autre personne', '{n} autres personnes')} aria-label={trN(liste.length - 7, '{n} autre personne', '{n} autres personnes')} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0 }}>
-                <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', fontSize: 10.5, fontWeight: 800, color: 'var(--o-text2)' }}>{'+' + (liste.length - 7)}</span>
-                <span className="o-presence-nom" aria-hidden="true" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)' }}>{'…'}</span>
+                <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', fontSize: 11, fontWeight: 700, color: 'var(--o-text2)' }}>{'+' + (liste.length - 7)}</span>
+                <span className="o-presence-nom" aria-hidden="true" style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{'…'}</span>
               </div>
             )}
           </div>
@@ -855,16 +906,16 @@ function CvOuvrants({ hass }) {
       {/* Gabarit maison : icône hg, verdict hd, TITRE SOUS L'ICÔNE. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={RM_ICO(ouverts ? 'rgba(var(--o-warn-rgb),.16)' : 'var(--o-s1)', ouverts ? 'var(--o-warn)' : 'var(--o-text3)')}><Fi i={ouverts ? 'door-open' : 'door-closed'} size={16} /></span>
-        <span style={{ fontSize: 11, fontWeight: 800, color: ouverts ? 'var(--o-warn)' : 'var(--o-ok)' }}>{os.length === 0 ? '—' : ouverts === 0 ? tr('Tout fermé') : trN(ouverts, '{n} ouvert', '{n} ouverts')}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: ouverts ? 'var(--o-warn)' : 'var(--o-ok)' }}>{os.length === 0 ? '—' : ouverts === 0 ? tr('Tout fermé') : trN(ouverts, '{n} ouvert', '{n} ouverts')}</span>
       </div>
       <div style={{ marginTop: 10 }}>
         <div style={RM_NAME}>{tr('Ouvrants')}</div>
-        {os.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, padding: '10px 0' }}>{tr('Aucun capteur d’ouverture')}</div>}
+        {os.length === 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, padding: '10px 0' }}>{tr('Aucun capteur d’ouverture')}</div>}
         {tri.slice(0, 3).map((o) => (
           <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', marginTop: 2 }}>
             <Fi i={o.on && o.dc === 'door' ? 'door-open' : icoDe(o.dc)} size={12} color={o.on ? 'var(--o-warn)' : 'var(--o-text3)'} />
             <span style={{ flex: 1, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.nom}</span>
-            <span style={{ fontSize: 11, fontWeight: 800, flexShrink: 0, color: o.on ? 'var(--o-warn)' : 'var(--o-ok)' }}>{o.on ? (tr('Ouvert') + (o.lc ? ' ' + relTime(o.lc).toLowerCase() : '')) : tr('Fermée')}</span>
+            <span style={{ fontSize: 11, fontWeight: 700, flexShrink: 0, color: o.on ? 'var(--o-warn)' : 'var(--o-ok)' }}>{o.on ? (tr('Ouvert') + (o.lc ? ' ' + relTime(o.lc).toLowerCase() : '')) : tr('Fermée')}</span>
           </div>
         ))}
       </div>
@@ -898,7 +949,7 @@ function CvEnergie({ hass, roles = null }) {
   const jour = lit(EN.consoJour, kwhDe);
   const tuile = (l, v, c) => v != null && (
     <div style={{ flex: 1, minWidth: 0, padding: '5px 9px', borderRadius: 10, background: 'var(--o-s1)' }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--o-text3)' }}>{l}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
       <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', color: c || 'var(--o-text)' }}>{v}</div>
     </div>
   );
@@ -907,14 +958,16 @@ function CvEnergie({ hass, roles = null }) {
       {/* Gabarit maison : icône hg, part solaire hd, TITRE SOUS L'ICÔNE. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={RM_ICO('rgba(var(--o-accent-rgb),.14)', 'var(--o-accent-soft)')}><Fi i="bolt" size={16} /></span>
-        {part != null && <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: 'rgba(var(--o-ok-rgb),.14)', color: 'var(--o-ok)' }}>{tr('Solaire')} {part} %</span>}
+        {part != null && <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: 'rgba(var(--o-ok-rgb),.14)', color: 'var(--o-ok)' }}>{tr('Solaire')} {part + '\u00a0%'}</span>}
       </div>
       <div style={{ marginTop: 8 }}>
         <div style={RM_NAME}>{tr('Énergie maison')}</div>
         <div style={{ fontSize: 19, fontWeight: 800, marginTop: 1 }}>{maison != null ? maison : '—'}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 5 }}>W</span></div>
-        <div style={{ display: 'flex', height: 5, borderRadius: 4, background: 'var(--o-bd1)', margin: '6px 0 7px', overflow: 'hidden' }}>
-          <div style={{ width: (part || 0) + '%', background: 'var(--o-ok)', transition: 'width .3s' }} />
-          <div style={{ width: (maison != null ? 100 - (part || 0) : 0) + '%', background: 'var(--o-accent-fond)', opacity: .8, transition: 'width .3s' }} />
+        {/* Deux barres pleines décalées, plus deux largeurs qui s'animent (audit du 10/12, H8) : le réseau couvre la piste dès
+          * que la maison mesure, le solaire passe devant, de 0 à sa part. */}
+        <div style={{ position: 'relative', height: 5, borderRadius: 4, background: 'var(--o-bd1)', margin: '6px 0 7px', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', inset: 0, background: 'var(--o-accent-fond)', opacity: .8, transform: maison != null ? 'translateX(0%)' : 'translateX(-100%)', transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'var(--o-ok)', transform: `translateX(${(part || 0) - 100}%)`, transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {tuile(tr('Solaire'), sol != null ? Math.round(sol) + ' W' : null, 'var(--o-ok)')}
@@ -965,7 +1018,7 @@ function CvCalendrier({ id, hass, onOpen = null }) {
       </div>
       <div style={{ flex: 1, minHeight: 10 }} />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', rowGap: 6, textAlign: 'center' }}>
-        {semaine.map((d, i) => <span key={'e' + i} style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.04em', color: 'var(--o-text3)', textTransform: 'uppercase' }}>{d.toLocaleDateString(locale(), { weekday: 'narrow' })}</span>)}
+        {semaine.map((d, i) => <span key={'e' + i} style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{d.toLocaleDateString(locale(), { weekday: 'narrow' })}</span>)}
         {/* Un point SOUS le jour, et le jour même dans un carré arrondi.
           *
           * C'était l'inverse : un anneau autour du chiffre, épaissi à deux
@@ -1028,7 +1081,7 @@ function CvCarte({ hass, gensDemo = null }) {
     <div className="o-piece" style={{ ...CV_CADRE, height: '100%', minHeight: 172, overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <span style={{ fontSize: 13, fontWeight: 700 }}>{tr('Localisation')}</span>
-        <span style={{ fontSize: 11, fontWeight: 800, color: maison ? 'var(--o-ok)' : 'var(--o-text3)' }}>{gens.length ? maison + ' / ' + gens.length + ' ' + tr('à la maison') : '—'}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: maison ? 'var(--o-ok)' : 'var(--o-text3)' }}>{gens.length ? maison + ' / ' + gens.length + ' ' + tr('à la maison') : '—'}</span>
       </div>
       <div style={{ flex: 1, position: 'relative', marginTop: 8, borderRadius: 14, background: 'radial-gradient(circle at 50% 50%, rgba(var(--o-accent-rgb),.08), transparent 70%), var(--o-s1)', overflow: 'hidden' }}>
         {/* cercles de distance (échelle log : ~1 km, ~10 km) */}
@@ -1046,8 +1099,8 @@ function CvCarte({ hass, gensDemo = null }) {
           return (
             <span key={g.haid} title={g.name + (dist != null ? ' · ' + Math.round(versUniteDist(dist)) + ' ' + uniteDist : '')}
               style={{ position: 'absolute', left: x + '%', top: y + '%', transform: 'translate(-50%,-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-              <span style={{ width: 20, height: 20, borderRadius: '50%', background: g.img ? `url("${g.img}") center/cover` : 'var(--o-surfA)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: 'var(--o-text1)', boxShadow: g.home ? '0 0 0 2px var(--o-ok)' : '0 0 0 2px var(--o-bd1)' }}>{!g.img && g.name.slice(0, 2).toUpperCase()}</span>
-              <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{g.name}{dist != null ? ' · ' + Math.round(versUniteDist(dist)) + ' ' + uniteDist : ''}</span>
+              <span style={{ width: 20, height: 20, borderRadius: '50%', background: g.img ? `url("${g.img}") center/cover` : 'var(--o-surfA)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: 'var(--o-text1)', boxShadow: g.home ? '0 0 0 2px var(--o-ok)' : '0 0 0 2px var(--o-bd1)' }}>{!g.img && g.name.slice(0, 2).toUpperCase()}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{g.name}{dist != null ? ' · ' + Math.round(versUniteDist(dist)) + ' ' + uniteDist : ''}</span>
             </span>
           );
         })}
@@ -1072,7 +1125,9 @@ function CvTyped({ x, hass, dc }) {
   // (volet à curseur, lumière au lavis, thermostat à consigne…) — la carte
   // générique pleine pour le reste (machines, prises…).
   if (t === 'riche') return dc.card(id);
-  if (t === 'horloge') return <CvClock />;
+  // Le gabarit compact ou standard des cartes refaites (audit du 08/12, C8) suit la hauteur que la carte occupe.
+  const compacte = cvRowsDe(x) === 1;
+  if (t === 'horloge') return <CvClock compacte={compacte} />;
   if (t === 'presence') return <CvPresence hass={hass} />;
   if (t === 'activite') return <CvActivite hass={hass} />;
   if (t === 'ouvrants') return <CvOuvrants hass={hass} />;
@@ -1082,9 +1137,10 @@ function CvTyped({ x, hass, dc }) {
   if (t === 'jauge') return <CvGauge id={id} hass={hass} onOpen={ouvreCapteur} />;
   if (t === 'graph') return <CvHistory id={id} hass={hass} onOpen={ouvreCapteur} />;
   // Sur une vanne, la carte de la vanne : le gros interrupteur la rouvrait d'un appui (passe bis de l'étape 3 IoT, point 9).
-  if (t === 'gros' && !estVanneCarte(id)) return <CvBigToggle id={id} hass={hass} />;
-  if (t === 'personne') return <CvPerson id={id} hass={hass} />;
-  if (t === 'meteo') return <CvWeather id={id} hass={hass} />;
+  if (t === 'gros' && !estVanneCarte(id)) return <CvBigToggle id={id} hass={hass} compacte={compacte} />;
+  // La personne et la météo ouvrent leur fiche (audit du 08/12, C8 ; règle 5) : la fiche de l'appareil, la fiche météo.
+  if (t === 'personne') return <CvPerson id={id} hass={hass} onOpen={dc ? dc.ouvrir : null} compacte={compacte} />;
+  if (t === 'meteo') return <CvWeather id={id} hass={hass} onOpen={dc ? dc.ouvrir : null} compacte={compacte} />;
   if (t === 'agenda') return <CvAgenda id={id} hass={hass} />;
   if (t === 'alarme') return <CvAlarm id={id} hass={hass} />;
   if (t === 'alarmeseule') return <CvAlarm id={id} hass={hass} sans />;
@@ -1226,7 +1282,7 @@ const cvRetype = (x, t) => {
 /* Le type d'une entrée posée, pour cocher le bon dessin dans la feuille. */
 const cvTypeDe = (x) => (typeof x === 'string' ? 'compacte' : (x.t || 'compacte'));
 
-const EDIT_BTN = { width: 26, height: 26, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 12, fontWeight: 800, padding: 0 };
+const EDIT_BTN = { width: 26, height: 26, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 12, fontWeight: 700, padding: 0 };
 
 /* Les domaines qu'une carte accepte — l'inverse de `cvTypesPour`, pour la
  * galerie : une carte choisie d'abord ne doit proposer que les entités
@@ -1277,7 +1333,7 @@ function CarteApercu({ x, hass, dc, lbl, actif = false, onClick }) {
   const h = cvRowsDe(x) === 1 ? 88 : 184;
   return (
     <div className="o-apercu" style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center', width: '100%', textAlign: 'left', padding: 8, borderRadius: 14, cursor: 'pointer', background: actif ? 'rgba(var(--o-accent-rgb),.14)' : 'var(--o-s2)', border: '1px solid ' + (actif ? 'var(--o-accent-fond)' : 'var(--o-bd2)') }}>
-      <span style={{ display: 'block', fontSize: 11, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: actif ? 'var(--o-accent-soft)' : 'var(--o-text3)', margin: '0 2px 7px' }}>{lbl}</span>
+      <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: actif ? 'var(--o-accent-soft)' : 'var(--o-text3)', margin: '0 2px 7px' }}>{lbl}</span>
       {/* L'aperçu est INERTE aussi au clavier et au lecteur d'écran (lot 13 de
         * l'audit du 03/10) : ses interrupteurs, curseurs et cartes-boutons se
         * tabulaient DANS ce bouton, et leurs noms s'ajoutaient au sien. Le
@@ -1322,7 +1378,7 @@ function ChipsEditSheet({ x, hass, onClose, onSave }) {
           <CroixFeuille />
         </div>
         {ids.length === 0
-          ? <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginBottom: 14 }}>{tr('Choisissez les pastilles de la rangée : sans elles, la carte reste vide.')}</div>
+          ? <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginBottom: 14 }}>{tr('Choisissez les pastilles de la rangée : sans elles, la carte reste vide.')}</div>
           : <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
               {ids.map((id, i) => (
                 <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--o-s2)' }}>
@@ -1330,11 +1386,11 @@ function ChipsEditSheet({ x, hass, onClose, onSave }) {
                   <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cvName(S[id], id)}</span>
                   <button onClick={() => bouger(i, -1)} aria-label={tr('Monter')} style={{ ...EDIT_BTN, opacity: i === 0 ? .35 : 1 }}><Fi i="angle-up" size={11} /></button>
                   <button onClick={() => bouger(i, 1)} aria-label={tr('Descendre')} style={{ ...EDIT_BTN, opacity: i === ids.length - 1 ? .35 : 1 }}><Fi i="angle-down" size={11} /></button>
-                  <button onClick={() => poser(ids.filter(y => y !== id))} aria-label={tr('Retirer')} style={{ ...EDIT_BTN, background: 'var(--o-bad)', color: '#fff' }}>×</button>
+                  <button onClick={() => poser(ids.filter(y => y !== id))} aria-label={tr('Retirer')} style={{ ...EDIT_BTN, background: 'var(--o-bad)', color: '#fff' }}><Fi i="cross-small" size={12} /></button>
                 </div>
               ))}
             </div>}
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', letterSpacing: '.04em', marginBottom: 8 }}>{tr('AJOUTER UNE PASTILLE')}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 8 }}>{tr('Ajouter une pastille')}</div>
         <EntPicker hass={hass} exclude={ids} onPick={(id) => poser([...ids, id])} autoFocus />
       </>)}
     </BottomSheet>
@@ -1358,7 +1414,7 @@ function CarteAjoutSheet({ hass, onClose, onPose, remplace = null }) {
   const hb = useMemo(() => ({ states: Sb, connected: true, callService: () => {}, callApi: () => Promise.resolve([]), callWS: () => Promise.resolve(null) }), [Sb]);
   const dcb = useDomainCards(hb);
   const tab = (id, lbl) => (
-    <button onClick={() => { setOnglet(id); setPick(null); setCarteAttente(null); }} style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 800, background: onglet === id ? 'var(--o-accent-fond)' : 'transparent', color: onglet === id ? '#fff' : 'var(--o-text2)' }}>{lbl}</button>
+    <button onClick={() => { setOnglet(id); setPick(null); setCarteAttente(null); }} style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: onglet === id ? 'var(--o-accent-fond)' : 'transparent', color: onglet === id ? '#fff' : 'var(--o-text2)' }}>{lbl}</button>
   );
   const grille = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 10 };
   return (
@@ -1396,7 +1452,7 @@ function CarteAjoutSheet({ hass, onClose, onPose, remplace = null }) {
           {!remplace && <div style={{ display: 'flex', gap: 6, padding: 4, borderRadius: 14, background: 'var(--o-s2)', marginBottom: 14 }}>{tab('entite', tr('Par entité'))}{tab('carte', tr('Par carte'))}</div>}
           {onglet === 'entite' ? (<>
             <EntPicker hass={hass} exclude={[]} onPick={(id) => setPick(id)} autoFocus />
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 10 }}>{tr('Choisissez une entité : les cartes qu’elle accepte s’affichent ensuite.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>{tr('Choisissez une entité : les cartes qu’elle accepte s’affichent ensuite.')}</div>
           </>) : (<>
             {/* La bibliothèque : chaque carte se voit avant d'être posée. */}
             <div style={grille}>
@@ -1406,7 +1462,7 @@ function CarteAjoutSheet({ hass, onClose, onPose, remplace = null }) {
                   onClick={() => { if (c.seule) { onPose({ t: c.t, id: c.t + ':' + Date.now() }); close(); } else setCarteAttente(c.t); }} />
               ))}
             </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', letterSpacing: '.04em', margin: '18px 0 8px' }}>{tr('OU UNE CARTE TEMPLATE')}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', margin: '18px 0 8px' }}>{tr('Ou une carte template')}</div>
             <TplForm hass={hass} onAdd={(t) => { onPose(t); close(); }} />
           </>)}
         </>)}
@@ -1442,15 +1498,15 @@ function FicheCarte({ x, nom, sous, onTaille, onLargeur, onChanger, onRetirer, o
     <BottomSheet onClose={onClose}>
       {close => (<>
         <TitreFeuille style={{ fontSize: 19, fontWeight: 700 }} marge={4}>{nom}</TitreFeuille>
-        {sous && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginBottom: 14 }}>{sous}</div>}
+        {sous && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginBottom: 14 }}>{sous}</div>}
 
         <FicheRangee premiere titre={tr('Carte compacte')} desc={tr('Une rangée au lieu de deux : icône, nom, état et le contrôle.')}
           droite={<RmBascule on={compacte} nom={tr('Carte compacte')} onToggle={() => onTaille(x)} couleur="var(--o-accent)" />} />
 
-        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', color: 'var(--o-text1)', opacity: .78, margin: '18px 0 8px' }}>{tr('LARGEUR')}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', opacity: .78, margin: '18px 0 8px' }}>{tr('Largeur')}</div>
         <Segment grandir value={cvW(x) === 2} onChange={() => onLargeur(x)} label={tr('Largeur')}
           options={[{ id: false, label: tr('Simple') }, { id: true, label: tr('Double') }]} />
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Double : la carte prend deux emplacements côte à côte.')}</div>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Double : la carte prend deux emplacements côte à côte.')}</div>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
           <button onClick={() => { close(); onChanger(x); }}
@@ -1494,6 +1550,7 @@ function peopleList() {
  * couleur hors du bon ; discret dans le bon. Jugé sur le chiffre écrit, arrondi à l'unité (G1-D5, ADR 0300) : 1 149,6 ppm s'écrit
  * « 1 150 » et se dit « Moyen », comme sur la jauge. */
 const zoneCo2 = (co2) => (co2 == null ? null : zoneMesure('co2', arrondiMesure('co2', co2)));
-const motCo2 = (co2) => { const z = zoneCo2(co2); return z ? z.t.toLocaleUpperCase(locale()) : ''; };
+// Le mot de la table, tel qu'il s'écrit — plus mis en capitales (casse de phrase (audit du 08/12, A6)).
+const motCo2 = (co2) => { const z = zoneCo2(co2); return z ? z.t : ''; };
 
 export { CvCamera, ChoixCamDispo, CV_TYPE_NOMS, CvClock, CvBigSensor, CvBigToggle, CvPerson, CvWeather, chipTexte, CvChip, CvChips, CvActivite, CvHistory, bannerKeys, CvAir, CvPresence, CvOuvrants, CvEnergie, CvCalendrier, CvCarte, CvTyped, biblioStates, cvW, cvRowsDe, cvAvecW, cvAvecH, cvTypeDe, EDIT_BTN, ChipsEditSheet, CarteAjoutSheet, nomCv, FicheCarte, peopleList, zoneCo2, motCo2 };

@@ -10,7 +10,7 @@ import { bipeRobot, apresCommandeRobot, lancerRobot, signalerRobot, useEtatRobot
 import { commanderService } from '../actions.js';
 import { Surface, nomCarte, Fi } from '../ui.jsx';
 import { couleurPile } from '../attention.js';
-import { petitesCapitales, LISERE } from '../styles.js';
+import { etiquette, LISERE } from '../styles.js';
 import { Ico } from '../icones.jsx';
 import { tr } from '../i18n.js';
 import { useHass, HASS_POLL_MS, lavisCarte } from '../app/noyau.jsx';
@@ -94,7 +94,7 @@ function useVueRobot(hass, id, label = null, actif = true, { rapide = false } = 
   const idCharge = soeur('binary_sensor', 'battery_charging');
   // Les aires d'une tondeuse (point D), suivies comme ses sœurs : l'une s'allume, « Démarrer » revient.
   const aires = actif && domaine === 'lawn_mower' ? airesTondeuse(LOGGIA_INDEX, id) : [];
-  // Sa progression et son temps restant, à leur clé (lot 9 Gladys, ADR 0313) : la phrase d'une tondeuse les dit.
+  // Sa progression et son temps restant, à leur clé (lot 9 du 31/10, ADR 0313) : la phrase d'une tondeuse les dit.
   const idPct = soeur('sensor', 0, ['progress']), idReste = soeur('sensor', 0, ['left_time']);
   // Ce que fait la base d'un aspirateur, et la pièce où il est (chantier du 20/11, A6) : ses sœurs, à leur clé.
   const B = useBaseRobot(actif && domaine === 'vacuum');
@@ -168,19 +168,19 @@ function ChiffreNomme({ v, u = '%', nom, couleur = 'var(--o-text)' }) {
       <span style={{ display: 'flex', alignItems: 'baseline', gap: 3, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: couleur }}>
         <span style={{ fontSize: 25, letterSpacing: '-.02em' }}>{v}</span><span style={{ fontSize: 15 }}>{u}</span>
       </span>
-      <span style={{ ...petitesCapitales(10), marginTop: 5, lineHeight: '10px', whiteSpace: 'nowrap' }}>{nom}</span>
+      <span style={{ ...etiquette(10), marginTop: 5, whiteSpace: 'nowrap' }}>{nom}</span>
     </span>
   );
 }
-/* Le même, sur la carte ÉTROITE : en haut à droite, le chiffre de la grille (`ChiffreHaut`, 22 px) et son nom en 9,5 px dessous —
- * 22 + 2 + 11 = 35 px, dans les 38 de la plaque (I6). Le nom s'y écrit en minuscules, comme les étiquettes de 1c. La marge du chiffre
+/* Le même, sur la carte ÉTROITE : en haut à droite, le chiffre de la grille (`ChiffreHaut`, 22 px) et son nom en 11 px dessous (le
+ * plancher des textes utilitaires, audit du 10/12, H3 ; il était à 9,5) — 22 + 2 + 11 = 35 px, dans les 38 de la plaque (I6). Le nom s'y écrit en minuscules, comme les étiquettes de 1c. La marge du chiffre
  * passe de 4 à 3 px (passe bis du 18/10, point 16) : 4 + 35 = 39 grandissait la rangée du haut d'un pixel, et un nom sur deux lignes
  * poussait le pied hors des 150 px de contenu ; 3 + 35 = 38, la hauteur de la plaque. */
 function ChiffreNommeHaut({ v, u = '%', nom, couleur = 'var(--o-text)' }) {
   return (
     <span aria-hidden="true" className="o-seul-etroit" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
       <ChiffreHaut v={v} u={u} couleur={couleur} haut={3} />
-      <span style={{ fontSize: 9.5, fontWeight: 700, lineHeight: '11px', marginTop: 2, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{nom}</span>
+      <span style={{ fontSize: 11, fontWeight: 700, lineHeight: '11px', marginTop: 2, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{nom}</span>
     </span>
   );
 }
@@ -202,7 +202,7 @@ function RoomRobotCard({ id, hass, onOpen, label = null }) {
      * batterie — et les puces, positionnées, passent au-dessus d'elle. */
     <div className={'o-rmcard o-gabarit' + (v.panne ? ' o-panne' : '')} data-robot="" style={{ ...RM_CARD_HAUT, position: 'relative', cursor: onOpen ? 'pointer' : 'default',
       ...(v.travail && LAVIS ? { background: lavisCarte(v.teinte[0], .14, .03) } : null), border: LISERE }}>
-      {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, v.phrase.texte, pile == null ? null : tr('batterie {p} %', { p: pile }))} />}
+      {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, v.phrase.texte, pile == null ? null : tr('batterie {p}\u00A0%', { p: pile }))} />}
       {/* La ligne du haut : la plaque, et la batterie nommée de la carte étroite. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <span style={RM_ICO(fond, encrePlaque)}><GlypheCarte id={id} size={17}><Ico name={dom === 'vacuum' ? 'vacuum' : 'mower'} size={17} /></GlypheCarte></span>
@@ -226,7 +226,7 @@ function RoomRobotCard({ id, hass, onOpen, label = null }) {
           {/* Un geste en vol (passe bis du 18/10, point 1) : sa puce reste à sa place, choisie, et ne fait plus rien (`aria-disabled`,
             * le focus reste) — un second appui ne la retourne pas. */}
           {v.cmd.map(p => (
-            <button key={p.cle} type="button" aria-label={p.mot + ' ' + v.nom} title={p.mot} aria-disabled={p.enVol ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); p.agir(); }}
+            <button key={p.cle} type="button" aria-label={tr('{geste} {nom}', { geste: p.mot, nom: v.nom })} title={p.mot} aria-disabled={p.enVol ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); p.agir(); }}
               className="o-rmbtn" style={{ ...RM_PUCE_ROBOT, ...(p.choisie ? RM_PUCE_CHOISIE : null) }}>
               <Fi i={p.glyphe} size={14} /><span className="o-puce-robot-mot">{p.mot}</span>
             </button>

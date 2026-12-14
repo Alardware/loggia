@@ -1,13 +1,14 @@
-/* La vue d’une pièce, sa navigation, ses fiches de confort et du dehors.
+/* La vue d’une pièce, sa navigation, sa fiche de confort. La tuile Extérieur ouvre sa pièce, comme les autres (13/12) ;
+ * la fiche du dehors, ses conseils tout faits et son « RECOMMANDATIONS » sont partis (audit du 08/12, C2).
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { Suspense, useState, useEffect, useLayoutEffect, useRef, cloneElement, useMemo } from 'react';
+import { SqueletteFiche } from '../squelettes.jsx';
 import { bordsDefilement } from '../scenarios.js';
 import { useRangerLibre } from '../glisser.js';
 import { lazyRecharge } from '../recharge.js';
 import { LOGGIA_INDEX, normRooms, cfgVal, ctxLumieres } from '../state.js';
-import { uniteTemp, uniteVent, versCelsius, versKmh, signeTemp } from '../unites.js';
-import { PAINT_READY, BottomSheet, Fi, NomFeuille, CroixFeuille, REDUCE_MOTION, Anim, editBtn } from '../ui.jsx';
-import { weatherEntity, WeatherIco } from '../wxutil.jsx';
+import { uniteTemp, versCelsius, signeTemp } from '../unites.js';
+import { BottomSheet, Fi, REDUCE_MOTION, Anim, editBtn } from '../ui.jsx';
 import { BarreConfort } from '../barreconfort.jsx';
 import { lumieresDe } from '../lumieres.js';
 import { indiceConfort } from '../confort.js';
@@ -23,26 +24,50 @@ import { ComposeurCartes, CardEditSheet } from '../edition/coquilles.jsx';
 
 // La fiche de confort d'une PIÈCE (ADR 0039 ; chantier Capteurs, tâche 1) : chargée à la demande par `RoomComfortModal`.
 const FicheConfortContent = lazyRecharge(() => import('../ficheconfort.jsx'));
+// « 2 prises allumées · 1,2 kW » (lot D, ADR 0406, C19) : à la demande, seulement dans une pièce qui a des prises.
+const PuissancePiece = lazyRecharge(() => import('../puissancepiece.jsx'));
 
 // ════════════ POPUP CONFORT PIÈCE (temp / humidité / CO2 + barres dégradées + courbe 24h) ════════════
 // La fiche vit dans ficheconfort.jsx, chargée à la demande (chantier Capteurs, plan 1, tâche 1) ; la courbe du
-// jour reste ici : la fiche de l’Extérieur la dessine aussi.
+// jour reste ici, la coquille la lui passe.
 
-// Sparkline 24h (SVG, auto-échelle, trait + aire). points = tableau de nombres.
-function Sparkline({ points, color }) {
+/* L'échelle d'une mini-courbe (audit du 08/12, C3) : une amplitude MINIMALE, centrée sur la mesure. Sans elle, 0,3 °C
+ * d'écart remplissait toute la hauteur et dessinait une montagne ; avec, une journée calme reste plate. */
+function echelleCourbe(points, amplitude = 0) {
+  const lo = Math.min(...points), hi = Math.max(...points);
+  const span = Math.max(hi - lo, amplitude) || 1;
+  const bas = (lo + hi) / 2 - span / 2;
+  return { lo, hi, bas, span };
+}
+
+/* La courbe des 24 heures (SVG, trait + aire fixe). `points` : un tableau de nombres. Elle écrit son maximum et son
+ * minimum à ses deux bouts (`fmt`, l'unité de la mesure) : sans repère, on ne savait pas si la montagne faisait 0,3 ou
+ * 8 degrés. Elle ne se redessine plus à chaque ouverture : le tracé arrive posé (C3). */
+function Sparkline({ points, color, amplitude = 0, fmt = null }) {
   if (!points || points.length < 2) return null;
   const W = 300, H = 46, pad = 3;
-  const lo = Math.min(...points), hi = Math.max(...points), span = (hi - lo) || 1;
+  const { lo, hi, bas, span } = echelleCourbe(points, amplitude);
   const xs = points.map((_, i) => pad + i / (points.length - 1) * (W - 2 * pad));
-  const ys = points.map(v => pad + (1 - (v - lo) / span) * (H - 2 * pad));
+  const ys = points.map(v => pad + (1 - (v - bas) / span) * (H - 2 * pad));
   const line = xs.map((x, i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + ys[i].toFixed(1)).join(' ');
   const area = line + ' L' + xs[xs.length - 1].toFixed(1) + ' ' + H + ' L' + xs[0].toFixed(1) + ' ' + H + ' Z';
-  return (
-    /* Sans texte qui la dise, la courbe se tait : le chiffre et « 24 dernières heures » sont écrits à côté (audit du 19/10, lot 4). */
+  const repere = { fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', lineHeight: 1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+  /* Sans texte qui la dise, la courbe se tait : le chiffre et « 24 dernières heures » sont écrits à côté (audit du 19/10, lot 4) ;
+   * ses deux repères aussi, la fiche dit déjà la valeur. */
+  const courbe = (
     <svg aria-hidden="true" focusable="false" viewBox={'0 0 ' + W + ' ' + H} preserveAspectRatio="none" style={{ width: '100%', height: 46, display: 'block' }}>
-      <path className="o-fadein" style={{ animationDelay: '.5s', animationPlayState: PAINT_READY ? 'running' : 'paused' }} d={area} fill={color} opacity=".13" />
-      <path className="o-draw" pathLength="1" style={{ animationPlayState: PAINT_READY ? 'running' : 'paused' }} d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={area} fill={color} opacity=".13" />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
+  );
+  if (!fmt) return courbe;
+  return (
+    <div style={{ display: 'flex', alignItems: 'stretch', gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>{courbe}</div>
+      <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end', ...repere }}>
+        <span>{fmt(hi)}</span><span>{fmt(lo)}</span>
+      </div>
+    </div>
   );
 }
 
@@ -55,122 +80,10 @@ function RoomComfortModal({ piece, hass, onClose, bruitId = null }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheConfortContent piece={piece} hass={hass} bruitId={bruitId} briques={{ Sparkline, hx }} />
         </Suspense>
       )}
-    </BottomSheet>
-  );
-}
-
-// Conseils météo pour la tuile Extérieur (pas de "verdict à surveiller" — on ne contrôle pas le dehors).
-// `temp` et `wind` arrivent déjà convertis en Celsius et km/h : les seuils ci-dessous
-// comparent toujours le même repère, quelle que soit l'unité de l'installation.
-// `windAffiche`/`uniteV` restent dans l'unité réelle, pour ne pas mentir au lecteur.
-function outdoorTips(mode, temp, wind, isNight, rainProb, windAffiche, uniteV) {
-  const T = [];
-  if (mode === 'rain') T.push(['raindrops', 'var(--o-cyan)', tr('Pluie prévue, prenez un parapluie')]);
-  else if (rainProb != null && rainProb >= 50) T.push(['raindrops', 'var(--o-cyan)', tr('Risque de pluie ({p} %), parapluie conseillé', { p: rainProb })]);
-  if (mode === 'storm') T.push(['bolt', 'var(--o-purple)', tr('Orage, limitez les sorties')]);
-  if (mode === 'snow') T.push(['snowflake', 'var(--o-cold)', tr('Neige, prudence sur la route')]);
-  if (temp != null) {
-    if (temp <= 2) T.push(['snowflake', 'var(--o-cold)', tr('Risque de gel, couvrez-vous bien')]);
-    else if (temp < 10) T.push(['thermometer-half', 'var(--o-cyan)', tr('Frais dehors, prenez une veste')]);
-    else if (temp >= 30) T.push(['humidity', 'var(--o-orange)', tr('Forte chaleur, pensez à vous hydrater')]);
-    else if (temp >= 25) T.push(['sun', 'var(--o-lampe)', tr('Il fait chaud, vêtements légers conseillés')]);
-  }
-  if ((mode === 'sun' || mode === 'partly') && !isNight && temp != null && temp >= 22) T.push(['sun', 'var(--o-gold)', tr('Grand soleil, crème solaire et lunettes')]);
-  // « soyez prudent », au vouvoiement comme ses voisines (audit du 12/11) : la phrase tutoyait.
-  if (wind != null && wind >= 30) T.push(['wind', 'var(--o-text2)', tr('Vent fort ({v} {u}), soyez prudent', { v: Math.round(windAffiche != null ? windAffiche : wind), u: uniteV || 'km/h' })]);
-  if (isNight) T.push(['moon-stars', 'var(--o-purple)', tr('Nuit tombée, pensez à l’éclairage extérieur')]);
-  if (!T.length) T.push(['sun', 'var(--o-ok)', tr('Conditions agréables, profitez du dehors')]);
-  return T;
-}
-
-function OutdoorModal({ piece, hass, mode, label, weatherTemp, sunset, onClose }) {
-  const live = piece.live || null;
-  const parseNum = (s) => { if (s == null) return null; const n = parseFloat(String(s).replace(',', '.')); return isNaN(n) ? null : n; };
-  const temp = live && live.temp != null ? live.temp : (weatherTemp != null ? weatherTemp : parseNum(piece.temp));
-  const hum = live && live.hum != null ? live.hum : parseNum(piece.hum);
-  const wId = weatherEntity(hass);
-  const wa = (wId && hass && hass.states && hass.states[wId] && hass.states[wId].attributes) || {};
-  const wind = wa.wind_speed != null ? wa.wind_speed : null;
-  // L'unité réelle de l'installation (°F, mph...) : jamais supposée en Celsius/km-h.
-  const tUnite = uniteTemp(wa, hass);
-  const vUnite = uniteVent(wa);
-  // L'attribut weather.forecast n'existe plus (HA ≥2024.3) → prévision via le service get_forecasts.
-  const [rainProb, setRainProb] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    // wId est null tant que la découverte n'a pas répondu : on rejoue l'appel
-    // quand l'entité météo est connue, d'où sa présence dans les dépendances.
-    if (!hass || !hass.callWS || !wId) return;
-    hass.callWS({ type: 'call_service', domain: 'weather', service: 'get_forecasts', target: { entity_id: wId }, service_data: { type: 'hourly' }, return_response: true })
-      .then(r => {
-        if (!alive) return;
-        const resp = r && (r.response || r); const ent = resp && resp[wId];
-        const fc = ent && Array.isArray(ent.forecast) && ent.forecast.length ? ent.forecast[0] : null;
-        if (fc && fc.precipitation_probability != null) setRainProb(Math.round(fc.precipitation_probability));
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [piece.name, wId]);
-  const isNight = mode === 'night';
-  const tips = outdoorTips(mode, versCelsius(temp, tUnite), versKmh(wind, vUnite), isNight, rainProb, wind, vUnite);
-
-  const [pts, setPts] = useState(null);
-  const [hs, setHs] = useState('loading');
-  useEffect(() => {
-    let alive = true; const id = live && live.tempId;
-    if (!hass || !hass.callApi || !id) { setHs('none'); return; }
-    const start = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    hass.callApi('GET', 'history/period/' + start + '?filter_entity_id=' + encodeURIComponent(id) + '&minimal_response&no_attributes')
-      .then(res => { if (!alive) return; const arr = (res && res[0]) ? res[0] : []; const p = arr.map(s => parseFloat(s.state)).filter(v => !isNaN(v)); if (p.length >= 2) { setPts(p); setHs('done'); } else setHs('none'); })
-      .catch(() => { if (alive) setHs('error'); });
-    return () => { alive = false; };
-  }, [piece.name]);
-
-  const chip = (ico, val) => val == null ? null : (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--o-s3)', border: 'var(--o-bw,1px) solid var(--o-bd3)', borderRadius: 14, padding: '9px 13px' }}>
-      <Fi i={ico} size={15} color="var(--o-text2)" /><span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text)' }}>{val}</span>
-    </div>
-  );
-  const hd = { fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)' };
-
-  return (
-    <BottomSheet onClose={onClose}>
-      {() => (<>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 38, height: 38, borderRadius: 14, background: piece.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{piece.icon}</span>
-          <NomFeuille><span style={{ flex: 1, fontSize: 19, fontWeight: 700, color: 'var(--o-text)' }}>{tr('Extérieur')}</span></NomFeuille>
-          <CroixFeuille />
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '8px 0 2px' }}>
-          <WeatherIco wx={mode || 'clouds'} size={64} />
-          <div style={{ fontSize: 38, fontWeight: 800, letterSpacing: '-.02em', marginTop: 4, color: 'var(--o-text)' }}>{temp != null ? Math.round(temp) : '—'}<span style={{ fontSize: 19, fontWeight: 600, opacity: .8 }}>°{tUnite}</span></div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--o-text2)' }}>{label || '—'}</div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', margin: '14px 0 4px' }}>
-          {chip('humidity', hum != null ? Math.round(hum) + ' %' : null)}
-          {chip('wind', wind != null ? Math.round(wind) + ' ' + vUnite : null)}
-          {chip('sunset', sunset ? tr('Coucher') + ' ' + sunset : null)}
-        </div>
-        <div style={{ ...hd, margin: '18px 0 10px' }}>{tr('RECOMMANDATIONS')}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {tips.map((t, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--o-s3)', border: 'var(--o-bw,1px) solid var(--o-bd3)', borderRadius: 14, padding: '13px 15px' }}>
-              <span style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: hx(t[1], .16), color: t[1] }}><Fi i={t[0]} size={16} /></span>
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text)', lineHeight: 1.35 }}>{t[2]}</span>
-            </div>
-          ))}
-        </div>
-        {hs === 'done' && pts && (
-          <div style={{ marginTop: 20 }}>
-            <div style={{ ...hd, marginBottom: 8 }}>{tr('TEMPÉRATURE · 24 H')}</div>
-            <Sparkline points={pts} color="var(--o-accent-soft)" />
-          </div>
-        )}
-      </>)}
     </BottomSheet>
   );
 }
@@ -265,10 +178,10 @@ function RoomNav({ room, onNav, hass }) {
       {list.map(r => {
         const on = r.name === room;
         return (
-          <button key={r.name} data-room-active={on ? '1' : undefined} aria-current={on ? 'page' : undefined} onClick={() => onNav('room:' + r.name)} style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '7px 12px', borderRadius: 10, cursor: 'pointer', whiteSpace: 'nowrap', transition: 'background .18s, border-color .18s', border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s2)', color: on ? '#fff' : 'var(--o-text1)' }}>
+          <button key={r.name} data-room-active={on ? '1' : undefined} aria-current={on ? 'page' : undefined} onClick={() => onNav('room:' + r.name)} style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '7px 12px', borderRadius: 10, cursor: 'pointer', whiteSpace: 'nowrap', transition: 'background var(--o-dur) var(--o-courbe), border-color var(--o-dur) var(--o-courbe)', border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s2)', color: on ? '#fff' : 'var(--o-text1)' }}>
             {r.icon ? <span style={{ display: 'flex', width: 15, height: 15, alignItems: 'center', justifyContent: 'center' }}>{cloneElement(r.icon, { size: 15, color: on ? '#fff' : 'var(--o-text3)' })}</span> : <Fi i="home" size={14} color={on ? '#fff' : 'var(--o-text3)'} />}
-            <span style={{ fontSize: 12, fontWeight: on ? 800 : 700 }}>{r.name}</span>
-            {r.temp != null && <span style={{ fontSize: 12, fontWeight: 600, color: on ? '#fff' : 'var(--o-text3)' }}>{dec(r.temp, 1)}°</span>}
+            <span style={{ fontSize: 12, fontWeight: 700 }}>{r.name}</span>
+            {r.temp != null && <span style={{ fontSize: 12, fontWeight: 500, color: on ? '#fff' : 'var(--o-text3)' }}>{dec(r.temp, 1)}°</span>}
           </button>
         );
       })}
@@ -287,7 +200,7 @@ function RoomNav({ room, onNav, hass }) {
  * dernieres 24 h, puis HA pousse chaque evenement nouveau — aucun poll, meme
  * regime que les cartes template. Le logbook ecarte deja de lui-meme les
  * capteurs continus (temperatures…) : ce qui arrive est un CHANGEMENT digne
- * d'etre raconte. Idee reprise de GlassHome. */
+ * d'etre raconte. */
 
 function RoomView({ room, rooms = [], piece, hass, onNav, edit = false }) {
   const [addSheet, setAddSheet] = useState(false);
@@ -363,13 +276,14 @@ function RoomView({ room, rooms = [], piece, hass, onNav, edit = false }) {
         <div className="o-room-head" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0, flexShrink: 0 }}>
             <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{room}</h1>
-            <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 5 }}>
-              {lightsOn.length ? trN(lightsOn.length, '{n} lampe allumée', '{n} lampes allumées') : tr('Tout est éteint')}
-              {live && live.temp != null ? ' · ' + dec(live.temp, 1) + ' ' + signeTemp(uniteTPiece) : ''}
-              {/* « HR » est l'abréviation FRANÇAISE de l'humidité relative — RH, rF,
-                * UR ailleurs : elle se traduit avec son nombre (audit du 03/10). */}
-              {live && live.hum != null ? ' · ' + tr('{n} % HR', { n: Math.round(live.hum) }) : ''}
-              {live && live.co2 != null ? ' · ' + Math.round(live.co2) + ' ppm' : ''}
+            <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 5 }}>
+              {/* Quatre faits : une phrase à virgules, plus une chaîne de points médians ; le nombre et son unité ne se séparent
+                * plus en bout de ligne, l'espace qui les lie est insécable (audit du 10/12, H4 et H11). « HR » est l'abréviation
+                * FRANÇAISE de l'humidité relative — RH, rF, UR ailleurs : elle se traduit avec son nombre (audit du 03/10). */}
+              {[lightsOn.length ? trN(lightsOn.length, '{n} lampe allumée', '{n} lampes allumées') : tr('Tout est éteint'),
+                live && live.temp != null ? dec(live.temp, 1) + '\u00A0' + signeTemp(uniteTPiece) : null,
+                live && live.hum != null ? tr('{n}\u00A0% HR', { n: Math.round(live.hum) }) : null,
+                live && live.co2 != null ? Math.round(live.co2) + '\u00A0ppm' : null].filter(Boolean).join(', ')}
             </div>
           </div>
           <div style={{ flex: 1, minWidth: 0 }}><RoomNav room={room} onNav={onNav} hass={hass} /></div>
@@ -378,7 +292,10 @@ function RoomView({ room, rooms = [], piece, hass, onNav, edit = false }) {
         {/* le confort de la pièce : l'indice, puis une pastille par mesure ; un tap ouvre la fiche et son historique */}
         {confortPiece && <BarreConfort confort={confortPiece} onOpen={onOpenComfort} />}
 
-        {ents.length > 0 && <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, color: 'var(--o-text2)' }}>{tr('Appareils de la pièce')}</div>}
+        {ents.length > 0 && <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, color: 'var(--o-text2)' }}>{tr('Appareils de la pièce')}</div>
+          {ents.some(e => e.indexOf('switch.') === 0) && <Suspense fallback={null}><PuissancePiece hass={hass} ids={ents} /></Suspense>}
+        </div>}
         {/* appareils de la pièce — mêmes cartes que les vues dédiées */}
         {ents.length
           ? <div ref={ed.gridRef} {...ranger} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -409,7 +326,10 @@ function RoomView({ room, rooms = [], piece, hass, onNav, edit = false }) {
               </div>)
             ))}
             </div>
-          : <div style={{ padding: '40px 0', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Aucun appareil détecté pour cette pièce.')}<br /><span style={{ fontSize: 12 }}>{tr('Loggia regroupe les entités dont le nom contient « {room} ».', { room })}</span></div>}
+          : <div style={{ padding: '40px 0', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 500 }}>
+            {/* La découverte range par ZONE Home Assistant (decouverte.jsx) : la pièce vide dit quoi faire, plus une règle de nom
+              * que Loggia n'applique qu'aux volets et aux médias (audit du 10/12, I3). */}
+            {tr('Aucun appareil détecté pour cette pièce.')}<br /><span style={{ fontSize: 12 }}>{tr('Rien n’est rangé dans la zone « {room} » de Home Assistant. Donnez-lui ses appareils, ils apparaîtront ici.', { room })}</span></div>}
         {/* Pas de journal sous les appareils : retire le 14/09 (retour user).
           * Le journal vit dans la vue Securite, avec ses ouvrants et son alarme. */}
         {/* Les fiches des cartes (lumière, volet, climat…) : dc.card pose
@@ -425,4 +345,4 @@ function RoomView({ room, rooms = [], piece, hass, onNav, edit = false }) {
   );
 }
 
-export { Sparkline, RoomComfortModal, OutdoorModal, RoomView };
+export { Sparkline, RoomComfortModal, RoomView };

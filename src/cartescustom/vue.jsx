@@ -194,7 +194,7 @@ function CustomView({ cv, hass, edit = false, onSave }) {
                     </button>
                   : cv.name}
               </h1>}
-          <div style={{ fontSize: 14, color: 'var(--o-text2)', fontWeight: 600, marginTop: 4 }}>{trN(cv.ents.length, '{n} entité', '{n} entités')}</div>
+          <div style={{ fontSize: 14, color: 'var(--o-text2)', fontWeight: 500, marginTop: 4 }}>{trN(cv.ents.length, '{n} entité', '{n} entités')}</div>
         </div>
         {/* Grille DENSE : chaque carte déclare sa hauteur en rangées (.grid-custom
           * pose l'auto-flow dense et l'unité de rangée) — les trous se comblent. */}
@@ -231,7 +231,7 @@ function CustomView({ cv, hass, edit = false, onSave }) {
             </button>
           )}
         </div>
-        {!edit && !cv.ents.length && <div style={{ padding: '40px 0', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Vue vide — activez le crayon (en haut) pour ajouter des cartes.')}</div>}
+        {!edit && !cv.ents.length && <div style={{ padding: '40px 0', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Vue vide. Activez le crayon (en haut) pour ajouter des cartes.')}</div>}
         {fiche && (
           <FicheCarte x={de(cvKey(fiche)) || fiche} nom={nomCarte(de(cvKey(fiche)) || fiche)} sous={sousCarte(de(cvKey(fiche)) || fiche)}
             onTaille={basculerH} onLargeur={basculerW}

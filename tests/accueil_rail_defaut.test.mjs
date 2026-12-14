@@ -37,7 +37,10 @@ test('l’heure et le CO₂ sont là d’emblée, et sont les seules options (02
    * semaine AVEC ses evenements, et sa feuille va plus loin que le mois du
    * widget — « retire la du coup elle ne serre plus a rien ». */
   const ajoutees = liste('ACC_AJOUTEES_DEFAUT');
-  assert.deepEqual([...ajoutees].sort(), ['co2', 'heure']);
+  // ASSERTION MODIFIÉE (audit du 08/12, A15) : l'heure n'est plus posée d'emblée — l'en-tête la donne déjà. Elle
+  // reste une option (WIDGETS_OPTION, vérifié plus bas).
+  assert.deepEqual([...ajoutees].sort(), ['co2']);
+  assert.ok(WIDGETS_OPTION.indexOf('heure') >= 0, 'l’heure n’est plus proposée en option');
   for (const id of ajoutees) {
     assert.ok(WIDGETS_OPTION.indexOf(id) >= 0, id + ' est propose par defaut sans etre une option');
   }

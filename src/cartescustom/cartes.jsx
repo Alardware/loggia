@@ -1,6 +1,7 @@
 /* Les cartes des vues personnalisées dont les cartes et les fiches se servent : `CvCard`, les caméras, l'alarme.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useState, useRef, useEffect, Suspense } from 'react';
+import { SqueletteFiche } from '../squelettes.jsx';
 import { LOGGIA_INDEX, cfgVal, estTraceur, plateformeDe } from '../state.js';
 import { camPrivee } from '../camcmd.js';
 import { auteurAlarme, texteAuteur, refusArmement, appelForcer, REFUS_APRES_MS, REFUS_DURE_MS } from '../alarmegeste.js';
@@ -11,7 +12,7 @@ import { LAVIS } from '../theme.js';
 import { cameraModes } from '../discovery.js';
 import { commanderService, estVanneCarte, commander } from '../actions.js';
 import { cleCamera } from '../present.js';
-import { Fi, BottomSheet, ListeChoix, CV_DOM_ICON, cvDomain, cvName, Surface, nomCarte, useEtatServeur } from '../ui.jsx';
+import { Fi, BottomSheet, ListeChoix, CV_DOM_ICON, cvDomain, cvName, Surface, nomCarte, useEtatServeur, RondBascule } from '../ui.jsx';
 import { appuiBascule } from '../prises.js';
 import { luminosite, teinteDeCarte, phraseLumiere, lavisLumiere, capacitesLumiere } from '../lumieres.js';
 import { pourcentTexte } from '../lecteur.js';
@@ -21,6 +22,7 @@ import { motPresence } from '../presence.js';
 import { useOptimiste } from '../optimiste.js';
 import { useConfirmerOuverture } from '../confirmerouvrant.js';
 import { CamLive } from '../camera.jsx';
+import { CamSousImage } from '../camdiffere.jsx';
 import { ICONES_ARMEMENT, couleurPile, CLASSES_OUVRANT } from '../attention.js';
 import { composes } from '../composesboot.js';
 import { LISERE } from '../styles.js';
@@ -56,8 +58,8 @@ import { annulable } from '../annuler.js';
  * demarrage. C'est ce qui obligeait a recharger la page apres un changement de
  * langue. Appelee au rendu, elle se dit dans la langue du moment. */
 const CAMERAS = () => [
-  { cle: 'demo-entree', label: tr('Entrée'), tag: 'LIVE · ' + tr('Entrée').toUpperCase(), grad: 'linear-gradient(180deg,#6ba8d8 0%,#9cc4e0 42%,#7a8a5c 60%,#56683f 100%)', glow: 'radial-gradient(120% 80% at 50% 18%,rgba(255,255,255,.18),transparent 55%)', sub: <><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--o-lampe)" strokeWidth="2.4" strokeLinecap="round"><path d="M13 2L3 14h7l-1 8 11-13h-7z" /></svg>{tr('Mouvement il y a 3 min')}</> },
-  { cle: 'demo-facade', label: tr('Façade'), tag: 'LIVE · ' + tr('Façade').toUpperCase(), grad: 'linear-gradient(180deg,#5e94c4 0%,#86b06f 38%,#6f7e4a 62%,#4a5a36 100%)', glow: 'radial-gradient(120% 80% at 60% 22%,rgba(255,255,255,.16),transparent 55%)', sub: <><span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--o-ok)' }} />{tr('RAS · véhicule présent')}</> },
+  { cle: 'demo-entree', label: tr('Entrée'), tag: tr('Direct'), grad: 'linear-gradient(180deg,#6ba8d8 0%,#9cc4e0 42%,#7a8a5c 60%,#56683f 100%)', glow: 'radial-gradient(120% 80% at 50% 18%,rgba(255,255,255,.18),transparent 55%)', sub: <><Fi i="bolt" size={13} color="var(--o-lampe)" />{tr('Mouvement il y a 3 min')}</> },
+  { cle: 'demo-facade', label: tr('Façade'), tag: tr('Direct'), grad: 'linear-gradient(180deg,#5e94c4 0%,#86b06f 38%,#6f7e4a 62%,#4a5a36 100%)', glow: 'radial-gradient(120% 80% at 60% 22%,rgba(255,255,255,.16),transparent 55%)', sub: <><span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--o-ok)' }} />{tr('RAS · véhicule présent')}</> },
 ];
 
 // ── Snapshot proxy authentifié (repli) ──
@@ -68,26 +70,43 @@ const CAMERAS = () => [
  * « reprends la meme chose que les cameras sur l'accueil »). */
 /* La sous-ligne d'une tuile camera (ADR 0031) : hors ligne ; la detection en
  * cours (point ambre, rouge pour la sonnette) ; sinon le dernier evenement du
- * journal et depuis quand ; sinon « Direct ». Le meme mot partout — l'Accueil,
- * la vue Securite, la fiche. `ev` vient d'`evenementCamera`, ou vaut null. */
+ * journal et depuis quand ; sinon rien — « Direct » est écrit sur le badge du
+ * haut (audit du 08/12, C9), le redire en bas faisait deux fois le même mot.
+ * Le meme mot partout — l'Accueil, la vue Securite, la fiche. `ev` vient
+ * d'`evenementCamera`, ou vaut null. */
 const POINT_CAMERA = (fond) => ({ width: 7, height: 7, borderRadius: '50%', background: fond });
 function sousCamera(online, ev) {
   if (!online) return <><span style={POINT_CAMERA('var(--o-bad)')} />{tr('Hors ligne')}</>;
-  if (!ev) return <><span style={POINT_CAMERA('var(--o-ok)')} />{tr('Direct')}</>;
+  if (!ev) return null;
   if (ev.enCours) return <><span style={POINT_CAMERA(ev.genre === 'sonnette' ? 'var(--o-bad)' : ev.genre === 'colis' ? 'var(--o-accent)' : 'var(--o-warn)')} />{ev.libelle}</>;
   return <><Fi i={ev.icone} size={11} color="var(--o-lampe)" />{ev.libelle + ' · ' + depuis(ev.quand)}</>;
+}
+/* L'HEURE DE L'IMAGE (audit du 08/12, C9) : celle qu'un attribut de la caméra publie, quand son intégration en publie une ; sinon
+ * rien. La tuile écrivait l'heure de son rendu, figée au dernier passage de React : celle d'aucune image. Un nombre est une date
+ * en secondes (ou en millisecondes, au-delà de 10¹²). */
+const ATTRS_HEURE_IMAGE = ['last_snapshot', 'snapshot_time', 'last_image', 'image_last_updated'];
+export function heureImage(st) {
+  const a = (st && st.attributes) || {};
+  for (const k of ATTRS_HEURE_IMAGE) {
+    const v = a[k];
+    if (v == null || v === '') continue;
+    const t = new Date(typeof v === 'number' && v < 1e12 ? v * 1000 : v);
+    if (!isNaN(t.getTime())) return t.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  }
+  return null;
 }
 function tuileCamera(cam, i, hass) {
   const teinte = CAMERAS()[i % CAMERAS().length];
   const tuile = {
-    // Hors ligne, pas de « LIVE » (audit du 12/11) : la règle des tuiles de la vue Sécurité.
-    label: cam.name, tag: cam.online === false ? tr('HORS LIGNE') : 'LIVE · ' + (cam.name || '').toUpperCase(), grad: teinte.grad, glow: teinte.glow,
+    /* « Direct », traduit, et rien d'autre (audit du 08/12, C9) : le nom est écrit en bas de la tuile, le badge le redisait en
+     * capitales, hors de `tr`. Hors ligne, pas de « Direct » (audit du 12/11) : la règle des tuiles de la vue Sécurité. */
+    label: cam.name, tag: cam.online === false ? tr('Hors ligne') : tr('Direct'), grad: teinte.grad, glow: teinte.glow,
     sub: sousCamera(cam.online, cam.evenement || null),
     cle: cleCamera(cam, i), haid: cam.haid, online: cam.online, hass, evenement: cam.evenement || null,
   };
-  // Privée (A8, ADR 0385 ; camcmd.js) : « PRIVÉ », jamais « HORS LIGNE » — qu'on ne la confonde pas avec une panne.
+  // Privée (A8, ADR 0385 ; camcmd.js) : « Privé », jamais « Hors ligne » — qu'on ne la confonde pas avec une panne.
   return camPrivee(LOGGIA_INDEX, (hass && hass.states) || {}, cam.haid)
-    ? { ...tuile, online: true, tag: tr('Privé').toUpperCase(), sub: <><Fi i="lock" size={11} />{tr('Privé')}</> } : tuile;
+    ? { ...tuile, online: true, tag: tr('Privé'), sub: <><Fi i="lock" size={11} />{tr('Privé')}</> } : tuile;
 }
 
 /* Fiche camera (maquettes du 14/09) : la tuile de l'Accueil en grand — meme
@@ -122,6 +141,8 @@ function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) 
         <FicheEntete titre={nom} sous={[zoneDe(haid), etatTxt].filter(Boolean).join(' · ')} id={haid} />
         {/* La tuile de l'Accueil, sans son bouton d'agrandissement : on y est deja. */}
         <CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} agrandir={false} />
+        {/* Sa dernière heure et ses positions mémorisées (lot G, ADR 0409), chargées à la demande : rien sans détecteur ni position. */}
+        <CamSousImage hass={hass} haid={haid} nom={nom} />
         {(modes.length > 0 || onNav) && (
           <div style={{ marginTop: 14 }}>
             {modes.map((m, i) => {
@@ -141,14 +162,14 @@ function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) 
 }
 function CameraTile({ c, agrandir = true }) {
   const live = !!(c.haid && c.hass);
-  const t = new Date(), hhmm = t.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  const hhmm = live && c.online !== false ? heureImage(c.hass.states && c.hass.states[c.haid]) : null;
   // TOUTE la tuile agrandit (retour 20/09 : « un clic pourrait la zoomer,
   // l'afficher en plus gros ») — viser un bouton de 36 px sur une vignette de
   // caméra était une corvée. Le ⤢ du coin reste, en repère : il dit ce que le
   // clic fait, sans être la seule cible. Le flux est DÉJÀ en direct, il n'y a
   // rien d'autre à commander ici (retour 31/08).
   const [grand, setGrand] = useState(false);
-  const ctrl = { width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' };
+  const ctrl = { width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' };
   return (
     <div className={'o-sombre o-cam-tuile' + (c.online === false ? ' o-panne' : '')} style={{ position: 'relative', borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', aspectRatio: '16/9', background: c.grad, border: 'var(--o-bw,1px) solid var(--o-bd1)', boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.4))' }}>
       {live && <CamLive hass={c.hass} haid={c.haid} online={c.online} nom={c.label} />}
@@ -157,13 +178,13 @@ function CameraTile({ c, agrandir = true }) {
         <button type="button" aria-label={tr('Agrandir') + ' ' + (c.label || '')} onClick={() => setGrand(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 2, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }} />
       )}
-      <div className="o-livebadge" style={{ position: 'absolute', top: 13, left: 13, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(6px)', fontSize: 11, fontWeight: 800, letterSpacing: '.06em', color: '#fff' }}><span className="o-livedot" style={{ width: 7, height: 7, '--o-point-r': 3.5, borderRadius: '50%', background: 'var(--o-bad)' }} />{c.tag}</div>
-      <div className="o-camheure" style={{ position: 'absolute', top: 13, right: 14, fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,.85)', textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>{hhmm}</div>
+      <div className="o-livebadge" style={{ position: 'absolute', top: 13, left: 13, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 12, fontWeight: 700, color: '#fff' }}><span className="o-livedot" style={{ width: 7, height: 7, '--o-point-r': 3.5, borderRadius: '50%', background: 'var(--o-bad)' }} />{c.tag}</div>
+      {hhmm && <div className="o-camheure" style={{ position: 'absolute', top: 13, right: 14, fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,.85)', textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>{hhmm}</div>}
       {/* Les classes portent les règles du téléphone (deux tuiles par ligne). */}
       <div className="o-campied" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '30px 16px 14px', background: 'linear-gradient(to top,rgba(0,0,0,.72),transparent)', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <div style={{ minWidth: 0 }}><div className="o-camnom" style={{ fontSize: 15, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.label}</div><div className="o-camsous" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,.82)' }}>{c.sub}</div></div>
+        <div style={{ minWidth: 0 }}><div className="o-camnom" style={{ fontSize: 15, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.label}</div><div className="o-camsous" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,.82)' }}>{c.sub}</div></div>
         {live && agrandir && (
-          <span className="o-camzoom" style={ctrl}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3" /></svg></span>
+          <span className="o-camzoom" style={ctrl}><Fi i="expand" size={16} /></span>
         )}
       </div>
       {grand && <CamSheet haid={c.haid} nom={c.label} hass={c.hass} evenement={c.evenement} onClose={() => setGrand(false)} />}
@@ -190,7 +211,7 @@ function MenuDeroulant({ icone = null, etiquette, valeur, options, surChoix, ren
           <>
             {icone && <Fi i={icone} size={14} color="var(--o-text2)" />}
             <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-              <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--o-text3)' }}>{etiquette}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{etiquette}</span>
               <span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{valeur != null ? rendre(valeur) : '—'}</span>
             </span>
           </>
@@ -302,7 +323,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   const vue = volet ? vueVolet({ st, course, v: vVolet, etat: etatVolets }) : null;
   /* Un geste de cover (19/10) : ce qu'il accepte ; un VOLET lance sa course (Stop la fige), qu'un refus de Home Assistant oublie. */
   const gestesCv = dom === 'cover' ? gestesCover(st) : null;
-  /* Ouvrir un portail ou un garage se fait en deux temps (chantier du 20/11, A9 ; Gladys X6) : le premier toucher pose
+  /* Ouvrir un portail ou un garage se fait en deux temps (chantier du 20/11, A9 ; revue du 30/10, X6) : le premier toucher pose
    * « Confirmer ? » 4 s, le second sur « ▲ » l'envoie. Fermer, arrêter et tout volet partent tout de suite (confirmerouvrant.js). */
   const conf = useConfirmerOuverture(dom === 'cover' ? st : null);
   const armeCv = dom === 'cover' && conf.armee && !dead;
@@ -367,7 +388,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   else if (cvEstLumiere(id)) { const pct = ovBri != null ? ovBri : luminosite(a); stateTxt = phraseLumiere({ st }).texte + (on && dom === 'light' && pct != null ? ' · ' + pct + '\u00a0%' : ''); }
   else if (togglable) stateTxt = on ? tr('Allumé') : tr('Éteint');
   else if (dom === 'climate') stateTxt = (a.current_temperature != null ? decMax(a.current_temperature, 1) + '°' : '—') + (a.temperature != null ? ' → ' + decMax(a.temperature, 1) + '°' : '') + (s !== 'off' ? '' : ' · ' + tr('Éteint'));
-  else if (armeCv) stateTxt = tr('Confirmer ?');
+  else if (armeCv) stateTxt = tr('{action} ?', { action: tr('Ouvrir') }); // le geste armé suivi de « ? » (audit du 10/12, I2)
   else if (vue) stateTxt = vue.phrase;
   // Le verdict de V12 aux deux bouts, et un entier (19/10) : plus de « Ouvert · 98% » ni de « 1.5% ».
   else if (dom === 'cover') stateTxt = s === 'opening' ? tr('Ouverture…') : s === 'closing' ? tr('Fermeture…') : on ? (tr('Ouvert') + (positionPubliee(st) != null && !coverOuvert(positionPubliee(st)) ? ' · ' + Math.round(positionPubliee(st)) + '%' : '')) : tr('Fermé');
@@ -375,7 +396,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   // ouverte d'une serrure `jammed` s'écrivait « jammed », brut et en anglais
   // dans toutes les langues (contre-relecture du lot 16, 05/10).
   else if (dom === 'lock') stateTxt = ({ locked: tr('Verrouillée'), unlocked: tr('Déverrouillée'), locking: tr('Verrouillage…'), unlocking: tr('Déverrouillage…'), jammed: tr('Bloquée'), open: tr('Ouverte'), opening: tr('Ouverture…') })[s] || String(s);
-  else if (dom === 'alarm_control_panel') stateTxt = s === 'disarmed' ? tr('Désarmée') : s === 'triggered' ? tr('ALERTE') : (s === 'arming' || s === 'pending') ? (cptAlarme ? tr('Activation dans {n} s', { n: cptAlarme.reste }) : tr('Activation en cours…')) : s === 'armed_home' ? tr('Maison') : s === 'armed_night' ? tr('Nuit') : tr('Armée');
+  else if (dom === 'alarm_control_panel') stateTxt = s === 'disarmed' ? tr('Désarmée') : s === 'triggered' ? tr('Alerte') : (s === 'arming' || s === 'pending') ? (cptAlarme ? tr('Activation dans {n} s', { n: cptAlarme.reste }) : tr('Activation en cours…')) : s === 'armed_home' ? tr('Maison') : s === 'armed_night' ? tr('Nuit') : tr('Armée');
   else if (dom === 'binary_sensor') stateTxt = s === 'on' ? tr('Détecté') : tr('RAS');
   // Un chauffe-eau (G1-D7) : son mode traduit — tel quel s'il est du fabricant —, la température relevée et la consigne.
   else if (dom === 'water_heater') stateTxt = phraseChauffeEau(st);
@@ -433,19 +454,19 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
      * rangée, elle, ne l'est plus : un clic sur l'icône, le nom, l'état ou la
      * consigne ouvre la fiche, comme avant. */
     <div className={'o-piece' + (dense ? ' o-cvdense' : '') + (dead ? ' o-panne' : '') + ' o-cvcarte'}
-      style={{ position: 'relative', background: vl ? (vl.on && LAVIS ? lavisCarte(vl.couleurs.rgb, lavisLumiere(vl.bri).haut, lavisLumiere(vl.bri).bas) : SURF_CARTE) : vm ? (tm && LAVIS ? lavisCarte(tm.rgb, tm.i === vm.barre.zones.length - 1 ? .16 : .1, .03) : SURF_CARTE) : vp ? (vp.vive ? lavisCarte(vp.tp.rgb, .16) : SURF_CARTE) : vd ? (vdJoue && LAVIS ? lavisCarte(vd.teinte, vd.playing ? .16 : .08, .03) : SURF_CARTE) : vr ? (vr.travail && LAVIS ? lavisCarte(vr.teinte[0], .14, .03) : SURF_CARTE) : on && !neutre ? lavisCarte((a) => hx(teinte || 'var(--o-accent)', a)) : SURF_CARTE, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: dense ? '12px 14px' : 16, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', opacity: dead ? .55 : 1, cursor: ouvrable ? 'pointer' : 'default', transition: 'all .25s', ...(dense ? { height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' } : {}) }}>
-      {ouvrable && <Surface onClick={() => onOpen(id)} label={vr ? nomCarte(name, sousTitre, vr.panne || vr.batterie == null ? null : tr('batterie {p} %', { p: vr.batterie })) : nomCarte(name, vm && vm.chiffre != null ? vm.chiffre + (vm.unite ? ' ' + vm.unite : '') : null, sousTitre)} />}
+      style={{ position: 'relative', background: vl ? (vl.on && LAVIS ? lavisCarte(vl.couleurs.rgb, lavisLumiere(vl.bri).haut, lavisLumiere(vl.bri).bas) : SURF_CARTE) : vm ? (tm && LAVIS ? lavisCarte(tm.rgb, tm.i === vm.barre.zones.length - 1 ? .16 : .1, .03) : SURF_CARTE) : vp ? (vp.vive ? lavisCarte(vp.tp.rgb, .16) : SURF_CARTE) : vd ? (vdJoue && LAVIS ? lavisCarte(vd.teinte, vd.playing ? .16 : .08, .03) : SURF_CARTE) : vr ? (vr.travail && LAVIS ? lavisCarte(vr.teinte[0], .14, .03) : SURF_CARTE) : on && !neutre ? lavisCarte((a) => hx(teinte || 'var(--o-accent)', a)) : SURF_CARTE, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: dense ? '12px 14px' : 16, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', opacity: dead ? .55 : 1, cursor: ouvrable ? 'pointer' : 'default', ...(dense ? { height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' } : {}) }}>
+      {ouvrable && <Surface onClick={() => onOpen(id)} label={vr ? nomCarte(name, sousTitre, vr.panne || vr.batterie == null ? null : tr('batterie {p}\u00A0%', { p: vr.batterie })) : nomCarte(name, vm && vm.chiffre != null ? vm.chiffre + (vm.unite ? ' ' + vm.unite : '') : null, sousTitre)} />}
       <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
         <span className="o-cvpastille" style={{ background: vl ? (on ? 'rgba(' + vl.couleurs.rgb + ',.22)' : 'var(--o-s1)') : vm ? (tm ? 'rgba(' + tm.rgb + ',.16)' : 'var(--o-s1)') : vp ? (on ? 'rgba(' + vp.tp.rgb + ',.16)' : 'var(--o-s1)') : vd ? (vdJoue ? 'rgba(' + vd.teinte + ',.16)' : 'var(--o-s1)') : vr ? (vr.travail ? 'rgba(' + vr.teinte[0] + ',.18)' : 'var(--o-s1)') : on && !neutre ? (teinte ? hx(teinte, .16) : 'rgba(var(--o-accent-rgb),.16)') : 'var(--o-s1)',
           color: vl ? (on ? vl.encre : 'var(--o-text3)') : vm ? (tm ? tm.c : vm.muette ? 'var(--o-text3)' : 'var(--o-text1)') : vp ? (on ? vp.tp.col : 'var(--o-text3)') : vd ? (vd.indispo || !vd.on ? 'var(--o-text3)' : 'var(--o-text1)') : vr ? (vr.panne ? 'var(--o-text3)' : vr.travail ? vr.teinte[1] : 'var(--o-text1)') : neutre ? 'var(--o-text1)' : on ? (teinteLu || 'var(--o-accent-soft)') : 'var(--o-text3)',
           ...(vdJoue && vd.l.art ? { overflow: 'hidden' } : null) }}>{/* `Ico` et non `Fi` : une icone CHOISIE peut etre un dessin, que `Fi`
                   * aurait cherche dans la police et rendu vide. */}
           {/* La pochette d'un lecteur dans la plaque (M17), sinon son glyphe. */}
-          {vdJoue && vd.l.art ? <img src={vd.l.art} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          {vdJoue && vd.l.art ? <img src={vd.l.art} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : ico ? <Ico name={vue ? iconeSelonEtat(ico, vue) : ico} size={dense ? 15 : 17} /> : <PlugIcon size={dense ? 15 : 17} />}</span>
         <div className="o-cvtxt">
           <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-          <div style={{ fontSize: 12, fontWeight: enDemande ? 700 : 600, color: vl ? (vl.phrase.panne ? 'var(--o-bad)' : 'var(--o-text2)') : vm ? (vm.muette ? 'var(--o-bad)' : tm ? tm.c : 'var(--o-text2)') : vp ? (vp.muet ? 'var(--o-bad)' : enDemande ? 'var(--o-text1)' : 'var(--o-text2)') : vd ? vd.phrase.encre : vr ? vr.phrase.encre : enDemande ? 'var(--o-text1)' : neutre ? 'var(--o-text2)' : on ? (teinte ? teinteTxt : 'var(--o-accent-soft)') : 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: 12, fontWeight: enDemande ? 700 : 500, color: vl ? (vl.phrase.panne ? 'var(--o-bad)' : 'var(--o-text2)') : vm ? (vm.muette ? 'var(--o-bad)' : tm ? tm.c : 'var(--o-text2)') : vp ? (vp.muet ? 'var(--o-bad)' : enDemande ? 'var(--o-text1)' : 'var(--o-text2)') : vd ? vd.phrase.encre : vr ? vr.phrase.encre : enDemande ? 'var(--o-text1)' : neutre ? 'var(--o-text2)' : on ? (teinte ? teinteTxt : 'var(--o-accent-soft)') : 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {sousTitre}
           </div>
           {/* La question d'une prise s'annonce (audit du 19/10, point 13). Toujours montée, vide (ADR 0107) : une région qui
@@ -461,15 +482,15 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
         {vd && vd.pastille && !vd.indispo && <Suspense fallback={null}><CarteEnfant quoi="pastille" petite levee={vd.levee} /></Suspense>}
         {vl && vl.on && vl.bri != null && <span className="o-cvpourcent" style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'var(--o-text2)' }}>{vl.bri + '\u00a0%'}</span>}
         {vp && vp.watts != null && !dead && <span className="o-cvpuissance" style={{ fontSize: 12, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'var(--o-text2)' }}>{fmtWatts(vp.watts)}</span>}
-        {togglable && !dead && <span role="switch" aria-checked={on} tabIndex={0} aria-label={enDemande ? tr('Couper') + ' ' + name : on ? tr('Éteindre {nom}', { nom: name }) : tr('Allumer {nom}', { nom: name })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculerCompacte(); } }} onClick={(e) => { e.stopPropagation(); basculerCompacte(); }} style={{ width: 44, height: 25, borderRadius: 14, background: on ? 'var(--o-accent-fond)' : 'var(--o-bd1)', position: 'relative', cursor: 'pointer', flexShrink: 0, transition: 'background .25s' }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 19, height: 19, borderRadius: '50%', background: '#fff', transition: 'left .32s cubic-bezier(.34,1.56,.64,1)', boxShadow: '0 2px 5px rgba(0,0,0,.3)' }} /></span>}
+        {togglable && !dead && <span role="switch" aria-checked={on} tabIndex={0} aria-label={enDemande ? tr('Couper {nom}', { nom: name }) : on ? tr('Éteindre {nom}', { nom: name }) : tr('Allumer {nom}', { nom: name })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculerCompacte(); } }} onClick={(e) => { e.stopPropagation(); basculerCompacte(); }} style={{ width: 44, height: 25, borderRadius: 14, background: on ? 'var(--o-accent-fond)' : 'var(--o-bd1)', position: 'relative', cursor: 'pointer', flexShrink: 0, transition: 'background var(--o-dur) var(--o-courbe)' }}><RondBascule on={on} taille="m" /></span>}
         {/* Chaque commande dit son geste PUIS l'appareil (lot 13 de l'audit
           * du 03/10) : hors de la carte-bouton, « Activer » ou « Pause » seuls
           * ne disaient plus de quoi. Positionnée, elle passe sur la surface.
           * Exécuter, la serrure et l'alarme portent leur mot ET leur icône
           * (`o-cvact`) : sur une carte étroite, compacte ou standard, l'icône
           * remplace le mot (index.css) et le nom garde sa place (05/10). */}
-        {runnable && !dead && <button className="o-cvact" aria-label={runnable[2] + ' ' + name} title={runnable[2]} onClick={(e) => { e.stopPropagation(); const lancer = () => call(runnable[0], runnable[1]); if (dom === 'scene' || dom === 'script') annulable(tr('{nom} lancé', { nom: name }), lancer); else lancer(); }} style={{ position: 'relative', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={icoRun} size={14} /></span><span className="o-cvact-mot">{runnable[2]}</span></button>}
-        {dom === 'lock' && !dead && <button className="o-cvact" aria-label={(s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')) + ' ' + name} title={s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')} onClick={(e) => { e.stopPropagation(); /* À code (A4, ADR 0386) : la fiche le demande, la carte n'échoue pas en silence. */ if (a.code_format && onOpen) { onOpen(id); return; } call('lock', s === 'locked' ? 'unlock' : 'lock'); }} style={{ position: 'relative', borderRadius: 10, background: s === 'locked' ? 'rgba(var(--o-ok-rgb),.14)' : 'rgba(var(--o-warn2-rgb),.16)', border: 'none', color: s === 'locked' ? 'var(--o-ok)' : 'var(--o-warn2)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={s === 'locked' ? 'unlock' : 'lock'} size={14} /></span><span className="o-cvact-mot">{s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')}</span></button>}
+        {runnable && !dead && <button className="o-cvact" aria-label={tr('{geste} {nom}', { geste: runnable[2], nom: name })} title={runnable[2]} onClick={(e) => { e.stopPropagation(); const lancer = () => call(runnable[0], runnable[1]); if (dom === 'scene' || dom === 'script') annulable(tr('{nom} lancé', { nom: name }), lancer); else lancer(); }} style={{ position: 'relative', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={icoRun} size={14} /></span><span className="o-cvact-mot">{runnable[2]}</span></button>}
+        {dom === 'lock' && !dead && <button className="o-cvact" aria-label={tr('{geste} {nom}', { geste: s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller'), nom: name })} title={s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')} onClick={(e) => { e.stopPropagation(); /* À code (A4, ADR 0386) : la fiche le demande, la carte n'échoue pas en silence. */ if (a.code_format && onOpen) { onOpen(id); return; } call('lock', s === 'locked' ? 'unlock' : 'lock'); }} style={{ position: 'relative', borderRadius: 10, background: s === 'locked' ? 'rgba(var(--o-ok-rgb),.14)' : 'rgba(var(--o-warn2-rgb),.16)', border: 'none', color: s === 'locked' ? 'var(--o-ok)' : 'var(--o-warn2)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={s === 'locked' ? 'unlock' : 'lock'} size={14} /></span><span className="o-cvact-mot">{s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')}</span></button>}
         {/* Alarme : le geste attendu, comme la serrure — armer quand elle
           * dort, désarmer sinon. Si le panneau réclame un code, le bouton
           * ouvre la fiche plutôt que d'échouer en silence. */}
@@ -486,7 +507,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
             : s === 'triggered' ? ['rgba(var(--o-bad-rgb),.16)', 'var(--o-bad)']
               : ['rgba(var(--o-ok-rgb),.14)', 'var(--o-ok)'];
           return (
-            <button className="o-cvact" aria-label={(dormante ? tr('Armer') : tr('Désarmer')) + ' ' + name} title={dormante ? tr('Armer') : tr('Désarmer')} onClick={(e) => {
+            <button className="o-cvact" aria-label={tr('{geste} {nom}', { geste: dormante ? tr('Armer') : tr('Désarmer'), nom: name })} title={dormante ? tr('Armer') : tr('Désarmer')} onClick={(e) => {
               e.stopPropagation();
               if (codeVoulu) { if (onOpen) onOpen(id); return; }
               call('alarm_control_panel', dormante ? svcArm : 'alarm_disarm');
@@ -504,7 +525,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
           // le même pour tous les minis de la compacte. Les ▲ ▼ d'un volet
           // prennent leur largeur de la feuille (`--o-mini-volet`, index.css) :
           // 38 px, 32 sur une compacte étroite (relecture du 13/10).
-          const mini = { position: 'relative', width: dom === 'cover' ? 'var(--o-mini-volet, 38px)' : 38, height: 26, borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text1)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13, padding: 0 };
+          const mini = { position: 'relative', width: dom === 'cover' ? 'var(--o-mini-volet, 38px)' : 38, height: 26, borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text1)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, padding: 0 };
           const miniAccent = { ...mini, background: 'var(--o-accent-fond)', color: '#fff' };
           // Climat : la consigne ENTRE les deux boutons, comme la maquette.
           if (dom === 'climate') {
@@ -522,18 +543,18 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
             const miniClim = { ...mini, width: 30 };
             return (
               <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto', flexShrink: 0 }}>
-                <button style={miniClim} aria-label={'− ' + name} onClick={(e) => { e.stopPropagation(); bouge(-1); }}>−</button>
+                <button style={miniClim} aria-label={tr('Baisser la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(-1); }}>−</button>
                 <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 34, textAlign: 'center' }}>{base != null ? decMax(base, 1) + '°' : '—'}</span>
-                <button style={miniClim} aria-label={'+ ' + name} onClick={(e) => { e.stopPropagation(); bouge(1); }}>+</button>
+                <button style={miniClim} aria-label={tr('Monter la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(1); }}>+</button>
               </span>
             );
           }
           /* Un volet lance sa course (§ 5) : la compacte, la carte et la fiche la dessinent ensemble. Les ▲ ▼ suivent ce que
            * le cover accepte (`gestesCover`, 19/10) : inertes s'il ne sait pas, jamais un toast de refus. */
           if (dom === 'cover') return (<>
-            <button style={{ ...mini, ...(armeCv ? miniAccent : gestesCv.monter ? null : RM_INERTE) }} aria-disabled={gestesCv.monter || armeCv ? undefined : true} aria-label={(armeCv ? tr('Confirmer ?') : tr('Ouvrir')) + ' ' + name}
+            <button style={{ ...mini, ...(armeCv ? miniAccent : gestesCv.monter ? null : RM_INERTE) }} aria-disabled={gestesCv.monter || armeCv ? undefined : true} aria-label={armeCv ? tr('Ouvrir {nom} ?', { nom: name }) : tr('Ouvrir {nom}', { nom: name })}
               onClick={(e) => { e.stopPropagation(); if (armeCv) conf.confirmer(); else bougerCover(gestesCv.monter, 100); }}><Fi i={armeCv ? 'check' : 'angle-up'} size={13} /></button>
-            <button style={{ ...mini, ...(gestesCv.descendre ? null : RM_INERTE) }} aria-disabled={gestesCv.descendre ? undefined : true} aria-label={tr('Fermer') + ' ' + name} onClick={(e) => { e.stopPropagation(); bougerCover(gestesCv.descendre, 0); }}><Fi i="angle-down" size={13} /></button>
+            <button style={{ ...mini, ...(gestesCv.descendre ? null : RM_INERTE) }} aria-disabled={gestesCv.descendre ? undefined : true} aria-label={tr('Fermer {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bougerCover(gestesCv.descendre, 0); }}><Fi i="angle-down" size={13} /></button>
           </>);
           /* Un robot (I12) : la PREMIÈRE puce de sa carte — Démarrer, Pause, Reprendre —, jamais la base ; en erreur, la base seule :
            * rien ici. Le geste est celui de la carte (sa vue), « Démarrer » par le serveur. Un geste en vol garde sa puce, quelle
@@ -544,7 +565,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
             if (!p || (!p.enVol && ['demarrer', 'pause', 'reprendre'].indexOf(p.cle) < 0)) return null;
             // Un geste en vol (passe bis du 18/10, point 1) : la mini-commande reste sur lui et ne fait rien — jamais l'inverse.
             return (
-              <button style={miniAccent} title={p.mot} aria-label={p.mot + ' ' + name} aria-disabled={p.enVol ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); p.agir(); }}><Fi i={p.glyphe} size={12} /></button>
+              <button style={miniAccent} title={p.mot} aria-label={tr('{geste} {nom}', { geste: p.mot, nom: name })} aria-disabled={p.enVol ? 'true' : undefined} onClick={(e) => { e.stopPropagation(); p.agir(); }}><Fi i={p.glyphe} size={12} /></button>
             );
           }
           if (vd) {
@@ -558,7 +579,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
              * pause (M11), ou s'il est éteint. */
             if (!vd.on || !vd.cmd.lecture || !vd.reprenable) return null;
             return (
-              <button style={miniAccent} aria-label={(vd.playing ? tr('Pause') : tr('Lire')) + ' ' + name} onClick={(e) => { e.stopPropagation(); vd.lecture(); }}><Fi i={vd.playing ? 'pause' : 'play'} size={12} /></button>
+              <button style={miniAccent} aria-label={vd.playing ? tr('Mettre en pause {nom}', { nom: name }) : tr('Lire {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); vd.lecture(); }}><Fi i={vd.playing ? 'pause' : 'play'} size={12} /></button>
             );
           }
           return null;
@@ -577,7 +598,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
             {/* Un curseur se nomme par ce qu'il COMMANDE — sa valeur, elle, est déjà dite par le curseur lui-même. Même formule
               * que les jauges des cartes de pièce. */}
             <input type="range" min="1" max="100" key={pct}
-              defaultValue={pct} aria-label={tr('Luminosité') + ' ' + name}
+              defaultValue={pct} aria-label={tr('Luminosité {nom}', { nom: name })}
               onPointerUp={(e) => regler(+e.target.value)}
               onKeyUp={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') regler(+e.target.value); }}
               style={{ flex: 1, minWidth: 0, touchAction: 'pan-y' }} />
@@ -590,9 +611,9 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
         const bouge = (sens) => { const v = bougerConsigne(hass, id, a, base, sens); if (v != null) poseT(v); };
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
-            <button aria-label={'− ' + name} onClick={(e) => { e.stopPropagation(); bouge(-1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>−</button>
+            <button aria-label={tr('Baisser la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(-1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>−</button>
             <span style={{ fontSize: 15, fontWeight: 800, minWidth: 52, textAlign: 'center' }}>{base != null ? decMax(base, 1) + '°' : '—'}</span>
-            <button aria-label={'+ ' + name} onClick={(e) => { e.stopPropagation(); bouge(1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 800, fontSize: 15, cursor: 'pointer' }}>+</button>
+            <button aria-label={tr('Monter la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>+</button>
           </div>
         );
       })()}
@@ -602,7 +623,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
             * « bouton » trois fois de suite (plan M7). */}
           {/* Ce que le cover accepte (`gestesCover`, 19/10) ; un volet lance sa course, Stop la fige — et un refus l'oublie. */}
           {[['monter', 'angle-up', tr('Ouvrir'), 100], ['stop', 'square', tr('Stop'), null], ['descendre', 'angle-down', tr('Fermer'), 0]].map(([cle, gi, nom, cible]) => (
-            <button key={cle} aria-label={(cle === 'monter' && armeCv ? tr('Confirmer ?') : nom) + ' ' + name} title={cle === 'monter' && armeCv ? tr('Confirmer ?') : nom} aria-disabled={gestesCv[cle] || (cle === 'monter' && armeCv) ? undefined : true}
+            <button key={cle} aria-label={cle === 'monter' ? (armeCv ? tr('Ouvrir {nom} ?', { nom: name }) : tr('Ouvrir {nom}', { nom: name })) : cle === 'stop' ? tr('Stop {nom}', { nom: name }) : tr('Fermer {nom}', { nom: name })} title={cle === 'monter' && armeCv ? tr('{action} ?', { action: nom }) : nom} aria-disabled={gestesCv[cle] || (cle === 'monter' && armeCv) ? undefined : true}
               onClick={(e) => { e.stopPropagation(); if (cle === 'monter' && armeCv) conf.confirmer(); else bougerCover(gestesCv[cle], cible); }}
               style={{ position: 'relative', flex: 1, padding: 9, borderRadius: 10, background: cle === 'monter' && armeCv ? 'var(--o-accent-fond)' : 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: cle === 'monter' && armeCv ? '#fff' : 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(gestesCv[cle] || (cle === 'monter' && armeCv) ? null : RM_INERTE) }}><Fi i={cle === 'monter' && armeCv ? 'check' : gi} size={14} /></button>
           ))}
@@ -611,7 +632,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
       {/* La standard d'un lecteur : le même geste, explicite (M13), absent s'il n'y a rien à reprendre (M11 ; passe bis 2). */}
       {!dense && vd && vd.on && !vd.indispo && vd.cmd.lecture && vd.reprenable && (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button aria-label={(vd.playing ? tr('Pause') : tr('Lecture')) + ' ' + name} onClick={(e) => { e.stopPropagation(); vd.lecture(); }} style={{ position: 'relative', flex: 1, padding: 9, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 700, fontSize: 12 }}><Fi i={vd.playing ? 'pause' : 'play'} size={13} />{vd.playing ? tr('Pause') : tr('Lecture')}</button>
+          <button aria-label={vd.playing ? tr('Mettre en pause {nom}', { nom: name }) : tr('Lire {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); vd.lecture(); }} style={{ position: 'relative', flex: 1, padding: 9, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 700, fontSize: 12 }}><Fi i={vd.playing ? 'pause' : 'play'} size={13} />{vd.playing ? tr('Pause') : tr('Lecture')}</button>
         </div>
       )}
       {/* Les épingles sont des lignes à commandes : positionnées, elles passent
@@ -720,7 +741,7 @@ function ArmAnneau({ pct, col = 'var(--o-warn2)', r = 9 }) {
     <svg width="100%" height="100%" aria-hidden="true" focusable="false" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
       <rect x="0" y="0" width="100%" height="100%" rx={r} ry={r} fill="none" stroke={col} strokeWidth="3"
         pathLength="100" strokeDasharray="100" strokeDashoffset={100 - p}
-        style={{ transition: 'stroke-dashoffset 1s linear' }} />
+        style={{ transition: 'stroke-dashoffset 1s linear' /* un temps qui s'écoule : linéaire, hors charte (voulu) */ }} />
     </svg>
   );
 }
@@ -825,8 +846,10 @@ function SaisieCodeAlarme({ code, setCode, onValider, onAnnuler, style = null, s
         onKeyDown={(e) => { if (e.key === 'Enter') onValider(); if (e.key === 'Escape') onAnnuler(); }}
         placeholder={tr('Code')} aria-label={tr('Code')}
         style={{ flex: 1, minWidth: 0, ...(serre ? { maxWidth: 130 } : null), padding: '6px 10px', borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text)', fontSize: 13, fontWeight: 700, letterSpacing: '.2em' }} />
-      <button onClick={onValider} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: 'var(--o-accent-fond)', color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}>{tr('Valider')}</button>
-      <button onClick={onAnnuler} aria-label={tr('Annuler')} style={{ width: croix, height: croix, borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text2)', fontWeight: 800, cursor: 'pointer', flexShrink: 0 }}>✕</button>
+      {/* Au doigt, 44 px de zone (audit du 08/12, C11) : « Valider » faisait 27 px de haut au téléphone. La croix est celle du jeu
+        * d'icônes (A13), plus un « ✕ » tapé. */}
+      <button type="button" className="o-doigt" onClick={onValider} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: 'var(--o-accent-fond)', color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}>{tr('Valider')}</button>
+      <button type="button" className="o-doigt" onClick={onAnnuler} aria-label={tr('Annuler')} style={{ width: croix, height: croix, borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text2)', cursor: 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}><Fi i="cross-small" size={14} /></button>
     </div>
   );
 }
@@ -872,7 +895,7 @@ function CvAlarm({ id, hass, sans = false, message = null, label = null }) {
    * code en cours de saisie quand elle tombe ne part pas non plus. */
   const mort = enPanne(id, st);
   const [txt, col] = mort ? [tr('Indisponible'), 'var(--o-text3)'] : s === 'disarmed' ? [tr('Désarmée'), 'var(--o-ok)']
-    : s === 'triggered' ? [tr('ALERTE'), 'var(--o-bad)']
+    : s === 'triggered' ? [tr('Alerte'), 'var(--o-bad)']
       : (s === 'arming' || s === 'pending') ? [cpt ? tr('Activation dans {n} s', { n: cpt.reste }) : tr('Activation en cours…'), 'var(--o-warn2)']
         : s ? [tr('Armée'), 'var(--o-warn2)'] : ['—', 'var(--o-text3)'];
   // Les chips SUIVENT le panneau : `supported_features` dit quels armements
@@ -892,7 +915,7 @@ function CvAlarm({ id, hass, sans = false, message = null, label = null }) {
         * L'ICÔNE avec de l'air. Jamais côte à côte, maquette ou pas. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: hx(col, .16), color: col }}><GlypheCarte id={id} size={15}><Fi i="shield-check" size={15} /></GlypheCarte></span>
-        <span style={{ fontSize: 11, fontWeight: 800, color: col }}>{txt}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: col }}>{txt}</span>
       </div>
       <div style={{ marginTop: 8, ...(sans ? { flex: 1, display: 'flex', flexDirection: 'column' } : {}) }}>
         <div style={RM_NAME}>{label || cvName(st, id)}</div>
@@ -919,7 +942,8 @@ function CvAlarm({ id, hass, sans = false, message = null, label = null }) {
           * Panneau muet sur ce qu'il prépare : la barre reste le repère. */}
         {cpt && !svcVise && (
           <div aria-hidden="true" style={{ height: 4, borderRadius: 4, background: 'var(--o-s1)', overflow: 'hidden', margin: '8px 0 2px' }}>
-            <div style={{ height: '100%', width: Math.round((cpt.reste / cpt.total) * 100) + '%', background: col, transition: 'width 1s linear' }} />
+            {/* La barre pleine glisse en transform, plus en largeur (audit du 10/12, H8). */}
+            <div style={{ height: '100%', width: '100%', transform: 'translateX(' + (Math.round((cpt.reste / cpt.total) * 100) - 100) + '%)', background: col, transition: 'transform 1s linear' /* un temps qui s'écoule : linéaire, hors charte (voulu) */ }} />
           </div>
         )}
         {/* Version « seule » : les chips descendent au pied de la carte,
@@ -934,7 +958,7 @@ function CvAlarm({ id, hass, sans = false, message = null, label = null }) {
           <div className="o-armchips" data-n={CHIPS.length} style={{ display: 'flex', gap: 8, margin: '7px 0 6px' }}>
             {CHIPS.map(([lbl, svc, actif]) => (
               <button key={svc} onClick={() => agir(svc)} aria-label={lbl} aria-pressed={actif} className="o-armchip" title={lbl}
-                style={{ position: 'relative', flex: 1, padding: sans ? '10px 4px' : '6px 4px', borderRadius: 10, border: 'none', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: actif ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: actif ? '#fff' : 'var(--o-text2)' }}>
+                style={{ position: 'relative', flex: 1, padding: sans ? '10px 4px' : '6px 4px', borderRadius: 10, border: 'none', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, background: actif ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: actif ? '#fff' : 'var(--o-text2)' }}>
                 {/* L'icone du mode, et le mot — qui s'efface au telephone
                   * (retour user du 16/09 : « on ne les voit pas bien »). */}
                 <Fi i={ICONES_ARMEMENT[svc] || 'shield'} size={13} />
@@ -1000,7 +1024,7 @@ function FeuilleCalendrier({ hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FeuilleCalendrierContent hass={hass} useAgenda={useAgenda} />
         </Suspense>
       )}

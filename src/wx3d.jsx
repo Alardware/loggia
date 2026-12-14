@@ -50,8 +50,14 @@ export default function WeatherGL({ condition = 'partlycloudy', heure = null, le
     const marque = () => {
       // Le ciel clair de nuit reste aux trois quarts sombre jusqu'à 85 % de sa hauteur (mesuré dans la démo) ; plus bas, il se fond dans la page.
       const c = ciel.getBoundingClientRect(), lim = c.top + c.height * 0.85;
+      /* Sous un fond DÉGRADÉ ou une photo (Saphir, Acier, Brume…), le masque d'index.css efface le ciel dès 58 % de sa hauteur :
+       * à 85 %, la nuit en thème clair, la ligne « Favoris » tombait sur le fondu déjà clair et s'écrivait en blanc dessus (≈ 1,2:1,
+       * 14/12). Le blanc s'arrête donc là où le ciel masqué est encore sombre (72 %, mesuré dans la démo) ; plus bas, la ligne
+       * garde l'encre du thème et son halo clair (`o-ciel-titre` seul). Sans masque, rien ne change. */
+      const cs = getComputedStyle(ciel), masque = (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none';
+      const limSombre = masque ? c.top + c.height * 0.72 : lim;
       lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-ciel-titre', (r.top + r.bottom) / 2 < lim); });
-      if (sombre) lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < lim); });
+      if (sombre) lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < limSombre); });
     };
     marque();
     const ro = new ResizeObserver(marque);
