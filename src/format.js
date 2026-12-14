@@ -20,16 +20,51 @@ import { tr, locale } from './i18n.js';
  * s'écrivait « 1 000 W », et 1 000 W « 1,00 kW » — la même puissance écrite
  * de deux façons d'une mise à jour à l'autre. Comme `nombre()`, ce qui
  * ne se lit pas (`null`, '', l'infini) rend « — », et « -0 W » n'existe pas :
- * un onduleur publie volontiers -0,4 W la nuit. */
+ * un onduleur publie volontiers -0,4 W la nuit.
+ *
+ * Le nombre et son unité sont liés par une espace INSÉCABLE (audit du 10/12,
+ * H11) : dans une carte de 88 px ou au téléphone, « W » partait seul à la
+ * ligne. Qui veut écrire le chiffre et l'unité à deux tailles les sépare par
+ * `partiesUnite`, jamais par `lastIndexOf(' ')`. */
+export const INSECABLE = ' ';
+
 export function fmtWatts(w) {
   if (w == null || w === '') return '—';
   const n = Number(w);
   if (!isFinite(n)) return '—';
   const r = Math.round(n) || 0;
   if (Math.abs(r) >= 1000) {
-    return new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n / 1000) + ' kW';
+    return new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n / 1000) + INSECABLE + 'kW';
   }
-  return new Intl.NumberFormat(locale()).format(r) + ' W';
+  return new Intl.NumberFormat(locale()).format(r) + INSECABLE + 'W';
+}
+
+/** Le chiffre et l'unité d'une valeur écrite, pour les dessiner à deux tailles :
+ * « 1,24 kW » → `{ v: '1,24', u: 'kW' }`. La coupure se fait à la DERNIÈRE espace,
+ * insécable ou non (audit du 10/12, H11) ; sans espace, tout est chiffre. */
+export function partiesUnite(texte) {
+  const t = String(texte == null ? '' : texte);
+  const i = Math.max(t.lastIndexOf(' '), t.lastIndexOf(INSECABLE), t.lastIndexOf(' '));
+  return i < 0 ? { v: t, u: '' } : { v: t.slice(0, i), u: t.slice(i + 1) };
+}
+
+/** Une température et son unité, liées par une espace insécable (audit du
+ * 10/12, H11) : « 21,4 °C ». Sans unité, le degré colle au chiffre comme sur
+ * les cartes (« 21,4° »). `decimales` : celles qu'on écrit toujours (« 21,0 »),
+ * comme `nombre`. Rien de lisible → « — ». */
+export function fmtDegres(v, unite = '', decimales = 1) {
+  const n = nombre(v, decimales);
+  if (n === '—') return n;
+  return unite ? n + INSECABLE + '°' + unite : n + '°';
+}
+
+/** Un pourcentage dans la langue de l'écran (audit du 10/12, H11) : l'espace
+ * avant « % » se règle par langue, dans la valeur de la clé — insécable en
+ * français (« 45 % »), aucune en anglais (« 45% »). `decimales` : au plus,
+ * un entier reste entier. Rien de lisible → « — ». */
+export function fmtPourcent(v, decimales = 0) {
+  const n = nombre(v, decimales, 0);
+  return n === '—' ? n : tr('{n} %', { n });
 }
 
 /* Un format par locale et par nombre de décimales : `dec` (App.jsx) est appelé

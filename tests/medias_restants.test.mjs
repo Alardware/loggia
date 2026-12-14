@@ -1,4 +1,4 @@
-/* Les médias restants (lot 12 du rapport Gladys, M1, M2, M3 ; ADR 0316).
+/* Les médias restants (lot 12 de la revue du 31/10, M1, M2, M3 ; ADR 0316).
  *
  *  - M1 : Volume − et + sur le pavé de la télécommande, seulement si la table de CETTE intégration les a ; un geste, une touche.
  *  - M2 : l'annonce d'une enceinte Cast par `tts.speak`, avec un moteur de synthèse de la maison ; le premier, ou un menu s'il y en a

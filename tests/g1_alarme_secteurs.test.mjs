@@ -1,4 +1,4 @@
-/* Chantier G1 (30/10), défaut D9 de la comparaison avec Gladys : NON corrigé (ADR 0300, décision finale de G1b).
+/* Chantier G1 (30/10), défaut D9 de la revue du 30/10 : NON corrigé (ADR 0300, décision finale de G1b).
  *
  * D9 disait : avec plusieurs `alarm_control_panel`, « armée » veut dire « n'importe quel panneau armé » — le garage seul armé,
  * ouvrir la porte de la maison dit « Ouvert, alarme armée ». Quatre règles de rattachement ont été essayées (zone, étage,

@@ -46,7 +46,8 @@ test('chaque catalogue garde sa traduction sous la clé vouvoyée, et l’ancien
     ['Rangez-les dans une zone Home Assistant', 'Range-les dans une zone Home Assistant'],
     ['Pour tout le reste : écrivez le service et sa cible', 'Pour tout le reste : écris le service et sa cible'],
     ['Appuyez sur un bouton : il apparaît ici', 'Appuie sur un bouton : il apparaît ici'],
-    ['— regardez le journal de Home Assistant', '— regarde le journal de Home Assistant'],
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    ['. Regardez le journal de Home Assistant', '— regarde le journal de Home Assistant'],
     ['Appuyez sur un bouton de votre télécommande', 'Appuie sur un bouton de ta télécommande'],
     ["'Appuyez sur un bouton':", "'Appuie sur un bouton':"],
   ];

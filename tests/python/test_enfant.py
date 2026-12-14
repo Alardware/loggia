@@ -888,6 +888,47 @@ def test_l_etat_se_lit_sous_les_droits_du_compte_et_le_profil_dit_ses_appareils(
     assert sorted(e2["lecteurs"]) == sorted([OFF, HACS]) and [a["entite"] for a in e2["profils"][ZONE]["appareils"]] == [OFF]
 
 
+# ── La personne d'un profil (lot J, ADR 0412, K1) ───────────────────────────
+
+def test_un_profil_est_relie_a_une_personne_par_son_entite_et_jamais_par_son_prenom(creer):
+    b = creer()
+    assert "personne" not in b.etat()["profils"][ZONE], "sans choix, aucun lien : la cle n'existe pas"
+    lancer(b.m.async_enregistrer({"profils": {ZONE: {"personne": "person.lino"}}}))
+    assert b.etat()["profils"][ZONE]["personne"] == "person.lino"
+    # Le prenom du profil (« Lino ») ne relie rien : seul le lien posé existe.
+    lancer(b.m.async_enregistrer({"profils": {ZONE: {"personne": None}}}))
+    assert "personne" not in b.etat()["profils"][ZONE]
+
+
+@pytest.mark.parametrize("valeur", ["Lino", "light.salon", "person.", "person.a b", 12, True])
+def test_une_personne_qui_n_est_pas_une_entite_person_se_refuse_sans_rien_ecrire(creer, valeur):
+    b = creer()
+    with pytest.raises(ValueError):
+        lancer(b.m.async_enregistrer({"profils": {ZONE: {"personne": valeur}}}))
+    assert "personne" not in b.etat()["profils"][ZONE]
+
+
+def test_la_personne_d_un_profil_n_est_dite_qu_a_qui_peut_la_lire(creer):
+    b = creer()
+    lancer(b.m.async_enregistrer({"profils": {ZONE: {"personne": "person.lino"}}}))
+    restreint = types.SimpleNamespace(is_admin=False, permissions=types.SimpleNamespace(check_entity=lambda h, _droit: h != "person.lino"))
+    assert "personne" not in b.etat(restreint)["profils"][ZONE]
+    libre = types.SimpleNamespace(is_admin=False, permissions=types.SimpleNamespace(check_entity=lambda h, _droit: True))
+    assert b.etat(libre)["profils"][ZONE]["personne"] == "person.lino"
+
+
+def test_un_profil_relu_garde_sa_personne_et_ecarte_une_personne_illisible(calc_enfant):
+    lu = calc_enfant.lire_profil(ZONE, {"zone": ZONE, "nom": "Lino", "personne": "person.lino"})
+    assert lu["personne"] == "person.lino"
+    assert "personne" not in calc_enfant.lire_profil(ZONE, {"zone": ZONE, "nom": "Lino", "personne": "Lino"})
+    assert "personne" not in calc_enfant.profil_defaut("Lino", ZONE), "le profil par defaut n'a pas de personne"
+
+
+@pytest.fixture
+def calc_enfant():
+    return charger("enfant_calcul")
+
+
 # ── Le redemarrage et la fenetre de demarrage (spec 5.7 ; ADR 0198, D1) ─────
 
 def test_l_etat_relu_reprend_et_le_temps_de_l_arret_ne_compte_pas(creer, horloge):

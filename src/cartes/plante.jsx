@@ -54,7 +54,7 @@ function RoomPlantCard({ pl, nom, onOpen, chip = false }) {
     <span className={cls || undefined} style={{ ...(cls ? null : { width: taille, height: taille, borderRadius: taille > 36 ? 14 : 10 }), flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: 'rgba(var(--o-ok-rgb),.14)', color: 'var(--o-ok)' }}>
       {avecPhoto
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- `onError` n'est pas un geste : une photo qui ne vient pas laisse la place à la feuille
-        ? <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setPhotoKo(photo)} data-photo="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ? <img src={photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setPhotoKo(photo)} data-photo="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         : <Fi i="leaf" size={taille > 36 ? 17 : 15} />}
     </span>
   );
@@ -64,12 +64,12 @@ function RoomPlantCard({ pl, nom, onOpen, chip = false }) {
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (mort ? ' o-panne' : '')} data-plante="" role="button" tabIndex={0} aria-label={label} aria-haspopup="dialog" onKeyDown={clavier}
-        onClick={onOpen} style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: 'pointer', background: lavis || SURF_CARTE, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'all .25s' }}>
+        onClick={onOpen} style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: 'pointer', background: lavis || SURF_CARTE, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
           {portrait(34, 'o-cvico')}
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase}</div>
           </div>
           <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', flexShrink: 0, color: v.sol == null ? 'var(--o-text3)' : 'var(--o-text2)' }}>{v.chiffre}</span>
         </div>
@@ -101,7 +101,7 @@ function RoomPlantCard({ pl, nom, onOpen, chip = false }) {
           {/* Le « % » en petit, à 15 px comme l'unité de toutes les cartes (audit du 12/11) : il s'écrivait à la taille du chiffre. */}
           <span style={{ display: 'flex', alignItems: 'baseline', gap: 3, fontSize: 25, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: v.sol == null ? 'var(--o-text3)' : 'var(--o-text)' }}>
             {v.sol == null ? v.chiffre : <>{nombre(v.sol, 0)}<span style={{ fontSize: 15 }}>%</span></>}</span>
-          <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)', marginTop: 5 }}>{tr('Sol')}</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', marginTop: 5 }}>{tr('Sol')}</span>
         </span>
       </div>
       <div aria-hidden="true" className="o-seul-large" data-grille="" style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 14px', marginTop: 'auto', paddingTop: 8 }}>

@@ -49,7 +49,7 @@ export function PiedTemps({ budget, bloque, texte }) {
   const pct = Math.min(100, Math.round(budget.utilise_s / Math.max(1, budget.total_s) * 100));
   return (
     <div data-temps="" style={{ flex: 1, minWidth: 0 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, fontWeight: 800, lineHeight: '14px', whiteSpace: 'nowrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, fontWeight: 700, lineHeight: '14px', whiteSpace: 'nowrap' }}>
         <span style={{ color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('Temps d’écran')}</span>
         <span data-reste="" style={{ color: gris ? 'var(--o-text2)' : 'var(--o-text1)', flexShrink: 0 }}>{texte}</span>
       </div>

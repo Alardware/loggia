@@ -1,0 +1,412 @@
+[
+ {
+  "nom": "une maison vide",
+  "etats": {},
+  "plateformes": {},
+  "masques": [],
+  "voisins": {},
+  "verrouille": false,
+  "attendu": {
+   "portails": [],
+   "ouverts": [],
+   "serrures": []
+  }
+ },
+ {
+  "nom": "portails : ouvert, en fermeture, fermé, à moitié, muet, groupe, masqué, autre classe",
+  "etats": {
+   "cover.garage": {
+    "state": "open",
+    "attributes": {
+     "device_class": "garage",
+     "friendly_name": "Garage",
+     "current_position": 100
+    }
+   },
+   "cover.portail": {
+    "state": "closing",
+    "attributes": {
+     "device_class": "gate",
+     "friendly_name": "Portail"
+    }
+   },
+   "cover.garage_ferme": {
+    "state": "closed",
+    "attributes": {
+     "device_class": "garage",
+     "friendly_name": "Garage fermé"
+    }
+   },
+   "cover.garage_2pc": {
+    "state": "open",
+    "attributes": {
+     "device_class": "garage",
+     "current_position": 2
+    }
+   },
+   "cover.garage_3pc": {
+    "state": "open",
+    "attributes": {
+     "device_class": "garage",
+     "current_position": 3
+    }
+   },
+   "cover.garage_muet": {
+    "state": "unavailable",
+    "attributes": {
+     "device_class": "garage"
+    }
+   },
+   "cover.groupe": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate",
+     "entity_id": [
+      "cover.a"
+     ]
+    }
+   },
+   "cover.cache": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate",
+     "friendly_name": "Caché"
+    }
+   },
+   "cover.volet": {
+    "state": "open",
+    "attributes": {
+     "device_class": "shutter",
+     "friendly_name": "Volet"
+    }
+   },
+   "cover.sans_classe": {
+    "state": "open",
+    "attributes": {}
+   }
+  },
+  "plateformes": {},
+  "masques": [
+   "cover.cache"
+  ],
+  "voisins": {},
+  "verrouille": false,
+  "attendu": {
+   "portails": [
+    {
+     "id": "cover.garage",
+     "nom": "Garage"
+    },
+    {
+     "id": "cover.garage_3pc",
+     "nom": "cover.garage_3pc"
+    }
+   ],
+   "ouverts": [],
+   "serrures": []
+  }
+ },
+ {
+  "nom": "la position : null, texte, absente, vide",
+  "etats": {
+   "cover.p_null": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate",
+     "current_position": null
+    }
+   },
+   "cover.p_texte": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate",
+     "current_position": "50"
+    }
+   },
+   "cover.p_mauvais": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate",
+     "current_position": "abc"
+    }
+   },
+   "cover.p_absente": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate"
+    }
+   },
+   "cover.p_absente_fermee": {
+    "state": "closed",
+    "attributes": {
+     "device_class": "gate"
+    }
+   },
+   "cover.p_vide": {
+    "state": "open",
+    "attributes": {
+     "device_class": "gate",
+     "current_position": ""
+    }
+   }
+  },
+  "plateformes": {},
+  "masques": [],
+  "voisins": {},
+  "verrouille": false,
+  "attendu": {
+   "portails": [
+    {
+     "id": "cover.p_absente",
+     "nom": "cover.p_absente"
+    },
+    {
+     "id": "cover.p_mauvais",
+     "nom": "cover.p_mauvais"
+    },
+    {
+     "id": "cover.p_texte",
+     "nom": "cover.p_texte"
+    }
+   ],
+   "ouverts": [],
+   "serrures": []
+  }
+ },
+ {
+  "nom": "portes et fenêtres : ordre, classes, états, garage voisin d'un portail",
+  "etats": {
+   "binary_sensor.fenetre_b": {
+    "state": "on",
+    "attributes": {
+     "device_class": "window",
+     "friendly_name": "Fenêtre B"
+    }
+   },
+   "binary_sensor.porte_a": {
+    "state": "on",
+    "attributes": {
+     "device_class": "door",
+     "friendly_name": "Porte A"
+    }
+   },
+   "binary_sensor.trappe": {
+    "state": "on",
+    "attributes": {
+     "device_class": "opening"
+    }
+   },
+   "binary_sensor.garage_porte": {
+    "state": "on",
+    "attributes": {
+     "device_class": "garage_door",
+     "friendly_name": "Porte de garage"
+    }
+   },
+   "binary_sensor.garage_motorise": {
+    "state": "on",
+    "attributes": {
+     "device_class": "garage_door",
+     "friendly_name": "Garage motorisé"
+    }
+   },
+   "binary_sensor.fermee": {
+    "state": "off",
+    "attributes": {
+     "device_class": "door"
+    }
+   },
+   "binary_sensor.muette": {
+    "state": "unknown",
+    "attributes": {
+     "device_class": "door"
+    }
+   },
+   "binary_sensor.mouvement": {
+    "state": "on",
+    "attributes": {
+     "device_class": "motion"
+    }
+   },
+   "binary_sensor.groupe": {
+    "state": "on",
+    "attributes": {
+     "device_class": "door",
+     "entity_id": [
+      "binary_sensor.x"
+     ]
+    }
+   },
+   "binary_sensor.calcule": {
+    "state": "on",
+    "attributes": {
+     "device_class": "window",
+     "friendly_name": "Calculée"
+    }
+   }
+  },
+  "plateformes": {
+   "binary_sensor.calcule": "group"
+  },
+  "masques": [],
+  "voisins": {
+   "binary_sensor.garage_motorise": [
+    "cover",
+    "binary_sensor"
+   ]
+  },
+  "verrouille": false,
+  "attendu": {
+   "portails": [],
+   "ouverts": [
+    {
+     "id": "binary_sensor.garage_porte",
+     "nom": "Porte de garage",
+     "famille": "portes"
+    },
+    {
+     "id": "binary_sensor.porte_a",
+     "nom": "Porte A",
+     "famille": "portes"
+    },
+    {
+     "id": "binary_sensor.fenetre_b",
+     "nom": "Fenêtre B",
+     "famille": "fenetres"
+    },
+    {
+     "id": "binary_sensor.trappe",
+     "nom": "binary_sensor.trappe",
+     "famille": "fenetres"
+    }
+   ],
+   "serrures": []
+  }
+ },
+ {
+  "nom": "serrures sans le scénario",
+  "etats": {
+   "lock.a": {
+    "state": "unlocked",
+    "attributes": {
+     "friendly_name": "Entrée"
+    }
+   },
+   "lock.b": {
+    "state": "locked",
+    "attributes": {}
+   },
+   "lock.c": {
+    "state": "jammed",
+    "attributes": {
+     "friendly_name": "Bloquée"
+    }
+   },
+   "lock.d": {
+    "state": "unlocked",
+    "attributes": {
+     "friendly_name": "À code",
+     "code_format": "^\\d{4}$"
+    }
+   },
+   "lock.e": {
+    "state": "open",
+    "attributes": {}
+   },
+   "lock.f": {
+    "state": "unlocking",
+    "attributes": {}
+   },
+   "lock.g": {
+    "state": "unavailable",
+    "attributes": {}
+   }
+  },
+  "plateformes": {},
+  "masques": [],
+  "voisins": {},
+  "verrouille": false,
+  "attendu": {
+   "portails": [],
+   "ouverts": [],
+   "serrures": [
+    {
+     "id": "lock.a",
+     "nom": "Entrée",
+     "bloquee": false,
+     "code": false
+    },
+    {
+     "id": "lock.c",
+     "nom": "Bloquée",
+     "bloquee": true,
+     "code": false
+    },
+    {
+     "id": "lock.d",
+     "nom": "À code",
+     "bloquee": false,
+     "code": true
+    },
+    {
+     "id": "lock.e",
+     "nom": "lock.e",
+     "bloquee": false,
+     "code": false
+    },
+    {
+     "id": "lock.f",
+     "nom": "lock.f",
+     "bloquee": false,
+     "code": false
+    }
+   ]
+  }
+ },
+ {
+  "nom": "serrures avec un scénario qui verrouille",
+  "etats": {
+   "lock.a": {
+    "state": "unlocked",
+    "attributes": {
+     "friendly_name": "Entrée"
+    }
+   },
+   "lock.c": {
+    "state": "jammed",
+    "attributes": {
+     "friendly_name": "Bloquée"
+    }
+   },
+   "lock.d": {
+    "state": "unlocked",
+    "attributes": {
+     "friendly_name": "À code",
+     "code_format": "^\\d{4}$"
+    }
+   }
+  },
+  "plateformes": {},
+  "masques": [],
+  "voisins": {},
+  "verrouille": true,
+  "attendu": {
+   "portails": [],
+   "ouverts": [],
+   "serrures": [
+    {
+     "id": "lock.c",
+     "nom": "Bloquée",
+     "bloquee": true,
+     "code": false
+    },
+    {
+     "id": "lock.d",
+     "nom": "À code",
+     "bloquee": false,
+     "code": true
+    }
+   ]
+  }
+ }
+]

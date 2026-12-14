@@ -38,6 +38,11 @@ Ce qui se passe
   delai depuis le demarrage : on ne sait pas depuis quand elle l'est, et
   `last_changed` vaut l'heure du redemarrage (ADR 0031). Elle ne declenche pas
   l'alerte de nuit : elle ne vient pas de s'ouvrir.
+
+Une fenetre BASCULEE (lot G, ADR 0409 ; basculee.py) : si la poignee de son appareil dit « basculee » quand le rappel part, le
+message le dit (« Fenetre est basculee depuis 20 min ») et compte depuis le geste de la POIGNEE — jamais avant l'ouverture comptee.
+Le contact reste maitre : « basculee » ne vient que preciser une ouverture, et une fenetre qui passe de basculee a ouverte ne
+declenche rien de plus (le contact n'a pas bouge : `avant == "on"`). Sans poignee reconnue, rien ne change.
 """
 from __future__ import annotations
 
@@ -47,8 +52,9 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
 
+from .basculee import poignee_de
 from .presence import tous_absents
-from .regles import demarrer
+from .regles import demarrer, etiquette
 
 if TYPE_CHECKING:  # l'annotation seule — les tests chargent ce module hors paquet
     from .store import LoggiaStore
@@ -73,6 +79,8 @@ NUIT_DEBUT, NUIT_FIN = 22 * 60, 7 * 60
 MSG_RESTEE_OUVERTE = "{nom} est ouverte depuis {n} min"
 MSG_RESTE_OUVERT = "{nom} est ouvert depuis {n} min"
 MSG_VIENT_DE_S_OUVRIR = "{nom} vient de s’ouvrir"
+MSG_RESTEE_BASCULEE = "{nom} est basculée depuis {n} min"
+MSG_RESTE_BASCULE = "{nom} est basculé depuis {n} min"
 
 
 def reglage(brut: Any) -> dict[str, Any]:
@@ -122,6 +130,8 @@ class LoggiaOuvertures:
         self._minuteurs: dict[str, Any] = {}
         self._depuis: dict[str, float] = {}
         self._rappels: dict[str, int] = {}
+        # Les ouvertures dont un rappel est parti au telephone (lot B, ADR 0402) : refermees, ce rappel se retire.
+        self._signalees: set[str] = set()
         # Le delai avec lequel chaque ouverture comptee a ete armee : un reglage change en cours de compte le reprend.
         self._delais: dict[str, int] = {}
         self._defait: list[Any] = []
@@ -200,6 +210,11 @@ class LoggiaOuvertures:
         etat = str(getattr(neuf, "state", "")).lower() if neuf is not None else ""
         avant = str(getattr(vieux, "state", "")).lower() if vieux is not None else ""
         if etat != "on":
+            # Refermee : le rappel qui attend au telephone n'a plus lieu d'etre. Un etat muet (« unavailable »)
+            # n'est pas une fermeture : il ne retire rien.
+            if etat == "off" and haid in self._signalees:
+                self._signalees.discard(haid)
+                self.hass.async_create_task(self._async_effacer(haid, self._nom(self.hass.states.get(haid) or neuf, haid)))
             self._desarmer(haid)
             return
         if avant == "on":
@@ -263,12 +278,55 @@ class LoggiaOuvertures:
     def _nom(st, haid: str) -> str:
         return str(((getattr(st, "attributes", None) or {}).get("friendly_name")) or haid)
 
+    def _soeurs(self, haid: str) -> list[str]:
+        """Les entites du meme appareil que `haid`, lues au registre ; [] sans appareil connu."""
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            registre = er.async_get(self.hass)
+            entree = registre.async_get(haid)
+            if entree is None or not getattr(entree, "device_id", None):
+                return []
+            return sorted(e.entity_id for e in er.async_entries_for_device(registre, entree.device_id) if e.entity_id != haid)
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _bascule_depuis(self, haid: str, ouvert_depuis: float) -> float | None:
+        """L'instant (s) depuis lequel la poignee dit « basculee », ou None si elle ne le dit pas ou n'existe pas. Jamais avant
+        l'ouverture comptee : une poignee qui date d'avant le redemarrage ne rend pas la fenetre plus ancienne qu'on ne la sait."""
+        poignee = poignee_de(self._soeurs(haid), self.hass.states)
+        if not poignee or not poignee["bascule"]:
+            return None
+        quand = getattr(self.hass.states.get(poignee["id"]), "last_changed", None)
+        try:
+            ts = quand.timestamp() if quand is not None else ouvert_depuis
+        except (AttributeError, OverflowError, OSError, ValueError):
+            ts = ouvert_depuis
+        return max(ts, ouvert_depuis)
+
     async def _async_restee(self, haid: str, st, n: int) -> None:
         nom = self._nom(st, haid)
-        if (getattr(st, "attributes", None) or {}).get("device_class") == "opening":
-            await self.regles.prevenir(MODULE, "restee", (MSG_RESTE_OUVERT, {"nom": nom, "n": n}), pour="presents")
+        # Une etiquette stable par ouverture : le rappel suivant remplace le precedent, et la fermeture le retire.
+        marque = etiquette(MODULE, "restee", haid)
+        masculin = (getattr(st, "attributes", None) or {}).get("device_class") == "opening"
+        bascule = self._bascule_depuis(haid, self._depuis.get(haid, time.time()))
+        # Chaque texte part par un appel direct, avec sa constante : la garde des textes traduits le lit ainsi.
+        if bascule is not None:
+            n = minutes_ouverte(bascule, time.time())
+            if masculin:
+                parti = await self.regles.prevenir(MODULE, "restee", (MSG_RESTE_BASCULE, {"nom": nom, "n": n}), pour="presents", etiquette=marque)
+            else:
+                parti = await self.regles.prevenir(MODULE, "restee", (MSG_RESTEE_BASCULEE, {"nom": nom, "n": n}), pour="presents", etiquette=marque)
+        elif masculin:
+            parti = await self.regles.prevenir(MODULE, "restee", (MSG_RESTE_OUVERT, {"nom": nom, "n": n}), pour="presents", etiquette=marque)
         else:
-            await self.regles.prevenir(MODULE, "restee", (MSG_RESTEE_OUVERTE, {"nom": nom, "n": n}), pour="presents")
+            parti = await self.regles.prevenir(MODULE, "restee", (MSG_RESTEE_OUVERTE, {"nom": nom, "n": n}), pour="presents", etiquette=marque)
+        if parti:
+            self._signalees.add(haid)
+
+    async def _async_effacer(self, haid: str, nom: str) -> None:
+        """Le rappel d'une ouverture refermee disparait du telephone."""
+        await self.regles.effacer(MODULE, "restee", etiquette(MODULE, "restee", haid), motif=nom)
 
     async def _personne(self) -> bool:
         """Personne a la maison : les personnes de la presence, sinon toutes celles de Home Assistant."""

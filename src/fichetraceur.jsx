@@ -1,4 +1,4 @@
-/* ── La popup d'un traceur d'objet (lot 13 du rapport Gladys, H2 ; ADR 0318) ──
+/* ── La popup d'un traceur d'objet (lot 13 de la revue du 31/10, H2 ; ADR 0318) ──
  *
  * Chargée à la demande, feuille comprise (`FicheTraceur`, appareils/fiches.jsx). Une feuille SANS
  * onglets, à la hauteur de son contenu, UNE croix (celle de l'en-tête commun) :
@@ -27,7 +27,7 @@ import { clesTraceur } from './cartetraceur.jsx';
 import { lazyRecharge } from './recharge.js';
 import { coordDe } from './cartegeo.js';
 
-// « Voir sur la carte » (lot 16 Gladys, ADR 0321) : la carte de HA, centrée sur lui, chargée à la demande, Leaflet compris.
+// « Voir sur la carte » (lot 16 du 31/10, ADR 0321) : la carte de HA, centrée sur lui, chargée à la demande, Leaflet compris.
 const FeuilleCarte = lazyRecharge(() => import('./feuillecarte.jsx'));
 
 const VALEUR = { fontSize: 13, fontWeight: 800, color: 'var(--o-text1)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
@@ -62,7 +62,7 @@ export function FicheTraceurContent({ id, hass, onFiche = null, onCarte = null, 
       <div data-tete="" style={{ ...PANNEAU, marginTop: 18, padding: 18 }}>
         <div style={{ ...PETITES_CAPITALES }}>{tr('Où')}</div>
         <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, marginTop: 4, color: v.mort ? 'var(--o-text3)' : v.lieu === 'maison' ? 'var(--o-ok)' : 'var(--o-text)', overflowWrap: 'anywhere' }}>{v.zone}</div>
-        {v.quand && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{v.quand}</div>}
+        {v.quand && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{v.quand}</div>}
       </div>
       <div style={{ ...PANNEAU, marginTop: 12, overflow: 'hidden' }}>
         <div style={RANGEE_SERREE}>

@@ -133,11 +133,12 @@ const HUE_CATS = () => Object.entries(HUE_SCENES).map(([id, c]) => ({ id, label:
 // Le nuancier des ambiances Hue garde son nom (ScenesContent n'est pas
 // retouché) ; le calcul est versHex de contraste.js (lot 15 de l'audit du 03/10).
 const rgbHex = versHex;
-// Aperçu façon app Hue : 5 dégradés radiaux sur fond sombre (fallback si le JPEG manque).
+// Aperçu façon app Hue : 5 dégradés radiaux sur le fond du thème (fallback si le JPEG manque). Le fond était un bleu nuit écrit en
+// dur (un bleu nuit), sombre sous les thèmes clairs : il suit les puits du thème (audit du 08/12, C18).
 const sceneGradient = (colors) => {
   const pos = ['20% 25%', '78% 22%', '50% 65%', '18% 80%', '85% 78%'];
   const layers = colors.slice(0, 5).map(([r, g, b], i) => `radial-gradient(circle at ${pos[i] || pos[i % 5]}, rgb(${r},${g},${b}) 0%, rgba(${r},${g},${b},0) 55%)`);
-  return [...layers, 'linear-gradient(135deg,#1a1f2e,#0d1018)'].join(', ');
+  return [...layers, 'linear-gradient(135deg,var(--o-well0),var(--o-well2))'].join(', ');
 };
 /* Le vrai JPEG de Hue par-dessus, le degrade RGB en dessous — jamais de carte
  * grise vide. Mais ces images sont FACULTATIVES : il faut les deposer soi-meme
@@ -161,7 +162,7 @@ const sceneByName = (name) => { for (const c of Object.values(HUE_SCENES)) { con
 // Bloc du bandeau : libellé + contrôle, comme la vue Pièce
 const QuickBox = ({ label, children, className = null }) => (
   <div className={'o-qb' + (className ? ' ' + className : '')} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 8px 5px 11px', borderRadius: 10, background: 'var(--o-s2)' }}>
-    <span className="o-qb-lbl" style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{label}</span>
+    <span className="o-qb-lbl" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{label}</span>
     {children}
   </div>
 );
@@ -264,7 +265,7 @@ export default function ScenesContent({ hass }) {
   }, [cat]);
   const selScene = sel ? sceneByName(sel) : null;
   const lit = !!selScene;
-  const selColor = selScene ? rgbHex(selScene.colors[0]) : '#5f6c87';
+  const selColor = selScene ? rgbHex(selScene.colors[0]) : 'var(--o-text3)';
 
   // Luminosité appliquée avec la scène (le script accepte brightness_pct). Celle de « Nightlight » se dit 1 % : c'est ce qui part.
   const [briOv, setBriOv] = useState(null);
@@ -284,10 +285,10 @@ export default function ScenesContent({ hass }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>
           <h2 style={sectionTitle}>{tr('Ambiances lumineuses')}</h2>
-          <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 5 }}>{tr('Bibliothèque Hue · {c} collections · {s} scènes', { c: HUE_CATS().length, s: totalScenes })}</div>
+          <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 5 }}>{tr('Bibliothèque Hue · {c} collections · {s} scènes', { c: HUE_CATS().length, s: totalScenes })}</div>
         </div>
         <span style={{ flex: 1 }} />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', background: lit ? 'rgba(var(--o-accent-rgb),.14)' : 'var(--o-s2)', color: lit ? 'var(--o-accent-soft)' : 'var(--o-text3)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: lit ? selColor : 'var(--o-text3)' }} />{lit ? sel.toUpperCase() : tr('AUCUNE ACTIVE')}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: lit ? 'rgba(var(--o-accent-rgb),.14)' : 'var(--o-s2)', color: lit ? 'var(--o-accent-soft)' : 'var(--o-text3)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: lit ? selColor : 'var(--o-text3)' }} />{lit ? sel : tr('Aucune active')}</span>
       </div>
 
       {/* réglages rapides : direct, pièce, collection, luminosité */}
@@ -317,16 +318,16 @@ export default function ScenesContent({ hass }) {
             * édition). La valeur reste un `span` enfant direct de la rangée :
             * `.o-qb-lumi > div > span` (index.css) la tient au téléphone. */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => setBri(bri - 5)} aria-label={tr('Baisser la luminosité')} style={{ width: 24, height: 24, borderRadius: 11, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 }}>−</button>
-            <span {...kbSlider(tr('Luminosité des scènes'), bri, setBri, { min: 5, max: 100, step: 5 })} style={{ minWidth: 44, textAlign: 'center', fontSize: 12, fontWeight: 800, color: 'var(--o-warn)' }}>{bri} %</span>
-            <button onClick={() => setBri(bri + 5)} aria-label={tr('Monter la luminosité')} style={{ width: 24, height: 24, borderRadius: 11, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 }}>+</button>
+            <button onClick={() => setBri(bri - 5)} aria-label={tr('Baisser la luminosité')} style={{ width: 24, height: 24, borderRadius: 11, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 }}>−</button>
+            <span {...kbSlider(tr('Luminosité des scènes'), bri, setBri, { min: 5, max: 100, step: 5 })} style={{ minWidth: 44, textAlign: 'center', fontSize: 12, fontWeight: 800, color: 'var(--o-warn)' }}>{bri + '\u00a0%'}</span>
+            <button onClick={() => setBri(bri + 5)} aria-label={tr('Monter la luminosité')} style={{ width: 24, height: 24, borderRadius: 11, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 }}>+</button>
           </div>
         </QuickBox>
         <span style={{ flex: 1 }} />
       </div>
       {/* Une pièce sans lampe d'ambiance (une zone inconnue, une veilleuse seule) : rien ne part, et on le dit, une ligne. */}
       {!toute && veilleuses && !variablesRepli().length && (
-        <div role="status" style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: -10 }}>{tr('Aucune lampe d’ambiance dans {p}', { p: nomPiece })}</div>
+        <div role="status" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: -10 }}>{tr('Aucune lampe d’ambiance dans {p}', { p: nomPiece })}</div>
       )}
 
       {/* carte Appliquer une scène */}
@@ -337,14 +338,14 @@ export default function ScenesContent({ hass }) {
         {scenes.map(sc => {
           const on = sel === sc.name;
           return (
-            <button aria-label={tr('Appliquer {nom}', { nom: sc.name })} key={sc.name} onClick={() => pickScene(sc)} title={tr('Appliquer {nom}', { nom: sc.name })} style={{ position: 'relative', textAlign: 'left', padding: 0, overflow: 'hidden', cursor: 'pointer', borderRadius: 18, background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid ' + (on ? 'rgba(var(--o-accent-rgb),.55)' : 'var(--o-bd2)'), boxShadow: on ? '0 0 0 1px rgba(var(--o-accent-rgb),.3)' : 'none', transition: 'border-color .2s, box-shadow .2s' }}>
+            <button aria-label={tr('Appliquer {nom}', { nom: sc.name })} key={sc.name} onClick={() => pickScene(sc)} title={tr('Appliquer {nom}', { nom: sc.name })} style={{ position: 'relative', textAlign: 'left', padding: 0, overflow: 'hidden', cursor: 'pointer', borderRadius: 18, background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid ' + (on ? 'rgba(var(--o-accent-rgb),.55)' : 'var(--o-bd2)'), boxShadow: on ? '0 0 0 1px rgba(var(--o-accent-rgb),.3)' : 'none', transition: 'border-color var(--o-dur) var(--o-courbe), box-shadow var(--o-dur) var(--o-courbe)' }}>
               <span aria-hidden="true" style={{ display: 'block', height: 96, background: sceneBackground(sc, HUE_IMG.get(sc.uuid) === true) }} />
               <span style={{ display: 'block', padding: '11px 13px 12px' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 800, color: on ? 'var(--o-accent-soft)' : 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sc.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: on ? 'var(--o-accent-soft)' : 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sc.name}</span>
                   {on && <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--o-accent-fond)', flexShrink: 0 }} />}
                 </span>
-                <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 }}>{tr('Luminosité {n} %', { n: luminositeAmbiance(sc) })}</span>
+                <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 }}>{tr('Luminosité {n} %', { n: luminositeAmbiance(sc) })}</span>
                 <span style={{ display: 'flex', gap: 4, marginTop: 9 }}>
                   {sc.colors.slice(0, 5).map((c, ci) => <span key={ci} style={{ flex: 1, height: 4, borderRadius: 4, background: rgbHex(c) }} />)}
                 </span>

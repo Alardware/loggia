@@ -18,8 +18,8 @@ import { rmNorm } from './noyau.jsx';
  * l'icone ne se deduit plus des mots du nom.
  *
  * Chaque cible a ete verifiee contre les TROIS sources que `Ico` consulte, et
- * dans cet ordre : `CUSTOM_SVG` (des dessins maison, dont `couch`, `teddy-bear`
- * et `bed-alt`), `FI_MAP` (des alias), puis la police REGULAR — `fi-rr-`, et
+ * dans cet ordre : les dessins maison (`CUSTOM_SVG`, et `TRAIT_SVG` pour le
+ * canapé `couch`), `FI_MAP` (des alias), puis la police REGULAR — `fi-rr-`, et
  * non `fi-sr-`. Chercher un nom dans le seul CSS de la police solide fait
  * conclure a tort qu'il n'existe pas.
  */

@@ -33,7 +33,7 @@ import { LOGGIA_INDEX, loggiaEnt, vacOption, compteOrdinaire, cfgVal } from './s
 import { commanderService } from './actions.js';
 import { useLoggia, useEntities } from './runtime.js';
 import { premierJourSemaine } from './horloge.js';
-import { petitesCapitales, LISERE } from './styles.js';
+import { etiquette, LISERE } from './styles.js';
 import { estRefus, raisonEchec, enregistrerRefus } from './refus.js';
 import { REFUS_ROBOTS } from './refusrobots.js';
 import { lancerRobot, lireEtatRobots, poserEtatRobots, apresCommandeRobot, signalerRobot } from './robotsetat.js';
@@ -71,7 +71,7 @@ const PANNEAU = { background: 'var(--o-s3)', border: LISERE, borderRadius: 18, p
 // Les puces de 48 px de l'Accueil (§ 7.6) : la principale en accent — le bleu plein et le blanc —, la seconde en gris doux. Leur
 // corps et leur marge vivent dans index.css (`.rb-a-puce`) : au téléphone, la place les change, sans priorité forcée (tâche 13).
 // Le rayon 10, celui de la puce de sa maquette (`ChipButton` ; passe bis du 18/10, point 13).
-const PUCE_GRANDE = { height: 48, borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 800,
+const PUCE_GRANDE = { height: 48, borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700,
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, minWidth: 0 };
 const PUCE_PRINCIPALE = { ...PUCE_GRANDE, flex: 1, background: 'var(--o-accent-fond)', color: '#fff' };
 const PUCE_SECONDE = { ...PUCE_GRANDE, flexShrink: 0, background: 'var(--o-s1)', color: 'var(--o-text1)' };
@@ -129,7 +129,7 @@ function Tuile({ nom, titre, sous, onClick }) {
     <Balise {...(onClick ? { type: 'button', onClick } : null)} className="rb-a-tuile" style={{ ...CADRE_TUILE, cursor: onClick ? 'pointer' : 'default', textAlign: 'left', fontFamily: 'inherit', color: 'inherit' }}>
       <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{nom}</span>
       <span className="rb-a-tuile-titre">{titre}</span>
-      <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sous}</span>
+      <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sous}</span>
     </Balise>
   );
 }
@@ -142,8 +142,8 @@ function OngletAccueil({ vue, etat, zones, choisir, enRoute, toutChoisi, bascule
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.15, color: etat.encre }}>{etat.mot}</div>
-            {etat.phrase && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{etat.phrase}</div>}
-            {/* L'avance d'une tonte (lot 9 Gladys, ADR 0313) : « 45 % · 20 min restantes », et sa barre quand le pourcentage se lit. */}
+            {etat.phrase && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{etat.phrase}</div>}
+            {/* L'avance d'une tonte (lot 9 du 31/10, ADR 0313) : « 45 % · 20 min restantes », et sa barre quand le pourcentage se lit. */}
             {avance && !vue.panne && (
               <div className="rb-a-avance" style={{ marginTop: 10 }}>
                 {avance.pct != null && (
@@ -157,13 +157,13 @@ function OngletAccueil({ vue, etat, zones, choisir, enRoute, toutChoisi, bascule
             )}
           </div>
           {vue.batterie != null && !vue.panne && (
-            <div aria-label={tr('batterie {p} %', { p: vue.batterie })} role="img" style={{ flexShrink: 0, textAlign: 'right' }}>
+            <div aria-label={tr('batterie {p}\u00A0%', { p: vue.batterie })} role="img" style={{ flexShrink: 0, textAlign: 'right' }}>
               {/* La règle unique des piles (`couleurPile`, ADR 0206), comme la carte : neutre, sauf sous le seuil (passe bis du 18/10, point 8). */}
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: 3, fontWeight: 800, lineHeight: 1, color: couleurPile(vue.batterie, 'var(--o-text)') }}>
                 <Fi i={glyphePile(vue.batterie)} size={14} color="var(--o-text3)" style={{ marginRight: 4 }} />
                 <span style={{ fontSize: 25, letterSpacing: '-.02em' }}>{vue.batterie}</span><span style={{ fontSize: 15 }}>%</span>
               </div>
-              <div style={{ ...petitesCapitales(10), marginTop: 5 }}>{tr('Batterie')}</div>
+              <div style={{ ...etiquette(10), marginTop: 5 }}>{tr('Batterie')}</div>
             </div>
           )}
         </div>
@@ -187,7 +187,7 @@ function OngletAccueil({ vue, etat, zones, choisir, enRoute, toutChoisi, bascule
           * la main, l'association à faire dans Home Assistant, la carte refaite (en ambre), des pièces sur une autre carte. Rien sans
           * raison. Muet, rien : le liseré est le seul signal. */}
         {!vue.panne && lignes.map((l, i) => (
-          <div key={l.cle + i} className="rb-a-ligne" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, fontSize: 12, fontWeight: 600, lineHeight: 1.45, color: l.encre }}>
+          <div key={l.cle + i} className="rb-a-ligne" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 12, fontSize: 12, fontWeight: 500, lineHeight: 1.45, color: l.encre }}>
             <Fi i={l.glyphe} size={12} style={{ marginTop: 2, flexShrink: 0 }} /><span style={{ minWidth: 0 }}>{l.texte}</span>
           </div>
         ))}
@@ -231,7 +231,7 @@ function OngletAccueil({ vue, etat, zones, choisir, enRoute, toutChoisi, bascule
           style={{ ...PANNEAU, ...LIGNE, padding: '12px 16px', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit', width: '100%' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             <Fi i="calendar-clock" size={15} color="var(--o-text2)" />
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text1)', minWidth: 0 }}>{tr('Passage de {h} retenu : {pourquoi}', { h: retenu.heure, pourquoi: retenu.pourquoi })}</span>
+            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text1)', minWidth: 0 }}>{tr('Passage de {h} retenu : {pourquoi}', { h: retenu.heure, pourquoi: retenu.pourquoi })}</span>
           </span>
           <Fi i="angle-small-right" size={16} color="var(--o-text3)" />
         </button>
@@ -274,8 +274,8 @@ const Puce = ({ on, children, onClick, disabled = false, couleur = null }) => (
 
 function OngletHistorique({ rangees, resume, uniteSurface = 'm²', chargee, erreur = false }) {
   // Un historique qui ne se lit pas n'est pas un historique vide (audit 18/09).
-  if (erreur) return <div role="alert" style={{ ...PANNEAU, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Historique indisponible pour le moment')}</div>;
-  if (!chargee) return <div style={{ ...PANNEAU, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Lecture de l’historique…')}</div>;
+  if (erreur) return <div role="alert" style={{ ...PANNEAU, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Historique indisponible pour le moment')}</div>;
+  if (!chargee) return <div style={{ ...PANNEAU, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Lecture de l’historique…')}</div>;
   // L'unité DU capteur, jamais « m² » écrit en dur : « 500 m² » pour des pieds carrés (audit du 03/10).
   const chiffres = [[tr('Passages'), String(resume.n)], [tr('Durée'), dureeLisible(resume.dureeMin)], ...(resume.surface != null ? [[tr('Surface'), resume.surface + ' ' + uniteSurface]] : [])];
   return (
@@ -289,18 +289,18 @@ function OngletHistorique({ rangees, resume, uniteSurface = 'm²', chargee, erre
         </div>
       </div>
       <div style={{ ...PANNEAU, padding: 0, overflow: 'hidden' }}>
-        {rangees.length === 0 && <div style={{ padding: '14px 16px', fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Aucun passage ces 7 derniers jours.')}</div>}
+        {rangees.length === 0 && <div style={{ padding: '14px 16px', fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Aucun passage ces 7 derniers jours.')}</div>}
         {rangees.map((r, i) => (
           <div key={r.cle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: filet(i) }}>
-            <span style={{ width: 44, height: 36, borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', fontSize: 11.5, fontWeight: 800, color: 'var(--o-text1)' }}>{r.badge}</span>
+            <span style={{ width: 44, height: 36, borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', fontSize: 11.5, fontWeight: 700, color: 'var(--o-text1)' }}>{r.badge}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.quoi}</div>
               <div style={{ fontSize: 12, color: 'var(--o-text2)', marginTop: 2 }}>{r.ligne}</div>
-              {r.motif && <div style={{ fontSize: 11.5, color: 'var(--o-text3)', marginTop: 2 }}>{r.motif}</div>}
+              {r.motif && <div style={{ fontSize: 12, color: 'var(--o-text3)', marginTop: 2 }}>{r.motif}</div>}
             </div>
             <div style={{ flexShrink: 0, textAlign: 'right' }}>
               {r.surface != null && <div style={{ fontSize: 14, fontWeight: 800 }}>{r.surface + ' ' + uniteSurface}</div>}
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: r.encre, marginTop: r.surface != null ? 2 : 0 }}>{r.mot}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: r.encre, marginTop: r.surface != null ? 2 : 0 }}>{r.mot}</div>
             </div>
           </div>
         ))}
@@ -343,7 +343,7 @@ const PasHeure = ({ nom, glyphe, onClick }) => (
  * blanc ; d'un passage éteint, à demi effacée. Plus les pastilles rondes communes (`PuceJour`) : la feuille d'un passage les garde. */
 const JourPassage = ({ j, on, onClick, disabled = false, attenue = false }) => (
   <button type="button" onClick={disabled ? undefined : onClick} aria-pressed={on} disabled={disabled} aria-label={nomJour(j, locale(), 'long')} title={nomJour(j, locale(), 'long')}
-    style={{ width: '100%', height: 34, borderRadius: 10, border: 'none', padding: 0, cursor: disabled ? 'default' : 'pointer', fontSize: 11.5, fontWeight: 800, fontFamily: 'inherit',
+    style={{ width: '100%', height: 34, borderRadius: 10, border: 'none', padding: 0, cursor: disabled ? 'default' : 'pointer', fontSize: 12, fontWeight: 700, fontFamily: 'inherit',
       opacity: attenue ? .5 : 1, background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' }}>{nomJour(j, locale(), 'narrow')}</button>
 );
 
@@ -384,7 +384,7 @@ function FeuillePlanning({ depart, neuf, zones, domaine, aDesAires, onEnregistre
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {[...zones, ...absentes].map(z => <Puce key={z.id} on={p.zones.some(y => y.id === z.id)} couleur={z.couleur} onClick={() => basculerZone(z)}>{z.nom}</Puce>)}
               </div>
-              {p.zones.length === 0 && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 9 }}>{resumeZones(p, { domaine, aDesAires })}</div>}
+              {p.zones.length === 0 && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 9 }}>{resumeZones(p, { domaine, aDesAires })}</div>}
             </div>
           )}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
@@ -393,7 +393,7 @@ function FeuillePlanning({ depart, neuf, zones, domaine, aDesAires, onEnregistre
               * n'y existent pas — « Enregistrer » était peint de rien, du blanc sur le fond en thème clair. Le bleu plein du thème
               * (passe bis du 18/10, point 11). */}
             <button type="button" disabled={!valide} onClick={() => { onEnregistrer(p); close(); }}
-              style={{ flex: 1, padding: '14px 12px', borderRadius: 14, border: 'none', cursor: valide ? 'pointer' : 'default', fontSize: 14.5, fontWeight: 800, fontFamily: 'inherit', background: 'var(--o-accent-fond)', color: '#fff', opacity: valide ? 1 : .45 }}>{tr('Enregistrer')}</button>
+              style={{ flex: 1, padding: '14px 12px', borderRadius: 14, border: 'none', cursor: valide ? 'pointer' : 'default', fontSize: 14.5, fontWeight: 700, fontFamily: 'inherit', background: 'var(--o-accent-fond)', color: '#fff', opacity: valide ? 1 : .45 }}>{tr('Enregistrer')}</button>
           </div>
         </div>
       )}
@@ -433,7 +433,7 @@ function OngletPlanning({ hass, domaine, robot, zones, planning }) {
       // Un planning de trop se dit par son code, dans la langue de l'écran ; un passage dont la forme est refusée (`invalid_format` :
       // deux formes de zones mêlées, une heure illisible) se dit d'une phrase traduite, jamais du motif brut du composant (passe bis
       // du 20/10, point 2) ; le motif n'en sort qu'en dernier recours, dans une phrase traduite (audit du 03/10, refus.js).
-      setErr(e && e.code === 'unauthorized' ? tr('Réservé aux administrateurs.') : e && e.code === 'invalid_format' ? tr('Passage non enregistré — sa forme n’est pas celle que le composant attend.')
+      setErr(e && e.code === 'unauthorized' ? tr('Réservé aux administrateurs.') : e && e.code === 'invalid_format' ? tr('Passage non enregistré. Sa forme n’est pas celle que le composant attend.')
         : estRefus(e) ? raisonEchec(e) : tr('Enregistrement impossible.'));
     }
   };
@@ -456,18 +456,18 @@ function OngletPlanning({ hass, domaine, robot, zones, planning }) {
           <div style={PETITES_CAPITALES}>{tr('Passages planifiés')}</div>
           {!ordinaire && (
             <button type="button" onClick={() => setFeuille({ p: nouveauPlanning(robot.id), neuf: true })}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', padding: '12px 0', margin: '-12px 0', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 800, color: 'var(--o-accent-soft)' }}><Fi i="add" size={12} />{tr('Ajouter')}</button>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: 'none', padding: '12px 0', margin: '-12px 0', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, color: 'var(--o-accent-soft)' }}><Fi i="add" size={12} />{tr('Ajouter')}</button>
           )}
         </div>
         {err && <div role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-bad)' }}>{err}</div>}
-        {miens.length === 0 && <div style={{ ...PANNEAU, padding: '14px 16px', fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Aucun passage planifié. Loggia lance le robot à l’heure dite, même écran éteint.')}</div>}
+        {miens.length === 0 && <div style={{ ...PANNEAU, padding: '14px 16px', fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Aucun passage planifié. Loggia lance le robot à l’heure dite, même écran éteint.')}</div>}
         {miens.map(p => {
           const retenu = p.actif && dansLaPlage(reglages.calme, p.heure);
           const zonesTxt = resumeZones(p, { domaine, aDesAires });
           // Éteint : l'heure au gris de texte éteint (sa maquette), les jours en retrait.
           const lignes = (<>
             <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: p.actif ? 'var(--o-text)' : 'var(--o-text3)' }}>{p.heure}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{zonesTxt}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{zonesTxt}</div>
           </>);
           return (
             <div key={p.id} role="group" aria-label={tr('Passage de {h}', { h: p.heure })} style={{ ...PANNEAU, padding: '14px 16px' }}>
@@ -496,14 +496,14 @@ function OngletPlanning({ hass, domaine, robot, zones, planning }) {
           );
         })}
         {/* Deux programmateurs lanceraient deux fois : celui du fabricant se coupe (I18). */}
-        {miens.some(p => p.actif) && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.45 }}>{tr('Si l’application du fabricant programme aussi des passages, coupez-les : sinon il part deux fois.')}</div>}
+        {miens.some(p => p.actif) && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.45 }}>{tr('Si l’application du fabricant programme aussi des passages, coupez-les : sinon il part deux fois.')}</div>}
       </div>
 
       <div style={{ ...PANNEAU, padding: '14px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('Ne pas déranger')}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{calme.actif ? tr('Aucun départ entre {a} et {b}', { a: calme.debut, b: calme.fin }) : tr('Les passages partent à toute heure')}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{calme.actif ? tr('Aucun départ entre {a} et {b}', { a: calme.debut, b: calme.fin }) : tr('Les passages partent à toute heure')}</div>
           </div>
           {!ordinaire && <Bascule on={!!calme.actif} nom={tr('Ne pas déranger')} cb={() => poserReglage('calme', { actif: !calme.actif })} />}
         </div>
@@ -578,10 +578,10 @@ function PanneauScripts({ hass, scripts, ordinaire = false, pret = false }) {
   // Le rôle seul part ; l'état rendu — les rôles désignés compris — remplace celui du magasin, pour la carte comme pour la fiche.
   const designer = (role, id) => {
     setErr('');
-    if (!pret || !hass || typeof hass.callWS !== 'function') { setErr(tr('Enregistrement impossible — le composant ne répond pas.')); return; }
+    if (!pret || !hass || typeof hass.callWS !== 'function') { setErr(tr('Enregistrement impossible. Le composant ne répond pas.')); return; }
     Promise.resolve(hass.callWS({ type: 'loggia/robots/scripts', role, script: id || null }))
       .then((etat) => { poserEtatRobots(etat); })
-      .catch((e) => setErr(e && SANS_ROUE.has(e.code) ? tr('Enregistrement impossible — le composant ne répond pas.') : raisonEchec(e, 'loggia_entities')));
+      .catch((e) => setErr(e && SANS_ROUE.has(e.code) ? tr('Enregistrement impossible. Le composant ne répond pas.') : raisonEchec(e, 'loggia_entities')));
   };
   const filetRangee = 'var(--o-bw,1px) solid var(--o-bd3)';
   return (

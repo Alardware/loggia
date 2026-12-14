@@ -223,7 +223,7 @@ export function resolveCameras({ index, caps, states = {}, userCfg = {} } = {}) 
  *
  * La `device_class` tranche quand elle existe (`motion`, `occupancy`). Pour ce
  * que la camera a VU, la cle de traduction de l'integration passe d'abord
- * (lot 8 Gladys, ADR 0312) : `person_detected`, `vehicle_detected`,
+ * (lot 8 du 31/10, ADR 0312) : `person_detected`, `vehicle_detected`,
  * `animal_detected` chez UniFi Protect, `person`, `vehicle`, `pet` chez
  * Reolink. Le nom ne sert plus qu'en repli, et seulement pour une entite SANS
  * cle : le motif « voiture » prenait `…_alarme_de_voiture_detectee` (la cle
@@ -246,12 +246,18 @@ const MOTIFS_DETECTION = {
   colis: /(package|colis|parcel)/,
 };
 const ENTENDU = /(alarm|horn|klaxon|audio|sound|sonore|bark|aboie)/;
-function camDetections(index, states, camId) {
+/* Ce qu'une caméra voit ou entend et qui n'est PAS « du mouvement » (lot G, M17) : un véhicule, un animal, une ligne franchie ou une
+ * zone forcée portent aussi la classe `motion` chez certaines caméras — le premier venu prenait le mauvais capteur. La clé `motion` passe
+ * d'abord ; sinon, tout sauf ces clés-là. */
+const AUTRES_QUE_MOUVEMENT = Object.values(CLES_DETECTION).flat().concat('line_crossing', 'area_intrusion', 'baby_cry');
+/** Les détecteurs d'une caméra, par genre (`motion`, `person`, `vehicle`, `animal`, `sonnette`, `colis`) : l'identifiant ou null. */
+export function camDetections(index, states, camId) {
   const pick = (opts) => pickSibling(index, states, camId, { domain: 'binary_sensor', ...opts });
   const vu = (genre) => pick({ cles: CLES_DETECTION[genre] })
     || pick({ sansCle: true, match: { test: (id) => MOTIFS_DETECTION[genre].test(id) && !ENTENDU.test(id) } });
   return {
-    motion: pick({ deviceClass: 'motion' }) || pick({ deviceClass: 'occupancy' }) || pick({ match: /_(motion|mouvement)$/ }),
+    motion: pick({ deviceClass: 'motion', cles: ['motion'] }) || pick({ deviceClass: 'motion', sauf: AUTRES_QUE_MOUVEMENT })
+      || pick({ deviceClass: 'occupancy', sauf: AUTRES_QUE_MOUVEMENT }) || pick({ match: /_(motion|mouvement)$/ }),
     person: vu('person'),
     vehicle: vu('vehicle'),
     animal: vu('animal'),

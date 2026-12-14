@@ -106,13 +106,13 @@ export function CarteAbsence({ absence }) {
   return (
     <section aria-label={tr('Pendant votre absence')} style={{ ...CARTE_RAIL, padding: '13px 15px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <span style={{ fontSize: 13, fontWeight: 700 }}>{tr('Pendant votre absence')}</span>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{tr('Pendant votre absence')}</span>
         <button type="button" onClick={absence.fermer} aria-label={tr('Masquer')} title={tr('Masquer')}
           style={{ width: 28, height: 28, margin: '-4px -6px -4px 0', borderRadius: 9, border: 'none', background: 'transparent', color: 'var(--o-text2)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Fi i="cross-small" size={13} />
         </button>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--o-text2)', fontWeight: 600, margin: '2px 0 4px' }}>
+      <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, margin: '2px 0 4px' }}>
         {tr('De {debut} à {fin}', { debut: heureDe(absence.debut, maintenant), fin: heureDe(absence.fin, maintenant) })}
       </div>
       {vues.map(l => {
@@ -124,13 +124,13 @@ export function CarteAbsence({ absence }) {
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.titre}</div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.detail}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.detail}</div>
             </div>
           </div>
         );
       })}
       {reste > 0 && (
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', padding: '8px 0 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>{tr('{n} autres', { n: reste })}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', padding: '8px 0 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>{tr('{n} autres', { n: reste })}</div>
       )}
     </section>
   );

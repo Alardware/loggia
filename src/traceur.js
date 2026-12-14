@@ -1,4 +1,4 @@
-/* ── Un traceur d'objet : ce que disent sa carte et sa popup (lot 13 du rapport Gladys, H2 ; ADR 0318) ──
+/* ── Un traceur d'objet : ce que disent sa carte et sa popup (lot 13 de la revue du 31/10, H2 ; ADR 0318) ──
  *
  * Un traceur d'objet (Invoxia : un sac, un vélo, un chien) est un `device_tracker`,
  * comme le téléphone d'une personne. Ce n'est PAS une personne : il ne compte jamais

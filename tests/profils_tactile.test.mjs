@@ -136,6 +136,7 @@ test('le toast distingue les deux refus de droits', () => {
   assert.ok(src.includes("const codeAdmin = r && r.code === 'code_admin_requis';"),
     'le code du composant departage le reglage de maison et le code admin');
   assert.ok(!src.includes('/code administrateur/i'), 'le toast relit de nouveau le motif français du composant');
-  assert.ok(src.includes("tr('Profil non changé — le code administrateur est requis')"),
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(src.includes("tr('Profil non changé : le code administrateur est requis')"),
     'le message du code admin ne parle plus d’administrateur Home Assistant');
 });

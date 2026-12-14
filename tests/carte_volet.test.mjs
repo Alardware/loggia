@@ -389,7 +389,7 @@ test('passe téléphone, T14 : la carte étroite d’un volet — le pourcentage
   const html = carte(st(ID, 'open', 60));
   assert.ok(/<span aria-hidden="true" class="o-gab-chiffre o-seul-etroit" style="[^"]*--o-em:1\.691"><span style="letter-spacing:-\.02em">60<\/span><span style="font-size:\.545em;font-weight:700;color:var\(--o-text2\)">%<\/span><\/span>/.test(html),
     'en haut à droite, sa largeur en em pour la feuille : « 60 % » vaut 2 × 0,6 + 0,9 × 0,545');
-  assert.ok(html.includes('<div class="o-gab-nom" style="font-size:15px;font-weight:700;') && html.includes('<div class="o-gab-phrase" style="font-size:12px;font-weight:600;color:var(--o-text2);'), 'le nom et la phrase de la grille commune ; leur style de carte large ne bouge pas');
+  assert.ok(html.includes('<div class="o-gab-nom" style="font-size:15px;font-weight:700;') && html.includes('<div class="o-gab-phrase" style="font-size:12px;font-weight:500;color:var(--o-text2);'), 'le nom et la phrase de la grille commune ; leur style de carte large ne bouge pas'); // ASSERTION MODIFIÉE (audit du 09/12, A7) : la phrase en 500
   // Muet : « — », sans unité.
   const muet = capter(F.RoomVoletCard, { id: ID, hass: hassDe(st(ID, 'unavailable', null)), onOpen: () => {} });
   assert.deepEqual(chercher(muet, el => el.type && el.type.name === 'ChiffreHaut').map(h => [h.props.v, h.props.u]), [['—', null]]);

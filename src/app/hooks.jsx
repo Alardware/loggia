@@ -2,7 +2,8 @@
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useRef, useState, useEffect, useMemo, useCallback, useLayoutEffect } from 'react';
 import { fondre, marquerLues } from '../journal.js';
-import { poserApparence, apparence, readLS, compteOrdinaire } from '../state.js';
+import { poserApparence, apparence, readLS, compteOrdinaire, ficheAppareil, normRooms, cfgVal } from '../state.js';
+import { pieceDeCetEcran, vueDeRetour } from '../pieceecran.js';
 import { SAFE_NOLOOK } from '../theme.js';
 import { healthReport } from '../health.js';
 import { CONFIG_VERSION } from '../config.js';
@@ -15,7 +16,7 @@ import { temperatureDehors } from '../meteosecours.js';
 import { lireNombre } from '../cartes/mesure.jsx';
 import { useLecturePrises, cyclesElectromenager } from '../prisesetat.js';
 import { useAssistant } from '../assistant.js';
-import { tr } from '../i18n.js';
+import { tr, trN } from '../i18n.js';
 import { HASS_POLL_MS, priseDe } from './noyau.jsx';
 import { useSeuilPile } from '../cartes/groupe.jsx';
 import { deriveAccueil, deriveNotifs } from './derive.jsx';
@@ -67,8 +68,12 @@ function useConnexionApp({ activeCv, activeRoom, hass, loggiaRuntime, view }) {
   // Perte de connexion : affichée seulement après avoir été connecté au moins une fois (pas de faux positif au boot/preview)
   const wasConnectedRef = useRef(false);
   const nowOk = !!(hass && hass.states && (hass.connected === undefined || hass.connected));
-  if (nowOk) wasConnectedRef.current = true;
+  /* L'heure des valeurs affichées (audit du 10/12, I4) : le dernier rendu où la maison répondait. Le bandeau de la connexion
+   * perdue la dit (« Les valeurs affichées datent de 14:20 ») au lieu d'un « peuvent être obsolètes » qui ne dit pas de quand. */
+  const fraisRef = useRef(0);
+  if (nowOk) { wasConnectedRef.current = true; fraisRef.current = Date.now(); }
   const haLost = wasConnectedRef.current && !nowOk;
+  const valeursDe = haLost && fraisRef.current ? fraisRef.current : null;
   /* « CONNEXION… », pas « HORS LIGNE » en rouge, tant que le pont n'a pas fait
    * un tic (lot 14 de l'audit du 03/10) : sans `hass` au premier rendu —
    * l'application mobile le pose parfois après —, la barre latérale criait à
@@ -76,20 +81,53 @@ function useConnexionApp({ activeCv, activeRoom, hass, loggiaRuntime, view }) {
    * connecté au montage : rien à attendre, pas de minuteur ni de rendu de plus. */
   const [patienceHa, setPatienceHa] = useState(true);
   useEffect(() => { if (wasConnectedRef.current) return undefined; const t = setTimeout(() => setPatienceHa(false), HASS_POLL_MS); return () => clearTimeout(t); }, []);
-  return { seuilPile, lecturePrises, viewBlocked, wasConnectedRef, haLost, patienceHa };
+  return { seuilPile, lecturePrises, viewBlocked, wasConnectedRef, haLost, valeursDe, patienceHa };
 }
 
-function useToastApp() {
+/* Le nom de l'appareil d'un refus (audit du 10/12, H7), quand l'appel le connaît : `entite`, posé sur le rejet par qui l'envoie
+ * (un identifiant, ou une liste d'un seul). Le nom que Home Assistant lui donne, sinon rien : un identifiant brut ne se montre pas. */
+function nomDuRefus(r, hass) {
+  const e = r && r.entite;
+  const id = Array.isArray(e) ? (e.length === 1 ? e[0] : null) : e;
+  if (typeof id !== 'string' || !id) return null;
+  const s = hass && hass.states ? hass.states[id] : null;
+  const n = s && s.attributes ? s.attributes.friendly_name : null;
+  return n ? String(n) : null;
+}
+
+/* Au-delà de trois appareils, le bandeau compte au lieu d'énumérer. */
+const NOMS_MAX = 3;
+
+function useToastApp(hass = null) {
   /* Échec de commande → écoute globale + toast.
    *
    * Deux sources aboutissent ici. Les appels directs à `callService`, dont la
    * promesse rejetée n'est reprise nulle part. Et le moteur d'actions, qui lui
    * attrape le rejet pour en donner la raison : `commander()` le relance donc à
-   * vide, sinon la moitié des commandes du dashboard échouerait sans un mot. */
+   * vide, sinon la moitié des commandes du dashboard échouerait sans un mot.
+   *
+   * Le bandeau RESTE jusqu'à un appui (audit du 10/12, H7) : parti seul en 5 s, on le ratait sur une tablette murale. Une croix
+   * le ferme ; « Réessayer » rejoue les appels qui le permettent (`rejouer`, posé sur le rejet par qui l'envoie) puis le ferme.
+   * L'appareil se NOMME quand l'appel le connaît (`entite`) : « Lampe du salon : Home Assistant a refusé ou n'a pas répondu. »
+   * Plusieurs refus nommés d'affilée (un geste groupé) se rassemblent dans le même bandeau au lieu de se chasser. */
   const [toast, setToast] = useState(null);
-  const toastTRef = useRef(0);
+  const [peutRejouer, setPeutRejouer] = useState(false);
+  const hassRef = useRef(hass);
+  hassRef.current = hass;
   // Le dernier message montre : le meme refus ne se redit pas.
   const dernierToast = useRef(null);
+  // Les appareils nommés du bandeau en cours, et les appels qui se rejouent.
+  const enCours = useRef({ noms: [], rejeux: [] });
+  const fermerToast = useCallback(() => {
+    setToast(null); setPeutRejouer(false);
+    dernierToast.current = null;
+    enCours.current = { noms: [], rejeux: [] };
+  }, []);
+  const rejouer = useCallback(() => {
+    const rejeux = enCours.current.rejeux.slice();
+    fermerToast();
+    rejeux.forEach((f) => { try { f(); } catch (e) { console.warn('Loggia : nouvel essai impossible', e); } });
+  }, [fermerToast]);
   useEffect(() => {
     const h = (ev) => {
       const r = ev && ev.reason;
@@ -118,12 +156,12 @@ function useToastApp() {
        * jetait. On ne pouvait ni savoir ce qui n'avait pas pris, ni le dire —
        * d'ou un avertissement qu'on subit sans pouvoir agir (01/10). */
       const cles = (String((r && r.message) || '').split(':')[1] || '').trim();
-      const texte = codeAdmin
-        ? tr('Profil non changé — le code administrateur est requis')
+      const brut = codeAdmin
+        ? tr('Profil non changé : le code administrateur est requis')
         : r && r.code === 'not_admin'
           ? (cles
-            ? tr('« {k} » non enregistré — ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer', { k: cles })
-            : tr('Réglage non enregistré — il appartient à la maison, et seul un administrateur Home Assistant peut le changer'))
+            ? tr('« {k} » non enregistré. Ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer.', { k: cles })
+            : tr('Réglage non enregistré. Il appartient à la maison, et seul un administrateur Home Assistant peut le changer.'))
           /* Un rangement refusé : déjà dans la langue de l'écran, et nommé
            * (`rangerScenarios`, audit du 03/10). */
           : r && r.code === 'scenarios_ordre' ? String(r.message)
@@ -131,23 +169,36 @@ function useToastApp() {
           /* Un autre refus prévisible du composant — trop volumineux, une
            * limite atteinte — se dit par son code, dans la langue de l'écran
            * (refus.js, audit du 03/10). */
-          : texteRefus(r) || tr('Commande non exécutée — Home Assistant a refusé ou n’a pas répondu');
+          : texteRefus(r) || tr('Commande non exécutée. Home Assistant a refusé ou n’a pas répondu.');
+      /* Le refus générique dit QUEL appareil, quand l'appel le connaît ; un refus nommé par le composant garde sa phrase. */
+      const generique = brut === tr('Commande non exécutée. Home Assistant a refusé ou n’a pas répondu.');
+      const nom = generique ? nomDuRefus(r, hassRef.current) : null;
+      const pile = enCours.current;
+      let texte = brut;
+      if (nom) {
+        if (pile.noms.indexOf(nom) < 0) pile.noms.push(nom);
+        texte = pile.noms.length <= NOMS_MAX
+          ? tr('{nom} : Home Assistant a refusé ou n’a pas répondu.', { nom: pile.noms.join(', ') })
+          : trN(pile.noms.length, '{n} appareil : Home Assistant a refusé ou n’a pas répondu.', '{n} appareils : Home Assistant a refusé ou n’a pas répondu.');
+      } else if (texte !== dernierToast.current) {
+        enCours.current = { noms: [], rejeux: [] };
+      }
+      if (r && typeof r.rejouer === 'function') enCours.current.rejeux.push(r.rejouer);
+      setPeutRejouer(enCours.current.rejeux.length > 0);
       /* LE MEME refus ne se redit pas. Une ecriture refusee peut partir
        * plusieurs fois — plusieurs cartes, plusieurs cles — et le bandeau
        * revenait autant de fois, sans rien apprendre de plus. */
       if (texte === dernierToast.current) return;
       dernierToast.current = texte;
       setToast(texte);
-      clearTimeout(toastTRef.current);
-      toastTRef.current = setTimeout(() => { setToast(null); dernierToast.current = null; }, 5000);
     };
     // Cette fenêtre seulement : le panneau n'est pas une iframe, et écouter la
     // fenêtre parente aurait affiché ici les rejets de Home Assistant même
     // (audit 18/09).
     window.addEventListener('unhandledrejection', h);
-    return () => { window.removeEventListener('unhandledrejection', h); clearTimeout(toastTRef.current); };
+    return () => { window.removeEventListener('unhandledrejection', h); };
   }, []);
-  return { toast };
+  return { toast, rejouer: peutRejouer ? rejouer : null, fermerToast };
 }
 
 function useMeteoApp({ hass, rooms = null }) {
@@ -416,7 +467,11 @@ function useReglagesEcran({ haTheme, look, setHaTheme, setLoggiaTheme, setThemeM
     const a = document.activeElement;
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
     window.dispatchEvent(new Event(FERMER_TOUT));
-    setView('accueil');
+    /* Dans sa pièce, si cet écran en a une et qu'on l'a demandé (lot F, ADR 0408, C27) ; l'Accueil sinon, comme avant. */
+    let retourPiece = false;
+    try { retourPiece = localStorage.getItem('loggia-retour-piece') === '1'; } catch { /* sans stockage : l'Accueil */ }
+    const piece = retourPiece ? pieceDeCetEcran(ficheAppareil(), normRooms(cfgVal('loggia_rooms', null)).map(r => r.room)) : '';
+    setView(vueDeRetour(piece, retourPiece));
   };
   useEffect(() => {
     if (!retourAcc) return undefined;

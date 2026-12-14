@@ -23,7 +23,7 @@ html.loggia-prisme .loggia-aside { background: linear-gradient(var(--o-s4), var(
  * des entrées plus hautes, elle tombait une ligne trop haut au chargement.
  * L'entrée active porte donc elle-même son fond. */
 html.loggia-prisme .o-navpill { display: none !important; }
-html.loggia-prisme .o-nav-item { box-sizing: border-box; min-height: 44px; padding: 0 14px !important; border-radius: 999px !important; color: var(--o-text2) !important; font-weight: 600 !important; transition: background .2s, color .2s; }
+html.loggia-prisme .o-nav-item { box-sizing: border-box; min-height: 44px; padding: 0 14px !important; border-radius: 999px !important; color: var(--o-text2) !important; font-weight: 600 !important; transition: background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe); }
 html.loggia-prisme .o-nav-item i, html.loggia-prisme .o-nav-item svg { color: inherit !important; }
 html.loggia-prisme .o-nav-item:hover { background: var(--o-s2); color: var(--o-text) !important; }
 html.loggia-prisme .o-nav-item[aria-current] { background: rgba(var(--o-accent-rgb), .16); color: var(--o-accent-soft) !important; }
@@ -41,7 +41,7 @@ html.loggia-prisme .loggia-hdr .o-hdr-div { display: none !important; }
 html.loggia-prisme .loggia-hdr > button,
 html.loggia-prisme .loggia-hdr .o-hdr-search,
 html.loggia-prisme .loggia-hdr .o-hdr-assist > button,
-html.loggia-prisme .loggia-hdr > div:last-child > button:not(:last-of-type) { background: var(--o-s2) !important; border: var(--o-bw, 1px) solid var(--o-bd3) !important; border-radius: 999px !important; box-shadow: none !important; color: var(--o-text1); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); }
+html.loggia-prisme .loggia-hdr > div:last-child > button:not(:last-of-type) { background: var(--o-s2) !important; border: var(--o-bw, 1px) solid var(--o-bd3) !important; border-radius: 999px !important; box-shadow: none !important; color: var(--o-text1); -webkit-backdrop-filter: blur(var(--o-flou-puce)) saturate(1.4); backdrop-filter: blur(var(--o-flou-puce)) saturate(1.4); }
 html.loggia-prisme .loggia-hdr > button,
 html.loggia-prisme .loggia-hdr .o-hdr-assist > button,
 html.loggia-prisme .loggia-hdr > div:last-child > button { width: 44px !important; height: 44px !important; }

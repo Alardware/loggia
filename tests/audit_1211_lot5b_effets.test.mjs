@@ -147,9 +147,11 @@ test('D : Fenêtres emploie la bascule de ui.jsx — même dessin, et son rôle 
   const eteinte = renderToStaticMarkup(createElement(Bascule, { on: false, nom: 'Couper', cb: () => {} }));
   assert.ok(allumee.includes('role="switch" aria-checked="true" aria-label="Couper"') && eteinte.includes('aria-checked="false"'), 'le rôle et l’état');
   // Le dessin de l'ancienne copie, trait pour trait : rail 46 × 26, rond de 20, mêmes couleurs.
-  assert.ok(allumee.includes('style="width:46px;height:26px;border-radius:999px;border:none;cursor:pointer;flex-shrink:0;padding:3px;background:var(--o-accent-fond);display:flex;justify-content:flex-end"'), 'le rail allumé');
-  assert.ok(allumee.includes('<span style="width:20px;height:20px;border-radius:50%;background:#fff"></span>'), 'le rond allumé');
-  assert.ok(eteinte.includes('background:var(--o-s1);display:flex;justify-content:flex-start') && eteinte.includes('background:var(--o-text3)'), 'éteinte');
+  // ASSERTION MODIFIÉE (audit du 09/12, T4) : le rond est la pastille commune (`.o-bascule-rond`, index.css), qui glisse
+  // par `translateX` au lieu d'être poussée par `justify-content` ; mêmes mesures (3 px de marge, rond de 20) et mêmes couleurs.
+  assert.ok(allumee.includes('style="position:relative;width:46px;height:26px;border-radius:999px;border:none;cursor:pointer;flex-shrink:0;padding:0;background:var(--o-accent-fond)"'), 'le rail allumé');
+  assert.ok(allumee.includes('<span aria-hidden="true" class="o-bascule-rond" data-on=""></span>'), 'le rond allumé');
+  assert.ok(eteinte.includes('padding:0;background:var(--o-s1)"') && eteinte.includes('<span aria-hidden="true" class="o-bascule-rond" style="background:var(--o-text3)"></span>'), 'éteinte');
 });
 
 // ── E. Le rail de « Comparer », dessiné une fois ─────────────────────────────

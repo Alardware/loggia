@@ -14,6 +14,7 @@ import { filtresObjet } from '../objets.js';
 import { estSirene } from '../attention.js';
 import { nombre } from '../format.js';
 import { croqHaids, plantsCfg } from '../lectures.js';
+import { surCommande } from '../relecture.js';
 import { trouverDistributeur, lireDistributeur, TABLES as TABLES_DISTRIBUTEUR } from '../distributeur.js';
 import { composes, CLE_COMPOSE } from '../composesboot.js';
 import { Ico } from '../icones.jsx';
@@ -646,6 +647,19 @@ const tournerPont = () => {
   ABONNES_PONT.forEach(f => f(hass));
 };
 const retourPont = () => { if (typeof document !== 'undefined' && !document.hidden) tournerPont(); };
+/* Après une commande, relire tout de suite (rapidité sur appareils lents, 10/12, ADR 0398, P10a). Home Assistant a répondu :
+ * l'état confirmé est d'ordinaire déjà dans `hass` ; il attendait le relevé suivant, jusqu'à deux secondes. Une relecture
+ * aussitôt, une autre à 600 ms pour l'appareil qui confirme en différé ; une commande qui suit remplace les deux. Rien sans
+ * abonné. Le relevé régulier ne bouge pas. */
+const RELECTURES_APRES_COMMANDE_MS = [30, 600];
+let relancesPont = [];
+const oublierRelances = () => { relancesPont.forEach(t => clearTimeout(t)); relancesPont = []; };
+const relirePont = () => {
+  oublierRelances();
+  if (!ABONNES_PONT.size) return;
+  relancesPont = RELECTURES_APRES_COMMANDE_MS.map(ms => setTimeout(tournerPont, ms));
+};
+surCommande(relirePont);
 /* L'horloge qui a posé la minuterie. Cette garde NE SERT QU'AUX BANCS DE TEST : chacun pose sa fausse horloge et ses
  * cartes ne se démontent pas, si bien que la minuterie commune resterait attachée à l'horloge du banc précédent. Une
  * horloge remplacée repart donc de zéro. Dans un navigateur, `setInterval` ne change jamais : la condition reste
@@ -668,6 +682,7 @@ function abonnerPont(f) {
     if (!ABONNES_PONT.size && minuteriePont) {
       clearInterval(minuteriePont);
       minuteriePont = null;
+      oublierRelances();
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', retourPont);
     }
   };

@@ -87,9 +87,10 @@ test('M18 : la fiche de confort relit l’historique quand un capteur revient, e
   assert.equal(appels.length, avant + 1, 'le capteur revenu : une lecture de plus');
   assert.ok(m.trouver(e => e.type === BRIQ_CONFORT.Sparkline).length === 1, 'sa courbe — ' + m.texte());
   m.demonter();
-  // Sans aucun capteur : la phrase d'avant, vraie.
+  // Sans aucun capteur : une phrase, qui dit quoi faire (audit du 08/12, W15) — plus deux.
   const vide = monter(CONF.default, { piece: { name: 'Cave', live: { temp: null, hum: null, co2: null, tempId: null, humId: null, co2Id: null } }, hass, briques: BRIQ_CONFORT });
-  assert.ok(vide.texte().includes('Pas de capteur configuré pour cette pièce.'), vide.texte());
+  assert.ok(vide.texte().includes('Aucun capteur trouvé pour cette pièce : rangez-en un dans la zone Home Assistant du même nom.'), vide.texte());
+  assert.ok(!vide.texte().includes('Pas de capteur configuré'), vide.texte());
   vide.demonter();
 });
 
@@ -112,7 +113,7 @@ test('M19 : à 00:30, la carte et la popup Présence lisent le même journal —
   const noms = new Map([[id, 'Séjour']]);
   const derniers = { [id]: T(23, 50, 18) };
   const maintenant = T(0, 30);
-  assert.equal(G.vuePresence([id], S, noms, derniers, maintenant).phrase, 'Mouvement · Séjour · il y a 40 min');
+  assert.equal(G.vuePresence([id], S, noms, derniers, maintenant).phrase, 'Séjour · mouvement il y a 40 min'); // ASSERTION MODIFIÉE (audit du 10/12, H4) : un seul point médian, « pièce · état ».
   const journee = { debut: T(0), etats: { [id]: [{ t: T(0), s: 'off' }] } };
   const m = monter(FG.Presence, { ids: [id], S, noms, briques: BRIQ, journee, derniers, maintenant, onMembre: () => {} });
   assert.deepEqual([corpsDe(m).mot, corpsDe(m).phrase], ['Rien depuis 40 min', 'Dernier mouvement à ' + hm(T(23, 50, 18))]);
@@ -230,12 +231,13 @@ test('§ 19.3 : la sonnette — « Quelqu’un à la porte · il y a 3 min », m
   const min = 60000;
   const on = (id) => ({ ...fx.states, [id]: { ...fx.states[id], state: 'on' } });
   const vue = (S, d) => G.vuePresence(ids, S, noms, d, t, ctx);
-  assert.equal(vue(on('binary_sensor.camera_porte_sonnette'), {}).phrase, 'Quelqu’un à la porte · en ce moment');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : un seul point médian, pour « pièce · état » ; la sonnette dit son moment sans séparateur.
+  assert.equal(vue(on('binary_sensor.camera_porte_sonnette'), {}).phrase, 'Quelqu’un à la porte en ce moment');
   const deux = { ...on('binary_sensor.camera_porte_sonnette'), 'binary_sensor.camera_porte_mouvement': { ...fx.states['binary_sensor.camera_porte_mouvement'], state: 'on' } };
-  assert.equal(vue(deux, {}).phrase, 'Quelqu’un à la porte · en ce moment', 'la sonnette avant le mouvement de sa caméra');
+  assert.equal(vue(deux, {}).phrase, 'Quelqu’un à la porte en ce moment', 'la sonnette avant le mouvement de sa caméra');
   const v = vue(fx.states, { 'binary_sensor.camera_porte_sonnette': t - 3 * min, 'binary_sensor.camera_porte_mouvement': t - min });
-  assert.deepEqual([v.phrase, v.phraseCourte], ['Quelqu’un à la porte · il y a 3 min', 'À la porte · 3 min']);
-  assert.equal(vue(fx.states, { 'binary_sensor.camera_porte_sonnette': t - 3 * min, 'binary_sensor.enceinte_mouvement': t - min }).phrase, 'Mouvement · Séjour · il y a 1 min', 'un mouvement AILLEURS, après, l’emporte');
+  assert.deepEqual([v.phrase, v.phraseCourte], ['Quelqu’un à la porte il y a 3 min', 'À la porte · 3 min']);
+  assert.equal(vue(fx.states, { 'binary_sensor.camera_porte_sonnette': t - 3 * min, 'binary_sensor.enceinte_mouvement': t - min }).phrase, 'Séjour · mouvement il y a 1 min', 'un mouvement AILLEURS, après, l’emporte');
   // Sans sa clé de traduction, une `occupancy` reste une présence.
   assert.equal(G.vuePresence(ids, on('binary_sensor.camera_porte_sonnette'), noms, {}, t, ctxDe(maisonGroupes(), PIECES)).phrase, 'Quelqu’un · Caméra porte');
   // La popup : « Quelqu’un à la porte ».
@@ -334,7 +336,8 @@ test('relecture 4 : une présence allumée depuis des heures ne fait pas dispara
   const ids = [...noms.keys()];
   const S = { 'binary_sensor.g6_doorbell': st('off', 'occupancy'), 'binary_sensor.g6_motion': st('off', 'motion'), 'binary_sensor.salon_presence': st('on', 'occupancy') };
   const d = { 'binary_sensor.g6_doorbell': now - 180000, 'binary_sensor.g6_motion': now - 120000, 'binary_sensor.salon_presence': now - 7200000 };
-  assert.equal(G.vuePresence(ids, S, noms, d, now, ctx).phrase, 'Quelqu’un à la porte · il y a 3 min');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : un seul point médian, pour « pièce · état » ; la sonnette dit son moment sans séparateur.
+  assert.equal(G.vuePresence(ids, S, noms, d, now, ctx).phrase, 'Quelqu’un à la porte il y a 3 min');
   // Allumée APRÈS la sonnerie : elle reprend la phrase.
   assert.equal(G.vuePresence(ids, S, noms, { ...d, 'binary_sensor.salon_presence': now - 60000 }, now, ctx).phrase, 'Quelqu’un · Salon');
 });

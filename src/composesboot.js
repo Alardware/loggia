@@ -8,6 +8,9 @@
 
 /** Les plateformes des litières et des fontaines (lues dans le code des intégrations) : la découverte les reprend. */
 export const PLATEFORMES_ANIMAUX = ['litterrobot', 'petkit', 'petlibro'];
+/** Les plateformes d'électroménager lues (lot G, ADR 0409 ; M1) : les domaines des intégrations de Home Assistant et de HACS. */
+export const PLATEFORMES_ELECTRO = ['home_connect', 'homeconnect_ws', 'miele', 'smartthings', 'lg_thinq', 'whirlpool', 'liebherr', 'matter', 'hon'];
+const PLATEFORMES_COMPOSES = PLATEFORMES_ANIMAUX.concat('ipp', 'brother', PLATEFORMES_ELECTRO);
 /** Le préfixe des clés de carte d'un appareil composé : `obj:app:<appareil>`. */
 export const CLE_COMPOSE = 'obj:app:';
 
@@ -19,7 +22,8 @@ export function composes(index) {
   if (VU.index !== index) {
     let oui = false;
     const t = index && index.entityMeta;
-    if (t && typeof t.forEach === 'function') t.forEach(m => { if (m && (m.deviceClass === 'distance' || PLATEFORMES_ANIMAUX.indexOf(m.platform) >= 0)) oui = true; });
+    // La cuve (un volume stocké) et l'imprimante (IPP, Brother) aussi (lot C, ADR 0405).
+    if (t && typeof t.forEach === 'function') t.forEach(m => { if (m && (m.deviceClass === 'distance' || m.deviceClass === 'volume_storage' || PLATEFORMES_COMPOSES.indexOf(m.platform) >= 0)) oui = true; });
     VU = { index, oui };
   }
   // `m` vide : un import retenu par `vite:preloadError` (recharge.js) — la page repart.

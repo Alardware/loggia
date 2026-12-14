@@ -96,7 +96,9 @@ def test_le_re_pack_sans_tags_garde_la_page_d_avant(pack, tmp_path, capsys, src_
     # Le poste : la page en place est celle d'avant (deuxieme source).
     assert pack.main() == 0
     avant = {f: Path(assets, f).read_bytes() for f in os.listdir(assets)}
-    assert set(avant) == set(G2) | set(G3)
+    # ASSERTION MODIFIEE (10/12, ADR 0395) : la feuille du jour est dans la page
+    # et aucun morceau ne la cite, elle ne part plus a cote.
+    assert set(avant) == set(G2) | (set(G3) - {"index-G3aaaaaa.css"})
     html = Path(tmp_path, REL, "index.html").read_text(encoding="utf-8")
     # Le pack garde les balises du greffon, telles quelles.
     assert '<link rel="modulepreload" crossorigin href="./assets/boot-G3aaaaaa.js">' in html

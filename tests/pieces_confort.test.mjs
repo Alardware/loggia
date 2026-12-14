@@ -185,18 +185,18 @@ test('la vue d’une piece : la barre de confort a la place des reglages rapides
   assert.ok(fiche.includes('const metrics = [table.temp, table.hum, table.co2, table.bruit].filter(m => vals[m.key] != null);'));
 });
 
-test('la barre : l’indice et son anneau, un filet, une pastille par mesure', () => {
-  const ordre = ['className="o-confort-anneau"', '<Fi i="leaf"', "{tr('INDICE DE CONFORT')}", '<span className="n">{indice}</span>', '<span className="sur">/ 100</span>', '{verdict.t}</span>', 'className="o-confort-sep"', '{mesures.map(m => (', '<Fi i={m.icone} size={15} />', '{m.nom}</div>', '{m.valeur}</span>', 'className="pt"', '{m.verdict.t}</span>'];
+// ASSERTIONS MODIFIÉES (audit du 08/12, C21) : plus d'anneau ni de « / 100 », plus de boîte par mesure — la barre dit
+// son mot, puis les mesures en ligne, chaque icône à la couleur de SON verdict.
+test('la barre : le mot du verdict, un filet, une mesure en ligne par capteur', () => {
+  const ordre = ['<Fi i="leaf" size={15} color={verdict.c} />', '<span className="mot" style={{ color: verdict.c }}>{verdict.t}</span>', 'className="o-confort-sep"', '{mesures.map(m => (', '<span className="o-confort-ico" style={{ color: m.verdict.c }}><Fi i={m.icone} size={15} /></span>'];
   let curseur = -1;
   for (const morceau of ordre) { const i = barre.indexOf(morceau); assert.ok(i > curseur, morceau + ' n’est pas a sa place'); curseur = i; }
   assert.ok(barre.includes('if (!confort) return null;'), 'sans mesure, pas de barre');
-  assert.ok(barre.includes('strokeDashoffset={TOUR * (1 - Math.max(0, Math.min(100, indice)) / 100)}') && barre.includes('stroke={verdict.c}'), 'l’anneau se remplit a hauteur de l’indice, a la couleur du verdict');
-  assert.ok(barre.includes("background: 'rgba(' + cl_hexRgb(m.verdict.c) + ',.16)', color: m.verdict.c"), 'chaque pastille prend la couleur de SON verdict');
-  // Son nom est ce qu'elle affiche, l'indice et son mot ; ce qu'elle ouvre
-  // passe en infobulle (lot 13 de l'audit du 03/10).
-  assert.ok(barre.includes("role=\"button\" tabIndex={0} aria-label={nomCarte(tr('Indice de confort'), indice + ' / 100', verdict.t)}") && barre.includes("aria-haspopup=\"dialog\" title={tr('Historique du confort')}") && barre.includes("if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); }"), 'au clavier comme au doigt');
+  assert.ok(!barre.includes('o-confort-anneau') && !barre.includes("'/ 100'") && !barre.includes('/ 100</span>') && !barre.includes('cl_hexRgb'), 'l’anneau, le « / 100 » ou les fonds teintés reviennent');
+  // Son nom est ce qu'elle affiche, le mot ; ce qu'elle ouvre passe en infobulle (lot 13 de l'audit du 03/10).
+  assert.ok(barre.includes("role=\"button\" tabIndex={0} aria-label={nomCarte(tr('Confort'), verdict.t)}") && barre.includes("aria-haspopup=\"dialog\" title={tr('Historique du confort')}"));
   assert.ok(barre.includes("style={{ '--conf-n': mesures.length }}"));
-  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(barre), 'aucune couleur en dur');
+  assert.ok(!/#[0-9a-fA-F]{3,8}/.test(barre), 'aucune couleur en dur');
 });
 
 test('au telephone la rangee de mesures reste sur UNE ligne', () => {
@@ -216,14 +216,13 @@ test('les icones existent, la demo a un sonometre, et l’anglais suit', () => {
 });
 
 test('la barre a la hauteur de celle des scenarios (retour du 18/09)', () => {
-  // La barre des scenarios : 10 px de marge, des groupes de 37 px sur une
-  // rangee. La barre de confort suit : anneau de 34 px, pastilles de 36 px —
-  // le nom reste au-dessus de la valeur, sinon quatre mesures debordent.
-  assert.ok(css.includes('.o-confort-anneau { position: relative; width: 34px; height: 34px;'), 'l’anneau grossit de nouveau');
-  assert.ok(css.includes('.o-confort-anneau svg { position: absolute; inset: 0; width: 100%; height: 100%; }'), 'le dessin de l’anneau ne suit plus sa boite');
-  assert.ok(css.includes('.o-confort-mesure { display: flex; align-items: center; gap: 9px; padding: 4px 12px 4px 5px; border-radius: 10px;'));
-  assert.ok(css.includes('.o-confort-ico { width: 27px; height: 27px;'));
-  assert.ok(css.includes('.o-confort-nom { font-size: 10.5px; line-height: 1.15;') && css.includes('.o-confort-val { display: flex; align-items: center; gap: 6px; margin-top: 1px; font-size: 12.5px; line-height: 1.2;'), 'le nom au-dessus de la valeur, en petit');
+  // ASSERTION MODIFIÉE (audit du 08/12, C21) : plus d'anneau de 34 px ni de pastilles de 36 px — le mot et des mesures
+  // sans cadre tiennent dans la même hauteur ; le nom de la mesure ne s'affiche plus (il reste lu, `o-vh`).
+  assert.ok(!css.includes('.o-confort-anneau'), 'l’anneau revient');
+  assert.ok(css.includes('.o-confort-mesure { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 0; min-width: 0; }'));
+  assert.ok(css.includes('.o-confort-ico { width: 18px; height: 18px;'));
+  assert.ok(css.includes('.o-confort-val { display: flex; align-items: center; gap: 6px; margin-top: 1px; font-size: 12.5px; line-height: 1.2;'));
+  assert.ok(barre.includes('<div className="o-confort-nom o-vh">{m.nom}</div>'), 'le nom de la mesure reste lu');
 });
 
 test('deux mesures ou moins : les tuiles restent EN LIGNE', async () => {

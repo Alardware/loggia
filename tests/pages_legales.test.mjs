@@ -58,9 +58,24 @@ test('les cinq pages existent, en français, lisibles sans JavaScript', () => {
   }
 });
 
-test('aucune ressource tierce : les pages se servent entièrement depuis le site', () => {
+test('chaque page légale a sa propre adresse canonique', () => {
+  /* Audit du 10/12, S6 : GitHub Pages sert `/legal/cgu` ET `/legal/cgu.html`. La canonique dit laquelle garder :
+   * l'adresse complète de la page elle-même, celle du plan du site — une seule fois. */
   for (const nom of PAGES) {
     const h = page(nom);
+    const canon = '<link rel="canonical" href="https://alardware.github.io/loggia/legal/' + nom + '" />';
+    assert.equal(h.split(canon).length - 1, 1, nom + ' : canonique absente, en double ou vers une autre page');
+    assert.equal(h.split('rel="canonical"').length - 1, 1, nom + ' : une seule canonique');
+    assert.ok(h.indexOf(canon) < h.indexOf('</head>'), nom + ' : la canonique vit dans <head>');
+    assert.ok(lire('site', 'sitemap.xml').includes('<loc>https://alardware.github.io/loggia/legal/' + nom + '</loc>'), nom + ' : le plan du site dit la même adresse');
+  }
+});
+
+test('aucune ressource tierce : les pages se servent entièrement depuis le site', () => {
+  for (const nom of PAGES) {
+    // ASSERTION MODIFIÉE (audit du 10/12, S6) : la canonique, qui ne charge rien, est retirée avant la recherche — le test
+    // précédent la tient au mot près (l'adresse de la page elle-même, une seule fois). Toute autre <link> externe reste refusée.
+    const h = page(nom).replace('<link rel="canonical" href="https://alardware.github.io/loggia/legal/' + nom + '" />', '');
     // Un lien <a> vers l'extérieur est permis ; charger quoi que ce soit, non.
     assert.ok(!/<(?:link|img|iframe|source|video|audio|object|embed)\b[^>]*(?:href|src)="(?:https?:)?\/\//i.test(h), nom + ' charge une ressource externe');
   }

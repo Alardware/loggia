@@ -1,4 +1,4 @@
-/* Les défauts d'appareil (01/11, ADR 0307 ; lot 3 du rapport Gladys : D13, P1).
+/* Les défauts d'appareil (01/11, ADR 0307 ; lot 3 de la revue du 31/10 : D13, P1).
  *
  * Ce qui est garanti ici :
  *  - « À surveiller » : un binaire `problem` allumé, porté par un APPAREIL, fait un point ambre « Défaut signalé » au nom de

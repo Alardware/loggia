@@ -73,5 +73,6 @@ test('App.jsx : le module à la demande, l’en-tête vivant abonné aux lecteur
   const branche = APP.slice(j, APP.indexOf("        ) : enSections ? (", j));
   assert.ok(branche.includes('<Barriere repli={<div className="o-medias-entete">') && branche.includes('<Suspense fallback={<div className="o-medias-entete">')
     && branche.includes('<EnteteMediasVive hass={hass} titre={titreFiltre} ids={idsMedias} />'), 'la barrière locale, le repli aux mêmes classes, l’en-tête vivant');
-  assert.ok(branche.includes("<span className=\"o-medias-compte\" aria-hidden=\"true\" style={{ fontSize: 12, fontWeight: 600 }}>{'\\u00a0'}</span>"), 'le compte vide du repli tient la hauteur : rien ne saute');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le texte courant passe de 600 à 500.
+  assert.ok(branche.includes("<span className=\"o-medias-compte\" aria-hidden=\"true\" style={{ fontSize: 12, fontWeight: 500 }}>{'\\u00a0'}</span>"), 'le compte vide du repli tient la hauteur : rien ne saute');
 });

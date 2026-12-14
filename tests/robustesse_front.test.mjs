@@ -93,10 +93,12 @@ test('l’écoute des rejets reste dans la fenêtre du panneau, et parle la lang
    * subissait un avertissement sans pouvoir agir (01/10). La forme sans nom
    * reste, pour un refus qui n'en donnerait aucun. */
   assert.ok(app.includes("« {k} » non enregistré"), 'le refus ne nomme plus le reglage');
-  assert.ok(app.includes("tr('Réglage non enregistré — il appartient à la maison"), 'le repli sans nom a disparu');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(app.includes("tr('Réglage non enregistré. Il appartient à la maison"), 'le repli sans nom a disparu');
   // Et le MEME refus ne se redit pas : plusieurs cles refusees, un seul bandeau.
   assert.ok(app.includes('if (texte === dernierToast.current) return;'), 'le meme refus se repete de nouveau');
-  assert.ok(app.includes("tr('Commande non exécutée — Home Assistant a refusé ou n’a pas répondu')"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(app.includes("tr('Commande non exécutée. Home Assistant a refusé ou n’a pas répondu.')"));
   assert.ok(app.includes("r.code === 'scenario_incomplet' ? String(r.message)"));
 });
 
@@ -104,7 +106,8 @@ test('les libellés de l’alarme passent tous par la traduction', () => {
   /* Qu'ils AIENT une traduction est vérifié ailleurs, pour tout le projet
    * (`tout_tr_traduit`). Ici on vérifie autre chose : qu'ils passent bien par
    * `tr()`. Un libellé écrit en clair resterait français partout. */
-  for (const l of ['Alarme · état inconnu', 'ALARME DÉCLENCHÉE', 'Alarme · activation…', 'Alarme armée · Absent', 'Alarme armée · Présent']) { // « Alarme armée » était une puce de la veille, retirée avec la maquette du 01/11
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : « Alarme déclenchée » en casse de phrase.
+  for (const l of ['Alarme · état inconnu', 'Alarme déclenchée', 'Alarme · activation…', 'Alarme armée · Absent', 'Alarme armée · Présent']) { // « Alarme armée » était une puce de la veille, retirée avec la maquette du 01/11
     assert.ok(app.includes("tr('" + l + "')"), l);
   }
   assert.ok(!app.includes(": 'Alarme armée'}"), 'plus de libellé brut dans la puce d’ambiance');
@@ -150,8 +153,9 @@ test('un scénario refusé ou raté ne rend pas `null` : il remonte à l’écou
   assert.ok(!corps.includes('.catch(() => null)'));
   assert.ok(corps.includes("e.code = 'scenario_incomplet'"));
   assert.ok(corps.includes('r.erreurs > 0 || (r.refusees > 0 && !r.n)'), 'raté, ou tout refusé');
-  assert.ok(en.includes("'Scénario refusé — aucune cible autorisée ou joignable':"));
-  assert.ok(en.includes("'Scénario en partie exécuté — {n} commande(s) refusée(s)':"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(en.includes("'Scénario refusé : aucune cible autorisée ou joignable':"));
+  assert.ok(en.includes("'Scénario en partie exécuté : {n} commande(s) refusée(s)':"));
 });
 
 test('exclure un volet du planning ne cache plus un refus', () => {
@@ -190,6 +194,8 @@ test('une découverte interrompue se dit, en console et à l’écran', () => {
   const disc = lire('src', 'discovery.js');
   assert.ok(disc.includes("console.error('Loggia : découverte interrompue', e);"));
   assert.ok(disc.includes("echec: true, errors: [{ type: 'decouverte', message:"), 'la forme des erreurs de registre est gardée');
-  assert.ok(app.includes("discovery.echec && <div role=\"alert\""));
-  assert.ok(en.includes("'La découverte de la maison a été interrompue — rechargez la page':"));
+  // ASSERTION MODIFIÉE (planche du 11/12) : le bandeau passe par `BandeauAlerte` (role="alert" posé par lui), qui pousse la page.
+  assert.ok(app.includes('discovery.echec && <BandeauAlerte>') && app.includes('<div ref={ref} role="alert" style={BANDEAU_ALERTE}>'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(en.includes("'La découverte de la maison a été interrompue : rechargez la page':"));
 });

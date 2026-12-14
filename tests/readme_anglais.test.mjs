@@ -18,7 +18,13 @@ const EN = lire('README.md');
 const FR = lire('README.fr.md');
 
 const MOTS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
-  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two'];
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two',
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : twenty-four admin commands with reading and setting the guest Wi-Fi.
+  'twenty-three', 'twenty-four',
+  // ASSERTION MODIFIÉE (14/12, ADR 0411) : twenty-six admin commands with reading Home Assistant access and revoking a token.
+  'twenty-five', 'twenty-six',
+  // ASSERTION MODIFIÉE (14/12, ADR 0413) : twenty-seven admin commands with the settings of comfort by episodes.
+  'twenty-seven'];
 
 test('les deux README se citent l’un l’autre, en tête', () => {
   assert.ok(EN.slice(0, 900).includes('[README.fr.md](README.fr.md)'), 'le README anglais ne mène plus au français');
@@ -36,7 +42,8 @@ test('le nombre de commandes réservées aux administrateurs, en anglais aussi',
 
 test('les mêmes promesses que le français', () => {
   assert.match(EN, /access token is only read \*\*for images\*\*/);
-  assert.match(EN, /device TYPE that decides, never the width/);
+  // ASSERTION MODIFIÉE (audit du 09/12, W5) : la règle se dit sans capitales d'insistance.
+  assert.match(EN, /What matters is the device \(computer, tablet or phone\),\s+not the width of the window/);
   assert.match(EN, /a \*\*pet feeder\*\*/);
   assert.match(EN, /the \*\*consumable sensors\*\*/);
   assert.match(EN, /\*\*guest mode\*\*/);

@@ -1,6 +1,7 @@
 /* La vue Objets : ses filtres, ses en-têtes chargés à la demande, ses objets.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { useParTranches } from '../partranches.js';
 import { useRangerLibre } from '../glisser.js';
 import { lazyRecharge } from '../recharge.js';
 import { LOGGIA_INDEX, LOGGIA_RESOLVED, LOGGIA_CFG, nomZoneDe, medPlayers, loggiaEnt, enBornes, estTraceur, normRooms, cfgVal } from '../state.js';
@@ -481,6 +482,9 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
   const actuel = filtres.some(f => f.id === choix) ? choix : 'tous';
   // L'ordre est celui de l'editeur : le propose (piece par piece), ou celui choisi a la main.
   const visibles = objets.filter(o => actuel === 'tous' || o.filtres.indexOf(actuel) >= 0);
+  /* Le premier écran de cartes tout de suite, la suite tranche par tranche quand l'appareil est libre (ADR 0397, P13b) ;
+   * l'édition, qui range les cartes, les veut toutes. Un autre filtre repart de la première tranche. */
+  const nMontrees = useParTranches(visibles.length, { cle: actuel, tout: edit });
   // Sous le filtre Chauffage, l'en-tête dit aussi ce qui chauffe (maquette du 11/10).
   const chauffent = actuel === 'chauffage' ? chauffentParmi(visibles, S) : 0;
   // Sous le filtre Volets, l'en-tête compte les VOLETS et les commande (chantier Volets, § 3.4).
@@ -510,7 +514,6 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
   // La popup d'une borne SUIVANTE (A7) : l'appareil qu'on ouvre. La première garde sa popup de la fabrique commune (`obj:borne`).
   const [bornePop, setBornePop] = useState(null);
   const nomDe = (o) => ed.labelOf(o.cle) || o.nom;
-  const scenes = useMemo(() => Object.keys(sigMaison ? hassFrais.current.states || {} : {}).filter(k => k.indexOf('scene.') === 0).length, [sigMaison]);
   const dc = useDomainCards(hass, { onNav });
   // Toute carte vient de la fabrique commune — entite, zone, distributeur,
   // plante — la meme que dans les pieces (composeur du 15/09).
@@ -532,7 +535,6 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
   // Sous le filtre Capteurs, hors édition, la grille se range en sections (chantier Capteurs, § 5) ; l'édition garde la grille, qu'elle range.
   const enSections = actuel === 'capteurs' && !edit;
   const titreFiltre = (OBJ_FILTRES().find(f => f.id === actuel) || {}).label || tr('Tous');
-  const tuile = { padding: '18px 20px', borderRadius: 'var(--o-radius,18px)', background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)' };
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Header />
@@ -544,11 +546,14 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
             * « Objets » — un lecteur d'écran lisait donc le mauvais nom, et
             * trois entrées du menu menaient toutes au même titre. */}
           <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{filtre === 'lumieres' ? tr('Lumières') : filtre === 'chauffage' ? tr('Climat') : filtre === 'multimedia' ? tr('Médias') : filtre === 'volets' ? tr('Volets') : tr('Objets')}</h1>
-          <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 5 }}>{/* Tout au pluriel : la phrase d'origine, telle que chaque langue l'a traduite. Dès qu'un des trois nombres vaut 0
+          <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 5 }}>{/* Tout au pluriel : la phrase d'origine, telle que chaque langue l'a traduite. Dès qu'un des trois nombres vaut 0
               * ou 1, trois morceaux accordés chacun au sien (audit du 12/11) : « 1 appareils répartis dans 1 pièces · 1 actifs ». */}
             {(stats.appareils > 1 && stats.pieces > 1 && stats.actifs > 1)
               ? tr('{n} appareils répartis dans {p} pièces · {a} actifs', { n: stats.appareils, p: stats.pieces, a: stats.actifs })
-              : trN(stats.appareils, '{n} appareil réparti', '{n} appareils répartis') + ' ' + trN(stats.pieces, 'dans {n} pièce', 'dans {n} pièces') + ' · ' + trN(stats.actifs, '{n} actif', '{n} actifs')}</div>
+              : trN(stats.appareils, '{n} appareil réparti', '{n} appareils répartis') + ' ' + trN(stats.pieces, 'dans {n} pièce', 'dans {n} pièces') + ' · ' + trN(stats.actifs, '{n} actif', '{n} actifs')}
+            {/* Les entités absentes, seulement quand il y en a (audit du 08/12, C1) : la rangée de trois tuiles — appareils reliés,
+              * scènes, entités absentes — redisait ce sous-titre sans mener nulle part. Chaque absente garde sa marque dans la grille. */}
+            {stats.absentes > 0 && <> · <span style={{ color: 'var(--o-bad)', whiteSpace: 'nowrap' }}>{trN(stats.absentes, '{n} entité absente', '{n} entités absentes')}</span></>}</div>
           {/* Les volets ont une chose que les autres familles n'ont pas : des
             * MODES et un planning, qui ne tiennent dans aucune carte. L'entrée
             * du menu ouvre désormais cette vue-ci, filtrée, comme Lumières ou
@@ -557,14 +562,6 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
           {filtre === 'volets' && onNav && (
             <button onClick={() => onNav('voletsplan')} style={{ marginTop: 9, padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: 'var(--o-accent-soft)' }}>{tr('modes et planning')} →</button>
           )}
-        </div>
-        <div className="grid-objstats" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>
-          {[[stats.appareils, tr('appareils reliés'), 'var(--o-text)'], [scenes, tr('scènes'), 'var(--o-purple)'], [stats.absentes, tr('entités absentes'), stats.absentes ? 'var(--o-bad)' : 'var(--o-text)']].map(([v, l, c], i) => (
-            <div key={i} style={tuile}>
-              <div style={{ fontSize: 28, fontWeight: 800, color: c, lineHeight: 1 }}>{v}</div>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{l}</div>
-            </div>
-          ))}
         </div>
         {/* Les filtres : des puces a l'arrondi 9 (pas de pilules), seulement celles
           * qui ont quelque chose a montrer. Sur UNE ligne : elle defile si elle
@@ -604,13 +601,13 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
           /* Le repli : le titre, dans la même rangée que l'en-tête, et un compte VIDE
            * aux mêmes classes et à la même police — la même hauteur à toute
            * largeur : rien ne saute quand le compte arrive (relecture finale, A8). */
-          <Suspense fallback={<div className="o-prises-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-prises-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 600 }}>{'\u00a0'}</span></div>}>
+          <Suspense fallback={<div className="o-prises-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-prises-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 500 }}>{'\u00a0'}</span></div>}>
             <EntetePrisesVive hass={hass} titre={titreFiltre} prises={prisesVues} />
           </Suspense>
         ) : actuel === 'lumieres' ? (
           /* L'en-tête des lumières (chantier Lumières, § 3.4). Son repli : la rangée, le titre et un compte VIDE, aux
            * mêmes classes — 40 px, la hauteur de la puce : rien ne saute quand l'en-tête arrive. */
-          <Suspense fallback={<div className="o-lumieres-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-lumieres-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 600 }}>{'\u00a0'}</span></div>}>
+          <Suspense fallback={<div className="o-lumieres-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-lumieres-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 500 }}>{'\u00a0'}</span></div>}>
             <EnteteLumieresVive hass={hass} titre={titreFiltre} ids={idsLumieres} />
           </Suspense>
         ) : actuel === 'multimedia' ? (
@@ -618,7 +615,7 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
            * titre et un compte VIDE, aux mêmes classes — 40 px : rien ne saute quand le compte arrive. Une barrière LOCALE :
            * introuvable, le module rend la place au titre seul, et la vue garde ses cartes. */
           <Barriere repli={<div className="o-medias-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2></div>}>
-            <Suspense fallback={<div className="o-medias-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-medias-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 600 }}>{'\u00a0'}</span></div>}>
+            <Suspense fallback={<div className="o-medias-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-medias-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 500 }}>{'\u00a0'}</span></div>}>
               <EnteteMediasVive hass={hass} titre={titreFiltre} ids={idsMedias} />
             </Suspense>
           </Barriere>
@@ -627,7 +624,7 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
            * compte VIDE, aux mêmes classes — 40 px : rien ne saute quand le compte arrive. Une barrière LOCALE : introuvable, le
            * module rend la place au titre seul, et la vue garde ses cartes. */
           <Barriere repli={<div className="o-iot-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2></div>}>
-            <Suspense fallback={<div className="o-iot-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-iot-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 600 }}>{'\u00a0'}</span></div>}>
+            <Suspense fallback={<div className="o-iot-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span className="o-iot-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 500 }}>{'\u00a0'}</span></div>}>
               <EnteteIotVive hass={hass} titre={titreFiltre} objets={objetsIot} />
             </Suspense>
           </Barriere>
@@ -638,10 +635,10 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
            * plus sur le filtre gardé en `sessionStorage`. */
           <Barriere repli={<>
             {/* « cartes », comme l'en-tête de son module (capteurssections.jsx) : un groupe tient plusieurs appareils (audit du 19/10, lot 4). */}
-            <div className="o-objets-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{trN(visibles.length, '{n} carte', '{n} cartes')}</span></div>
+            <div className="o-objets-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{trN(visibles.length, '{n} carte', '{n} cartes')}</span></div>
             <div className="grid-objets grid-dense" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(225px,1fr))', columnGap: 16, rowGap: 8 }}>{visibles.map(cellule)}</div>
           </>}>
-            <Suspense fallback={<div className="o-objets-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span style={{ fontSize: 12, fontWeight: 600 }}>{'\u00a0'}</span></div>}>
+            <Suspense fallback={<div className="o-objets-entete"><h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titreFiltre}</h2><span style={{ fontSize: 12, fontWeight: 500 }}>{'\u00a0'}</span></div>}>
               <SectionsCapteursVive hass={hass} titre={titreFiltre} objets={visibles} cellule={cellule} />
             </Suspense>
           </Barriere>
@@ -652,23 +649,23 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
             {/* UN SEUL TOTAL (audit du 12/11, E10). Ce compte écrivait le nombre de CARTES — « 89 appareils » — à côté d'une puce
               * « Tous 121 » et d'un en-tête « 121 appareils » : un groupe de capteurs tient plusieurs appareils sur une carte. Il
               * compte désormais comme sa puce (`compteObjets` : un groupe pèse ses membres) : le même nombre partout. */}
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{trN(compteObjets(visibles, 'tous'), '{n} appareil', '{n} appareils')}{chauffent ? ' · ' + trN(chauffent, '{n} chauffe', '{n} chauffent') : null}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{trN(compteObjets(visibles, 'tous'), '{n} appareil', '{n} appareils')}{chauffent ? ' · ' + trN(chauffent, '{n} chauffe', '{n} chauffent') : null}</span>
           </div>
         )}
         {barreMaison && <Suspense fallback={<div style={{ minHeight: 59 }} />}><BarreMaison hass={hass} etat={etatCh} /></Suspense>}
         {enSections ? null : (visibles.length || edit)
           ? <div ref={ed.gridRef} {...ranger} className="grid-objets grid-dense" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(225px,1fr))', columnGap: 16, rowGap: 8 }}>
-              {visibles.map(o => (edit
+              {visibles.slice(0, nMontrees).map(o => (edit
                 ? <EditableCard key={o.cle} ed={ed} id={o.cle} nom={nomDe(o)} onEdit={setCardEdit} hass={hass} />
                 : cellule(o)))}
               {edit && <CarteAjout onClick={() => setAddSheet(true)} />}
             </div>
-          : <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Rien dans ce filtre.')}</div>}
+          : <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Rien dans ce filtre.')}</div>}
         {/* La note en pied du filtre Prises (chantier Prises, § 3.4) : ce qui
           * n'y est plus, et où le trouver — avec les noms réels. À 16 px du
           * bas de la grille (l'écart de la page en donne 18), un filet au-dessus. */}
         {actuel === 'prises' && ecartes.length > 0 && (
-          <div data-ecartes="" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: -2, paddingTop: 14, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
+          <div data-ecartes="" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: -2, paddingTop: 14, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
             <Fi i="triangle-warning" size={12} /><span>{noteEcartes(ecartes)}</span>
           </div>
         )}

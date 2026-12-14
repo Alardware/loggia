@@ -258,7 +258,7 @@ function RoomPriseCard({ id, hass, onOpen, titre = null }) {
         <div role="group" aria-label={tr('Couper la prise ?')} data-demande="" style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 10 }}>
           <button type="button" data-annuler="" aria-label={tr('Annuler')} title={tr('Annuler')} onClick={(e) => { e.stopPropagation(); defaireDemande(racine.current, setDemande); }}
             className="o-rmbtn" style={RM_PRISE_BTN}>{tr('Annuler')}</button>
-          <button type="button" aria-label={tr('Couper') + ' ' + v.nom} title={tr('Couper')} onClick={(e) => { e.stopPropagation(); defaireDemande(racine.current, setDemande); v.commander(false); }}
+          <button type="button" aria-label={tr('Couper {nom}', { nom: v.nom })} title={tr('Couper')} onClick={(e) => { e.stopPropagation(); defaireDemande(racine.current, setDemande); v.commander(false); }}
             className="o-rmbtn" style={{ ...RM_PRISE_BTN, color: 'var(--o-bad)' }}>{tr('Couper')}</button>
         </div>
       ) : (<>

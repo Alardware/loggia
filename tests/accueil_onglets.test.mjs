@@ -50,7 +50,8 @@ test('En ce moment : une ligne par chose qui tourne, avec son geste, et rien d�
    * la course là où elle est (`ordreEtArret`), qu'un refus de Home Assistant oublie. */
   assert.ok(home.includes('if (!sens) return;') && home.includes('ordreEtArret(c.haid, e, envoyerGeste(dashHass, c.haid, stop))'), 'un volet en mouvement, et son stop');
   assert.ok(home.includes('const nEnCours = momentRows.length;') && home.includes('nEnCours > 8'), 'compte reel, huit lignes au plus');
-  assert.ok(home.includes("railPanel(tr('En ce moment'),") && home.includes("tr('RIEN EN COURS')") && home.includes('moment: railMoment,'), 'le panneau du rail, meme vide');
+  // ASSERTION MODIFIÉE (audit du 08/12, A5) : vide, le panneau reste, mais le dit une fois — sans pastille.
+  assert.ok(home.includes("railPanel(tr('En ce moment'),") && !home.includes("tr('RIEN EN COURS')") && home.includes("tr('Rien ne tourne pour le moment.')") && home.includes('moment: railMoment,'), 'le panneau du rail, meme vide');
   assert.ok(!home.includes("tr('Mode volets')") && !home.includes("railRow('we'") && !home.includes("railRow('lu'"), 'plus de lignes de robots ni de mode volets dans le rail');
   const l = bloc('function LigneMoment(', NL + '}');
   assert.ok(l.includes('e.stopPropagation(); onAction();') && l.includes('<Fi i="angle-right" size={10} color="var(--o-text3)" />'), 'le geste a droite, sinon le chevron');

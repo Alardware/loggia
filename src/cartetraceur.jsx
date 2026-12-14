@@ -1,4 +1,4 @@
-/* ── La carte d'un traceur d'objet (lot 13 du rapport Gladys, H2 ; ADR 0318) ──
+/* ── La carte d'un traceur d'objet (lot 13 de la revue du 31/10, H2 ; ADR 0318) ──
  *
  * Chargée à la demande (`CarteTraceur`, cartescustom/cartes.jsx) : une maison sans
  * traceur d'objet n'en télécharge rien. Elle s'abonne elle-même au traceur et aux
@@ -40,13 +40,13 @@ export default function CarteTraceur({ id, hass, nom = null, chip = false, onOpe
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (v.mort ? ' o-panne' : '')} data-traceur=""
-        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: SURF_CARTE, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'all .25s' }}>
+        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: SURF_CARTE, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         {onOpen && <Surface onClick={() => onOpen(id)} label={label} />}
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
           {plaque({ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fond[0], color: fond[1] }, 15)}
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: v.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.zone}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: v.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.zone}</div>
           </div>
           {v.pile != null && <span className="o-cvmesure" style={{ fontSize: 13, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: teintePile }}>{v.pile + ' %'}</span>}
         </div>

@@ -125,7 +125,7 @@ export const ICONES_ATTENTION = {
   moisture: 'water', safety: 'shield-exclamation', tamper: 'shield-exclamation', meteo: 'umbrella',
   ouvrant: 'door-open', co2: 'wind', camera: 'camera', chauffage: 'flame', pile: 'battery-quarter', sante: 'exclamation',
   tempo: 'bolt', entendue: 'camera', defaut: 'triangle-warning', entretien: 'wrench-simple', borne: 'charging-station', fuite: 'raindrops',
-  serrure: 'lock', voiture: 'car-side', pneu: 'tire-pressure-warning', litiere: 'paw', fontaine: 'water',
+  serrure: 'lock', voiture: 'car-side', pneu: 'tire-pressure-warning', litiere: 'paw', fontaine: 'water', electromenager: 'soap', disjoncteur: 'bolt',
 };
 
 /* Une entité muette ne dit rien : elle ne compte ni fermée ni ouverte. Sans
@@ -388,7 +388,7 @@ export function iconePoint(point) {
   return ICONES_ATTENTION[genre] || ICONES_ATTENTION.sante;
 }
 
-/* LA VIGILANCE MÉTÉO, lue en UN endroit (lot 6 Gladys, ADR 0310). Le widget et la popup météo (meteo.js), la carte Vigilance
+/* LA VIGILANCE MÉTÉO, lue en UN endroit (lot 6 du 31/10, ADR 0310). Le widget et la popup météo (meteo.js), la carte Vigilance
  * (vigilance.js), les notifications (derive.jsx), le point d'attention et la ligne du rail (ci-dessous) lisent le niveau ici ; il y
  * en avait trois copies, et elles ne disaient pas la même chose d'une alerte orange de MeteoAlarm.
  * — Le capteur d'alerte départementale de Météo-France (`sensor`) : son état EST le niveau (« Vert »… « Rouge »), ses attributs
@@ -571,7 +571,7 @@ export function pointsAttention(ctx) {
   });
 
   /* 7. Les veilles du serveur (`veilles.py`) : `signales` liste des clés
-   * `bat:<haid>`, `co2:<haid>`, `fuite:<haid>` et `entretien:<haid>` (`sauvegarde:<haid>` ne s'y montre pas : la vue Système
+   * `bat:<haid>`, `co2:<haid>`, `fuite:<haid>`, `entretien:<haid>` et `disjoncteur:<haid>` (`sauvegarde:<haid>` ne s'y montre pas : la vue Système
    * le dit déjà, `systemecalc.js`, et le serveur ne l'envoie qu'au téléphone des administrateurs). La pile est une info qui attend ; le CO₂ une
    * alerte, sauf si la pièce l'a déjà dit (règle 4). L'entretien du poêle (ADR 0308) : le serveur le
    * signale sous son seuil, en heures de fonctionnement ; une info, une alerte quand il est dû. */
@@ -601,6 +601,9 @@ export function pointsAttention(ctx) {
       ajouter('entretien:' + haid, du ? 'alerte' : 'info',
         val != null && !du ? tr('Entretien du poêle dans {n} h', { n: Math.round(val).toLocaleString(locale()) }) : tr('Entretien du poêle à faire'),
         nomAppareil(haid) || nom, 'objets', haid);
+    } else if (genre === 'disjoncteur') {
+      // La maison tire presque toute la puissance souscrite depuis quelques minutes (lot D, ADR 0406, C17) : rare, et on y peut quelque chose.
+      ajouter('disjoncteur:' + haid, 'alerte', tr('Disjoncteur presque au maximum'), nomAppareil(haid) || nom, 'energie', haid);
     }
   });
 
@@ -644,7 +647,7 @@ export function pointsAttention(ctx) {
     ajouter('tempo:' + td, 'info', tr('Demain : jour rouge'), tr('Décalez ce qui peut attendre'), 'energie', td);
   }
 
-  /* 10. LA VIGILANCE ROUGE (lot 6 Gladys, ADR 0310) : un danger, rare et actionnable — rentrer le salon de jardin, ne pas
+  /* 10. LA VIGILANCE ROUGE (lot 6 du 31/10, ADR 0310) : un danger, rare et actionnable — rentrer le salon de jardin, ne pas
    * prendre la route. La couleur et le phénomène : « Vigilance rouge », « Orages ». L'orange va au rail (`vigilanceRail`), le
    * jaune et le vert ne font pas de point. La source est CELLE du widget : `vigilance`, le capteur de la maison
    * (`capteurVigilance` : Météo-France d'abord, MeteoAlarm sinon) — une alerte ne se dit pas deux fois. Sans ce morceau du
@@ -714,10 +717,16 @@ export function niveauCo2(ppm, seuil = SEUIL_CO2) {
   return n != null && n >= seuil ? 'alerte' : null;
 }
 
-/** Le point qui bat est réservé à l'action : ailleurs, l'œil n'a rien à
- * rattraper. `pulse` est défini dans index.css. */
+/** Le point qui bat est réservé au danger : ailleurs, l'œil n'a rien à
+ * rattraper. `pulse` est défini dans index.css.
+ *
+ * Trois battements à l'apparition, puis le point se tient fixe (audit du 10/12, H9, comme le badge des notifications en
+ * A11) : il battait sans fin tant que le danger durait, parfois des heures. La couleur et le texte portent l'alerte ;
+ * le battement ne sert qu'à attirer l'œil quand elle arrive. `pulse 1.2s` reste écrit tel quel : la veille et
+ * « Animations réduites » le reconnaissent à ces mots (index.css). */
+const PULSATIONS_DANGER = 'pulse 1.2s var(--o-courbe) 3';
 export function animationNiveau(niveau) {
-  return niveau === 'danger' ? 'pulse 1.2s infinite' : 'none';
+  return niveau === 'danger' ? PULSATIONS_DANGER : 'none';
 }
 
 export function niveauMax(points) {

@@ -78,11 +78,13 @@ test('un téléphone choisi, sûreté COUPÉE : le bouton est actif, et l’essa
   assert.deepEqual([b.props.style.opacity, b.props.style.cursor], [1, 'pointer'], 'et il se dessine actif, pas grisé');
   m.appuyer(b);
   await tic();
-  assert.deepEqual(hass.envois, [{ domaine: 'notify', nom: TELEPHONE, donnees: { title: 'Loggia', message: 'Notification de test — tout est en place.' } }],
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.deepEqual(hass.envois, [{ domaine: 'notify', nom: TELEPHONE, donnees: { title: 'Loggia', message: 'Notification de test. Tout est en place.' } }],
     'une notification, au téléphone choisi, titrée « Loggia » — le titre des autres notifications du serveur');
   assert.ok(!/sûreté/i.test(hass.envois[0].donnees.title + ' ' + hass.envois[0].donnees.message), 'sûreté coupée, le texte du test n’en parle pas');
   m.effets();
-  assert.equal(ligneDuBouton(m).props.desc, 'Test envoyé — regardez votre téléphone.', 'le message de succès ne change pas');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(ligneDuBouton(m).props.desc, 'Test envoyé. Regardez votre téléphone.', 'le message de succès ne change pas');
 });
 
 test('un téléphone choisi, sûreté ACTIVE : comme avant — le bouton est actif, le titre dit « Loggia — sûreté »', async () => {
@@ -92,9 +94,11 @@ test('un téléphone choisi, sûreté ACTIVE : comme avant — le bouton est act
   assert.deepEqual([b.props.style.opacity, b.props.style.cursor], [1, 'pointer']);
   m.appuyer(b);
   await tic();
-  assert.deepEqual(hass.envois, [{ domaine: 'notify', nom: TELEPHONE, donnees: { title: 'Loggia — sûreté', message: 'Notification de test — tout est en place.' } }]);
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.deepEqual(hass.envois, [{ domaine: 'notify', nom: TELEPHONE, donnees: { title: 'Loggia — sûreté', message: 'Notification de test. Tout est en place.' } }]);
   m.effets();
-  assert.equal(ligneDuBouton(m).props.desc, 'Test envoyé — regardez votre téléphone.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(ligneDuBouton(m).props.desc, 'Test envoyé. Regardez votre téléphone.');
 });
 
 for (const actif of [true, false]) {
@@ -118,7 +122,8 @@ test('un refus de Home Assistant se dit comme avant — sûreté coupée aussi',
   await tic();
   m.effets();
   assert.equal(hass.envois.length, 1, 'l’essai est parti, Home Assistant l’a refusé');
-  assert.equal(ligneDuBouton(m).props.desc, 'Envoi impossible — Home Assistant a refusé ce service.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(ligneDuBouton(m).props.desc, 'Envoi impossible. Home Assistant a refusé ce service.');
 });
 
 test('le bouton ne lit plus l’interrupteur des alertes de sûreté — ni pour se griser, ni pour se dessiner', () => {

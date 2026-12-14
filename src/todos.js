@@ -28,8 +28,13 @@
 import { comparerTextes } from './i18n.js';
 import { plateformeDe } from './state.js';
 
-/** Une liste d'achats, reconnue à sa plateforme (`shopping_list`) : ni date ni rappel, elle a sa carte (ADR 0315). */
-export const estCourses = (id) => plateformeDe(id) === 'shopping_list';
+/* Les plateformes dont une liste `todo` EST une liste de courses : celle de Home Assistant, et les listes d'achats que des
+ * intégrations y publient (leur documentation les nomme ainsi). Deux autres — une enceinte à voix, un logiciel de gestion de
+ * stocks — publient aussi des listes de tâches : ni l'une ni l'autre ne se tranche sans le nom, qu'on ne lit jamais. */
+const PLATEFORMES_COURSES = new Set(['shopping_list', 'bring', 'ourgroceries', 'mealie', 'picnic', 'cookidoo', 'kitchenowl', 'anylist']);
+
+/** Une liste d'achats, reconnue à sa plateforme : ni date ni rappel, elle a sa carte (ADR 0315, 0401). */
+export const estCourses = (id) => PLATEFORMES_COURSES.has(plateformeDe(id));
 
 /** Les entités de listes de tâches, par ordre alphabétique de leur nom — celui
  * de la langue de l'écran, pas du navigateur (audit du 03/10). `courses` dit
@@ -80,6 +85,10 @@ export function echeanceDe(item) {
 const minuit = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const ecartJours = (a, b) => Math.round((minuit(a).getTime() - minuit(b).getTime()) / 864e5);
 
+/** Depuis combien de jours une tâche en retard l'est (lot J, ADR 0412, K2) : 0 hors retard, et 0 aussi quand l'heure du jour
+ * est passée sans que le jour le soit — la ligne dit alors « En retard » tout court. */
+export const joursDeRetard = (t, maintenant) => (t.quand === 'retard' && t.echeance ? Math.max(0, ecartJours(maintenant, t.echeance)) : 0);
+
 /**
  * Une tâche prête à montrer : son titre, sa liste, sa teinte, son échéance, et
  * dans quel onglet elle tombe.
@@ -99,6 +108,8 @@ export function lireTodo(item, liste, maintenant) {
     cle: (liste ? liste.id : '') + '|' + ((item && (item.uid || item.summary)) || ''),
     uid: (item && item.uid) || null,
     titre: ((item && item.summary) || '').trim(),
+    // Ce que la liste publie en plus : une quantité, une note (ADR 0401).
+    description: ((item && item.description) || '').trim(),
     listeId: liste ? liste.id : null,
     categorie: liste ? liste.nom : '',
     rgb: liste ? liste.rgb : TEINTES[0],
@@ -140,7 +151,7 @@ export function rangerTodos(taches, maintenant) {
  * de Home Assistant). Une liste en lecture seule — un abonnement partagé, par
  * exemple — ne doit montrer ni « + », ni case à cocher, ni suppression : le
  * geste partirait et reviendrait refusé, sans un mot. */
-const CREER = 1, SUPPRIMER = 2, MODIFIER = 4, DATE = 16, HEURE = 32;
+const CREER = 1, SUPPRIMER = 2, MODIFIER = 4, DATE = 16, HEURE = 32, DESCRIPTION = 64;
 const aDroit = (etat, bit) => ((((etat || {}).attributes || {}).supported_features || 0) & bit) === bit;
 
 export const peutCreer = (etat) => aDroit(etat, CREER);
@@ -149,3 +160,8 @@ export const peutSupprimer = (etat) => aDroit(etat, SUPPRIMER);
 export const peutCocher = (etat) => aDroit(etat, MODIFIER);
 export const peutDater = (etat) => aDroit(etat, DATE);
 export const peutHeurer = (etat) => aDroit(etat, HEURE);
+/** Une liste qui garde une note (une quantité, un détail) avec chaque article. */
+export const peutDecrire = (etat) => aDroit(etat, DESCRIPTION);
+
+/** Les tâches d'UNE liste, ou toutes quand `id` est vide ou ne désigne plus aucune liste. */
+export const deLaListe = (taches, id) => (id ? (taches || []).filter(t => t.listeId === id) : (taches || []));

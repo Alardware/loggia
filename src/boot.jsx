@@ -81,7 +81,7 @@ class LoggiaErrorBoundary extends React.Component {
         <div style={{ maxWidth: 640, margin: '0 auto' }}>
           <div style={{ fontSize: 19, fontWeight: 700, marginBottom: 6 }}>{tr('Loggia n’a pas pu s’afficher')}</div>
           <div style={{ color: '#93a3ba' }}>
-            {tr('Une erreur est survenue pendant le rendu. Le détail ci-dessous permet de la corriger.')}
+            {tr('Le détail ci-dessous dit où ça a cassé. Copiez-le dans un ticket GitHub : c’est ce qui m’aide à corriger.')}
           </div>
           <pre style={pre}>{String((err && err.stack) || (err && err.message) || err)}</pre>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>

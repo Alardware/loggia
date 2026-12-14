@@ -116,7 +116,8 @@ test('E27 — la grille pose chaque bloc dans sa voie, et garde la colonne enti�
 
 test('E28 — « Touchez l’écran pour revenir » se lit, le jour comme la nuit, sans éclairer la chambre', () => {
   const v = lire('src/ecranveille.jsx');
-  assert.ok(v.includes("right: 28, fontSize: 11, fontWeight: 700, color: nuit ? ENCRE : encre(.62) }}>{tr('Touchez l’écran pour revenir')}</div>"), 'la consigne reprend une encre trop pâle');
+  // ASSERTION MODIFIÉE (audit du 10/12, H3) : la consigne passe à 12 px, le plancher d'un libellé ; son encre ne change pas.
+  assert.ok(v.includes("right: 28, fontSize: 12, fontWeight: 700, color: nuit ? ENCRE : encre(.62) }}>{tr('Touchez l’écran pour revenir')}</div>"), 'la consigne reprend une encre trop pâle');
   assert.ok(!v.includes('color: encre(.3) }}'), 'la consigne repasse à 30 %');
   // Les couleurs de la veille, lues dans la source : le fond, l'encre, le voile de nuit du bloc.
   const fond = lireCouleur(v.match(/const FOND = '([^']+)'/)[1]);
@@ -140,7 +141,7 @@ function feuille(Comp, props) {
   const dedans = () => m.arbre.props.children(() => fermetures.push(1));
   const bouton = () => {
     const out = [];
-    const aller = (n) => { if (n == null || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(aller); return; } if (n.type === 'button' && /^(Supprimer|Confirmer \?)$/.test(texteDe(n))) out.push(n); aller(n.props && n.props.children); };
+    const aller = (n) => { if (n == null || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(aller); return; } if (n.type === 'button' && /^(Supprimer|Supprimer \?)$/.test(texteDe(n))) out.push(n); /* ASSERTION MODIFIÉE (audit du 10/12, I2) : « Supprimer ? », plus « Confirmer ? » */ aller(n.props && n.props.children); };
     aller(dedans());
     assert.equal(out.length, 1, 'un seul bouton de suppression attendu');
     return out[0];
@@ -156,16 +157,17 @@ function jouerArmement(Comp, props, supprimes, attendu) {
     assert.equal(texteDe(f.bouton()), 'Supprimer');
     assert.equal(f.bouton().props.style.background, 'rgba(var(--o-bad-rgb),.12)', 'au repos, le bouton garde son dessin');
 
-    // Premier appui : rien ne part, le bouton s'arme — rouge plein, « Confirmer ? ».
+    // Premier appui : rien ne part, le bouton s'arme — rouge plein, « Supprimer ? ».
     f.bouton().props.onClick(); f.m.rendre();
     assert.deepEqual(supprimes, [], 'un seul appui a supprimé');
-    assert.equal(texteDe(f.bouton()), 'Confirmer ?');
+    // ASSERTION MODIFIÉE (audit du 10/12, I2) : armé, le bouton dit son geste suivi de « ? », plus « Confirmer ? ».
+    assert.equal(texteDe(f.bouton()), 'Supprimer ?');
     assert.equal(f.bouton().props.style.background, 'var(--o-bad)', 'armé, le bouton ne passe pas au rouge plein');
     assert.equal(f.bouton().props.style.color, '#fff');
 
     // Sans second appui, il se désarme seul au bout de 4 s.
     h.avancer(3999); f.m.effets();
-    assert.equal(texteDe(f.bouton()), 'Confirmer ?', 'désarmé trop tôt');
+    assert.equal(texteDe(f.bouton()), 'Supprimer ?', 'désarmé trop tôt'); // ASSERTION MODIFIÉE (audit du 10/12, I2)
     h.avancer(1); f.m.effets();
     assert.equal(texteDe(f.bouton()), 'Supprimer', 'un bouton armé le reste : un appui distrait, plus tard, supprimerait');
     f.bouton().props.onClick(); f.m.rendre();
@@ -202,11 +204,12 @@ test('I2 — un événement d’agenda : armé, rouge plein par-dessus le repos,
   const debut = f.indexOf('function FicheEvenement(');
   const fiche = f.slice(debut, f.indexOf('\n}\n', debut) + 2);
   assert.ok(fiche.includes('if (!arme) { setArme(true); return; }'), 'supprimer part de nouveau d’un seul toucher');
-  assert.ok(fiche.includes("background: 'rgba(var(--o-bad-rgb),.12)', color: 'var(--o-bad)'") && fiche.includes("transition: 'background .2s, color .2s', ...(arme ? SUPPR_ARME : null) }}>"), 'armé, le bouton ne passe pas au rouge plein');
+  assert.ok(fiche.includes("background: 'rgba(var(--o-bad-rgb),.12)', color: 'var(--o-bad)'") && fiche.includes("transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(arme ? SUPPR_ARME : null) }}>"), 'armé, le bouton ne passe pas au rouge plein'); // ASSERTION MODIFIÉE (audit du 09/12, T3) : la charte du mouvement
   assert.ok(f.includes("const SUPPR_ARME = { background: 'var(--o-bad)', color: '#fff' };"), 'le rouge plein du bouton armé a changé');
   assert.ok(fiche.includes('useEffect(() => { if (!arme || enVol) return undefined; const t = setTimeout(() => setArme(false), 4000); return () => clearTimeout(t); }, [arme, enVol]);'),
     'un bouton armé le reste : un appui distrait, plus tard, supprimerait le rendez-vous');
-  assert.ok(fiche.includes("{arme ? tr('Confirmer ?') : null}"), 'armé, le bouton ne dit pas « Confirmer ? »');
+  // ASSERTION MODIFIÉE (audit du 10/12, I2) : armé, le bouton dit son geste suivi de « ? », plus « Confirmer ? ».
+  assert.ok(fiche.includes("{arme ? tr('{action} ?', { action: tr('Supprimer') }) : null}"), 'armé, le bouton ne dit pas « Supprimer ? »');
 });
 
 // ── I4 : « Réessayer » quand Spotify ne répond pas ───────────────────────────

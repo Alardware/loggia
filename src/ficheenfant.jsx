@@ -27,10 +27,10 @@
  * morceau qui ne se charge pas se dit dans la feuille, par sa barrière, et la feuille s'ouvre pendant le chargement.
  */
 import { useState } from 'react';
-import { tr, trN, locale } from './i18n.js';
+import { tr, trN, locale, comparerTextes } from './i18n.js';
 import { ListeChoix, Fi } from './ui.jsx';
 import { EnteteFiche, filet } from './fichecommune.jsx';
-import { LISERE } from './styles.js';
+import { LISERE, etiquette } from './styles.js';
 import { poserReponseEnfant, dureeTexte, profilEnfant, lecteurEnfant } from './enfantetat.js';
 import { raisonEchec } from './refus.js';
 import { pourcentTexte } from './lecteur.js';
@@ -39,14 +39,14 @@ import { useOptimiste } from './optimiste.js';
 /* Les panneaux de sa maquette : le gris --o-s3, l'arrondi du thème, le liseré du réglage « Liserés », 12 px entre eux. */
 const PANNEAU = { background: 'var(--o-s3)', border: LISERE, borderRadius: 'var(--o-radius,18px)', boxSizing: 'border-box', minWidth: 0, padding: '16px 18px' };
 const TITRE = { fontSize: 14, fontWeight: 700 };
-const SOUS = { fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 };
-const NOTE = { fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.45 };
+const SOUS = { fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 };
+const NOTE = { fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.45 };
 const RANGEE = (i) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '12px 0', borderTop: filet(i) });
 /* Une puce de sa maquette : le gris doux, sans bordure ; choisie, le bleu plein et le blanc (la règle des puces) ; inerte à .4. */
 const PUCE = (choisie = false, peut = true) => ({ border: 'none', fontFamily: 'inherit', fontWeight: 700, fontSize: 12.5, cursor: peut ? 'pointer' : 'default', opacity: peut ? 1 : .4,
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxSizing: 'border-box', minWidth: 0, height: 44, padding: '0 14px', borderRadius: 12, whiteSpace: 'nowrap',
   background: choisie ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: choisie ? '#fff' : 'var(--o-text1)' });
-const CHAMP = { height: 46, padding: '0 12px', borderRadius: 12, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, boxSizing: 'border-box', width: '100%', fontVariantNumeric: 'tabular-nums' };
+const CHAMP = { height: 46, padding: '0 12px', borderRadius: 12, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 14, fontWeight: 500, boxSizing: 'border-box', width: '100%', fontVariantNumeric: 'tabular-nums' };
 
 /* Les réglages d'un profil qui n'existe pas encore (E20) : ceux de `profil_defaut` du serveur, mot pour mot. */
 const PROFIL_NEUF = (nom, zone) => ({ nom, zone, actif: true, ajouts: [], ecrans: null, volume_max: 40, coucher_max: 20, budget: { semaine: 90, weekend: 90 }, heures: { semaine: ['07:30', '20:30'], weekend: ['08:30', '21:00'] }, dormir: true, voix: true });
@@ -61,6 +61,10 @@ const nomDe = (S, haid, lecteurs) => {
   const l = (lecteurs || []).find(p => p && (p.haid === haid || p.ma === haid));
   return (st && st.attributes && st.attributes.friendly_name) || (l && l.name) || haid;
 };
+
+/* Les personnes de la maison, pour relier un profil à l'une d'elles : leur nom, jamais leur identifiant écrit ici. */
+const personnesDe = (S) => Object.keys(S).filter(id => id.indexOf('person.') === 0)
+  .map(id => ({ id, label: (S[id].attributes && S[id].attributes.friendly_name) || id })).sort((a, b) => comparerTextes(a.label, b.label));
 
 /**
  * Le contenu de la feuille. `ident` : le profil (la zone de Home Assistant, E6) ; `nom` et `piece` : le nom du profil et celui de la
@@ -117,9 +121,10 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
   const annoncesOn = annonceur && S[annonceur.annonces] ? S[annonceur.annonces].state === 'on' : false;
   const dansProfil = new Set(appareils.flatMap(a => [a.entite, a.hacs].filter(Boolean)));
   const ajoutables = (lecteurs || []).filter(p => p && p.haid && !dansProfil.has(p.haid) && !(p.ma && dansProfil.has(p.ma))).map(p => ({ id: p.haid, label: p.name || p.haid }));
-  const sousNom = !cfg.actif ? tr('Désactivé · aucune limite')
+  // Deux-points et virgule, plus de point qui colle deux idées (audit du 10/12, H4).
+  const sousNom = !cfg.actif ? tr('Désactivé : aucune limite')
     : leve ? tr('Limites levées jusqu’à {h}', { h: heureDe(profil.leve_jusqua) })
-      : trN(appareils.length, '{n} appareil · code demandé pour modifier', '{n} appareils · code demandé pour modifier');
+      : trN(appareils.length, '{n} appareil, code demandé pour modifier', '{n} appareils, code demandé pour modifier');
   const heure = (jour, i, v) => { const h = { semaine: [...cfg.heures.semaine], weekend: [...cfg.heures.weekend] }; h[jour][i] = v; ecrire({ heures: h }); };
   // « Recevoir les annonces » : un réglage de l'appareil (E23), un service explicite — jamais une bascule à l'aveugle.
   const basculerAnnonces = () => { if (hass && typeof hass.callService === 'function') hass.callService('switch', annoncesOn ? 'turn_off' : 'turn_on', { entity_id: annonceur.annonces }); };
@@ -128,7 +133,7 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
     if (code.a !== code.b) { setCode({ ...code, dit: tr('Les deux codes ne correspondent pas.'), faute: true }); return; }
     if (!hass || typeof hass.callWS !== 'function') return;
     Promise.resolve(hass.callWS({ type: 'loggia/pin/definir', pin: code.a }))
-      .then(() => setCode({ a: '', b: '', dit: tr('Code administrateur mis à jour — le même sur tous les appareils.'), faute: false }),
+      .then(() => setCode({ a: '', b: '', dit: tr('Code administrateur mis à jour : le même sur tous les appareils.'), faute: false }),
         (e) => setCode(c => (c ? { ...c, dit: raisonEchec(e, 'loggia_code_admin'), faute: true } : c)));
   };
   return (
@@ -169,7 +174,7 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
       {/* Le temps d'écran, s'il y a un écran dans le profil : un segment pour le profil entier (§ 7.1). */}
       {ecrans.length > 0 && (
         <div data-panneau="temps" style={PANNEAU}>
-          <div style={TITRE}>{tr('Temps d’écran') + ' · ' + ecrans.map(a => nomDe(S, a.entite, lecteurs)).join(' · ')}</div>
+          <div style={TITRE}>{tr('{a} : {b}', { a: tr('Temps d’écran'), b: ecrans.map(a => nomDe(S, a.entite, lecteurs)).join(', ') })}</div>
           <div style={SOUS}>{cfg.budget.semaine ? tr('{t} utilisées aujourd’hui', { t: dureeTexte(utilise / 60) }) : tr('Aucune limite')}</div>
           <div style={{ marginTop: 12 }}>
             <Segment grandir value={cfg.budget.semaine} options={BUDGETS()} onChange={(v) => ecrire({ budget: { semaine: v, weekend: v } })} label={tr('Temps d’écran')} />
@@ -220,10 +225,10 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
             <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: 'var(--o-text2)' }}><Fi i={a.ecran ? 'screen' : 'speaker'} size={14} /></span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ ...TITRE, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nomDe(S, a.entite, lecteurs)}</span>
-              <span style={{ ...SOUS, display: 'block' }}>{a.ajoute ? tr('Ajouté par vous') : tr('Pièce {piece} · ajouté tout seul', { piece: piece || cfg.nom })}</span>
+              <span style={{ ...SOUS, display: 'block' }}>{a.ajoute ? tr('Ajouté par vous') : tr('Pièce {piece}, ajouté tout seul', { piece: piece || cfg.nom })}</span>
             </span>
             {a.ajoute && (
-              <button type="button" onClick={() => ecrire({ ajouts: cfg.ajouts.filter(x => x !== a.entite) })} aria-label={tr('Retirer') + ' ' + nomDe(S, a.entite, lecteurs)} title={tr('Retirer')}
+              <button type="button" onClick={() => ecrire({ ajouts: cfg.ajouts.filter(x => x !== a.entite) })} aria-label={tr('Retirer {x}', { x: nomDe(S, a.entite, lecteurs) })} title={tr('Retirer')}
                 style={{ ...PUCE(), width: 34, height: 34, padding: 0, borderRadius: 10 }}><Fi i="cross" size={12} /></button>
             )}
           </div>
@@ -236,6 +241,16 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
         ) : ajoutables.length > 0 && (
           <button type="button" onClick={() => setAjout(true)} style={{ ...PUCE(), marginTop: 10 }}><Fi i="plus" size={12} /><span>{tr('Ajouter un appareil')}</span></button>
         )}
+      </div>
+
+      {/* La personne de Home Assistant que ce profil désigne (lot J, ADR 0412, K1) : sa fiche montre alors le mode enfant. Un choix du
+        * parent, jamais deviné d'un prénom. */}
+      <div data-panneau="personne" style={PANNEAU}>
+        <div style={TITRE}>{tr('Personne reliée')}</div>
+        <div style={SOUS}>{tr('Sa fiche montre ce mode enfant.')}</div>
+        <div style={{ marginTop: 10 }}>
+          <ListeChoix value={cfg.personne || ''} options={[{ id: '', label: tr('Aucune') }, ...personnesDe(S)]} onChange={(v) => ecrire({ personne: v || null })} label={tr('Personne reliée')} />
+        </div>
       </div>
 
       {/* Au pied : lever ou rétablir les limites (E14), et le code parent. */}
@@ -255,9 +270,17 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
         <div data-panneau="code" style={PANNEAU}>
           <div style={TITRE}>{tr('Code parent')}</div>
           <div style={SOUS}>{tr('Le même que le code administrateur de Paramètres, sur tous les appareils.')}</div>
+          {/* De vrais libellés au-dessus des champs, comme dans Paramètres (audit du 10/12, I11) : le texte indicatif partait à la
+            * première touche, et « Confirmer » seul ressemblait à un bouton. Le nom entendu est celui qu'on lit. */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-            <input type="password" inputMode="numeric" autoComplete="off" value={code.a} aria-label={tr('Nouveau code')} placeholder={tr('Nouveau code')} onChange={(e) => setCode({ ...code, a: e.target.value, dit: '', faute: false })} style={CHAMP} />
-            <input type="password" inputMode="numeric" autoComplete="off" value={code.b} aria-label={tr('Confirmer')} placeholder={tr('Confirmer')} onChange={(e) => setCode({ ...code, b: e.target.value, dit: '', faute: false })} style={CHAMP} />
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+              <span style={etiquette(12)}>{tr('Nouveau code')}</span>
+              <input type="password" inputMode="numeric" autoComplete="off" value={code.a} aria-label={tr('Nouveau code')} placeholder="••••" onChange={(e) => setCode({ ...code, a: e.target.value, dit: '', faute: false })} style={CHAMP} />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+              <span style={etiquette(12)}>{tr('Retapez-le')}</span>
+              <input type="password" inputMode="numeric" autoComplete="off" value={code.b} aria-label={tr('Retapez-le')} placeholder="••••" onChange={(e) => setCode({ ...code, b: e.target.value, dit: '', faute: false })} style={CHAMP} />
+            </label>
           </div>
           <button type="button" onClick={enregistrerCode} style={{ ...PUCE(true), width: '100%', marginTop: 10 }}>{tr('Enregistrer le code')}</button>
           {code.dit && <div role={code.faute ? 'alert' : 'status'} style={{ ...NOTE, marginTop: 10, color: code.faute ? 'var(--o-bad)' : 'var(--o-ok)', fontWeight: 700 }}>{code.dit}</div>}

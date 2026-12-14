@@ -33,7 +33,7 @@
  */
 import { useState, useRef, useEffect } from 'react';
 import { tr } from './i18n.js';
-import { heureCourte } from './format.js';
+import { heureCourte, fmtWatts } from './format.js';
 import { Fi, kbSlider, ListeChoix } from './ui.jsx';
 import { commander, commanderService, peut } from './actions.js';
 import { texteRefus, raisonEchec } from './refus.js';
@@ -45,7 +45,9 @@ import { capacitesLumiere, rgbDuBlanc, rgbDeLaTeinte, MODES_COULEUR, lumieresDe 
 import { useEtatLumieres } from './lumieresetat.js';
 import { BLANCS_NOMMES, COULEURS_NOMMEES, ecartTeintes, reglageLumiere, bornesBlanc, blancBorne, degradeBlanc, degradeTeinte, encreBlancs, typeLumiere, phraseFiche,
   phraseMinuteur, minutesAllumee, texteDuree, fonduDe, effetsLumiere, niveauBlanc, sourcesAlimentation } from './lumieresfiche.js';
-import { cfgVal, cfgSet, compteOrdinaire, ctxLumieres, LOGGIA_INDEX, nomZoneDe } from './state.js';
+import { cfgVal, cfgSet, compteOrdinaire, ctxLumieres, LOGGIA_INDEX, nomZoneDe, entitesAppareilDe } from './state.js';
+// Ce que tire la lampe allumée (lot D, ADR 0406, C19).
+import { puissanceLampe, capteurPuissanceLampe } from './puissancepiece.js';
 import { CLE_ALIMENTATION, alimentationsDe, alimentees, poserAlimentation } from './alimentation.js';
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
 import { PANNEAU, RANGEE, EN_BOUTON, TITRE, SOUS, ALERTE } from './fichekit.js';
@@ -191,8 +193,8 @@ export function Aujourdhui({ lu, minuit, maintenant, etat = null, personnes = nu
               <div key={l.t + '-' + i} className="o-prise-journal-ligne" style={{ padding: '10px 0', borderTop: filet(i) }}>
                 <span style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{heureCourte(l.t)}</span>
                 <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{l.quoi}</span>
-                  {l.note && <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)' }}>{l.note}</span>}</span>
-                <span data-qui="" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 999, background: 'var(--o-s1)', fontSize: 11.5, fontWeight: 800 }}>
+                  {l.note && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{l.note}</span>}</span>
+                <span data-qui="" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 999, background: 'var(--o-s1)', fontSize: 12, fontWeight: 700 }}>
                   <Fi i={qui[l.qui][1]} size={11} />{motQui(l, qui)}</span>
               </div>))}
             {illisible && note(tr('Le journal n’a pas pu être lu.'))}
@@ -337,6 +339,13 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
   // Sans courant : qui la coupe, et ce que cela change — la carte n'a la place que du nom.
   const phrase = v.coupee ? tr('Coupée par {nom} : sans courant, elle ne reçoit plus d’ordre.', { nom: v.coupee.nom })
     : phraseFiche({ phrase: v.phrase.texte, on: v.on, muette: v.muette, depuis: v.depuis, dernier: v.dernier, reglage, effet: v.on && annonces ? annonces.courant : null, maintenant: t });
+  /* CE QU'ELLE TIRE (lot D, ADR 0406, C19) : allumée, quand son appareil porte UN capteur de puissance visible — « · 8 W » au
+   * bout de la phrase. Deux capteurs, aucun, ou la lampe muette : rien ; on ne suppose pas lequel serait celui de l'ampoule.
+   * Le toucher ouvre la fiche du capteur et son historique. */
+  const voisinsLampe = v.coupee || v.muette ? [] : entitesAppareilDe(id);
+  const metaDe = (e) => (LOGGIA_INDEX && LOGGIA_INDEX.entityMeta && LOGGIA_INDEX.entityMeta.get(e)) || null;
+  const tire = voisinsLampe.length ? puissanceLampe(id, voisinsLampe, H && H.states, metaDe) : null;
+  const capteurTire = tire != null ? capteurPuissanceLampe(id, voisinsLampe, H && H.states, metaDe) : null;
   // L'heure du moment : un minuteur échu, pas encore relu, n'est plus un minuteur — jamais « dans 0 min » (audit du 19/10).
   const fin = finMinuteur(minuteurs, id, t);
   // Le minuteur se décompte à la seconde (20/10) : la fiche bat tant qu'il tourne, jamais quand l'heure est fixée (les tests).
@@ -361,7 +370,9 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0, containerType: 'inline-size' }}>
             <div style={{ lineHeight: 1.1 }}>{grand}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: v.phrase.panne ? 'var(--o-bad)' : 'var(--o-text2)', marginTop: 6 }}>{phrase}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 500, color: v.phrase.panne ? 'var(--o-bad)' : 'var(--o-text2)', marginTop: 6 }}>{phrase}{tire != null && (onFiche
+              ? <button type="button" data-tire="" onClick={() => onFiche(capteurTire)} style={{ border: 'none', background: 'none', padding: '14px 6px', margin: '-14px -6px', font: 'inherit', color: 'inherit', cursor: 'pointer' }}>{' · ' + fmtWatts(tire)}</button>
+              : <span data-tire="">{' · ' + fmtWatts(tire)}</span>)}</div>
           </div>
           {Interrupteur && !inerte && <Interrupteur on={v.on} nom={v.nom} onToggle={() => v.commander(!v.on)} couleur="var(--o-bascule-lampe)" />}
         </div>
@@ -370,7 +381,7 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
         {v.variable && !inerte && Jauge && (
           <div style={{ marginTop: 14 }}>
             <Jauge v={v.on ? v.bri : v.dernier} couleur={v.encre} grade={v.degrade} actif={!v.muette} min={1} eteinte={!v.on} zone={52} piste={32} marge={0}
-              label={tr('Luminosité') + ' ' + v.nom} onCommit={v.regler} onGlisse={v.suivre} rafale />
+              label={tr('Luminosité {nom}', { nom: v.nom })} onCommit={v.regler} onGlisse={v.suivre} rafale />
             <div aria-hidden="true" style={{ ...PETIT, display: 'flex', justifyContent: 'space-between', marginTop: 2 }}><span>{'1\u00a0%'}</span><span>{'100\u00a0%'}</span></div>
           </div>
         )}
@@ -403,7 +414,7 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
                 const choisi = !!reglage && reglage.mode === 'blancs' && Math.abs(reglage.kelvin - kb) < 150;
                 return (
                   <button key={k} type="button" className="o-lumiere-blanc" aria-pressed={choisi} onClick={() => blanc(kb)}
-                    style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 800, minWidth: 0, padding: '0 4px',
+                    style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, minWidth: 0, padding: '0 4px',
                       overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: 'rgb(' + rgbDuBlanc(kb).join(',') + ')', color: encre,
                       outline: choisi ? '2px solid var(--o-text)' : 'none', outlineOffset: 2 }}>{puce}</button>
                 );

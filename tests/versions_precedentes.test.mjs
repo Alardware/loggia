@@ -120,9 +120,10 @@ test('un retour refusé ne touche pas au navigateur', async () => {
 });
 
 test('les refus du composant se disent dans la langue de l’écran', () => {
-  assert.equal(V.texteVersion({ code: 'version_inconnue', message: 'version inconnue : a1' }), 'Version introuvable — une plus récente l’a remplacée');
-  assert.equal(V.texteVersion({ code: 'version_illisible', message: 'copie illisible : a1' }), 'Version illisible — cette copie est abîmée');
-  assert.equal(V.texteVersion({ code: 'versions_indisponibles', message: 'x' }), 'Versions précédentes indisponibles — leur fichier est illisible');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(V.texteVersion({ code: 'version_inconnue', message: 'version inconnue : a1' }), 'Version introuvable : une plus récente l’a remplacée');
+  assert.equal(V.texteVersion({ code: 'version_illisible', message: 'copie illisible : a1' }), 'Version illisible : cette copie est abîmée');
+  assert.equal(V.texteVersion({ code: 'versions_indisponibles', message: 'x' }), 'Versions précédentes indisponibles : leur fichier est illisible');
   // Le reste n’est pas à lui : `motifEchec` de Paramètres le dit.
   for (const e of [{ code: 'payload_too_large', message: 'x' }, { code: 'toString' }, new Error('x'), null]) assert.equal(V.texteVersion(e), null);
   const vue = lire('src', 'views', 'versions.jsx');
@@ -149,7 +150,8 @@ test('chaque copie : sa date, son compte, et « Remettre » (maquette v3)', () =
 
 test('la confirmation en deux temps, puis « Retour… » ; les autres boutons attendent', () => {
   const arme = rendre(ListeVersions, { etat: { charge: true, liste: LISTE, erreur: null }, arme: 'a1', maintenant: MAINTENANT });
-  assert.ok(texte(arme).includes('Avant un enregistrement de Camille Confirmer ?'));
+  // ASSERTION MODIFIÉE (audit du 10/12, I2) : armé, le bouton dit son geste suivi de « ? », plus « Confirmer ? ».
+  assert.ok(texte(arme).includes('Avant un enregistrement de Camille Remettre ?'));
   // ASSERTION MODIFIÉE (14/11, audit des thèmes, M5) : le rouge qui porte du blanc est `--o-bad-fond`, posé par la garde de contraste.
   assert.ok(arme.includes('var(--o-bad-fond)'), 'armé, le bouton passe au rouge, comme la remise à zéro');
   const parti = rendre(ListeVersions, { etat: { charge: true, liste: LISTE, erreur: null }, enCours: 'a1', maintenant: MAINTENANT });

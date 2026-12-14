@@ -139,8 +139,8 @@ function Tuile({ nom, titre, sous, onClick }) {
   return (
     <button type="button" className="rb-a-tuile" onClick={onClick} style={{ ...CADRE_TUILE, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit' }}>
       <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{nom}</span>
-      <span className="rb-d-tuile-titre" style={{ fontWeight: 800, letterSpacing: '-.01em', marginTop: 6, ...DEUX_LIGNES }}>{titre}</span>
-      {sous && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, ...DEUX_LIGNES }}>{sous}</span>}
+      <span className="rb-d-tuile-titre" style={{ fontWeight: 700, letterSpacing: '-.01em', marginTop: 6, ...DEUX_LIGNES }}>{titre}</span>
+      {sous && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, ...DEUX_LIGNES }}>{sous}</span>}
     </button>
   );
 }
@@ -249,9 +249,9 @@ function OngletAccueil({ hass, lecture, niveau, reservoirMort, phraseReserve, ba
             <div style={{ minWidth: 0, flex: '1 1 150px' }}>
               <div style={PETITES_CAPITALES}>{tr('Réservoir')}</div>
               {reservoirMort
-                ? <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--o-text3)', marginTop: 8 }}>{tr('Indisponible')}</div>
+                ? <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--o-text3)', marginTop: 8 }}>{tr('Indisponible')}</div>
                 : <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, fontWeight: 800, lineHeight: 1, marginTop: 8, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}><span style={{ fontSize: 48, letterSpacing: '-.03em' }}>{niveau.pct}</span><span style={{ fontSize: 22 }}>%</span></div>}
-              {!reservoirMort && <div style={{ fontSize: 12.5, fontWeight: 600, color: bas ? 'var(--o-warn)' : 'var(--o-text2)', marginTop: 8 }}>{phraseReserve}</div>}
+              {!reservoirMort && <div style={{ fontSize: 12.5, fontWeight: 500, color: bas ? 'var(--o-warn)' : 'var(--o-text2)', marginTop: 8 }}>{phraseReserve}</div>}
             </div>
             {onRempli && !question && <button type="button" id={idBac + '-rempli'} onClick={demander} style={PUCE}><Fi i="check" size={12} />{tr('Je l’ai rempli')}</button>}
           </div>
@@ -291,7 +291,7 @@ function OngletAccueil({ hass, lecture, niveau, reservoirMort, phraseReserve, ba
               <Fi i="paw" size={13} />{tr('Distribuer')}
             </button>
           </div>
-          {pas && pas.appareil && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 8 }}>{tr('Elle vaut pour les rations suivantes.')}</div>}
+          {pas && pas.appareil && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 8 }}>{tr('Elle vaut pour les rations suivantes.')}</div>}
           {geste && <div role="status" style={{ fontSize: 12, fontWeight: 700, color: geste.encre, marginTop: 10 }}>{geste.texte}</div>}
         </div>
       )}
@@ -308,7 +308,7 @@ function OngletAccueil({ hass, lecture, niveau, reservoirMort, phraseReserve, ba
         <div role="status" className="rb-a-alerte" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderRadius: 18, background: 'rgba(var(--o-warn-rgb),.08)', border: '1px solid rgba(var(--o-warn-rgb),.3)' }}>
           <Fi i="triangle-warning" size={15} color="var(--o-warn)" />
           <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700 }}>{tr('État du distributeur')}</span>
-          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-warn)', textAlign: 'right' }}>{alertes.join(' · ')}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-warn)', textAlign: 'right' }}>{alertes.join(' · ')}</span>
         </div>
       )}
     </div>
@@ -327,15 +327,15 @@ const Bloc = ({ titre, sous = null, action = null, children }) => (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 24 }}>
       <div style={PETITES_CAPITALES}>{titre}</div>{action}
     </div>
-    {sous && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: -4 }}>{sous}</div>}
+    {sous && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: -4 }}>{sous}</div>}
     {children}
   </div>
 );
 // Un panneau de rangées : celui de sa maquette, ses rangées jusqu'au bord.
 const LISTE = { ...CADRE, padding: 0, overflow: 'hidden' };
 // Les liens de sa maquette (« Associer une automatisation ») : l'accent doux, 12,5 / 800 — plus l'orange de l'ancienne fiche (I8).
-const LIEN = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 2px', border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: 12.5, fontWeight: 800, color: 'var(--o-accent-soft)' };
-const MOT = { fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.5 };
+const LIEN = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 2px', border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: 12.5, fontWeight: 700, color: 'var(--o-accent-soft)' };
+const MOT = { fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.5 };
 const AVIS = { padding: '12px 16px', borderRadius: 'var(--o-radius,18px)', fontSize: 13, fontWeight: 700, lineHeight: 1.45, background: 'rgba(var(--o-warn-rgb),.13)', color: 'var(--o-text1)' };
 
 /* Le programme de l'appareil : UNE rangée — son nom, la phrase qui dit qui sert, et son mode (Aqara : « Manuel › », qui ouvre
@@ -352,9 +352,9 @@ function BlocProgramme({ p, premier, versReglages, idMode, servent }) {
     <>
       <span style={{ minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>{tr('Programme de l’appareil')}</span>
-        {phrase && <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2, lineHeight: 1.4 }}>{phrase}</span>}
+        {phrase && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2, lineHeight: 1.4 }}>{phrase}</span>}
       </span>
-      {mode && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 800, color: 'var(--o-text2)', flexShrink: 0 }}>{mode}<Fi i="angle-small-right" size={16} color="var(--o-text3)" /></span>}
+      {mode && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--o-text2)', flexShrink: 0 }}>{mode}<Fi i="angle-small-right" size={16} color="var(--o-text3)" /></span>}
     </>
   );
   const rangee = { ...CADRE, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px 12px 16px' };
@@ -404,10 +404,10 @@ function LigneAutomatisation({ a, i, on, mort, premier, basculer, origine, ordin
             // Sans interrupteur, l'état se DIT : une opacité seule ne se lit pas (05/10).
             : !on ? <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text3)', flexShrink: 0 }}>{tr('Éteinte')}</span> : null}
       </div>
-      {on && !mort && heures.length > 1 && <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{trN(heures.length, 'Couper cette automatisation coupe ses {n} repas.', 'Couper cette automatisation coupe ses {n} repas.')}</div>}
+      {on && !mort && heures.length > 1 && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{trN(heures.length, 'Couper cette automatisation coupe ses {n} repas.', 'Couper cette automatisation coupe ses {n} repas.')}</div>}
       {(indice || (a.modifiable && a.id_config && origine) || (a.indice === 'associee' && !ordinaire)) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
-          {indice && <span style={{ ...PETITES_CAPITALES, fontSize: 9.5 }}>{indice}</span>}
+          {indice && <span style={PETITES_CAPITALES}>{indice}</span>}
           {a.modifiable && a.id_config && origine && (
             <a href={origine + '/config/automation/edit/' + encodeURIComponent(a.id_config)} target="_top" rel="noopener" style={{ ...LIEN, textDecoration: 'none' }}>{tr('Modifier dans Home Assistant')}<Fi i="arrow-right" size={10} color="var(--o-accent-soft)" /></a>
           )}
@@ -579,14 +579,14 @@ export function OngletHistorique({ semaine, chargee, erreur, aveugle, maintenant
             const q = quantite(r);
             return (
               <div key={r.cle} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', padding: '12px 16px', borderTop: filet(i) }}>
-                <span style={{ minWidth: 44, height: 36, padding: '0 4px', boxSizing: 'border-box', borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', fontSize: 11.5, fontWeight: 800, color: 'var(--o-text1)' }}>{etiquetteJour(r.t, maintenant, locale())}</span>
+                <span style={{ minWidth: 44, height: 36, padding: '0 4px', boxSizing: 'border-box', borderRadius: 10, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', fontSize: 12, fontWeight: 700, color: 'var(--o-text1)' }}>{etiquetteJour(r.t, maintenant, locale())}</span>
                 <div style={{ flex: '1 1 140px', minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, overflowWrap: 'anywhere' }}>{r.titre}</div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{jourLong(r.t) + ' ' + heureDe(r.t)}</div>
+                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{jourLong(r.t) + ' ' + heureDe(r.t)}</div>
                 </div>
                 {(o || q) && (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12, marginLeft: 'auto', flexShrink: 0 }}>
-                    {o && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 11.5, fontWeight: 800, whiteSpace: 'nowrap' }}><Fi i={o[1]} size={11} />{o[0]}</span>}
+                    {o && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}><Fi i={o[1]} size={11} />{o[0]}</span>}
                     {q && <span style={{ minWidth: 44, textAlign: 'right', fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{q}</span>}
                   </span>
                 )}

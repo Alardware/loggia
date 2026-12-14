@@ -351,21 +351,23 @@ test('M17, M13 : la compacte garde sa disposition — la phrase, la pochette dan
   const pastille = m.trouver(e => e.props && e.props.className === 'o-cvpastille')[0];
   assert.deepEqual([pastille.props.style.background, pastille.props.style.overflow], ['rgba(var(--o-rose-rgb),.16)', 'hidden']);
   assert.ok(m.arbre.props.style.background.startsWith('linear-gradient(180deg,rgba(var(--o-rose-rgb),0.16),rgba(var(--o-rose-rgb),0.03) 72%)'), 'le lavis de la pochette, 0,16 sur une compacte : ' + m.arbre.props.style.background);
-  const mini = m.trouver(e => e.type === 'button' && e.props['aria-label'] === 'Pause Echo Dot - Chambre')[0];
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom est une phrase entière, `tr('Mettre en pause {nom}')`, plus un mot collé au nom.
+  const mini = m.trouver(e => e.type === 'button' && e.props['aria-label'] === 'Mettre en pause Echo Dot - Chambre')[0];
   assert.ok(mini, 'le mini lecture / pause, nommé de l’appareil');
   m.appuyer(mini);
   assert.deepEqual(w.appels, ['media_player.media_pause ' + HACS], 'explicite, sur la jumelle qui commande');
   assert.ok(m.texte().includes('En pause · Bin K’uchul Xibalba · Metal_Chaos'), 'le geste d’abord');
   assert.ok(!w.appels.some(x => /play_pause/.test(x)));
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : les noms cherchés plus bas sont « Lire {nom} » et « Mettre en pause {nom} ».
   /* ASSERTION MODIFIÉE (passe bis 2, 17/10 ; M11, M17) : le mini était dessiné inerte (`aria-disabled`, 0,4) ; rien d'inerte à l'écran —
    * « Rien en lecture » n'a pas de mini, sur la compacte comme sur la standard ; éteinte : pas de mini ; indisponible : « Indisponible
    * depuis », aucune commande. */
   const cuisine = monter(F.CvCard, { id: CUISINE, hass: w.hass(), onOpen: () => {}, dense: true });
-  assert.deepEqual([cuisine.trouver(e => e.type === 'button' && /^(Lire|Pause) /.test(e.props['aria-label'] || '')).length, cuisine.texte().includes('Rien en lecture')], [0, true], 'rien à reprendre : pas de mini');
+  assert.deepEqual([cuisine.trouver(e => e.type === 'button' && /^(Lire|Mettre en pause) /.test(e.props['aria-label'] || '')).length, cuisine.texte().includes('Rien en lecture')], [0, true], 'rien à reprendre : pas de mini');
   const cuisineStandard = monter(F.CvCard, { id: CUISINE, hass: w.hass(), onOpen: () => {}, dense: false });
-  assert.equal(cuisineStandard.trouver(e => e.type === 'button' && /^(Lecture|Pause) /.test(e.props['aria-label'] || '')).length, 0, 'la standard non plus');
+  assert.equal(cuisineStandard.trouver(e => e.type === 'button' && /^(Lire|Mettre en pause) /.test(e.props['aria-label'] || '')).length, 0, 'la standard non plus');
   const atv = monter(F.CvCard, { id: ATV, hass: w.hass(), onOpen: () => {}, dense: true });
-  assert.equal(atv.trouver(e => e.type === 'button' && /Lire|Pause/.test(e.props['aria-label'] || '')).length, 0, 'éteinte : pas de mini');
+  assert.equal(atv.trouver(e => e.type === 'button' && /Lire|[Pp]ause/.test(e.props['aria-label'] || '')).length, 0, 'éteinte : pas de mini');
   assert.ok(atv.texte().includes('Éteinte'));
   const bureau = monter(F.CvCard, { id: BUREAU, hass: w.hass(), onOpen: () => {}, dense: true });
   assert.ok(bureau.texte().includes('Indisponible depuis 14:20') && bureau.arbre.props.className.indexOf('o-panne') >= 0);
@@ -375,7 +377,7 @@ test('M17, M13 : la compacte garde sa disposition — la phrase, la pochette dan
    * `media_pause` quand le lecteur joue — et vise la jumelle qui commande (`ctl`), non l'entité de la carte, là où la carte d'avant
    * basculait à l'aveugle (`media_play_pause`) sur l'entité affichée. */
   const standard = monter(F.CvCard, { id: OFF, hass: w.hass(), onOpen: () => {}, dense: false });
-  const bouton = standard.trouver(e => e.type === 'button' && e.props['aria-label'] === 'Pause Echo Dot - Chambre')[0];
+  const bouton = standard.trouver(e => e.type === 'button' && e.props['aria-label'] === 'Mettre en pause Echo Dot - Chambre')[0];
   standard.appuyer(bouton);
   assert.deepEqual(w.appels.slice(1), ['media_player.media_pause ' + HACS]);
 }));
@@ -403,7 +405,8 @@ function poserEnfant(lecteurs, retouche = null) {
     profils: { chambre: { nom: 'Lino', zone: 'chambre', actif: true, leve_jusqua: null, demande: null, appareils: [], voix: true, dormir: true } }, lecteurs });
   return w;
 }
-const glyphe = (m, i) => m.trouver(e => e.type && e.type.name === 'Fi' && e.props.i === i)[0];
+// ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0397) : `Fi` est un `memo` ; son nom est son `displayName`.
+const glyphe = (m, i) => m.trouver(e => e.type && (e.type.displayName || e.type.name) === 'Fi' && e.props.i === i)[0];
 const fini = () => { EN.reglerEnfantEtat({}); setLoggiaState({ index: null, ent: {}, cfg: {}, resolved: {} }); };
 
 test('E15, § 6.1 : une enceinte sous profil — la pastille « Mode enfant » à la place de la source, « Volume 30 % · max 40 % », le plafond sur les deux barres ; le geste ne dépasse pas : « Limité à 40 % » quatre secondes', () => dans(({ h }) => {

@@ -247,16 +247,17 @@ test('la ligne dit l’heure : le coucher de ce soir, le lever s’il fait nuit,
   const descNuit = await composant('views/parametres.jsx', 'descNuit');
   assert.equal(descNuit('non', null), 'Assombrit cet écran la nuit, pour ne pas éclairer la pièce');
   const jour = soleil('above_horizon', { next_setting: new Date(2026, 9, 29, 17, 41).toISOString(), next_rising: new Date(2026, 9, 30, 7, 12).toISOString() });
-  assert.equal(descNuit('soleil', jour, a(12)), 'Du coucher au lever du soleil · ce soir dès 17:41');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou une parenthèse au lieu du point qui collait deux idées.
+  assert.equal(descNuit('soleil', jour, a(12)), 'Du coucher au lever du soleil, ce soir dès 17:41');
   const nuit = soleil('below_horizon', { next_setting: new Date(2026, 9, 30, 17, 40).toISOString(), next_rising: new Date(2026, 9, 30, 7, 12).toISOString() });
-  assert.equal(descNuit('soleil', nuit, a(22)), 'Du coucher au lever du soleil · cette nuit jusqu’à 07:12');
+  assert.equal(descNuit('soleil', nuit, a(22)), 'Du coucher au lever du soleil, cette nuit jusqu’à 07:12');
   // Sans `sun.sun`, le calcul ; sans rien, les heures fixes.
-  assert.match(descNuit('soleil', PARIS, a(12)), /^Du coucher au lever du soleil · ce soir dès 1[78]:\d\d$/);
+  assert.match(descNuit('soleil', PARIS, a(12)), /^Du coucher au lever du soleil, ce soir dès 1[78]:\d\d$/);
   assert.equal(descNuit('soleil', null, a(12)), 'Sans soleil connu : de 21:00 à 07:00');
   for (const lg of ['en', 'de', 'nl', 'it', 'es', 'pl']) {
     const cat = lire('src', 'langues', lg + '.js');
-    for (const k of ['Nuit de l’écran', 'Assombrit cet écran la nuit, pour ne pas éclairer la pièce', 'Du coucher au lever du soleil · cette nuit jusqu’à {h}',
-      'Du coucher au lever du soleil · ce soir dès {h}', 'Du coucher au lever du soleil', 'Sans soleil connu : de {debut} à {fin}', 'Assombrir',
+    for (const k of ['Nuit de l’écran', 'Assombrit cet écran la nuit, pour ne pas éclairer la pièce', 'Du coucher au lever du soleil, cette nuit jusqu’à {h}',
+      'Du coucher au lever du soleil, ce soir dès {h}', 'Du coucher au lever du soleil', 'Sans soleil connu : de {debut} à {fin}', 'Assombrir',
       'La nuit', 'L’écran garde sa lumière.', 'Comme le jour', 'Plus sombre', 'De combien', 'Un peu', 'Beaucoup', 'Moyen']) {
       assert.ok(cat.includes("  '" + k + "': "), lg + ' : « ' + k + ' » manque');
     }
@@ -276,7 +277,9 @@ test('en CSS : un voile qui laisse passer les clics, la photo plus sombre, un pa
   assert.match(de('html.loggia-nuit .o-fond-photo'), /filter: brightness\(var\(--o-nuit-photo/);
   // En verre Léger, la photo garde son flou : l'assombrissement s'y ajoute, il ne le remplace pas.
   // ASSERTION MODIFIÉE (14/11, audit des thèmes, F1) : le flou de la photo est celui du thème (`--o-flou`), celui de Loggia pour repli.
-  assert.match(de('html.loggia-nuit.loggia-verre-leger .o-fond-photo'), /filter: var\(--o-flou, blur\(16px\) saturate\(1\.35\)\) brightness\(var\(--o-nuit-photo/);
+  // ASSERTION MODIFIÉE (audit du 09/12, T12) : le repli de Loggia est le cran « carte » des trois flous
+  // (`--o-flou-carte`, 16 px), plus un chiffre écrit sur place ; le rendu ne change pas.
+  assert.match(de('html.loggia-nuit.loggia-verre-leger .o-fond-photo'), /filter: var\(--o-flou, blur\(var\(--o-flou-carte\)\) saturate\(1\.35\)\) brightness\(var\(--o-nuit-photo/);
   // L'écran de veille a son propre voile de nuit : le nôtre s'en retire, sans transition (le pseudo-élément disparaît).
   assert.match(de('html.loggia-nuit-sol body:has(.o-sombre[style*="position: fixed"])::after'), /content: none/);
   assert.ok(lire('src', 'ecranveille.jsx').includes('<div className="o-sombre" style={{ position: \'fixed\', inset: 0, zIndex: 500,'), 'la racine de la veille n’est plus l’îlot sombre fixe que le CSS reconnaît');

@@ -81,7 +81,8 @@ test('le bouton de pièce de l’Accueil ne commande que les volets de la pièce
 test('Paramètres dit le mode sans le commander, et relit le cache des cartes', () => {
   const v = lire('src', 'views', 'volets.jsx');
   assert.ok(!v.includes("enregistrer({ planning: { mode: id } })"), 'plus de puces de mode');
-  assert.ok(v.includes("tr('Mode : {mode}. Il se choisit dans la popup d’un volet, ou dans Volets › modes et planning.'"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+  assert.ok(v.includes("tr('Mode : {mode}. Il se choisit dans la fiche d’un volet, ou dans Volets › modes et planning.'"));
   const e = v.slice(v.indexOf('const enregistrer = async'), v.indexOf('} catch (e) {', v.indexOf('const enregistrer = async')));
   assert.ok(e.includes('rafraichirVolets()'), e);
   const app = (MONOLITHE + lire('src', 'views', 'voletsplan.jsx'));

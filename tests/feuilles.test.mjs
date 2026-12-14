@@ -48,7 +48,8 @@ test('la croix commune : la taille et le fond de l’épingle ; elle ferme sa fe
   const b = fonction(UI, 'BottomSheet');
   assert.ok(b.includes('<FermerCtx.Provider value={close}>'), 'la croix ne sait plus quelle feuille fermer');
   assert.ok(!b.includes("aria-label={tr('Fermer')}"), 'la feuille dessine de nouveau sa croix à part, au-dessus de l’en-tête');
-  assert.ok(b.includes('{title ? <TitreFeuille style={{ fontSize: 17, fontWeight: 800 }} marge={12}>{title}</TitreFeuille> : null}'), 'une feuille qui ne passe qu’un titre n’a plus sa ligne');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : un titre, un bouton, un nom : 800 devient 700.
+  assert.ok(b.includes('{title ? <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }} marge={12}>{title}</TitreFeuille> : null}'), 'une feuille qui ne passe qu’un titre n’a plus sa ligne');
   // Au clavier, on arrive sur le contenu, pas sur « Fermer » ; la recherche garde son champ.
   assert.ok(b.includes('el.contains(document.activeElement)') && b.includes("!n.hasAttribute('data-croix')"));
 });
@@ -157,12 +158,16 @@ test('aucune autre croix : la commune, la commande d’un volet, le formulaire d
   // ASSERTION MODIFIÉE (chantier Prises, tâche 2) : la croix de la fiche d'un événement a suivi la feuille dans son fichier.
   // ASSERTION MODIFIÉE (lot 7 de l'audit du 28/10, V7) : la croix commune (`CroixFeuille`, ui.jsx) se nomme « Fermer la fiche ».
   // ASSERTION MODIFIÉE (01/11, ADR 0315) : le formulaire de rappel, et sa croix, se chargent à la demande depuis `nouveaurappel.jsx`.
-  assert.deepEqual(croix.sort(), ['src/feuilleagenda.jsx × 1', 'src/formevenement.jsx × 1', 'src/nouveaurappel.jsx × 1']);
+  // ASSERTION MODIFIÉE (audit du 10/12, H7) : le bandeau d'un refus reste jusqu'à un appui ; sa croix ferme le BANDEAU, pas une feuille.
+  // ASSERTION MODIFIÉE (13/12, ADR 0401) : le panneau d'un article de liste (`articletodo.jsx`) porte sa croix, comme le formulaire d'un
+  // rappel : il ferme le PANNEAU posé dans la carte, pas une feuille.
+  assert.deepEqual(croix.sort(), ['src/articletodo.jsx × 1', 'src/chrome/bandeauannuler.jsx × 1', 'src/feuilleagenda.jsx × 1', 'src/formevenement.jsx × 1', 'src/nouveaurappel.jsx × 1']);
   assert.equal((lire('src', 'ui.jsx').match(/aria-label=\{tr\('Fermer la fiche'\)\}/g) || []).length, 1, 'la croix commune');
   const rap = readFileSync(join(RACINE, 'src', 'nouveaurappel.jsx'), 'utf8');
   assert.ok(rap.includes("<button onClick={onClose} aria-label={tr('Fermer')}"), 'la croix du formulaire de rappel');
   // ASSERTION MODIFIÉE (19/10) : la commande suit ce que le cover accepte (`gestesCover`) ; son nom dit toujours le volet.
-  assert.ok(APP.includes("<button aria-label={tr('Fermer') + ' ' + nom} title={tr('Fermer')} onClick={(e) => { e.stopPropagation(); envoyer(gestes.descendre, 0); }}"), 'la commande du volet');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par `tr('Fermer {nom}')`.
+  assert.ok(APP.includes("<button aria-label={tr('Fermer {nom}', { nom })} title={tr('Fermer')} onClick={(e) => { e.stopPropagation(); envoyer(gestes.descendre, 0); }}"), 'la commande du volet');
   /* Le formulaire a quitte `App.jsx` le 02/10 : l'agenda du rail en avait
    * besoin, et un second formulaire aurait duplique sa validation. */
   const form = readFileSync(join(RACINE, 'src', 'formevenement.jsx'), 'utf8');

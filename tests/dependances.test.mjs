@@ -82,10 +82,13 @@ const VERIFIE = {
     /* ASSERTION MODIFIÉE (chantier Médias, tâche 1 ; § 10) : le navigateur de médias a quitté `App.jsx` pour
      * `navigateurmedias.jsx`, chargé à la demande. Son omission le suit : l'arbre se relit quand le NIVEAU change
      * (`id`, `niveau.cid`, `niveau.ctype`), pas à chaque `hass` neuf. Déménagée, pas disparue. */
-    'hass',
     /* ASSERTION MODIFIÉE (audit des capteurs du 19/10, lot 4) : `hidden` est parti avec `loggia_roomhidden` — la vue d'une pièce
      * ne relit plus de pièces masquées. Disparue, pas déménagée. */
-    'hass and live', 'keys and noisyKeys',
+    /* ASSERTION MODIFIÉE (audit du 09/12, C2) : `hass` et `hass and live` sont partis avec `OutdoorModal` (vues/piece.jsx),
+     * la seconde fiche météo de la pièce Extérieur. Ses deux effets — la prévision horaire, relue quand la pièce ou l'entité météo
+     * change, et l'historique de la température, relu quand la pièce change — n'existent plus (la tuile Extérieur ouvre sa pièce
+     * depuis le 13/12). Disparues avec le code, pas déménagées ni corrigées. */
+    'keys and noisyKeys',
     // ASSERTION MODIFIÉE (audit du 12/11, lot 5b, N7 ; ADR 0373) : `loggiaRuntime.index` n'est plus omis — le mémo `cfg`
     // en dépend au lieu de `loggiaRuntime.ready`, un index neuf (découverte relancée, B17) redonne leur zone aux pièces.
     // Corrigée, pas déménagée.
@@ -124,11 +127,11 @@ const VERIFIE = {
    * fait rendre : la dependance tournerait en boucle. Seuls les chiffres
    * relancent l'effet. */
   'src/views/interrupteurs.jsx': ['onCompte'],
-  /* `ws` (03/10/2026) : la relecture des listes de taches tient a `pret`, un
-   * 0/1 qui dit si le lien websocket repond. `hass.callWS` est RELIE a chaque
-   * rendu — le mettre dans le tableau relancerait la lecture a chaque etat qui
-   * bouge dans la maison, c'est-a-dire sans arret. */
-  'src/rappelsrail.jsx': ['ws'],
+  /* ASSERTION MODIFIÉE (13/12, ADR 0401) : `api` (le `callApi` de Home Assistant, relié à chaque rendu) n'est pas une dépendance de
+   * la lecture du prochain grand événement ; `apiPret`, un 0/1, dit s'il répond — le patron de `useAgenda`. */
+  'src/grandevenement.jsx': ['api'],
+  /* ASSERTION MODIFIÉE (11/12, ADR 0401) : `ws` a quitté la liste. La lecture des listes de tâches se fait par abonnement
+   * (`lecturetodo.js`) ; l'effet ne dépend plus que de `pret` (le lien répond) et de `ids` (les listes), sans lire `hass.callWS`. */
 };
 
 const APOSTROPHE = String.fromCharCode(39);

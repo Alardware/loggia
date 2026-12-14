@@ -48,8 +48,9 @@ test('le compte : les allumées, la puissance de celles qui la disent (en watts)
 test('l’en-tête : « 3 allumées · 150 W en ce moment · 1 indisponible » ; sans muette ni mesure, ce qui reste', () => {
   const tout = html(PRISES);
   assert.ok(tout.includes('>Prises</h2>'), 'le titre du filtre');
-  assert.ok(texte(tout).includes('3 allumées · 150 W en ce moment · 1 indisponible'));
-  assert.ok(texte(html(PRISES.slice(0, 2))).includes('2 allumées · 150 W en ce moment') && !texte(html(PRISES.slice(0, 2))).includes('indisponible'), 'sans muette, pas de « 0 indisponible »');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : `fmtWatts` lie le nombre et son unité.
+  assert.ok(texte(tout).includes('3 allumées · 150\u00a0W en ce moment · 1 indisponible'));
+  assert.ok(texte(html(PRISES.slice(0, 2))).includes('2 allumées · 150\u00a0W en ce moment') && !texte(html(PRISES.slice(0, 2))).includes('indisponible'), 'sans muette, pas de « 0 indisponible »');
   assert.ok(html(PRISES.slice(2, 4)).includes('>1 allumée<'), 'sans mesure, pas de puissance');
 });
 
@@ -87,8 +88,10 @@ test('A2 : l’en-tête s’abonne aux bascules et aux capteurs des prises VISIB
 test('A8 : la puissance s’écrit entre ses mots, qui s’effacent au téléphone ; la rangée et le compte portent leurs classes', () => {
   const tout = html(PRISES);
   assert.ok(tout.startsWith('<div class="o-prises-entete"><h2 '), 'la rangée porte la classe que le repli de chargement porte aussi');
-  assert.ok(tout.includes('<span class="o-prises-compte" style="font-size:12px;font-weight:600;color:var(--o-text3)">3 allumées · '), 'le compte, dans sa classe');
-  assert.ok(tout.includes('<span class="o-prises-moment"></span>150 W<span class="o-prises-moment"> en ce moment</span> · 1 indisponible</span>'),
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le texte courant passe de 600 à 500.
+  assert.ok(tout.includes('<span class="o-prises-compte" style="font-size:12px;font-weight:500;color:var(--o-text3)">3 allumées · '), 'le compte, dans sa classe');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : `fmtWatts` lie le nombre et son unité.
+  assert.ok(tout.includes('<span class="o-prises-moment"></span>150\u00a0W<span class="o-prises-moment"> en ce moment</span> · 1 indisponible</span>'),
     'les mots autour de la puissance dans leur propre <span> ; la puissance, elle, reste en dehors');
   assert.ok(!html(PRISES.slice(2, 4)).includes('o-prises-moment'), 'sans puissance, rien d’effaçable');
 });
@@ -118,7 +121,8 @@ test('A8 : le repli de chargement a la même rangée que l’en-tête — mêmes
   const bloc = APP.slice(d, APP.indexOf('</Suspense>', d));
   const repli = bloc.slice(bloc.indexOf('fallback={'), bloc.indexOf('}>\n', bloc.indexOf('fallback={')) + 1);
   assert.ok(repli.includes('<div className="o-prises-entete">') && repli.includes('{titreFiltre}</h2>'), 'la rangée et le titre');
-  assert.ok(repli.includes('<span className="o-prises-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 600 }}>{\'\\u00a0\'}</span>'),
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le texte courant passe de 600 à 500.
+  assert.ok(repli.includes('<span className="o-prises-compte" aria-hidden="true" style={{ fontSize: 12, fontWeight: 500 }}>{\'\\u00a0\'}</span>'),
     'un compte VIDE à la même police : une ligne de la même hauteur, sans rien dire');
   // Le titre du repli est celui de l'en-tête, à la lettre près.
   const style = "style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}";

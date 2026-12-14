@@ -97,7 +97,8 @@ test('chaque tr(«…») a sa clé, au catalogue ou chez Home Assistant', () => 
   const LIT = String.raw`(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")`;
   const UN = new RegExp(String.raw`\btr\(\s*` + LIT, 'g');
   const DEUX = new RegExp(String.raw`\btrN\(\s*[^,()]+,\s*` + LIT + String.raw`\s*,\s*` + LIT, 'g');
-  const propre = (b) => b.replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  // TEST MODIFIÉ (audit du 10/12, H11) : `\u00A0` se lit comme le caractère qu'il écrit, la clé du catalogue.
+  const propre = (b) => b.replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\\\/g, '\\');
   const manquantes = [];
   const voir = (f, brut) => {
     if (brut == null) return;

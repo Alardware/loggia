@@ -49,13 +49,16 @@ test('§ 11 : le polonais nouveau, marqué pour Seba882, et ses pluriels à troi
 /* TEST AJOUTÉ (passe bis de l'étape 3, 25/10 ; points 16 et 18). */
 test('passe bis : la ligne de Paramètres ne nomme plus de filtre, le néerlandais se corrige, le polonais reprend les mots de Seba882', async () => {
   const PAR = readFileSync(URL_('src/views/parametres.jsx'), 'utf8');
-  assert.ok(PAR.includes("tr('Se règle dans la popup de la vanne d’eau.')"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+  assert.ok(PAR.includes("tr('Se règle dans la fiche de la vanne d’eau.')"));
   for (const lg of ['en', 'de', 'nl', 'it', 'es', 'pl']) {
     const c = await cat(lg);
-    assert.ok(typeof c['Se règle dans la popup de la vanne d’eau.'] === 'string', lg);
+    // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+    assert.ok(typeof c['Se règle dans la fiche de la vanne d’eau.'] === 'string', lg);
     assert.ok(!('Se règle dans la popup de la vanne d’eau, dans Objets › IoT.' in c), lg + ' garde l’ancienne ligne');
   }
-  assert.equal((await cat('nl'))['Se règle dans la popup de la vanne d’eau.'], 'Wordt ingesteld in de pop-up van de waterkraan.', '« Stel je in in… » était fautif');
+  // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+  assert.equal((await cat('nl'))['Se règle dans la fiche de la vanne d’eau.'], 'Wordt ingesteld in het detailvenster van de waterkraan.', '« Stel je in in… » était fautif');
   // Le même sens qu'une valeur de Seba882 (« Sterowane gniazdko też się nada », tests/polonais_seba882.test.mjs) : ses mots.
   assert.ok((await cat('pl'))['Vide : toutes les vannes d’eau que Home Assistant connaît. Une prise commandée vaut aussi.'].endsWith('Sterowane gniazdko też się nada.'));
 });

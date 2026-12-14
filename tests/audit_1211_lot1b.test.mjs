@@ -99,13 +99,15 @@ test('sur la carte étroite seulement, un nom long passe sur deux lignes', () =>
 test('par tout ciel, un titre posé sur le ciel prend l’encre et le halo du thème', () => {
   const hote = lire('src/wx3d.jsx');
   assert.ok(hote.includes("l.classList.toggle('o-ciel-titre', (r.top + r.bottom) / 2 < lim)"), 'les titres posés sur un ciel de jour ne sont plus repérés');
-  assert.ok(hote.includes("if (sombre) lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < lim); });"), '`o-sur-ciel` ne dit plus « sur un ciel sombre »');
+  // ASSERTION MODIFIÉE (14/12, lisibilité de nuit) : sous un ciel masqué (fond dégradé), le blanc s'arrête à 72 % (`limSombre`).
+  assert.ok(hote.includes("if (sombre) lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < limSombre); });"), '`o-sur-ciel` ne dit plus « sur un ciel sombre »');
   const css = lire('src/index.css');
   const d = css.indexOf('.o-ciel-titre { --o-ciel-encre');
   assert.ok(d >= 0, 'les titres posés sur le ciel n’ont plus d’encre à eux');
   const bloc = css.slice(d, css.indexOf('/*', d));
   assert.ok(bloc.includes('.o-ciel-titre { --o-ciel-encre: var(--o-text); --o-ciel-encre2: var(--o-text1); --o-ciel-halo: var(--o-bg); }'), 'l’encre et le halo ne viennent plus du thème');
-  assert.ok(bloc.includes('html.loggia-light main:has(.o-wx3d-sombre) .o-ciel-titre { --o-ciel-encre: var(--o-bg); --o-ciel-encre2: var(--o-bg); --o-ciel-halo: var(--o-text); }'), 'en thème clair sous un ciel sombre, le titre reste foncé');
+  // ASSERTION MODIFIÉE (14/12) : l'encre claire de nuit ne vaut que sur le ciel sombre (`o-sur-ciel`), pas dans le fondu.
+  assert.ok(bloc.includes('html.loggia-light main:has(.o-wx3d-sombre) .o-ciel-titre.o-sur-ciel { --o-ciel-encre: var(--o-bg); --o-ciel-encre2: var(--o-bg); --o-ciel-halo: var(--o-text); }'), 'en thème clair sous un ciel sombre, le titre reste foncé');
   assert.ok(bloc.includes('.o-ciel-titre > h2 { color: var(--o-ciel-encre) !important; text-shadow: 0 1px 2px var(--o-ciel-halo), 0 0 10px var(--o-ciel-halo); }'), 'le titre reste gris, sans ombre, sur le ciel');
   assert.ok(bloc.includes('.o-ciel-titre > div > button:not([data-drag-ui])') && bloc.includes('.o-ciel-titre > span,'), '« 9 scénarios › », les flèches ou « Épinglez… » restent gris sur le ciel');
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(bloc), 'une couleur écrite en dur dans l’encre du ciel');
@@ -132,10 +134,12 @@ test('les trois phrases qui tutoyaient vouvoient, leur traduction gardée', () =
   for (const f of ['src/views/parametres.jsx', 'src/views/veilles.jsx', 'src/vues/piece.jsx']) {
     for (const a of avant) assert.ok(!lire(f).includes(a), f + ' tutoie encore : « ' + a + ' »');
   }
+  // ASSERTION MODIFIÉE (audit du 08/12, C2) : la fiche Extérieur et ses conseils (« Vent fort… ») sont partis de
+  // src/vues/piece.jsx (la tuile Extérieur ouvre sa pièce, 13/12). La phrase n'y est plus lue ; le tutoiement reste interdit.
   const cles = {
-    'Réglages de sûreté indisponibles pour le moment — rien n’a été chargé, ne modifiez rien ici avant de réessayer.': 'src/views/parametres.jsx',
-    'Aucun capteur désigné : pointez le capteur d’usure d’un filtre, d’une brosse, ou le niveau d’un réservoir — le plus souvent un pourcentage restant.': 'src/views/veilles.jsx',
-    'Vent fort ({v} {u}), soyez prudent': 'src/vues/piece.jsx',
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Réglages de sûreté indisponibles pour le moment. Rien n’a été chargé, ne modifiez rien ici avant de réessayer.': 'src/views/parametres.jsx',
+    'Aucun capteur désigné : pointez le capteur d’usure d’un filtre, d’une brosse, ou le niveau d’un réservoir (le plus souvent un pourcentage restant).': 'src/views/veilles.jsx',
   };
   for (const [cle, f] of Object.entries(cles)) {
     assert.ok(lire(f).includes("tr('" + cle + "'"), f + ' n’appelle plus la phrase au vouvoiement');
@@ -145,8 +149,9 @@ test('les trois phrases qui tutoyaient vouvoient, leur traduction gardée', () =
       for (const a of avant) assert.ok(!c.includes(a), l + ' garde une clé qui tutoie : « ' + a + ' »');
     }
   }
-  // La valeur polonaise, relue par un contributeur, n'a pas bougé : seule la clé change.
-  assert.ok(catalogue('pl').includes("  'Vent fort ({v} {u}), soyez prudent': 'Silny wiatr ({v} {u}) — uważaj',"), 'la valeur polonaise a été réécrite');
+  // ASSERTION MODIFIÉE (audit du 09/12) : « Vent fort ({v} {u}), soyez prudent » n'a plus de lecteur depuis C2 ; la clé
+  // est retirée des six catalogues. La garde des valeurs polonaises reste celle de tests/polonais_seba882.test.mjs.
+  assert.ok(!catalogue('pl').includes("'Vent fort ({v} {u}), soyez prudent'"), 'la clé morte est partie');
 });
 
 // ── E23 : une mesure muette dit ce qu'elle mesure ; l'échelle, ses milliers ──

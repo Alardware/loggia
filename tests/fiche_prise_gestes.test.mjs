@@ -494,7 +494,8 @@ test('B6 : une relecture qui ÉCHOUE sur un cache VIDE n’écrit RIEN — l’a
   assert.equal(cadenas(m).length, 1, 'l’avance se montre aussitôt');
   await attendre(); await attendre(); m.rendre();
   assert.deepEqual(ecritures(w), [], 'AUCUNE écriture : bâti sur `{}`, le patch aurait remplacé la liste de TOUTES les protections');
-  assert.deepEqual(alertes(m), ['Enregistrement impossible — le composant ne répond pas.'], 'la rangée touchée le dit');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.deepEqual(alertes(m), ['Enregistrement impossible. Le composant ne répond pas.'], 'la rangée touchée le dit');
   assert.equal(cadenas(m).length, 0, 'et l’avance est annulée : le PC n’est pas protégé');
 }));
 

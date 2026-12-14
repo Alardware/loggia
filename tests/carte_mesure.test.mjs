@@ -59,6 +59,8 @@ const { nomDitFamille } = await import('../src/confort.js');
 const NBSP = '\u00a0';
 const SURFACE = 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))';
 const mille = (n) => n.toLocaleString('fr-FR');
+// ASSERTION MODIFIÉE (planche du 11/12, repères) : sous la barre, l'insécable ordinaire remplace l'espace fine des milliers (1 px en Manrope 11 px).
+const repere = (n) => mille(n).replace(/\u202F/g, '\u00A0');
 const capteur = (id, state, attributes) => ({ entity_id: id, state: String(state), last_changed: '2026-10-15T20:00:00+02:00', last_updated: '2026-10-15T20:39:00+02:00', attributes });
 function maison() {
   return {
@@ -166,7 +168,7 @@ test('§ 3 : la barre — une bande par zone, la zone où l’on est en plein, l
   const rep = m.trouver(e => e.props && e.props['data-repere'] != null)[0].props.style;
   assert.deepEqual([rep.left, rep.width, rep.height, rep.background], ['95.2%', 4, 16, 'var(--o-text)']);
   assert.equal(m.arbre.props['aria-hidden'], 'true', 'la phrase et le chiffre sont déjà dits : la barre ne se lit pas');
-  assert.deepEqual(m.trouver(e => e.props && e.props.style && e.props.style.transform === 'translateX(-50%)').map(e => e.props.children), ['900', mille(1150), mille(1400), mille(1600)]);
+  assert.deepEqual(m.trouver(e => e.props && e.props.style && e.props.style.transform === 'translateX(-50%)').map(e => e.props.children), ['900', repere(1150), repere(1400), repere(1600)]);
   const f = de(carte('sensor.bureau_temperature'), 'BarreMesure').props.barre;
   assert.deepEqual(f.reperes.map(r => r.t), ['59', '63', '73', '79', '84'], 'des °F sous un capteur en °F');
 }));
@@ -333,7 +335,8 @@ test('correction bis, point 9 : le glyphe de la famille ; une icône choisie l�
     'sensor.cov': capteur('sensor.cov', 120, { device_class: 'volatile_organic_compounds' }),
     'sensor.co2': capteur('sensor.co2', 600, { device_class: 'carbon_dioxide', unit_of_measurement: 'ppm' }),
   };
-  const glyphe = (id) => monter(F.RoomMesureCard, { id, hass: { states: S }, onOpen: () => {} }).trouver(e => e.type && e.type.name === 'Ico')[0].props.name;
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0397) : `Ico` est un `memo` ; son nom est son `displayName`.
+  const glyphe = (id) => monter(F.RoomMesureCard, { id, hass: { states: S }, onOpen: () => {} }).trouver(e => e.type && (e.type.displayName || e.type.name) === 'Ico')[0].props.name;
   assert.deepEqual(['sensor.bruit', 'sensor.vent', 'sensor.cov', 'sensor.co2'].map(glyphe), ['volume', 'wind', 'smog', 'wind']);
   setLoggiaState({ index: INDEX, ent: {}, cfg: { loggia_rooms: PIECES, loggia_icones: { 'sensor.bruit': 'bell' } }, resolved: null });
   assert.equal(glyphe('sensor.bruit'), 'bell', 'le choix de l’utilisateur');

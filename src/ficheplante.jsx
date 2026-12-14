@@ -14,6 +14,9 @@
  *     {quand} : sol à {n} % », lu UNE fois dans les statistiques à l'heure de Home
  *     Assistant (dix jours), puis « Changez la pile. » si la dernière pile connue
  *     était à 20 % ou moins, sinon « Le capteur ne répond plus. ». Rien n'est deviné.
+ *     Une plante du DEHORS au sol sec (lot E, ADR 0407, M10) : si la pluie arrive — il pleut, ou 2 mm et plus attendus d'ici
+ *     24 h, ou 70 % de chances —, « 6 mm de pluie attendus d'ici 24 h : l'arrosage peut attendre. » remplace « Arrosez-la »
+ *     (pluieattendue.js) ; la prévision n'est demandée que dans ce cas.
  *  3. Les mesures, une rangée chacune : le libellé et la valeur (en ambre hors de
  *     sa plage), une barre de 8 px — la plage idéale en vert à 0,28, un repère de
  *     4 px à la valeur, la lumière sur une échelle logarithmique —, et « Idéal :
@@ -36,6 +39,11 @@ import { EnteteFiche, filet } from './fichecommune.jsx';
 import { vuePlante, conseilsPlante, barrePlante, dernierReleve, quandPlante } from './plantes.js';
 import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
 import { RangeeEspece, FeuilleEspece } from './choixespece.jsx';
+import { estDehors } from './app/noyau.jsx';
+import { usePrevisions } from './cartemeteo.jsx';
+import { weatherEntity } from './wxutil.jsx';
+import { typesPrevision } from './meteo.js';
+import { pluieAttendue } from './pluieattendue.js';
 
 const VALEUR = { fontSize: 13, fontWeight: 800, color: 'var(--o-text1)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
 
@@ -99,6 +107,18 @@ export default function FichePlanteContent({ pl, hass, onFiche = null, onEspece 
     { cle: 'cond', titre: tr('Conductivité'), valeur: pl.cond, ideal: tr('Idéal : {a} à {b} {u}', { a: nombre(P.cond[0], 0), b: nombre(P.cond[1], 0), u: 'µS/cm' }) },
   ];
   const ecrite = Object.fromEntries(v.mesures.map(m => [m.cle, m]));
+  /* La pluie qui arrive (M10) : seulement pour une plante du dehors dont le sol presse ; la prévision de l'entité météo, horaire
+   * sinon journalière, n'est demandée que dans ce cas. */
+  const aArroser = !!(ecrite.hum && ecrite.hum.presse && pl.room && estDehors(pl.room));
+  const idMeteo = aArroser ? weatherEntity(hass) : null;
+  const stMeteo = idMeteo ? S[idMeteo] || null : null;
+  const typesM = typesPrevision(stMeteo);
+  const heuresM = usePrevisions(hass, idMeteo, typesM.heure ? 'hourly' : null);
+  const joursM = usePrevisions(hass, idMeteo, !typesM.heure && typesM.jour ? 'daily' : null);
+  const pluie = stMeteo && stMeteo.state !== 'unavailable' && stMeteo.state !== 'unknown'
+    ? pluieAttendue({ heures: heuresM, jours: joursM, etat: stMeteo.state, unite: (stMeteo.attributes || {}).precipitation_unit, maintenant: t }) : null;
+  // Le sol presse : « Arrosez-la » est le premier conseil (`conseilsPlante`) ; la pluie qui arrive prend sa place.
+  const conseilsVus = pluie ? [pluie.texte, ...conseils.slice(1)] : conseils;
   const pile = pl.bat == null ? null : Math.round(pl.bat);
   const niveau = niveauPile(pile);
   const signal = dernierSignal(S, Object.values(ids).filter(Boolean));
@@ -114,10 +134,10 @@ export default function FichePlanteContent({ pl, hass, onFiche = null, onEspece 
           <span style={{ fontSize: 48, letterSpacing: '-.03em', fontVariantNumeric: 'tabular-nums', color: v.sol == null ? 'var(--o-text3)' : 'var(--o-text)' }}>{v.sol == null ? '—' : nombre(v.sol, 0)}</span>
           <span style={{ fontSize: 20, color: 'var(--o-text2)' }}>{tr('% de sol')}</span>
         </div>
-        <div style={{ fontSize: 14, fontWeight: 800, marginTop: 10, color: encre }}>{v.phrase}</div>
-        {conseils.map(c => <div key={c} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>{c}</div>)}
+        <div style={{ fontSize: 14, fontWeight: 700, marginTop: 10, color: encre }}>{v.phrase}</div>
+        {conseilsVus.map(c => <div key={c} style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>{c}</div>)}
         {v.muette && releve !== undefined && (
-          <div data-releve="" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>
+          <div data-releve="" style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>
             {releve === EN_ATTENTE ? tr('Chargement…') : releve === 'erreur' ? tr('Historique indisponible pour le moment') : releve === null ? tr('Aucun relevé récent')
               : (tr('Dernier relevé {quand} : sol à {n} %', { quand: quandPlante(releve.quand, t, loc), n: nombre(releve.sol, 0) }) + ' ' + (releve.pile != null && releve.pile <= seuilsPile().alerte ? tr('Changez la pile.') : tr('Le capteur ne répond plus.')))}
           </div>

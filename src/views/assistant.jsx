@@ -49,6 +49,10 @@ import { Fi, BottomSheet, REDUCE_MOTION, CroixFeuille, NomFeuille, ListeChoix } 
 import { conversationsDe, entiteChoisie } from '../assistant.js';
 import { ecouter, voixDisponible, raisonLisible, preparerLecture, jouer, couperLecture, positionLecture, synthese } from '../voix.js';
 import { teinteDe, mots, poidsDesMots, motAuTemps, phraseAutour } from '../parole.js';
+import { texteParle } from '../markdownsur.js';
+import { ficheAppareil, normRooms, cfgVal } from '../state.js';
+import { pieceDeCetEcran, texteVersAgent, plateformeAgent } from '../pieceecran.js';
+import { RenduMarkdown } from '../rendumarkdown.jsx';
 
 /* L'orbe tire Three.js — 448 ko. Elle ne se charge donc qu'à l'ouverture de la
  * popup, jamais au démarrage du dashboard. Même raison que le fond météo. */
@@ -56,13 +60,19 @@ import { teinteDe, mots, poidsDesMots, motAuTemps, phraseAutour } from '../parol
  * unique de `lazyRecharge`, elle ne rend rien — la conversation reste. */
 const Orbe = lazyRecharge(() => import('../orbe.jsx'), { decor: true });
 
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+/* Un échec se dit d'abord dans la langue de l'écran, avec quoi faire (audit du 10/12, I6) : le message brut de Home
+ * Assistant — souvent en anglais — passait AVANT la phrase traduite. Il part dans la console, pour qui cherche. */
+const phraseEchec = () => tr('L’assistant n’a pas répondu. Réessayez, ou vérifiez l’assistant choisi dans Home Assistant.');
+const echecDit = (detail) => {
+  if (detail) console.warn('Loggia : l’assistant n’a pas répondu', detail);
+  return phraseEchec();
+};
 
 /* Des questions qu'on pose à SA maison, et non à une maison en particulier :
  * ce dépôt est public, et l'assistant d'ici n'est pas celui d'ailleurs. Le
  * premier texte s'affiche, le second part. */
 const SUGGESTIONS = [
-  ['Briefing', 'Fais-moi le briefing.'],
+  ['Point du matin', 'Fais-moi le point du matin.'],
   ['État de la maison', 'Fais le point sur la maison.'],
   ['Tout est fermé ?', 'Est-ce que tout est bien fermé ?'],
   ['Résumé du jour', 'Résume-moi la journée.'],
@@ -82,7 +92,8 @@ const POINT = {
   idle: 'var(--o-ok)', listening: 'var(--o-accent)', thinking: 'var(--o-warn2)', speaking: 'var(--o-accent)',
 };
 
-const TITRE = { fontSize: 13, fontWeight: 800, letterSpacing: '.24em', textTransform: 'uppercase' };
+// Le titre de la feuille, en casse de phrase (audit du 08/12, A6) : les capitales à .24em étaient la micro-étiquette des maquettes passe-partout.
+const TITRE = { fontSize: 15, fontWeight: 700 };
 
 /* Le mot prononcé : la couleur de l'accent, et un halo, comme l'orbe. C'est un TEXTE : il prend l'accent qui écrit
  * (`--o-accent-soft`), celui que la garde tient lisible — l'accent qui remplit n'a plus qu'à se voir (audit des thèmes, E4). */
@@ -145,14 +156,16 @@ function Legende({ legende, mot, invite }) {
   };
   if (!legende) return <div style={cadre}>{invite}</div>;
   if (legende.genre === 'question') {
-    return <div style={cadre}><b style={{ color: 'var(--o-text)', fontWeight: 600 }}>{legende.texte}</b></div>;
+    return <div style={cadre}><b style={{ color: 'var(--o-text)', fontWeight: 500 }}>{legende.texte}</b></div>;
   }
-  const liste = mots(legende.texte);
+  /* Ce qui se DIT, pas ce qui s'écrit : sans ses étoiles, ses tirets de liste ni ses adresses, que la voix ne lit pas et
+   * qui fausseraient le compte des mots (ADR 0408, C26). */
+  const liste = mots(texteParle(legende.texte));
   const [debut, fin] = mot >= 0 ? phraseAutour(liste, mot) : [0, liste.length - 1];
   return (
     <div style={cadre}>
       {liste.slice(debut, fin + 1).map((m, k) => (
-        <span key={debut + k} style={{ transition: 'color .12s, text-shadow .12s', ...(debut + k === mot ? MOT_LU : null) }}>
+        <span key={debut + k} style={{ transition: 'color var(--o-dur-vif) var(--o-courbe), text-shadow var(--o-dur-vif) var(--o-courbe)', ...(debut + k === mot ? MOT_LU : null) }}>
           {m}{debut + k < fin ? ' ' : ''}
         </span>
       ))}
@@ -171,9 +184,11 @@ function Bulle({ m }) {
         background: moi ? 'var(--o-accent-fond)' : 'var(--o-s1)',
         border: moi ? 'none' : 'var(--o-bw,1px) solid var(--o-bd2)',
         color: moi ? '#fff' : 'var(--o-text)',
-        fontSize: 14, fontWeight: 500, lineHeight: 1.48, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-      }}>{m.texte}</div>
-      {m.ts ? <span style={{ marginTop: 4, fontFamily: MONO, fontSize: 9.5, color: 'var(--o-text3)' }}>{heure(m.ts)}</span> : null}
+        fontSize: 14, fontWeight: 500, lineHeight: 1.48, wordBreak: 'break-word', ...(moi ? { whiteSpace: 'pre-wrap' } : null),
+      }}>{/* Sa question reste telle qu'il l'a écrite ; la réponse de l'assistant se met en forme, en nœuds React (ADR 0408, C26). */}
+        {moi ? m.texte : <RenduMarkdown texte={m.texte} />}</div>
+      {/* L'heure dans la police du thème, 12 px (audit du 10/12, H12) : la chasse fixe reste aux codes. */}
+      {m.ts ? <span style={{ marginTop: 4, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{heure(m.ts)}</span> : null}
     </div>
   );
 }
@@ -266,6 +281,9 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
 
   const ws = hass && typeof hass.callWS === 'function' ? hass : null;
   const lie = !!ws;
+  /* La pièce de cet écran (lot F, ADR 0408, C27) : une suggestion de plus, et — pour un agent qui sait la lire — le début de la
+   * phrase. Sans réglage sur la fiche de l'appareil, rien de tout cela n'existe. */
+  const piece = pieceDeCetEcran(ficheAppareil(), normRooms(cfgVal('loggia_rooms', null)).map(r => r.room));
 
   /* Le fil se recolle en bas à chaque message — sauf si l'on est remonté lire
    * plus haut, auquel cas le déplacer sous les doigts serait une brimade. */
@@ -319,7 +337,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
         const l = ((r && r.messages) || []).filter(m => m && m.role !== 'system');
         setMessages(l.map(m => ({ qui: m.role === 'user' ? 'moi' : 'assistant', texte: m.text || '', ts: m.ts })));
       })
-      .catch(() => { if (vivant) setErreur(tr('L’assistant n’a pas répondu.')); });
+      .catch((e) => { if (vivant) setErreur(echecDit(e)); });
     return () => { vivant = false; };
     /* `ns` : changer d'assistant doit relire son historique, pas garder celui
      * du précédent à l'écran. La LIAISON et non l'objet `hass` : celui-ci
@@ -404,7 +422,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
    * position vient du fichier que l'on ENTEND et non d'une horloge à part :
    * une voix plus lente ou un fichier qui tarde ne décalent rien, et le
    * dernier mot s'allume à la fin. */
-  const texteDit = legende && legende.genre === 'reponse' ? legende.texte : '';
+  const texteDit = legende && legende.genre === 'reponse' ? texteParle(legende.texte) : '';
   useEffect(() => {
     if (etat !== 'speaking' || !vocalRef.current || !texteDit) return undefined;
     const poids = poidsDesMots(mots(texteDit));
@@ -443,7 +461,8 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
    * Sans voix configuree, la commande repond `tts_unavailable`. Ce n'est pas
    * une panne : la reponse reste ecrite, et l'on n'affiche rien. */
   const dire = async (quoi) => {
-    const t = String(quoi || '').trim();
+    // Sans ses marques de mise en forme : la voix ne lit ni les étoiles ni les adresses (ADR 0408, C26).
+    const t = texteParle(quoi).trim();
     if (!ws || !t) { setEtat('idle'); return; }
     try {
       const r = entite ? await synthese(ws, t) : await ws.callWS({ type: `${ns}/speak`, text: t });
@@ -477,7 +496,8 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
      * teinte, voix et mot allumé, est la même. */
     if (entite) {
       try {
-        const demande = { type: 'conversation/process', text: t, agent_id: entite };
+        // L'agent intégré de Home Assistant reçoit la phrase telle quelle ; un autre, la pièce en tête (le fil garde la question).
+        const demande = { type: 'conversation/process', text: texteVersAgent(t, piece, plateformeAgent(hass, entite), tr('Dans {piece} :', { piece })), agent_id: entite };
         if (conversationRef.current) demande.conversation_id = conversationRef.current;
         const r = await ws.callWS(demande);
         if (tour !== tourRef.current) return;   // arrêtée entre-temps
@@ -493,7 +513,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
       } catch (e) {
         if (tour !== tourRef.current) return;
         setEtat('idle');
-        setErreur((e && e.message) ? String(e.message) : tr('L’assistant n’a pas répondu.'));
+        setErreur(echecDit(e));
       }
       return;
     }
@@ -544,7 +564,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
         case 'error':
           setEtat('idle');
           messageRef.current = null;
-          setErreur(evt.message || tr('L’assistant n’a pas répondu.'));
+          setErreur(echecDit(evt.message || evt));
           fermerFlux();
           break;
         default:
@@ -565,7 +585,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
       desabonnerRef.current = defaire;
     } catch (e) {
       setEtat('idle');
-      setErreur((e && e.message) ? String(e.message) : tr('L’assistant n’a pas répondu.'));
+      setErreur(echecDit(e));
     }
   };
 
@@ -634,8 +654,9 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 8 }}>
             <span aria-hidden="true" style={{
               width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: POINT[etatVu],
-              boxShadow: `0 0 10px 1px color-mix(in srgb, ${POINT[etatVu]} 70%, transparent)`,
-              transition: 'background .3s, box-shadow .3s',
+              /* Plus de halo autour du point (audit du 08/12, T10) : sa couleur pleine suffit à dire l'état. Le mot
+               * lu garde le sien — c'est l'orbe. */
+              transition: 'background var(--o-dur) var(--o-courbe)',
             }} />
             {/* Le choix de l'assistant : la liste de Loggia, plus un menu fait
               * main (lot 13 de l'audit du 03/10) — une liste et ses options
@@ -646,7 +667,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
               * d'arriver dans le fil d'un autre. */}
             {peutChoisir ? (
               <ListeChoix value={actuelle} options={optionsChoix} onChange={choisir} label={tr('Choisir l’assistant')}
-                disabled={occupe || ecoute} nom={titre + ' — ' + tr('Choisir l’assistant')} title={tr('Choisir l’assistant')}
+                disabled={occupe || ecoute} nom={tr('{a} : {b}', { a: titre, b: tr('Choisir l’assistant') })} title={tr('Choisir l’assistant')}
                 style={{ gap: 4, minHeight: 36, padding: '0 2px', minWidth: 0, background: 'none', border: 0, color: 'var(--o-text)' }}>
                 {() => (
                   <>
@@ -656,10 +677,9 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                 )}
               </ListeChoix>
             ) : <NomFeuille><span style={TITRE}>{titre}</span></NomFeuille>}
-            <span aria-live="polite" style={{
-              fontFamily: MONO, fontSize: 10.5, color: 'var(--o-text2)', letterSpacing: '.04em',
-              textTransform: 'lowercase', whiteSpace: 'nowrap',
-            }}>{etiquette}</span>
+            {/* L'état en casse de phrase, police du thème, 12 px (audit du 10/12, H12) : « Prête », pas « prête » en
+              * chasse fixe espacée — une phrase n'est ni du code ni une mesure. L'orbe et le bouton ne bougent pas. */}
+            <span aria-live="polite" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{etiquette}</span>
             <span style={{ flex: 1 }} />
             {occupe && (
               <button onClick={annuler} style={{
@@ -688,6 +708,8 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
               <div style={{
                 position: 'absolute', inset: 0, transformOrigin: '50% 0',
                 transform: ouvert ? `scale(${replie})` : 'none',
+                /* Hors charte, voulu : l'orbe se réduit au rythme de la feuille qui monte (`o-assist-filIn`, index.css, .32 s sur
+                 * la même courbe) — une seule chorégraphie, qui doit garder un seul tempo. */
                 transition: REDUCE_MOTION ? 'none' : 'transform .32s cubic-bezier(.32,.72,0,1)',
               }}>
                 <Suspense fallback={null}>
@@ -703,12 +725,13 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                * qu'elle monte. Ses boutons quittent alors l'ordre de
                * tabulation. */
               visibility: fil === 'ouvert' ? 'hidden' : 'visible',
+              // Le même tempo que la feuille (.32 s) : l'écran se cache quand elle a fini de monter.
               transition: fil === 'ouvert' && !REDUCE_MOTION ? 'visibility 0s linear .32s' : 'none',
             }}>
               <div style={{
-                textAlign: 'center', fontSize: 11, fontWeight: 600, letterSpacing: '.2em',
-                textTransform: 'uppercase', color: 'var(--o-text2)',
-              }}>{titre} · <b style={{ color: 'var(--o-text)', fontWeight: 800 }}>{etiquette}</b></div>
+                textAlign: 'center', fontSize: 12, fontWeight: 500,
+                color: 'var(--o-text2)',
+              }}>{titre} · <b style={{ color: 'var(--o-text)', fontWeight: 700 }}>{etiquette}</b></div>
 
               <Legende legende={ecoute ? null : legende} mot={motLu} invite={invite} />
               {erreur && !ouvert && (
@@ -739,7 +762,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                     <span aria-hidden="true" style={{
                       position: 'absolute', inset: -6, borderRadius: '50%', border: '2px solid var(--o-bad)',
                       opacity: ecoute ? .9 : 0, transform: `scale(${1 + (niveau || 0) * 0.3})`,
-                      transition: 'opacity .2s, transform .08s linear', pointerEvents: 'none',
+                      transition: 'opacity var(--o-dur) var(--o-courbe), transform .08s linear' /* l'anneau suit le son : linéaire et immédiat, hors charte (voulu) */, pointerEvents: 'none',
                     }} />
                     <Fi i={ecoute ? 'square' : 'microphone'} size={26} />
                   </button>
@@ -759,21 +782,21 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
               </div>
 
               <div className="o-assist-chips" style={{ display: 'flex', gap: 7, overflowX: 'auto', padding: '2px 0 4px' }}>
-                {SUGGESTIONS.map(([libelle, q]) => (
-                  <button key={libelle} onClick={() => { ouvrirFil(); envoyerTexte(tr(q)); }} disabled={occupe || !lie}
+                {[...(piece ? [[tr('Dans {piece}', { piece }), tr('Que se passe-t-il dans la pièce {piece} ?', { piece })]] : []), ...SUGGESTIONS.map(([l, q]) => [tr(l), tr(q)])].map(([libelle, q]) => (
+                  <button key={libelle} onClick={() => { ouvrirFil(); envoyerTexte(q); }} disabled={occupe || !lie}
                     style={{
                       flex: 'none', padding: '0 14px', height: 36, borderRadius: 999, whiteSpace: 'nowrap',
                       border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text1)',
-                      fontSize: 12.5, fontWeight: 600,
+                      fontSize: 12.5, fontWeight: 500,
                       cursor: (occupe || !lie) ? 'default' : 'pointer', opacity: (occupe || !lie) ? .45 : 1,
-                    }}>{tr(libelle)}</button>
+                    }}>{libelle}</button>
                 ))}
               </div>
 
               <button onClick={ouvrirFil} style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%',
                 padding: '10px 0 0', minHeight: 36, background: 'none', border: 0, cursor: 'pointer',
-                fontSize: 12, fontWeight: 700, letterSpacing: '.04em', color: 'var(--o-text2)',
+                fontSize: 12, fontWeight: 700, color: 'var(--o-text2)',
               }}>
                 <span aria-hidden="true" style={{ width: 26, height: 3, borderRadius: 99, background: 'var(--o-text3)', opacity: .45 }} />
                 {tr('Conversation')}
@@ -796,8 +819,8 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                   <button onClick={redescendre} aria-label={tr('Refermer la conversation')} style={carre(false)}>
                     <Fi i="angle-small-down" size={18} />
                   </button>
-                  <span style={{ flex: 1, fontSize: 14, fontWeight: 800 }}>{tr('Conversation')}</span>
-                  <span style={{ fontFamily: MONO, fontSize: 10, color: 'var(--o-text3)' }}>{tr('même fil que la voix')}</span>
+                  <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>{tr('Conversation')}</span>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Même fil que la voix')}</span>
                 </div>
 
                 <div ref={filRef}
@@ -807,7 +830,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                   }}
                   style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 11, padding: '14px 2px 10px' }}>
                   {messages.length === 0 && !occupe && (
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', textAlign: 'center', padding: '10px 0' }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', textAlign: 'center', padding: '10px 0' }}>
                       {tr('Posez-lui une question.')}
                     </div>
                   )}
@@ -819,7 +842,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingBottom: 8 }}>
                     {outils.map((o, i) => (
                       <span key={i} style={{
-                        padding: '4px 9px', borderRadius: 999, fontSize: 11, fontWeight: 700,
+                        padding: '4px 9px', borderRadius: 999, fontSize: 12, fontWeight: 700,
                         background: 'var(--o-s2)', color: 'var(--o-text2)',
                       }}>{o}</span>
                     ))}
@@ -845,7 +868,7 @@ export default function AssistantSheet({ hass, ns, onClose, question = '' }) {
                     style={{
                       flex: 1, minWidth: 0, height: 46, padding: '0 16px', borderRadius: 23,
                       background: 'var(--o-s2)', color: 'var(--o-text)',
-                      border: 'var(--o-bw,1px) solid var(--o-bd2)', fontSize: 14, fontWeight: 600, boxSizing: 'border-box',
+                      border: 'var(--o-bw,1px) solid var(--o-bd2)', fontSize: 14, fontWeight: 500, boxSizing: 'border-box',
                     }}
                   />
                   <button onClick={envoyer} disabled={!pret} aria-label={tr('Envoyer')}

@@ -81,7 +81,8 @@ async function dans(fn) {
   try { return await fn({ h, d }); } finally { Date.now = vraiNow; h.restaurer(); d.restaurer(); setLoggiaState({ index: null, ent: {}, cfg: {}, resolved: null }); }
 }
 const attendre = () => new Promise(r => setImmediate(r));
-const jusqua = async (f, n = 500) => { for (let i = 0; i < n && !f(); i++) await attendre(); };
+// Borne en temps réel (performance.now n'est pas truqué par l'horloge fausse) : sur la CI, 500 tours ne suffisent pas toujours.
+const jusqua = async (f, ms = 5000) => { const fin = performance.now() + ms; while (!f() && performance.now() < fin) await attendre(); };
 const puces = (m) => m.trouver(e => e.type === 'button' && /^(Démarrer|Localiser|Pause|Reprendre|Base) /.test(e.props['aria-label'] || ''));
 const puce = (m, mot) => puces(m).find(b => b.props['aria-label'].startsWith(mot + ' '));
 const etat = (m) => puces(m).map(b => b.props.title + (b.props['aria-disabled'] ? '·en vol' : ''));
@@ -258,7 +259,8 @@ test('point D : la tondeuse sans aire allumée — ni « Démarrer » ni départ
   // Le serveur la refuse si un autre écran l'a éteinte entre-temps : sa phrase.
   w.ws.find(x => x.type === 'loggia/robots/lancer').ko({ code: 'aucune_aire', message: 'aucune zone allumee : ' + TOND });
   await jusqua(() => w.rejets.length > 0);
-  assert.equal(texteRefus(w.rejets[0]), 'Départ non lancé — aucune zone allumée : choisissez-en une dans la fiche');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(w.rejets[0]), 'Départ non lancé. Aucune zone allumée : choisissez-en une dans la fiche.');
   // Arrêtée dans le jardin : rentrer reste possible.
   const w2 = poser({ retouche: (k) => { k[ARRIERE].state = 'off'; k[TOND].state = 'idle'; } });
   assert.deepEqual(etat(await carte(w2, TOND)), ['Base']);

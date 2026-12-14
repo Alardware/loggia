@@ -209,7 +209,7 @@ export default function VacPlan({ hass, haid, zones = [], selection = {}, onTogg
         {src
           /* eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role */
           ? <canvas ref={cvRef} role="img" aria-label={tr('Plan du logement')} style={{ display: 'block', width: '100%', height: 'auto' }} />
-          : <div style={{ aspectRatio: '4/3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Carte indisponible')}</div>}
+          : <div style={{ aspectRatio: '4/3', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Carte indisponible')}</div>}
 
         {regions.filter(r => !ordinaire || zoneDe(r.couleur)).map(r => {
           const z = zoneDe(r.couleur);
@@ -229,7 +229,7 @@ export default function VacPlan({ hass, haid, zones = [], selection = {}, onTogg
                 minWidth: 34, minHeight: 26, padding: '4px 10px', borderRadius: 999,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: 'pointer', whiteSpace: 'nowrap',
-                fontSize: 11, fontWeight: 800,
+                fontSize: 12, fontWeight: 700,
                 /* Choisie : bleu plein, texte blanc, comme toute puce choisie.
                  * Sinon, une surface OPAQUE du thème : le plan est une image aux
                  * couleurs du robot, une surface translucide y laisserait le
@@ -239,7 +239,7 @@ export default function VacPlan({ hass, haid, zones = [], selection = {}, onTogg
                 color: on ? '#fff' : 'var(--o-text)',
                 border: '1.5px solid ' + (on ? 'transparent' : z ? 'rgba(var(--o-text3-rgb),.6)' : 'rgba(var(--o-gold-rgb),.75)'),
                 boxShadow: '0 2px 8px rgba(0,0,0,.45)',
-                transition: 'background .15s, color .15s',
+                transition: 'background var(--o-dur-vif) var(--o-courbe), color var(--o-dur-vif) var(--o-courbe)',
               }}>
               {/* L'icone CHOISIE de la piece de Loggia (R6, passe bis du 20/10) devant son nom, quand elle en a une. */}
               {z && z.icon && <Fi i={z.icon} size={10} style={{ marginRight: 5, flexShrink: 0 }} />}
@@ -249,18 +249,18 @@ export default function VacPlan({ hass, haid, zones = [], selection = {}, onTogg
         })}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 10, fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 10, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', flexWrap: 'wrap' }}>
         <span>{regions.length ? trN(regions.length, '{n} pièce détectée', '{n} pièces détectées') : tr('Analyse de la carte…')}</span>
         {/* « Vous » partout, le principe de sa maquette (passe bis du 18/10, point 14) : la carte tutoyait. */}
         {!ordinaire && regions.some(r => !zoneDe(r.couleur)) && <span style={{ color: 'var(--o-warn2)' }}>{tr('Touchez une zone « ? » pour la nommer')}</span>}
         <span style={{ flex: 1 }} />
         <button onClick={pivoter} title={tr('Pivoter la carte d’un quart de tour')}
-          style={{ padding: '5px 11px', borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text2)' }}>
+          style={{ padding: '5px 11px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text2)' }}>
           {tr('Pivoter')}
         </button>
         {!ordinaire && Object.keys(assoc).length > 0 && (
           <button onClick={() => { setAssoc({}); cfgSet({ [CLE_ASSOC]: null }); }}
-            style={{ padding: '5px 11px', borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text2)' }}>{tr('Réassocier les pièces')}</button>
+            style={{ padding: '5px 11px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text2)' }}>{tr('Réassocier les pièces')}</button>
         )}
       </div>
 
@@ -270,7 +270,7 @@ export default function VacPlan({ hass, haid, zones = [], selection = {}, onTogg
             <span style={{ width: 15, height: 15, borderRadius: 4, background: '#' + aAssocier, border: '1px solid rgba(255,255,255,.35)' }} />
             <span style={{ fontSize: 12, fontWeight: 700 }}>{tr('Quelle pièce est-ce ?')}</span>
             <button onClick={() => setAAssocier(null)} aria-label={tr('Annuler')}
-              style={{ marginLeft: 'auto', padding: '4px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700, background: 'transparent', border: 'none', color: 'var(--o-text3)' }}>{tr('Annuler')}</button>
+              style={{ marginLeft: 'auto', padding: '4px 10px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'transparent', border: 'none', color: 'var(--o-text3)' }}>{tr('Annuler')}</button>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {libres.length ? libres.map(z => (
@@ -278,7 +278,7 @@ export default function VacPlan({ hass, haid, zones = [], selection = {}, onTogg
                 style={{ padding: '7px 13px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', border: '1px solid ' + (z.color || 'var(--o-bd2)'), color: z.color || 'var(--o-text1)' }}>
                 {z.name}
               </button>
-            )) : <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Toutes les pièces configurées sont déjà associées.')}</span>}
+            )) : <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Toutes les pièces configurées sont déjà associées.')}</span>}
           </div>
         </div>
       )}

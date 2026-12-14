@@ -122,7 +122,7 @@ export function FeuilleEspece({ pl, hass, onClose, onFini = null }) {
         <div data-feuille-espece="" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <TitreFeuille>
             <div style={{ fontSize: 19, fontWeight: 700 }}>{tr('Choisir l’espèce')}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{pl.name}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{pl.name}</div>
           </TitreFeuille>
           <form role="search" onSubmit={chercher} style={{ display: 'flex', gap: 8 }}>
             <input type="search" value={texte} onChange={(e) => setTexte(e.target.value)} enterKeyHint="search" spellCheck={false} autoComplete="off"

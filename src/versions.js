@@ -24,10 +24,10 @@ export const CLE_CARNET = 'loggia_enattente';
 /** Les refus des deux commandes, par leur code (versions.py, store.py). */
 export const REFUS_VERSIONS = {
   // Le fichier des copies illisible, et pas encore mis de côté : rien ne s’y écrit avant un redémarrage.
-  versions_indisponibles: () => tr('Versions précédentes indisponibles — leur fichier est illisible'),
+  versions_indisponibles: () => tr('Versions précédentes indisponibles : leur fichier est illisible'),
   // Dix copies au plus : celle qu’on voulait a pu partir pendant que la page était ouverte.
-  version_inconnue: () => tr('Version introuvable — une plus récente l’a remplacée'),
-  version_illisible: () => tr('Version illisible — cette copie est abîmée'),
+  version_inconnue: () => tr('Version introuvable : une plus récente l’a remplacée'),
+  version_illisible: () => tr('Version illisible : cette copie est abîmée'),
 };
 
 /** La phrase d’un refus des versions, ou null : ce n’en est pas un. */

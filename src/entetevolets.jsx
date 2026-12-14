@@ -104,7 +104,7 @@ export default function EnteteVolets({ hass, titre, ids }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', minHeight: 40 }}>
       <h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titre}</h2>
-      <span className="o-volets-compte" style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{compte}{bougent > 0 && <span className="o-volets-mouvement">{' · ' + trN(bougent, '{n} en mouvement', '{n} en mouvement')}</span>}</span>
+      <span className="o-volets-compte" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{compte}{bougent > 0 && <span className="o-volets-mouvement">{' · ' + trN(bougent, '{n} en mouvement', '{n} en mouvement')}</span>}</span>
       {vivants.length > 0 && (
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
           {bougent > 0 && <button type="button" ref={refArret} onClick={arreter} aria-label={tr('Tout arrêter')} title={tr('Tout arrêter')} style={{ ...PUCE, ...ALLUMEE }}><Fi i="square" size={11} /><span className="o-volets-tout-mot">{tr('Tout arrêter')}</span></button>}

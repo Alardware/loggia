@@ -16,6 +16,7 @@ import { dansLaFenetre, heureJournal } from './evenement.js';
 import { coverFerme, positionDe } from './voletecran.js';
 import { seriesRelues, GARDE_SERIE } from './releve.js';
 import { motPresence } from './presence.js';
+import { lireHistoriques } from './historiquegroupe.js';
 
 /* L'heure qui avance, à la minute ronde (audit du 03/10). Un rafraîchissement
  * d'AFFICHAGE, rien d'autre : aucune commande ne part d'ici. Sans lui, un
@@ -182,14 +183,14 @@ export function RoomActivityCard({ hass, ids, titre = null, sous = null, max = 8
   return (
     <div style={{ background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)', borderRadius: 'var(--o-radius,18px)', padding: '20px 22px', boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.34))' }}>
       <div style={{ fontSize: 15, fontWeight: 700 }}>{titre || tr('Activité')}</div>
-      <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, margin: '3px 0 10px' }}>{sous || tr('Les dernières 24 heures, en direct')}</div>
+      <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, margin: '3px 0 10px' }}>{sous || tr('Les dernières 24 heures, en direct')}</div>
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {events.slice(0, max).map((e, i) => (
           <div key={(e.when || 0) + '|' + e.entity_id + '|' + i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none' }}>
-            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: actif(e) ? 'var(--o-warn)' : 'var(--o-text3)', boxShadow: actif(e) ? '0 0 7px var(--o-warn)' : 'none' }} />
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: actif(e) ? 'var(--o-warn)' : 'var(--o-text3)' }} />
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.name || (S[e.entity_id] && S[e.entity_id].attributes && S[e.entity_id].attributes.friendly_name) || e.entity_id}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, color: actif(e) ? 'var(--o-warn)' : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{e.state != null ? etatJournal(e.entity_id, e.state, S, dernieres.has(e)) : (e.message || '')}{e.n > 1 ? ' · ×' + e.n : '' /* « RAS · ×2 », plus « RAS ·×2 » (audit du 12/11) */}</span>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', flexShrink: 0, minWidth: 38, textAlign: 'right', whiteSpace: 'nowrap' }}>{heureJournal(e.when)}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: actif(e) ? 'var(--o-warn)' : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{e.state != null ? etatJournal(e.entity_id, e.state, S, dernieres.has(e)) : (e.message || '')}{e.n > 1 ? ' · ×' + e.n : '' /* « RAS · ×2 », plus « RAS ·×2 » (audit du 12/11) */}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', flexShrink: 0, minWidth: 38, textAlign: 'right', whiteSpace: 'nowrap' }}>{heureJournal(e.when)}</span>
           </div>
         ))}
       </div>
@@ -250,10 +251,9 @@ export function useSysHist(hass, ids, hours, refreshKey) {
     /* Un raté rend `null`, pas `[]` (audit du 03/10) : les courbes se relisent
      * maintenant au tour, et un historique vide effaçait la courbe d'avant
      * pour un simple raté du réseau. `seriesRelues` la garde (releve.js). */
-    Promise.all(key.split('|').map(id =>
-      hass.callApi('GET', 'history/period/' + start + '?filter_entity_id=' + encodeURIComponent(id) + '&minimal_response&no_attributes')
-        .then(res => ({ id, arr: (res && res[0]) || [] })).catch(() => ({ id, arr: null }))
-    )).then(rs => {
+    // Toutes les courbes en UNE lecture (ADR 0398, P6a) ; une courbe dont la lecture échoue rend `null`, comme avant.
+    const ids = key.split('|');
+    lireHistoriques(hass, start, ids).then(par => ids.map(id => ({ id, arr: par[id] === undefined ? null : par[id] }))).then(rs => {
       if (!alive) return;
       const maintenant = Date.now();
       rs.forEach(r => { if (r && Array.isArray(r.arr)) lus.current[r.id] = maintenant; });

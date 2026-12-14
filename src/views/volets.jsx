@@ -29,7 +29,7 @@ import { rafraichirVolets } from '../voletsetat.js';
  * fallait recliquer entre deux chiffres. Le style le suit : il ne depend de
  * rien d'autre que des variables CSS. */
 
-const champ = { padding: '9px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 };
+const champ = { padding: '9px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 };
 
 /* `nom` sert d'intitule : le champ n'a pas d'etiquette propre, et l'unite
  * affichee a cote (« min apres le lever ») ne dit pas de quoi il s'agit. */
@@ -251,8 +251,8 @@ export function VoletsReglages({ hass, cardSt }) {
               * Paramètres », décision du 19/10). */}
             <div style={{ marginTop: 14 }}>
               <div style={label}>{tr('En ce moment')}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 600 }}>
-                {tr('Mode : {mode}. Il se choisit dans la popup d’un volet, ou dans Volets › modes et planning.',
+              <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500 }}>
+                {tr('Mode : {mode}. Il se choisit dans la fiche d’un volet, ou dans Volets › modes et planning.',
                   { mode: (plan.mode || 'auto') === 'nuit' ? tr('Fermeture nuit') : (plan.mode || 'auto') === 'manuel' ? tr('Manuel') : tr('Auto lever/coucher') })}
               </div>
             </div>
@@ -269,7 +269,7 @@ export function VoletsReglages({ hass, cardSt }) {
                 inerte={ordinaire} cb={n => enregistrer({ planning: { fermeture: { decalage: n } } })} />
             </div>
             {alerte('planning.fermeture')}
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 7 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 7 }}>
               {tr('Un nombre négatif avance l’heure : −30 ferme une demi-heure avant le coucher.')}
             </div>
             <div style={{ marginTop: 13 }}>
@@ -301,8 +301,8 @@ export function VoletsReglages({ hass, cardSt }) {
           * règlent aussi sans lui, et c'est là qu'on cherche pourquoi un ouvrant
           * sans classe ne bouge pas. */}
         <div style={{ marginTop: 16, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', paddingTop: 13 }}>
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
-            {tr('Chaque volet se règle dans sa popup : ses heures, sa façade, la porte devant lui.')}
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
+            {tr('Chaque volet se règle dans sa fiche : ses heures, sa façade, la porte devant lui.')}
           </div>
           {/* Un vrai volet sans classe n'est plus piloté (03/10) : le
             * dire, sinon on cherche pourquoi il ne bouge plus. */}
@@ -317,16 +317,16 @@ export function VoletsReglages({ hass, cardSt }) {
       {/* ── La protection solaire ── */}
       <div style={cardSt}>
         <RegleEntete ico="sun" nom={tr('Protection solaire')}
-          desc={tr('Quand le soleil frappe une façade et qu’il fait chaud, baisser ses volets — puis les rouvrir quand il est passé.')}
+          desc={tr('Quand le soleil frappe une façade et qu’il fait chaud, baisser ses volets, puis les rouvrir quand il est passé.')}
           on={sol.actif} cb={() => enregistrer({ soleil: { actif: !sol.actif } })} plie={pliSol} onPlier={plierSol} zone="volets-sol" />
         {alerte('soleil.actif')}
         {sansFacade && (
           <div style={{ marginTop: 10, fontSize: 12, color: 'var(--o-warn2)', fontWeight: 700 }}>
-            {tr('Aucun volet n’a de façade : la protection solaire ne baissera rien. La façade se choisit dans la popup d’un volet.')}
+            {tr('Aucun volet n’a de façade : la protection solaire ne baissera rien. La façade se choisit dans la fiche d’un volet.')}
           </div>
         )}
         {etat.soleil && etat.soleil.azimut != null && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 600, margin: '14px -22px 0', padding: '12px 22px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, margin: '14px -22px 0', padding: '12px 22px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
             <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: 'var(--o-lampe)' }} />
             <span>
               {tr('En ce moment : soleil à {a}°, hauteur {e}°', { a: Math.round(etat.soleil.azimut), e: Math.round(etat.soleil.elevation) })}
@@ -343,7 +343,7 @@ export function VoletsReglages({ hass, cardSt }) {
             </div>
             {alerte('soleil.position')}
             {/* Un store banne, lui, se déploie en entier au soleil, et se replie quand il part (25/10). */}
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 7 }}>{tr('Un store banne, lui, se déploie en entier, puis se replie quand le soleil quitte sa façade.')}</div>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 7 }}>{tr('Un store banne, lui, se déploie en entier, puis se replie quand le soleil quitte sa façade.')}</div>
             <div style={ligne}>
               <span style={{ ...label, marginBottom: 0, minWidth: 92 }}>{tr('Au-dessus de')}</span>
               <Nombre v={sol.elevation_min != null ? sol.elevation_min : 15} nom={tr('Hauteur minimale du soleil, en degrés')} min={0} max={60} pas={5} unite={tr('° de hauteur')}
@@ -371,12 +371,12 @@ export function VoletsReglages({ hass, cardSt }) {
       {/* ── La mise à l'abri ── */}
       <div style={cardSt}>
         <RegleEntete ico="wind" nom={tr('Vent fort')}
-          desc={tr('Au-delà d’un seuil, remonter les volets et replier les stores bannes — un volet baissé dans une rafale est un volet plié.')}
+          desc={tr('Au-delà d’un seuil, remonter les volets et replier les stores bannes : un volet baissé dans une rafale est un volet plié.')}
           note={tr('Passe avant les deux règles ci-dessus')}
           on={vent.actif} cb={() => enregistrer({ vent: { actif: !vent.actif } })} plie={pliVent} onPlier={plierVent} zone="volets-vent" />
         {alerte('vent.actif')}
         {etat.a_l_abri && (
-          <div style={{ marginTop: 9, fontSize: 12, fontWeight: 800, color: 'var(--o-warn2)' }}>{tr('Volets à l’abri en ce moment.')}</div>
+          <div style={{ marginTop: 9, fontSize: 12, fontWeight: 700, color: 'var(--o-warn2)' }}>{tr('Volets à l’abri en ce moment.')}</div>
         )}
         {vent.actif && !pliVent && (
           <div id="volets-vent" style={ZONE_REGLAGES}>
@@ -429,7 +429,7 @@ export function VoletsReglages({ hass, cardSt }) {
         {alerte('baies.actif')}
         {baies.actif && !pliBaies && (
           <div id="volets-baies" style={ZONE_REGLAGES}>
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 8, marginBottom: 4 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8, marginBottom: 4 }}>
               {tr('Un volet sans porte ni fenêtre désignée ferme comme avant. Un capteur muet ne retient rien : le volet ferme, et le journal le dit.')}
             </div>
           </div>
@@ -444,7 +444,7 @@ export function VoletsReglages({ hass, cardSt }) {
         * Un seul réglage : combien de fois. */}
       <div style={cardSt}>
         <div style={CAPITALES}>{tr('Manœuvre non confirmée')}</div>
-        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
+        <div style={{ marginTop: 4, fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
           {tr('Deux minutes après un ordre, un volet qui n’a pas répondu se voit redemander ; un volet qui a répondu (il bouge, son état a changé) est attendu jusqu’à six minutes. Après la dernière tentative, la manœuvre est notée en rouge ci-dessous.')}
         </div>
         <div style={{ ...ligne, marginTop: 10 }}>
@@ -464,7 +464,7 @@ export function VoletsReglages({ hass, cardSt }) {
           {/* Qui l'emporte quand deux règles visent le même volet : le dire,
             * plutôt que laisser deviner pourquoi l'une a cédé. */}
           {Array.isArray(etat.priorites) && etat.priorites.length > 1 && (
-            <div style={{ marginTop: 4, fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)' }}>
+            <div style={{ marginTop: 4, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
               {/* Libellé et valeur par un gabarit (audit du 03/10) : l'espace
                 * avant les deux-points est française, « {a}: {b} » ailleurs. */}
               {tr('{a} : {b}', { a: tr('Qui l’emporte'), b: etat.priorites.map(nomPriorite).join(' › ') })}
@@ -472,10 +472,10 @@ export function VoletsReglages({ hass, cardSt }) {
           )}
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column' }}>
             {etat.journal.slice(0, 8).map((j, i) => (
-              <div key={j.ts + '' + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none', fontSize: 12, fontWeight: 600 }}>
+              <div key={j.ts + '' + i} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none', fontSize: 12, fontWeight: 500 }}>
                 {/* La ligne rouge : un ordre qui n'a pas abouti (ADR 0007). */}
                 <span style={j.echec ? { color: 'var(--o-bad)' } : undefined}>
-                  {j.simule && <span style={{ marginRight: 6, padding: '1px 6px', borderRadius: 6, fontSize: 10.5, fontWeight: 800, background: 'var(--o-s2)', color: 'var(--o-warn2)' }}>{tr('simulé')}</span>}
+                  {j.simule && <span style={{ marginRight: 6, padding: '1px 6px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: 'var(--o-s2)', color: 'var(--o-warn2)' }}>{tr('simulé')}</span>}
                   {majuscule(mot(j, 'quoi'))} · <span style={{ color: j.echec ? 'var(--o-bad)' : 'var(--o-text2)' }}>{pourquoi(j)}</span>
                 </span>
                 <span style={{ ...MONO, fontSize: 11.5, color: 'var(--o-text3)', flexShrink: 0 }}>{quandCourt(j.ts)}</span>

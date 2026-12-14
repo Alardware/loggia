@@ -20,11 +20,12 @@ import { nomScenario, resumeScenario } from './scenarios.js';
 import { resteQuelqueChose } from './depart.js';
 import { SaisieCodeAlarme } from './cartescustom/cartes.jsx';
 import { restesMaintenant } from './app/depart.jsx';
+import { bougerVolets } from './cartes/volet.jsx';
 
 const LIGNE = { display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, padding: '4px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd1)' };
 const NOM = { flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 const BOUTON = { flex: 'none', minHeight: 36, padding: '0 14px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)' };
-const PRIMAIRE = { width: '100%', minHeight: 46, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 800, background: 'var(--o-accent-fond)', color: '#fff' };
+const PRIMAIRE = { width: '100%', minHeight: 46, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' };
 
 export default function FeuilleDepartContenu({ hass, sc }) {
   // La serrure à code dont on tape le code, à la place de sa ligne (A4) — le pavé de l'alarme.
@@ -34,7 +35,8 @@ export default function FeuilleDepartContenu({ hass, sc }) {
   const s = (sc.tous || []).find(x => x && x.id === sc.avant) || { id: sc.avant };
   const r = restesMaintenant(hass, s);
   const reste = resteQuelqueChose(r);
-  const fermer = (id) => commanderService(hass, id, 'cover', 'close_cover', { entity_id: id });
+  // L'ordre que le volet accepte, et sa course sur les cartes tout de suite (ADR 0398, P10b).
+  const fermer = (id) => { bougerVolets(hass, [id], false); };
   // Verrouiller d'ici : la serrure part en `locking` et quitte la liste, comme un portail qui se ferme.
   const verrouiller = (id, c = null) => commanderService(hass, id, 'lock', 'lock', { entity_id: id, ...(c ? { code: c } : {}) });
   const valider = () => { if (!code) return; verrouiller(codePour, code); setCodePour(null); setCode(''); };
@@ -42,8 +44,8 @@ export default function FeuilleDepartContenu({ hass, sc }) {
   const nom = nomScenario(s);
   return (
     <BottomSheet onClose={sc.renoncer}>
-      <TitreFeuille marge={4}><span style={{ fontSize: 17, fontWeight: 800 }}>{nuit ? tr('Avant de dormir') : tr('Avant de partir')}</span></TitreFeuille>
-      <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 600, lineHeight: 1.45, marginBottom: 8 }}>
+      <TitreFeuille marge={4}><span style={{ fontSize: 17, fontWeight: 700 }}>{nuit ? tr('Avant de dormir') : tr('Avant de partir')}</span></TitreFeuille>
+      <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, lineHeight: 1.45, marginBottom: 8 }}>
         {reste ? tr('Ceci restera ouvert :') : tr('Tout est fermé')}
       </div>
       {reste && (
@@ -52,7 +54,7 @@ export default function FeuilleDepartContenu({ hass, sc }) {
             <div role="listitem" key={p.id} style={LIGNE}>
               <Ico name="garage" size={18} color="var(--o-text2)" />
               <span style={NOM}>{p.nom}</span>
-              <button type="button" onClick={() => fermer(p.id)} aria-label={tr('Fermer') + ' ' + p.nom} style={BOUTON}>{tr('Fermer')}</button>
+              <button type="button" onClick={() => fermer(p.id)} aria-label={tr('Fermer {nom}', { nom: p.nom })} style={BOUTON}>{tr('Fermer')}</button>
             </div>
           ))}
           {/* Une serrure que le scénario ne verrouillera pas (A4) : bloquée, elle le dit ; à code, le pavé de l'alarme prend la ligne. */}
@@ -76,7 +78,7 @@ export default function FeuilleDepartContenu({ hass, sc }) {
           ))}
         </div>
       )}
-      <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 600, lineHeight: 1.45, marginBottom: 14 }}>
+      <div style={{ fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, lineHeight: 1.45, marginBottom: 14 }}>
         {tr('{nom} fera le reste : {quoi}', { nom, quoi: resumeScenario(s, sc.noms) })}
       </div>
       <button type="button" onClick={() => sc.partir(sc.avant)} style={PRIMAIRE}>{nuit ? (reste ? tr('{nom} quand même', { nom }) : nom) : (reste ? tr('Partir quand même') : tr('Partir'))}</button>

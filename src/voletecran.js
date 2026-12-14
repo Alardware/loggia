@@ -150,10 +150,10 @@ export function ligneVolet({ muet = false, course = null, v = null, etat = null,
   return { ligne: 8 };
 }
 
-/** Le mot d'aujourd'hui (ligne 8) : Fermé, Ouvert, Ouvert à {n} %. */
+/** Le mot d'aujourd'hui (ligne 8) : Fermé, Ouvert, Ouvert à {n} % (« % » lié au nombre par une insécable, audit du 10/12, H11). */
 export function motPosition(ferme, ouvert, pos) {
   if (ferme) return tr('Fermé');
-  return ouvert || pos == null ? tr('Ouvert') : tr('Ouvert à {n} %', { n: pos });
+  return ouvert || pos == null ? tr('Ouvert') : tr('Ouvert à {n}\u00A0%', { n: pos });
 }
 
 /* « Ouvre à 20:24 », « Ferme demain à 07:48 », « Ouvre lundi à 07:46 » : le

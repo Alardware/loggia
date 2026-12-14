@@ -116,7 +116,8 @@ test('les suggestions sont traduites', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 test('une entité de conversation passe par l’API commune', () => {
-  assert.ok(FEUILLE.includes("type: 'conversation/process', text: t, agent_id: entite"),
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : le texte part par `texteVersAgent` (la pièce en tête pour un agent qui sait la lire) et non plus tel quel ; la route, elle, ne change pas.
+  assert.ok(FEUILLE.includes("type: 'conversation/process', text: texteVersAgent(t, piece,") && FEUILLE.includes('agent_id: entite'),
     'une entité sans protocole n’a plus de chemin pour répondre');
   // Et ce chemin est bien pris : l'entité se reconnaît à son point, et l'envoi
   // bifurque AVANT d'ouvrir le flux d'un protocole qu'elle n'a pas.

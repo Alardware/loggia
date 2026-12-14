@@ -773,6 +773,9 @@ class LoggiaEnfant:
                 "demande": {"appareil": d["appareil"], "quand": d["quand"], "reponse": d["reponse"]} if d else None,
                 "appareils": appareils, "voix": profil["voix"], "dormir": profil["dormir"],
             }
+            # La personne reliee a ce profil (lot J, ADR 0412) : dite seulement a qui peut la lire.
+            if profil.get("personne") and (lecture is None or lecture(profil["personne"])):
+                profils[ident]["personne"] = profil["personne"]
             for haid, info in mem.items():
                 if lecture is None or lecture(haid):
                     # Un ecran allume : le temps depuis le dernier tic s'ajoute a ce que l'ecran lit — sans toucher au

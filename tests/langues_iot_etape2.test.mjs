@@ -107,8 +107,9 @@ test('« vous » partout : aucun texte de l’étape ne tutoie, l’allemand et 
  * onglet ne mêle plus deux formes. */
 test('tâche 8 : tous les textes du distributeur, en allemand et en espagnol, au tutoiement, comme HA', () => {
   const FICHIERS = ['fichedistributeur.jsx', 'distributeur.js', 'distributeurfiche.js', 'distributeuretat.js'];
-  const cles = new Set(['Planning non enregistré — {n} repas au plus', 'Repas non ajouté — Loggia ne sait pas commander ce distributeur',
-    'Repas non ajouté — l’appareil ou vos automatisations programment déjà les repas']);
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  const cles = new Set(['Planning non enregistré : {n} repas au plus', 'Repas non ajouté. Loggia ne sait pas commander ce distributeur.',
+    'Repas non ajouté. L’appareil ou vos automatisations programment déjà les repas.']);
   for (const f of FICHIERS) {
     for (const m of readFileSync(join(RACINE, 'src', f), 'utf8').matchAll(/\btr(?:N|Sens)?\(\s*(?:[^,()]+,\s*)?'((?:[^'\\]|\\.)*)'(?:,\s*'((?:[^'\\]|\\.)*)')?/g)) {
       cles.add(m[1].replace(/\\'/g, "'"));

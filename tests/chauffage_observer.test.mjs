@@ -38,7 +38,8 @@ const SANS_MOTEUR = { code: 'not_available', message: 'chauffage indisponible' }
 const NON_ADMIN = { code: 'unauthorized', message: 'Unauthorized' };
 // Une coupure : la bibliothèque rejette le message entier, son code rangé sous `error`.
 const COUPURE = { type: 'result', success: false, error: { code: 3, message: 'Connection lost' } };
-const MAISON = (k) => `« ${k} » non enregistré — ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer`;
+// ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+const MAISON = (k) => `« ${k} » non enregistré. Ce réglage appartient à la maison, et seul un administrateur Home Assistant peut le changer.`;
 
 /* Un faux Home Assistant : il garde chaque message reçu et répond par type —
  * la réponse, ou `{ rejet }`, rejeté comme Home Assistant le fait. Une
@@ -85,13 +86,14 @@ test('le planning de chauffe et le mode enfant se lisent à la racine de leur é
   const h = faux({ ...QUATRE(false), 'loggia/chauffage/etat': CHAUFFAGE(true), 'loggia/enfant/etat': ENFANT(false) });
   // ASSERTION MODIFIÉE (audit du 19/10, H3) : les veilles sont le septième module de l'interrupteur ; ce faux Home Assistant ne
   // connaît pas leur commande (`unknown_command`), elles sont donc muettes ici — `veilles: undefined`.
-  assert.deepEqual(await P.lireObservation(h), { volets: false, fenetres: false, presence: false, nuit: false, chauffage: true, enfant: false, veilles: undefined });
+  // ASSERTION MODIFIÉE (13/12, ADR 0404) : la simulation de présence est le huitième ; muette ici aussi — `habitee: undefined`.
+  assert.deepEqual(await P.lireObservation(h), { volets: false, fenetres: false, presence: false, nuit: false, chauffage: true, enfant: false, veilles: undefined, habitee: undefined });
   assert.deepEqual(h.recus.filter(m => m.type === 'loggia/chauffage/etat'), [{ type: 'loggia/chauffage/etat' }],
     'une lecture, sans champ en plus : le schéma de Home Assistant refuse tout autre champ');
   assert.deepEqual(h.recus.filter(m => m.type === 'loggia/enfant/etat'), [{ type: 'loggia/enfant/etat' }]);
   // Sa réponse n'a pas de `config` : un drapeau qui s'y trouverait n'est pas le sien.
   const h2 = faux({ ...QUATRE(true), 'loggia/chauffage/etat': { ...CHAUFFAGE(false), config: { simulation: { actif: true } } }, 'loggia/enfant/etat': ENFANT(true) });
-  assert.deepEqual(await P.lireObservation(h2), { volets: true, fenetres: true, presence: true, nuit: true, chauffage: false, enfant: true, veilles: undefined });
+  assert.deepEqual(await P.lireObservation(h2), { volets: true, fenetres: true, presence: true, nuit: true, chauffage: false, enfant: true, veilles: undefined, habitee: undefined });
 });
 
 test('la bascule écrit le patch exact du planning de chauffe et du mode enfant, sous leurs clés loggia_chauffage et loggia_enfant', async () => {
@@ -146,7 +148,8 @@ for (const [cas, muet] of [['Home Assistant pas encore redémarré', INCONNUE], 
     const observe = await P.lireObservation(h);
     // ASSERTION MODIFIÉE (audit du 19/10, H3) : les veilles sont le septième module de l'interrupteur ; ce faux Home Assistant ne
     // connaît pas leur commande (`unknown_command`), elles sont donc muettes ici — `veilles: undefined`.
-    assert.deepEqual(observe, { volets: true, fenetres: true, presence: true, nuit: true, chauffage: undefined, enfant: undefined, veilles: undefined });
+    // ASSERTION MODIFIÉE (13/12, ADR 0404) : la simulation de présence est le huitième ; muette ici aussi — `habitee: undefined`.
+    assert.deepEqual(observe, { volets: true, fenetres: true, presence: true, nuit: true, chauffage: undefined, enfant: undefined, veilles: undefined, habitee: undefined });
     const { lus, actifs, tous } = P.etatObservation(observe);
     assert.deepEqual(lus, LES_QUATRE);
     assert.deepEqual(actifs, LES_QUATRE);
@@ -180,7 +183,8 @@ test('personne ne répond : l’interrupteur attend, comme avant la première le
   const seul = faux({ 'loggia/chauffage/etat': CHAUFFAGE(false) });
   // ASSERTION MODIFIÉE (audit du 19/10, H3) : les veilles sont le septième module de l'interrupteur ; ce faux Home Assistant ne
   // connaît pas leur commande (`unknown_command`), elles sont donc muettes ici — `veilles: undefined`.
-  assert.deepEqual(await P.lireObservation(seul), { volets: undefined, fenetres: undefined, presence: undefined, nuit: undefined, chauffage: false, enfant: undefined, veilles: undefined });
+  // ASSERTION MODIFIÉE (13/12, ADR 0404) : la simulation de présence est le huitième ; muette ici aussi — `habitee: undefined`.
+  assert.deepEqual(await P.lireObservation(seul), { volets: undefined, fenetres: undefined, presence: undefined, nuit: undefined, chauffage: false, enfant: undefined, veilles: undefined, habitee: undefined });
 });
 
 test('dans la démo : la bascule met le moteur en observation, et le journal note ce qu’il aurait fait', async () => {

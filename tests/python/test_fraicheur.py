@@ -1,5 +1,5 @@
-"""La fraicheur des mesures, jugee au serveur (01/11, ADR 0311 ; lot 7 du
-rapport Gladys : A4 bis, F1).
+"""La fraicheur des mesures, jugee au serveur (01/11, ADR 0311 ; lot 7 de la
+revue du 31/10 : A4 bis, F1).
 
 - Une mesure physique (une classe de CLASSES_MESURE, sur un appareil qui n'est
   pas un service, d'une integration qui RELEVE) sans releve depuis 6 h est

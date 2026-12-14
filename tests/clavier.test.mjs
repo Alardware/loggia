@@ -298,7 +298,8 @@ function contenu(s, b) {
   return null;
 }
 
-const DESSINS = new Set(['Fi', 'Ico', 'WeatherIco', 'PlugIcon']);
+// ASSERTION MODIFIÉE (audit du 09/12, T4) : `RondBascule` (ui.jsx) est la pastille d'une bascule, un dessin `aria-hidden`.
+const DESSINS = new Set(['Fi', 'Ico', 'WeatherIco', 'PlugIcon', 'RondBascule']);
 const MARQUES_INTERACTIVES = /<(button|input|select|textarea|a)[\s>/]|\b(onClick|onKeyDown|onPointerDown|onChange|href|tabIndex)=|role="(button|switch|slider|checkbox|radio|link|menuitem|tab|option)"|\.\.\.kbSlider\(/;
 
 /** Le contenu renferme-t-il quelque chose qui prend le focus ou le clic ? */
@@ -354,7 +355,9 @@ test('le lecteur de la garde distingue un conteneur d’une feuille', () => {
     const b = porteur(app, g.i);
     return { g, balise: b ? app.slice(b.debut, b.fin + 1) : '', dedans: (b && contenu(app, b)) || '' };
   });
-  assert.ok(lus.length >= 20, `seulement ${lus.length} activations au clavier lues dans App.jsx`);
+  // ASSERTION MODIFIÉE (audit du 08/12, A12) : la variante morte de la carte de pièce (accueil/briques.jsx), et son
+  // gestionnaire, sont partis. Le seuil reste un garde-fou : un lecteur cassé n'en verrait aucun.
+  assert.ok(lus.length >= 18, `seulement ${lus.length} activations au clavier lues dans App.jsx`);
   // Un conteneur : une carte et son bouton « Fermer ». La carte volet servait
   // d'exemple ; depuis le lot 13 de l'audit du 03/10, sa fiche s'ouvre par un
   // bouton de surface (`Surface`, ui.jsx) et elle n'a plus de touche à

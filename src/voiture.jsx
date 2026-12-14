@@ -86,13 +86,13 @@ export function CarteVoiture({ c, hass, nom = null, chip = false, onOpen = null,
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (v.mort ? ' o-panne' : '')}
-        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'all .25s' }}>
+        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         {onOpen && <Surface onClick={onOpen} label={label} />}
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
           {plaque({ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fond, color: encre }, 15)}
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
           </div>
           {ch && <span className="o-cvmesure" style={{ fontSize: 13, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: couleurChiffre(ch) }}>{ch.v}{ch.u ? ' ' + ch.u : ''}</span>}
         </div>
@@ -163,7 +163,7 @@ function Batterie({ v }) {
         {v.autonomie && (
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{v.autonomie.valeur}<span style={{ fontSize: 13, color: 'var(--o-text2)', marginLeft: 4 }}>{v.autonomie.unite}</span></span>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('d’autonomie')}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('d’autonomie')}</span>
           </span>
         )}
       </div>
@@ -241,7 +241,7 @@ function OngletVoiture({ hass, c, v, onCarte, onFiche }) {
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, minWidth: 0 }}>
                 {l.items.map(p => (
                   <span key={p.id} data-pneu={p.bas ? 'bas' : ''} style={{ display: 'flex', alignItems: 'baseline', gap: 10, justifyContent: 'flex-end' }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: p.bas ? 'var(--o-warn)' : 'var(--o-text2)', textAlign: 'right' }}>{p.nom}</span>
+                    <span style={{ fontSize: 12, fontWeight: 500, color: p.bas ? 'var(--o-warn)' : 'var(--o-text2)', textAlign: 'right' }}>{p.nom}</span>
                     {p.valeur != null && <span style={{ ...VALEUR, color: p.bas ? 'var(--o-warn)' : 'var(--o-text)' }}>{p.valeur + (p.unite ? ' ' + p.unite : '')}</span>}
                   </span>
                 ))}
@@ -327,13 +327,13 @@ function OngletCharge({ hass, v }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div data-panneau="charge" style={{ ...LISTE, padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <span style={PETITES_CAPITALES}>{tr('RECHARGE')}</span>
+        <span style={PETITES_CAPITALES}>{tr('Recharge')}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <span style={{ width: 52, height: 52, borderRadius: 16, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: enCharge ? mix('var(--o-ok)', 18) : 'var(--o-s1)', color: encre }}>
             <Fi i={enCharge ? 'bolt' : 'charging-station'} size={22} /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 20, fontWeight: 800, color: encre }}>{titre}</span>
-            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{sous}</span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{sous}</span>
           </span>
           {puissance && <span style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{puissance.valeur}<span style={{ fontSize: 13, color: 'var(--o-text2)', marginLeft: 4 }}>{puissance.unite}</span></span>}
         </div>
@@ -371,7 +371,7 @@ function OngletClimat({ hass, v }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div data-panneau="climat" style={{ ...LISTE, padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <span style={PETITES_CAPITALES}>{tr('DANS LA VOITURE')}</span>
+        <span style={PETITES_CAPITALES}>{tr('Dans la voiture')}</span>
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           {t.interieur ? (
             <span style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
@@ -412,7 +412,7 @@ function OngletHistorique({ hass, c, v }) {
   const cle = String(Math.floor(maintenant / 600000));
   const lu = useHistoriquePeriode(hass, { ids: [c.batterie, c.compteur, c.charge].filter(Boolean), jours: 7, cle });
   if (lu == null) return <div style={{ minHeight: 260 }} />;
-  if (lu === 'erreur') return <div role="status" style={{ ...LISTE, ...RANGEE, fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Historique indisponible pour le moment')}</div>;
+  if (lu === 'erreur') return <div role="status" style={{ ...LISTE, ...RANGEE, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Historique indisponible pour le moment')}</div>;
   const listeDe = (eid) => lu.find(l => Array.isArray(l) && l.length && l[0].entity_id === eid) || [];
   const debut = maintenant - 7 * 86400000;
   const bat = c.batterie ? pointsDe(listeDe(c.batterie)) : [];
@@ -435,8 +435,8 @@ function OngletHistorique({ hass, c, v }) {
       {bat.length > 1 && (
         <div data-graphe="batterie" style={{ ...PANNEAU, padding: '16px 16px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-            <span style={PETITES_CAPITALES}>{tr('BATTERIE · 7 JOURS')}</span>
-            {limite != null && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>{tr('limite {n} %', { n: nombre(limite, 0) })}</span>}
+            <span style={PETITES_CAPITALES}>{tr('Batterie sur 7 jours')}</span>
+            {limite != null && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{tr('limite {n} %', { n: nombre(limite, 0) })}</span>}
           </div>
           <svg role="img" aria-label={tr('Batterie sur 7 jours')} width="100%" height={H} viewBox={'0 0 ' + L + ' ' + H} preserveAspectRatio="none" style={{ display: 'block' }}>
             {sessions.map((s, i) => <rect key={i} x={x(s.debut)} y="0" width={Math.max(1, x(s.fin || maintenant) - x(s.debut))} height={H} style={{ fill: mix('var(--o-ok)', 14) }} />)}
@@ -445,7 +445,7 @@ function OngletHistorique({ hass, c, v }) {
             {aire && <path d={aire} style={{ fill: mix('var(--o-accent)', 18) }} />}
             {ligne && <path d={ligne} fill="none" style={{ stroke: 'var(--o-accent)' }} strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
           </svg>
-          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)' }}>
+          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 500, color: 'var(--o-text3)' }}>
             {km.length ? km.map(k => <span key={k.debut}>{jourCourt(k.debut)}</span>) : <><span>{tr('il y a 7 jours')}</span><span>{tr('maintenant')}</span></>}
           </div>
         </div>
@@ -453,15 +453,15 @@ function OngletHistorique({ hass, c, v }) {
       {km.some(k => k.km != null) && (
         <div data-graphe="km" style={{ ...PANNEAU, padding: '16px 16px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-            <span style={PETITES_CAPITALES}>{tr('KILOMÈTRES PAR JOUR')}</span>
-            <span style={{ fontSize: 12, fontWeight: 800 }}>{tr('{n} sur 7 jours', { n: nombre(kmTotal, 0) + ' ' + unite })}</span>
+            <span style={PETITES_CAPITALES}>{tr('Kilomètres par jour')}</span>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>{tr('{n} sur 7 jours', { n: nombre(kmTotal, 0) + ' ' + unite })}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(' + km.length + ', minmax(0, 1fr))', gap: 8, alignItems: 'end', height: 110 }}>
             {km.map(k => (
               <div key={k.debut} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--o-text2)', fontVariantNumeric: 'tabular-nums' }}>{k.km != null ? nombre(k.km, 0) : ''}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', fontVariantNumeric: 'tabular-nums' }}>{k.km != null ? nombre(k.km, 0) : ''}</span>
                 <span style={{ width: '100%', maxWidth: 28, borderRadius: 6, background: 'var(--o-accent)', opacity: k.km ? 0.85 : 0.25, height: Math.max(3, Math.round(((k.km || 0) / kmMax) * 78)) }} />
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text3)' }}>{jourCourt(k.debut)}</span>
+                <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--o-text3)' }}>{jourCourt(k.debut)}</span>
               </div>
             ))}
           </div>
@@ -469,7 +469,7 @@ function OngletHistorique({ hass, c, v }) {
       )}
       {sessions.length > 0 && (
         <div data-liste="recharges" style={LISTE}>
-          <div style={{ ...PETITES_CAPITALES, padding: '14px 18px 6px' }}>{tr('RECHARGES')}</div>
+          <div style={{ ...PETITES_CAPITALES, padding: '14px 18px 6px' }}>{tr('Recharges')}</div>
           {sessions.slice(0, 6).map(s => (
             <div key={s.debut} style={{ ...RANGEE, gap: 12, borderTop: filet(1), minHeight: 52 }}>
               <Fi i="bolt" size={14} color="var(--o-ok)" />

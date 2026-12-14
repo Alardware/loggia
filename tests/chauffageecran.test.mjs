@@ -469,10 +469,13 @@ test('la date des Vacances ne glisse dans aucun fuseau du navigateur', () => {
 
 test('la maison hors Planning sans aucun planning allumé : il faut le voir', () => {
   const eteints = [ch('salon', { planning: false }), ch('bureau', { planning: false })];
-  assert.equal(lignesMoment(etat(eteints, { mode: 'absence' }))[0].sous, 'Absence — aucun planning allumé');
-  assert.equal(lignesMoment(etat([], { mode: 'ete' }))[0].sous, 'Été — aucun planning allumé');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(lignesMoment(etat(eteints, { mode: 'absence' }))[0].sous, 'Absence : aucun planning allumé');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(lignesMoment(etat([], { mode: 'ete' }))[0].sous, 'Été : aucun planning allumé');
   assert.equal(lignesMoment(etat(eteints, { mode: 'vacances', vacances_fin: '2026-10-20T00:00:00+02:00' }))[0].sous,
-    'Vacances jusqu’au 20 oct. — aucun planning allumé');
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    'Vacances jusqu’au 20 oct. : aucun planning allumé');
   assert.deepEqual(lignesMoment(etat(eteints, { mode: 'planning' })), [], 'au Planning, rien : il n’y a rien d’inhabituel');
   // Un seul planning allumé suffit à le taire.
   assert.equal(lignesMoment(etat([...eteints, ch('chambre', { source: 'maison', mode: 'eco' })], { mode: 'absence' }))[0].sous, 'Absence');
@@ -485,11 +488,13 @@ test('« aucun planning allumé » se lit dans l’état du serveur, compté ava
   const avec = (chauffages, maison, allumes) => ({ ...etat(chauffages, maison), plannings_allumes: allumes });
   assert.equal(lignesMoment(avec(vus, { mode: 'absence' }, true))[0].sous, 'Absence');
   assert.equal(lignesMoment(avec([], { mode: 'ete' }, true))[0].sous, 'Été', 'aucun chauffage visible');
-  assert.equal(lignesMoment(avec(vus, { mode: 'absence' }, false))[0].sous, 'Absence — aucun planning allumé');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(lignesMoment(avec(vus, { mode: 'absence' }, false))[0].sous, 'Absence : aucun planning allumé');
   assert.deepEqual(lignesMoment(avec(vus, { mode: 'planning' }, false)), [], 'au Planning, rien');
   // Sans la clé, ou illisible (un serveur d'avant) : ce que l'écran voit.
   for (const illisible of [undefined, null, 'true', 1]) {
-    assert.equal(lignesMoment(avec(vus, { mode: 'absence' }, illisible))[0].sous, 'Absence — aucun planning allumé', String(illisible));
+    // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+    assert.equal(lignesMoment(avec(vus, { mode: 'absence' }, illisible))[0].sous, 'Absence : aucun planning allumé', String(illisible));
   }
   assert.equal(lignesMoment(avec([ch('chambre', { source: 'maison', mode: 'eco' })], { mode: 'absence' }, null))[0].sous, 'Absence');
 });

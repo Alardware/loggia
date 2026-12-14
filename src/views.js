@@ -138,7 +138,7 @@ export function viewAvailability(ctx) {
       : no('le tableau de bord Énergie de Home Assistant n’est pas configuré');
 
   const sysReady = (res.system && res.system.available) || cfg('system');
-  out.systeme = sysReady ? OK : no('aucune machine supervisée — pas de capteur de charge processeur');
+  out.systeme = sysReady ? OK : no('aucune machine supervisée : pas de capteur de charge processeur');
 
   // Croquettes n'est plus une vue (04/10) : le distributeur est une carte et
   // sa fiche, dans Objets — `cfg('feeder')` y compte plus haut.

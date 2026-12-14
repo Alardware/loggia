@@ -3,10 +3,7 @@
 Date : 05/10/2026. Statut : appliqué. **Redémarrage de Home Assistant requis**
 (mise à jour d'un composant personnalisé) ; le paquet est rebâti.
 
-Quatre chantiers, nés d'une comparaison avec deux autres tableaux de bord —
-[`dwains-dashboard-next`](https://github.com/dwainscheeren/dwains-dashboard-next)
-(MIT) et [`oikos`](https://github.com/Bobsilvio/oikos) (propriétaire, dont on
-n'a repris aucun code, seulement une idée). Le détail de ce qui a été écarté, et
+Quatre chantiers, nés de la revue de Loggia du 05/10. Le détail de ce qui a été écarté, et
 pourquoi, vivait dans le plan du chantier, `docs/chantier-etages-cartes-veille.md`.
 Un plan de chantier est une note de travail : il a quitté le dépôt le 28/10
 (ADR 0281), et cette ADR garde ce qui a été décidé.

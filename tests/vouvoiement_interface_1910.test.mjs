@@ -59,11 +59,12 @@ test('la règle sait reconnaître un tutoiement, et laisse une description à la
 });
 
 // Les clés renommées : la nouvelle partout, l'ancienne nulle part — et une seule fois par catalogue.
+// ASSERTION MODIFIÉE (audit du 08/12, C2) : les deux conseils du dehors (« Risque de gel… », « Forte chaleur… ») sont
+// partis avec la fiche Extérieur ; leurs clés deviennent mortes (lot C, C-cles.md). Le tutoiement reste interdit.
 const RENOMMEES = [
-  ['Risque de gel, couvre-toi bien', 'Risque de gel, couvrez-vous bien'],
-  ['Forte chaleur, pense à t’hydrater', 'Forte chaleur, pensez à vous hydrater'],
   ['Choisis une entité : les cartes qu’elle accepte s’affichent ensuite.', 'Choisissez une entité : les cartes qu’elle accepte s’affichent ensuite.'],
-  ['Test envoyé — regarde ton téléphone.', 'Test envoyé — regardez votre téléphone.'],
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  ['Test envoyé — regarde ton téléphone.', 'Test envoyé. Regardez votre téléphone.'],
   ['Trop d’essais. Réessaie dans {n} s.', 'Trop d’essais. Réessayez dans {n} s.'],
   ['Appuie et parle, j’écoute jusqu’au silence.', 'Appuyez et parlez, j’écoute jusqu’au silence.'],
   ['Le son n’a pas démarré. Touche l’écran, puis réessaie.', 'Le son n’a pas démarré. Touchez l’écran, puis réessayez.'],

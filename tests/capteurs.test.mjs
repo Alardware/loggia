@@ -19,7 +19,8 @@ test('une seule table d’air : la banniere et le badge tombent sur les bornes d
   /* ASSERTION MODIFIÉE (audit du 19/10, M16) : plus de paliers à part (`airPalier`, `airLabel`, `co2Style`) — la bannière et le badge
    * lisent le mot et la couleur de la table (`zoneMesure('co2')`). */
   assert.ok(!src.includes('function airPalier') && !src.includes('function airLabel') && !src.includes('function co2Style'), 'les paliers à part sont revenus');
-  assert.ok(src.includes("const motCo2 = (co2) => { const z = zoneCo2(co2); return z ? z.t.toLocaleUpperCase(locale()) : ''; };"), 'le mot de la bannière vient de la table');
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : le mot de la table, tel qu'il s'écrit — plus mis en capitales.
+  assert.ok(src.includes("const motCo2 = (co2) => { const z = zoneCo2(co2); return z ? z.t : ''; };"), 'le mot de la bannière vient de la table');
 });
 
 /* ASSERTIONS MODIFIÉES (chantier Capteurs, tâche 4 ; C6, C11) : une mesure de la table a sa carte, `RoomMesureCard` —

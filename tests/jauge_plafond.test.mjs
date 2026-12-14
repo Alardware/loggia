@@ -46,9 +46,10 @@ test('E15, § 6.1 : avec un plafond à 40, la zone hachurée de 40 à 100, le tr
   assert.ok(cadenas(html), 'le cadenas, à 80 % ou moins');
   assert.equal(lire(html, 'aria-valuemax'), '40');
   assert.equal(lire(html, 'aria-valuenow'), '30');
-  assert.ok(html.includes('data-fill="true" style="position:absolute;left:0;top:0;bottom:0;width:calc((100% - 26px) * 0.3)'), 'le remplissage, à la valeur');
+  // ASSERTION MODIFIÉE (audit du 10/12, H8) : le remplissage a la largeur utile et se décale de ce qui manque (`transform`, plus `width`).
+  assert.ok(html.includes('data-fill="true" style="position:absolute;left:0;top:0;bottom:0;width:calc(100% - 26px)') && html.includes('transform:translateX(-70%)'), 'le remplissage, à la valeur');
   // Un volume que le serveur n'a pas encore ramené : la valeur se dessine telle qu'elle est lue, au-delà du plafond.
-  assert.ok(rendre({ v: 70, plafond: 40 }).includes('width:calc((100% - 26px) * 0.7)'), 'la carte ne ment pas : 70 se dessine à 70, la maison ramène');
+  assert.ok(rendre({ v: 70, plafond: 40 }).includes('transform:translateX(-30%)'), 'la carte ne ment pas : 70 se dessine à 70, la maison ramène'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
 });
 
 test('§ 6.1 : le cadenas disparaît au-dessus de 80 % ; à 100, ni zone ni trait ; sans plafond, rien de tout cela (ses autres emplois ne changent pas)', () => {
@@ -63,7 +64,7 @@ test('§ 6.1 : le cadenas disparaît au-dessus de 80 % ; à 100, ni zone ni trai
   assert.ok(!zone(sans) && !trait(sans) && !cadenas(sans) && !sans.includes('data-plafond'), 'sans plafond : la barre d’avant');
   assert.equal(lire(sans, 'aria-valuemax'), '100');
   const volet = rendre({ v: 100, couleur: 'var(--o-purple)', label: 'Position Volet' });
-  assert.ok(volet.includes('width:calc((100% - 26px) * 1)') && !volet.includes('data-plafond'));
+  assert.ok(volet.includes('transform:translateX(0%)') && !volet.includes('data-plafond')); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   const lampe = rendre({ v: 45, min: 1, eteinte: false, zone: 44 });
   assert.ok(lampe.includes('aria-valuemin="1"') && lampe.includes('aria-valuemax="100"') && !lampe.includes('data-plafond'));
 });
@@ -192,10 +193,10 @@ test('passe bis 3, point 1 : démontée ou devenue inerte sous le doigt, la barr
   assert.deepEqual(journal, ['glisse 50', 'glisse 80', 'commit 80', 'glisse null'], 'relâchée puis démontée : un seul ordre, un seul `null`');
   // Devenue inerte sous le doigt (une lampe tombée en panne) : lâché, sans ordre, au dessin de maintenant — éteinte, le repère à 45.
   const c = poser({ v: 45, min: 1, eteinte: false, zone: 44 });
-  assert.equal(c.el.fill.style.width, 'calc((100% - 26px) * 0.8)', 'le doigt peint la barre');
+  assert.equal(c.el.fill.style.transform, 'translateX(-20%)', 'le doigt peint la barre'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   c.m.proprietes({ actif: false, eteinte: true });
   assert.deepEqual(journal, ['glisse 50', 'glisse 80', 'glisse null'], 'inerte : lâché, sans ordre');
-  assert.deepEqual([c.el.fill.style.width, c.el.knob.style.left, c.el.knob.style.opacity], ['0px', 'calc((100% - 26px) * 0.45 + 6px)', '1'], 'le dessin de MAINTENANT, pas celui du geste');
+  assert.deepEqual([c.el.fill.style.transform, c.el.knob.style.transform, c.el.knob.style.opacity], ['translateX(-100%)', 'translateX(45%)', '1'], 'le dessin de MAINTENANT, pas celui du geste'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   assert.deepEqual([c.el.onpointerup, c.el.onpointermove, c.el.onpointercancel], [null, null, null]);
   c.m.demonter();
   assert.equal(journal.length, 3, 'démontée ensuite : plus rien à lâcher');

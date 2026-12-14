@@ -18,7 +18,7 @@
  * Pur : pas de React, pas de Home Assistant.
  */
 import { tr } from './i18n.js';
-// Le niveau se lit en UN endroit, avec la règle de l'Accueil (lot 6 Gladys, ADR 0310) : attention.js.
+// Le niveau se lit en UN endroit, avec la règle de l'Accueil (lot 6 du 31/10, ADR 0310) : attention.js.
 import { estMeteoAlarm, niveauVigilanceDe, lireVigilance, texteVigilance } from './attention.js';
 
 /** Le niveau d'un mot de couleur — « Jaune », « yellow » —, ou null (en français comme en anglais : « Vert » chez Météo-France,

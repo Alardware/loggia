@@ -10,7 +10,8 @@ import { REDUCE_MOTION, Surface } from './ui.jsx';
 import { Ico } from './icones.jsx';
 import { WeatherIco, weatherEntity } from './wxutil.jsx';
 import { tr, locale } from './i18n.js';
-import { getHass, LOGGIA_INDEX, plateformeDe, voisinsDe, nomAppareilDe, enBorne, enBornes } from './state.js';
+import { getHass, LOGGIA_INDEX, plateformeDe, voisinsDe, nomAppareilDe, enBorne, enBornes, ficheAppareil, normRooms, cfgVal } from './state.js';
+import { pieceDeCetEcran } from './pieceecran.js';
 import { annoncerVeille } from './regard.js';
 import { usePrevisions } from './cartemeteo.jsx';
 import { typesPrevision, heuresMeteo } from './meteo.js';
@@ -55,6 +56,7 @@ export function AmbientOverlay({ wx, wxFx, weatherTemp, weatherLabel, notifs, as
     return () => { document.documentElement.classList.remove('loggia-ambient-on'); annoncerVeille(); };
   }, []);
   const [clock, setClock] = useState(() => new Date());
+  const piece = pieceDeCetEcran(ficheAppareil(), normRooms(cfgVal('loggia_rooms', null)).map(r => r.room));
   // Chaque seconde : la maquette les montre en exposant de l'heure.
   useEffect(() => { const iv = setInterval(() => setClock(new Date()), 1000); return () => clearInterval(iv); }, []);
   /* Anti burn-in : le bloc entier derive de quelques pixels chaque minute — un
@@ -214,30 +216,33 @@ export function AmbientOverlay({ wx, wxFx, weatherTemp, weatherLabel, notifs, as
     <div className="o-sombre" style={{ position: 'fixed', inset: 0, zIndex: 500, background: FOND, color: ENCRE, overflow: 'hidden', cursor: 'pointer', animation: REDUCE_MOTION ? 'none' : 'o-ambient-in 1s ease', userSelect: 'none' }}>
     <Surface onClick={reveiller} label={tr('Toucher pour réveiller')} popup={false} />
     {/* Diaporama : la photo courante en fondu, la suivante préchargée invisible,
-        un voile pour que l'horloge reste lisible — plus opaque la nuit. */}
+        un voile pour que l'horloge reste lisible — plus opaque la nuit.
+        Les durées de la veille sont longues exprès (2,5 s pour une photo, 6 s pour la dérive) : hors de la charte du
+        mouvement, comme la nuit qui tombe ; la courbe reste la commune. */}
     {photos.length > 0 && (
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
         {photos.map((u, i) => (i === photoIdx || i === (photoIdx + 1) % photos.length)
-          ? <img key={u} src={u} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: i === photoIdx ? 1 : 0, transition: REDUCE_MOTION ? 'none' : 'opacity 2.5s ease' }} />
+          ? <img key={u} src={u} alt="" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: i === photoIdx ? 1 : 0, transition: REDUCE_MOTION ? 'none' : 'opacity 2.5s var(--o-courbe)' }} />
           : null)}
         <div style={{ position: 'absolute', inset: 0, background: nuit ? 'rgba(4,7,13,.74)' : 'rgba(4,7,13,.48)' }} />
       </div>
     )}
-    {/* Le halo qui respire derrière l'heure, sans photo seulement : il ne se
-      * pose pas sur un souvenir. */}
-    {!photos.length && <div aria-hidden="true" style={{ position: 'absolute', left: '50%', top: '38%', width: 900, height: 600, margin: '-300px 0 0 -450px', borderRadius: '50%', background: 'radial-gradient(closest-side, rgba(74,118,190,.22), transparent)', animation: REDUCE_MOTION ? 'none' : 'o-ic-shine 9s ease-in-out infinite', pointerEvents: 'none' }} />}
+    {/* Plus de halo bleu qui respire derrière l'heure (audit du 08/12, A16) : un « projecteur » en couleur en
+      * dur, le soir, sur une tablette en veille. L'heure se pose sur le fond nu. */}
     {/* Le toucher traverse tout ce qui suit jusqu'à la surface (relecture du
       * lot 13, 04/10) : l'écoute haptique de l'App cherche un bouton sous le
       * doigt. Anti burn-in : tout le contenu dérive ensemble, pied d'écran
       * compris ; la nuit, il baisse d'un ton. */}
-    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: large ? 40 : '40px 18px', boxSizing: 'border-box', pointerEvents: 'none', transform: `translate(${decal.x}px, ${decal.y}px)`, opacity: nuit ? .55 : 1, transition: REDUCE_MOTION ? 'opacity 2s ease' : 'transform 6s ease, opacity 2s ease' }}>
+    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: large ? 40 : '40px 18px', boxSizing: 'border-box', pointerEvents: 'none', transform: `translate(${decal.x}px, ${decal.y}px)`, opacity: nuit ? .55 : 1, transition: REDUCE_MOTION ? 'opacity 2s var(--o-courbe)' : 'transform 6s var(--o-courbe), opacity 2s var(--o-courbe)' }}>
       {/* La seule consigne de l'écran se lit (audit du 12/11, lot 4, E28) : à 30 %, elle tenait 2,3 pour 1, et 1,6 la nuit sous
         * le voile du bloc. Le jour, 62 % de l'encre (6,7 pour 1) ; la nuit, l'encre entière sous le voile de 55 % (5,4) —
         * plus sombre que le jour, jamais plus claire que l'heure, en petit : pas une lampe dans la chambre. */}
-      <div style={{ position: 'absolute', top: 'calc(24px + var(--o-safe-top, 0px))', right: 28, fontSize: 11, fontWeight: 700, color: nuit ? ENCRE : encre(.62) }}>{tr('Touchez l’écran pour revenir')}</div>
+      <div style={{ position: 'absolute', top: 'calc(24px + var(--o-safe-top, 0px))', right: 28, fontSize: 12, fontWeight: 700, color: nuit ? ENCRE : encre(.62) }}>{tr('Touchez l’écran pour revenir')}</div>
+      {/* La pièce où cet écran est accroché (lot F, ADR 0408, C27) : son nom, discret, du côté opposé — rien sans réglage sur la fiche. */}
+      {piece && <div style={{ position: 'absolute', top: 'calc(24px + var(--o-safe-top, 0px))', left: 28, fontSize: 12, fontWeight: 700, color: nuit ? ENCRE : encre(.62) }}>{piece}</div>}
       <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', lineHeight: .9 }}>
         <span style={{ fontSize: 'clamp(100px, 17vw, 220px)', fontWeight: 400, letterSpacing: '-.05em', fontVariantNumeric: 'tabular-nums' }}>{hm}</span>
-        <span style={{ fontSize: 22, fontWeight: 600, color: encre(.55), margin: '14px 0 0 10px', fontVariantNumeric: 'tabular-nums' }}>{ss}</span>
+        <span style={{ fontSize: 22, fontWeight: 500, color: encre(.55), margin: '14px 0 0 10px', fontVariantNumeric: 'tabular-nums' }}>{ss}</span>
       </div>
       <div style={{ position: 'relative', fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontWeight: 500, fontSize: large ? 'clamp(28px, 3.2vw, 40px)' : 28, color: encre(.82), marginTop: 14, textAlign: 'center' }}>{dateStr}</div>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: large ? 22 : 14, marginTop: 30, justifyContent: 'center' }}>
@@ -264,8 +269,8 @@ export function AmbientOverlay({ wx, wxFx, weatherTemp, weatherLabel, notifs, as
         <div style={{ position: 'absolute', left: large ? 40 : 18, right: large ? 40 : 18, bottom: 'calc(30px + var(--o-safe-bottom, 0px))', display: 'grid', gridTemplateColumns: `repeat(${large ? pieces.length : Math.min(3, pieces.length)}, minmax(0, 1fr))`, gap: 10 }}>
           {pieces.map(r => (
             <div key={r.name} style={{ textAlign: 'center', lineHeight: 1.3, minWidth: 0 }}>
-              <div style={{ fontSize: 20, fontWeight: 600, color: habillagePiece(r.name).col, opacity: .85, fontVariantNumeric: 'tabular-nums' }}>{un(r.temp)}°</div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: encre(.42), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
+              <div style={{ fontSize: 20, fontWeight: 500, color: habillagePiece(r.name).col, opacity: .85, fontVariantNumeric: 'tabular-nums' }}>{un(r.temp)}°</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: encre(.42), overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
             </div>
           ))}
         </div>

@@ -25,7 +25,7 @@ const TRACES = {
 const Glyphe = ({ i, size }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{TRACES[i]}</svg>;
 
 // La même verrerie que le ⤢ de la tuile (camera, `CameraTile`) : une commande de plus sur l'image, pas un autre dessin.
-const VERRE = { border: 'none', padding: 0, borderRadius: 10, color: '#fff', cursor: 'pointer', background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+const VERRE = { border: 'none', padding: 0, borderRadius: 10, color: '#fff', cursor: 'pointer', background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 // Choisi = le bleu plein de la maison, texte blanc.
 const CHOISI = { background: 'var(--o-accent-fond)' };
 

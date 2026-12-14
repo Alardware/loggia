@@ -2,12 +2,14 @@
 <!-- Le plan du site en ligne. GitHub Pages sert ce dépôt sous /loggia/ : un
      robots.txt n'y serait pas lu (il doit vivre à la racine du domaine), ce
      plan se déclare donc à la main dans les outils des moteurs de recherche.
-     tests/site_lisible.test.mjs vérifie que chaque page légale y figure. -->
+     tests/site_lisible.test.mjs vérifie que chaque page légale y figure.
+     Aucune date de modification (audit du 10/12, S5) : elles restaient au 20/09 alors
+     que les pages changeaient, et une date fausse vaut moins que pas de date. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://alardware.github.io/loggia/</loc><lastmod>2026-09-20</lastmod></url>
-  <url><loc>https://alardware.github.io/loggia/legal/mentions-legales.html</loc><lastmod>2026-09-20</lastmod></url>
-  <url><loc>https://alardware.github.io/loggia/legal/confidentialite.html</loc><lastmod>2026-09-20</lastmod></url>
-  <url><loc>https://alardware.github.io/loggia/legal/cgu.html</loc><lastmod>2026-09-20</lastmod></url>
-  <url><loc>https://alardware.github.io/loggia/legal/cookies.html</loc><lastmod>2026-10-03</lastmod></url>
-  <url><loc>https://alardware.github.io/loggia/legal/accessibilite.html</loc><lastmod>2026-09-20</lastmod></url>
+  <url><loc>https://alardware.github.io/loggia/</loc></url>
+  <url><loc>https://alardware.github.io/loggia/legal/mentions-legales.html</loc></url>
+  <url><loc>https://alardware.github.io/loggia/legal/confidentialite.html</loc></url>
+  <url><loc>https://alardware.github.io/loggia/legal/cgu.html</loc></url>
+  <url><loc>https://alardware.github.io/loggia/legal/cookies.html</loc></url>
+  <url><loc>https://alardware.github.io/loggia/legal/accessibilite.html</loc></url>
 </urlset>

@@ -26,6 +26,7 @@ import { entityCaps } from './capabilities.js';
 import { getHass, cfgVal } from './state.js';
 import { domaineDe } from './outils.js';
 import { CLE_ALIMENTATION, alimentationsDe, sourceCoupee } from './alimentation.js';
+import { commandeEnvoyee } from './relecture.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La traduction.
@@ -233,6 +234,9 @@ const PLANS = {
      *
      * `event` est un OBJET imbrique, pas des champs a plat : le serveur le dit
      * lui-meme quand on l'omet — « required key not provided at 'event' ». */
+    /* Creer un rendez-vous qui SE REPETE : `calendar/event/create` prend un
+     * `event` aux cles iCalendar (`dtstart`, `dtend`, `summary`, `rrule`…),
+     * que le service ne sait pas porter (ADR 0401, `evenementws.js`). */
     modifier_evenement: {
       ws: 'calendar/event/update', field: 'uid', kind: 'raw',
       accepte: ['event', 'recurrence_id', 'recurrence_range'],
@@ -521,6 +525,7 @@ export async function runPlan(hass, plan) {
     }
     try {
       await hass.callWS({ type: plan.ws, ...plan.data });
+      commandeEnvoyee();
       return { ok: true, plan };
     } catch (e) {
       return { ok: false, reason: (e && (e.message || e.error)) || String(e), plan };
@@ -531,6 +536,8 @@ export async function runPlan(hass, plan) {
   }
   try {
     await hass.callService(plan.domain, plan.service, plan.data, plan.target);
+    // Home Assistant a répondu : l'écran relit l'état tout de suite plutôt qu'au relevé suivant (ADR 0398, P10a).
+    commandeEnvoyee();
     return { ok: true, plan };
   } catch (e) {
     return { ok: false, reason: (e && (e.message || e.error)) || String(e), plan };
@@ -783,14 +790,23 @@ export function commanderService(hass, id, domaine, service, data, surEchec) {
   const reste = sansEau === false ? false : sansCoupees(hass, sansEau);
   if (reste === false) return null;
   if (reste !== e) d = { ...d, entity_id: reste };
-  if (hass && hass.callService) return reglee(hass.callService(domaine, service, d));
+  /* Le rejet porte l'appareil et de quoi rejouer l'appel (audit du 10/12, H7) : le bandeau d'échec le nomme et propose
+   * « Réessayer ». */
+  if (hass && hass.callService) return reglee(hass.callService(domaine, service, d), reste, () => commanderService(hass, id, domaine, service, data, surEchec));
   return null;
 }
 
 /* Une promesse réglée quand `p` l'est — à `null` : la route directe ne prétend pas savoir ce qui a été appliqué. Son rejet d'origine
  * est relancé tel quel, ORPHELIN : c'est lui que l'écoute globale des rejets attend (le toast « Commande non exécutée »), et
- * l'attendre ici le lui aurait caché. */
-const reglee = (p) => Promise.resolve(p).then(() => null, (e) => { Promise.reject(e); return null; });
+ * l'attendre ici le lui aurait caché. Il reçoit l'appareil visé (`entite`) et l'appel à refaire (`rejouer`) : le bandeau d'échec
+ * nomme l'un et propose l'autre (audit du 10/12, H7). */
+const reglee = (p, entite, rejouer) => Promise.resolve(p).then(() => { commandeEnvoyee(); return null; }, (e) => { Promise.reject(avecAppareil(e, entite, rejouer)); return null; });
+
+/* Pose `entite` et `rejouer` sur un rejet qui est un objet (une erreur du protocole, une `Error`) ; le reste passe tel quel. */
+function avecAppareil(e, entite, rejouer) {
+  if (!e || typeof e !== 'object') return e;
+  try { return Object.assign(e, { entite, rejouer }); } catch { return e; }
+}
 
 export function commander(hass, id, capability, value, champ, options, surEchec) {
   return lancerCommande(hass, id, capability, value, champ, options, surEchec).valeur;
@@ -830,7 +846,7 @@ function lancerCommande(hass, id, capability, value, champ, options, surEchec) {
   }
   if (!lots.length) return lancerUn(hass, id, capability, value, champ, options, surEchec);
   if (refus) {
-    Promise.reject(Object.assign(new Error((refus.raison || 'commande impossible') + ' (' + refus.ids.join(', ') + ')'), { code: 'service_error' }));
+    Promise.reject(Object.assign(new Error((refus.raison || 'commande impossible') + ' (' + refus.ids.join(', ') + ')'), { code: 'service_error', entite: refus.ids }));
   }
   const parties = lots.map(lot => lancerUn(hass, lot, capability, value, champ, options, surEchec));
   return { valeur: parties[0].valeur, fait: Promise.all(parties.map(x => x.fait)).then(r => r[0]) };
@@ -846,8 +862,10 @@ function lancerUn(hass, id, capability, value, champ, options, surEchec) {
      * passait, et rien ne l'expliquait : exactement le defaut que ce moteur
      * existe pour corriger, reproduit au dernier metre.
      *
-     * Meme canal qu'un echec d'envoi : le toast dit qu'il ne s'est rien passe. */
-    Promise.reject(Object.assign(new Error(p.reason || 'commande impossible'), { code: 'service_error' }));
+     * Meme canal qu'un echec d'envoi : le toast dit qu'il ne s'est rien passe,
+     * et nomme l'appareil (audit du 10/12, H7). Rien a rejouer : le meme plan
+     * serait refuse de la meme facon. */
+    Promise.reject(Object.assign(new Error(p.reason || 'commande impossible'), { code: 'service_error', entite: id }));
     return { valeur: null, fait: Promise.resolve(null) };
   }
   /* `runPlan` attrape le rejet pour pouvoir en donner la raison — et l'echec
@@ -872,7 +890,8 @@ function lancerUn(hass, id, capability, value, champ, options, surEchec) {
     if (r && r.ok) return valeur;
     const motif = (r && r.reason) ? String(r.reason) : 'service';
     if (typeof surEchec === 'function') { try { surEchec(motif); } catch { /* un rappel tombe n'efface pas le toast */ } }
-    Promise.reject(Object.assign(new Error(motif), { code: 'service_error' }));
+    /* L'appareil, et l'appel a refaire tel quel (audit du 10/12, H7) : « Reessayer » sur le bandeau. */
+    Promise.reject(Object.assign(new Error(motif), { code: 'service_error', entite: id, rejouer: () => lancerUn(hass, id, capability, value, champ, options, surEchec) }));
     return null;
   });
   return { valeur, fait };

@@ -37,10 +37,11 @@ test('les tuiles de la banniere sont des boutons qui menent la ou l’on agit', 
   assert.ok(c.includes("air: () => { if (pieceCo2Max && onOpenRoom) onOpenRoom(pieceCo2Max); else if (onNav) onNav('objets'); },"), 'l’air ouvre la piece la plus chargee');
   assert.ok(d.includes("return rs.reduce((m, r) => (r.co2 > m.co2 ? r : m), rs[0]).name;"), 'la piece au CO2 le plus haut, d’apres les donnees');
   for (const k of ['ex', 'air', 'ouv', 'lum', 'med', 'app']) {
-    assert.ok(d.includes('<button type="button" key="' + k + '" className="o-tuile-hero" onClick={clics.' + k + '} aria-label={libelles.' + k + '} style={tuile({'), 'la tuile ' + k + ' est un bouton');
+    // ASSERTION MODIFIÉE (audit du 08/12, A6) : un seul dessin pour toutes les tuiles, porté par `tuile()`.
+    assert.ok(d.includes('<button type="button" key="' + k + '" className="o-tuile-hero" onClick={clics.' + k + '} aria-label={libelles.' + k + '} style={tuile('), 'la tuile ' + k + ' est un bouton');
   }
   assert.ok(!d.includes("<div key=\"ex\" style={{ flexShrink: 0"), 'plus de case inerte');
-  assert.ok(d.includes("const tuile = (extra) => ({ flexShrink: 0, background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', borderRadius: 10, padding: '4px 14px 4px 0', whiteSpace: 'nowrap', ...extra });"), 'meme dessin qu’avant');
+  assert.ok(d.includes("const tuile = (extra) => ({ flexShrink: 0, background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', borderRadius: 10, padding: '4px 14px 4px 0', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 8, ...extra });"), 'meme dessin pour toutes');
   assert.ok(css.includes('.o-tuile-hero:hover, .o-tuile-hero:focus-visible { background: var(--o-s1) !important; }'), 'le survol le dit');
 });
 
@@ -60,7 +61,8 @@ test('les scenarios : UNE rangee qui defile, tous dedans ; le chemin vers la vue
   assert.ok(!s.includes('liste.slice(') && !s.includes('useWide('), 'plus de coupe a cinq : tous les scenarios de l’Accueil sont dans la rangee');
   // ASSERTION MODIFIÉE (05/11, étape 5) : hors édition, la rangée se range par un appui long (`{...ranger}`), chaque carte porte sa clé (`dataId`).
   // ASSERTION MODIFIÉE (11/11, ADR 0343) : des pastilles, plus des cartes compactes.
-  assert.ok(s.includes(`<div ref={rangee} {...ranger} className="grid-qscenes" inert={edit ? '' : undefined}>`) && s.includes("{liste.map(s => <PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} dataId={s.id} />)}"), 'la rangee ne contient QUE des scenarios');
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : la pastille reçoit aussi `onArreter` (arrêter le script en cours).
+  assert.ok(s.includes(`<div ref={rangee} {...ranger} className="grid-qscenes" inert={edit ? '' : undefined}>`) && s.includes("{liste.map(s => <PastilleScenario key={s.id} s={s} enCours={sc.enCours === s.id} onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} />)}"), 'la rangee ne contient QUE des scenarios');
   const rangee = s.slice(s.indexOf(`<div ref={rangee} {...ranger} className="grid-qscenes" inert={edit ? '' : undefined}>`));
   assert.ok(!rangee.includes("onNav('scenes')") && !rangee.includes('dashed'), 'plus de fausse carte dans la rangee');
   assert.ok(s.includes("? <button type=\"button\" onClick={() => onNav('scenes')} aria-label={tr('Tous les scénarios')}") && s.includes("{nScenarios ? compte : tr('Tous les scénarios')}<Fi i=\"angle-right\" size={10} color=\"var(--o-text3)\" />"), 'le lien de l’en-tete : « 9 scenarios → », ou « Tous les scenarios » quand aucun n’est sur l’Accueil');

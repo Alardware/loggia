@@ -1,4 +1,4 @@
-/* ── Le réseau d'Electricity Maps, lu à la clé (lot 14 Gladys, D16 et E1 ; ADR 0319) ──
+/* ── Le réseau d'Electricity Maps, lu à la clé (lot 14 du 31/10, D16 et E1 ; ADR 0319) ──
  *
  * L'intégration Electricity Maps (plateforme `co2signal`) publie deux capteurs :
  * la part d'énergies FOSSILES du réseau (`fossil_fuel_percentage`, en %) et son
@@ -10,7 +10,7 @@
  * clé (une version ancienne de l'intégration), à son unité. Jamais le nom.
  *
  * Pur : les états et la table des métadonnées de l'index (`entityMeta`) entrent,
- * des identifiants ou null sortent (tests/gladys_lot14_lecture.test.mjs). Seule
+ * des identifiants ou null sortent (tests/revue_3110_lot14_lecture.test.mjs). Seule
  * la vue Énergie, chargée à la demande, l'importe.
  */
 

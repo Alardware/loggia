@@ -91,7 +91,8 @@ test('§ 6.4 : l’en-tête commun — « Mode enfant · Lino », les appareils 
   const m = contenu(s.hass);
   const [entete] = de(m, 'EnteteFiche');
   assert.equal(entete.props.nom, 'Mode enfant · Lino');
-  assert.equal(entete.props.sousNom, '2 appareils · code demandé pour modifier');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou deux-points au lieu du point qui collait deux idées.
+  assert.equal(entete.props.sousNom, '2 appareils, code demandé pour modifier');
   assert.deepEqual([entete.props.plaque.icone, entete.props.plaque.fond], ['child-head', 'rgba(var(--o-accent-rgb),.16)'], 'la plaque de sa maquette, sur l’accent à 0,16');
   const ep = entete.props.epingle;
   const b = ep && ep.type && ep.type.name === 'RmBascule' ? ep : [].concat(ep && ep.props ? ep.props.children : []).flat().find(x => x && x.type && x.type.name === 'RmBascule');
@@ -100,7 +101,7 @@ test('§ 6.4 : l’en-tête commun — « Mode enfant · Lino », les appareils 
   await attendre();
   assert.deepEqual(patchs(s), [{ profils: { chambre: { actif: false } } }], 'éteindre le profil : `actif` faux, rien d’autre');
   // Désactivé : « aucune limite » ; levées : jusqu'à quand.
-  assert.equal(de(contenu(s.hass, { config: CFG({ actif: false }) }), 'EnteteFiche')[0].props.sousNom, 'Désactivé · aucune limite');
+  assert.equal(de(contenu(s.hass, { config: CFG({ actif: false }) }), 'EnteteFiche')[0].props.sousNom, 'Désactivé : aucune limite'); // ASSERTION MODIFIÉE (audit du 10/12, H4)
   const leve = contenu(s.hass, { etat: ETAT({ leve_jusqua: T / 1000 + 1800 }) });
   assert.equal(de(leve, 'EnteteFiche')[0].props.sousNom, 'Limites levées jusqu’à 18:50');
   assert.equal(SRC.split('<EnteteFiche nom=').length - 1, 1, 'un seul en-tête, le commun : sa croix en dernier');
@@ -142,7 +143,8 @@ test('§ 6.4 : le volume maximum — « 40 % », la barre de 10 à 100 par 5 (pi
   await attendre();
   assert.deepEqual(patchs(s), [{ profils: { chambre: { volume_max: 55 } } }]);
   // Le temps d'écran : l'Apple TV, 55 min utilisées, 1 h 30 choisi.
-  assert.ok(t.includes('Temps d’écran · Apple TV Chambre') && t.includes('55 min utilisées aujourd’hui'), t);
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou deux-points au lieu du point qui collait deux idées.
+  assert.ok(t.includes('Temps d’écran : Apple TV Chambre') && t.includes('55 min utilisées aujourd’hui'), t);
   const [seg] = de(m, 'Segment');
   assert.deepEqual([seg.props.value, seg.props.options.map(o => o.label), seg.props.label], [90, ['30 min', '1 h', '1 h 30', '2 h', 'Illimité'], 'Temps d’écran']);
   seg.props.onChange(120);
@@ -160,7 +162,8 @@ test('§ 6.4 : les heures autorisées — quatre `ListeChoix` par quart d’heur
   const s = serveur(REPONSE());
   const m = contenu(s.hass);
   const listes = de(m, 'ListeChoix');
-  assert.deepEqual(listes.map(l => l.props.value), ['07:30', '20:30', '08:30', '21:00'], 'la semaine puis le week-end, le début puis la fin');
+  // ASSERTION MODIFIÉE (14/12, ADR 0412) : la fiche porte une cinquième liste, « Personne reliée » (valeur vide : aucune) ; les quatre des heures restent les quatre premières.
+  assert.deepEqual(listes.slice(0, 4).map(l => l.props.value), ['07:30', '20:30', '08:30', '21:00'], 'la semaine puis le week-end, le début puis la fin');
   assert.deepEqual([listes[0].props.options.length, listes[0].props.options[0], listes[0].props.options.at(-1)], [96, { id: '00:00', label: '00:00' }, { id: '23:45', label: '23:45' }]);
   assert.ok(!SRC.includes('<select'), 'jamais un <select> natif (sa règle)');
   listes[0].props.onChange('08:00');
@@ -202,7 +205,7 @@ test('§ 6.4 : les appareils du profil — « Pièce Chambre · ajouté tout seu
   const s = serveur(REPONSE());
   const m = contenu(s.hass);
   const t = m.texte();
-  assert.ok(t.includes('Appareils du profil') && t.includes('Echo Dot - Chambre') && t.includes('Pièce Chambre · ajouté tout seul') && t.includes('Apple TV Chambre') && t.includes('Ajouté par vous'), t);
+  assert.ok(t.includes('Appareils du profil') && t.includes('Echo Dot - Chambre') && t.includes('Pièce Chambre, ajouté tout seul') /* ASSERTION MODIFIÉE (audit du 10/12, H4) */ && t.includes('Apple TV Chambre') && t.includes('Ajouté par vous'), t);
   const retirer = bouton(m, 'Retirer Apple TV Chambre');
   assert.ok(retirer, 'la croix d’un ajout');
   assert.equal(bouton(m, 'Retirer Echo Dot - Chambre'), undefined, 'un appareil de la pièce ne se retire pas : il est là tout seul');
@@ -235,7 +238,8 @@ test('E14 : « Lever les limites 30 min » → `enfant/lever 30` ; levées, « R
   s.appels.length = 0;
   m.appuyer(bouton(m, 'Code parent'));
   const champs = m.trouver(e => e.type === 'input');
-  assert.deepEqual(champs.map(c => c.props['aria-label']), ['Nouveau code', 'Confirmer']);
+  // ASSERTION MODIFIÉE (audit du 10/12, I11) : le second champ s'appelle comme son libellé visible, « Retapez-le ».
+  assert.deepEqual(champs.map(c => c.props['aria-label']), ['Nouveau code', 'Retapez-le']);
   champs[0].props.onChange({ target: { value: '12' } }); m.rendre();
   m.trouver(e => e.type === 'input')[1].props.onChange({ target: { value: '12' } }); m.rendre();
   m.appuyer(bouton(m, 'Enregistrer le code'));
@@ -249,7 +253,8 @@ test('E14 : « Lever les limites 30 min » → `enfant/lever 30` ; levées, « R
   m.appuyer(bouton(m, 'Enregistrer le code'));
   await attendre(); m.rendre();
   assert.deepEqual(s.appels, [{ type: 'loggia/pin/definir', pin: '1234' }]);
-  assert.ok(m.texte().includes('Code administrateur mis à jour — le même sur tous les appareils.'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(m.texte().includes('Code administrateur mis à jour : le même sur tous les appareils.'));
   const ordinaire = contenu(s.hass, { admin: false });
   assert.equal(bouton(ordinaire, 'Code parent'), undefined);
   assert.ok(ordinaire.texte().includes('Le code se change dans Paramètres, par un administrateur'));
@@ -288,7 +293,8 @@ test('E19, E20 : un refus `code_admin_requis` rouvre le pavé (`onCode`) ; un au
   assert.ok(MEDIA.includes("const ContenuEnfant = lazyRecharge(() => import('./ficheenfant.jsx'));"), 'le contenu des réglages se charge à la demande, depuis la fiche d’un lecteur');
   const k = MEDIA.indexOf('\nfunction FicheEnfant({ onClose, ...props }) {');
   const coquille = MEDIA.slice(k, MEDIA.indexOf('\n}\n', k));
-  assert.ok(k >= 0 && coquille.indexOf('<BottomSheet onClose={onClose}>') < coquille.indexOf('<Suspense fallback={<div style={{ minHeight: 260 }} />}>')
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+  assert.ok(k >= 0 && coquille.indexOf('<BottomSheet onClose={onClose}>') < coquille.indexOf('<Suspense fallback={<SqueletteFiche hauteur={260} />}>')
     && coquille.indexOf('<Suspense fallback') < coquille.indexOf('<ContenuEnfant {...props} />'), 'la coquille : la feuille, la frontière dedans, le contenu');
   assert.ok(MEDIA.includes('<FicheEnfant hass={v.hass} ident={identProfil}') && !MEDIA.includes('<Suspense fallback={null}>'), 'la fiche monte la coquille, sans frontière hors de la feuille');
   assert.ok(!/media_player[^\n]*turn_on|\btoggle\b|media_play_pause/.test(SRC), 'aucun ordre qui allume ou bascule à l’aveugle');

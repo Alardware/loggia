@@ -144,14 +144,18 @@ test('la maison en Été : toute la barre se ferme pour un compte ordinaire, et 
 
 test('la maison hors Planning sans aucun planning allumé : « … — aucun planning allumé », la phrase d’« En ce moment »', () => {
   const dit = (maison, allumes) => texte(rendre(etat(maison, { plannings_allumes: allumes })));
-  assert.ok(dit({ mode: 'absence' }, false).includes('Absence — aucun planning allumé'));
-  assert.ok(dit({ mode: 'ete' }, false).includes('Été — aucun planning allumé'));
-  assert.ok(dit({ mode: 'vacances', vacances_fin: '2026-10-20T00:00:00+02:00' }, false).includes('Vacances jusqu’au 20 oct. — aucun planning allumé'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(dit({ mode: 'absence' }, false).includes('Absence : aucun planning allumé'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(dit({ mode: 'ete' }, false).includes('Été : aucun planning allumé'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(dit({ mode: 'vacances', vacances_fin: '2026-10-20T00:00:00+02:00' }, false).includes('Vacances jusqu’au 20 oct. : aucun planning allumé'));
   assert.ok(!dit({ mode: 'absence' }, true).includes('aucun planning allumé'), 'un planning tourne : rien à dire');
   assert.ok(!dit({ mode: 'planning' }, false).includes('aucun planning allumé'), 'au Planning, rien d’inhabituel');
   // La clé est celle d'« En ce moment » (chauffageecran.js), pas une seconde phrase.
-  assert.ok(SOURCE.includes("tr('{mode} — aucun planning allumé', { mode: regime[2] })"));
-  assert.ok(lire('src/chauffageecran.js').includes("tr('{mode} — aucun planning allumé', { mode: regime[2] })"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(SOURCE.includes("tr('{mode} : aucun planning allumé', { mode: regime[2] })"));
+  assert.ok(lire('src/chauffageecran.js').includes("tr('{mode} : aucun planning allumé', { mode: regime[2] })"));
 });
 
 test('la norme des barres : celle des Scènes, 59 px — et la barre ne finit pas par un bouton', () => {
@@ -373,7 +377,8 @@ test('la feuille des Vacances : le champ date natif, son étiquette, le lendemai
   assert.equal(champ.min, '2026-10-13', 'aujourd’hui à 00:00 est déjà passé');
   assert.ok(html.includes('>Partir en vacances</button>'));
   assert.ok(html.startsWith('<div class="o-vacances"'), 'le calendrier natif suit le thème (index.css)');
-  assert.ok(CSS.includes('.o-vacances { color-scheme: dark; }') && CSS.includes('html.loggia-light .o-vacances { color-scheme: light; }'));
+  // ASSERTION MODIFIÉE (audit du 10/12, H6) : le schéma de couleurs est posé une fois sur `html`, la correction locale est partie.
+  assert.ok(CSS.includes('html { color-scheme: dark; }') && /^html\.loggia-light \{\n  color-scheme: light;/m.test(CSS) && !CSS.includes('.o-vacances { color-scheme'));
   // Aucun <select> natif dans le code (les commentaires en parlent) ; un champ date, oui (comme le formulaire d'un événement).
   const code = SOURCE.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   assert.ok(!/<select[\s>]/.test(code) && code.includes('type="date"'));

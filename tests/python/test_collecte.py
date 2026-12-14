@@ -423,3 +423,41 @@ def test_la_cle_reste_au_serveur():
     assert "loggia_collecte" in versions.GARDEES_AU_RETOUR
     js = (RACINE / "src" / "config.js").read_text(encoding="utf-8")
     assert "'loggia_collecte'" in js.split("const CLES_SERVEUR = new Set([", 1)[1].split("]);", 1)[0]
+
+
+# ── Lot B (ADR 0402) : « C'est sorti » retire le rappel du telephone ─────────
+
+def noter_retraits(v):
+    retraits = []
+
+    async def effacer(module_, regle, etiquette, **kw):
+        retraits.append((module_, regle, etiquette))
+        return True
+
+    v.regles.effacer = effacer
+    return retraits
+
+
+def test_le_rappel_porte_une_etiquette_par_jour_et_c_est_sorti_la_retire(veille):
+    v = veille()
+    retraits = noter_retraits(v)
+    assert lancer(v._async_collecte()) is True
+    assert notifs(v)[0]["data"]["tag"] == "loggia-veilles-collecte-2026-10-31"
+    lancer(v.async_sorti("2026-10-31", True))
+    assert retraits == [("veilles", "collecte", "loggia-veilles-collecte-2026-10-31")]
+
+
+def test_c_est_sorti_sans_rappel_envoye_ce_jour_la_ne_retire_rien(veille):
+    v = veille()
+    retraits = noter_retraits(v)
+    lancer(v.async_sorti("2026-10-31", True))
+    assert retraits == []
+
+
+def test_retirer_le_c_est_sorti_ne_retire_rien(veille):
+    v = veille()
+    retraits = noter_retraits(v)
+    lancer(v._async_collecte())
+    lancer(v.async_sorti("2026-10-31", False))
+    assert retraits == []
+

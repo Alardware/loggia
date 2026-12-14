@@ -42,7 +42,7 @@ export function AnneauEnergie({ pct = 0, couleur = 'var(--o-accent)', mix = [], 
   };
   const couche = (amp, phase, opacite, duree, cle) => (
     <g key={cle} style={REDUCE_MOTION ? undefined : { animation: 'lgWave ' + duree + 's linear infinite' }}>
-      <path d={onde(amp, phase)} style={{ fill: couleur, opacity: opacite, transition: REDUCE_MOTION ? 'none' : 'd .9s cubic-bezier(.2,.8,.2,1)' }} />
+      <path d={onde(amp, phase)} style={{ fill: couleur, opacity: opacite, transition: REDUCE_MOTION ? 'none' : 'd var(--o-dur-lente) var(--o-courbe)' }} />
     </g>
   );
 
@@ -57,7 +57,7 @@ export function AnneauEnergie({ pct = 0, couleur = 'var(--o-accent)', mix = [], 
         style={{ stroke: m.couleur, strokeWidth: 2, strokeLinecap: 'round',
           strokeDasharray: Math.max(0.1, lg - vide).toFixed(1) + ' ' + C.toFixed(1),
           strokeDashoffset: (-pose - vide / 2).toFixed(1),
-          transition: REDUCE_MOTION ? 'none' : 'stroke-dasharray .7s cubic-bezier(.2,.8,.2,1), stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1)' }} />
+          transition: REDUCE_MOTION ? 'none' : 'stroke-dasharray var(--o-dur-lente) var(--o-courbe), stroke-dashoffset var(--o-dur-lente) var(--o-courbe)' }} />
     );
     pose += lg;
     return el;

@@ -165,7 +165,7 @@ export function modeDuModule(options, option) {
 }
 
 /* Les graphies d'un ordre fil pilote, une fois mises à plat (`OPTIONS`, chauffage_familles.py) : l'écran les lit pour dire un
- * préréglage (lot 14 Gladys, ADR 0319). La démo garde sa copie (`GRAPHIES_CHA`) : l'importer d'ici sortirait ce module du
+ * préréglage (lot 14 du 31/10, ADR 0319). La démo garde sa copie (`GRAPHIES_CHA`) : l'importer d'ici sortirait ce module du
  * démarrage en morceau à part. Un test tient les trois ensemble. */
 export const GRAPHIES_MODES = {
   confort: ['comfort', 'confort', 'komfort'], confort_1: ['comfort_1', 'confort_1', 'komfort_1', 'comfort_minus_1'],
@@ -371,7 +371,7 @@ export function lignesMoment(etat, unite = 'C', { admin = true } = {}) {
   const unAllume = etat && typeof etat.plannings_allumes === 'boolean' ? etat.plannings_allumes : tous.some(c => c.planning === true);
   const regime = etat && etat.maison && regimeMaison(etat.maison);
   if (regime) {
-    const sous = unAllume ? regime[2] : tr('{mode} — aucun planning allumé', { mode: regime[2] });
+    const sous = unAllume ? regime[2] : tr('{mode} : aucun planning allumé', { mode: regime[2] });
     lignes.push({ cle: 'chauffage-maison', chauffage: null, entite: null, icone: regime[0], rgb: rgbMode(regime[1]) || GRIS, nom: tr('Maison'), sous });
   }
   for (const ch of tous) {

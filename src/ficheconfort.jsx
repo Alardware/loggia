@@ -6,14 +6,24 @@
  * courbe du jour, que la fiche de l’Extérieur dessine aussi, et la teinte de ses pastilles (`briques`).
  * Le module n’exporte que le CONTENU : la coquille garde la feuille et pose la frontière Suspense dedans
  * (correction bis, point 3) — un morceau qui ne se charge pas se dit dans la feuille, jamais à la place de la pièce.
+ * Sous le conseil, « faut-il aérer maintenant ? » (lot E, ADR 0407, C12 ; aerer.js) : la pièce croisée avec le dehors, jamais
+ * dans une pièce du dehors, et rien sans entité météo.
  */
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { tr } from './i18n.js';
 import { NomFeuille, CroixFeuille, Fi } from './ui.jsx';
 import { verdictMesure, zoneMesure, scoreMesure, echelleMesure, indiceConfort, mesuresFiche, nomMesure, iconeMesure, arrondiMesure, valeurEcrite } from './confort.js';
 import { uniteTemp, deCelsius, signeTemp } from './unites.js';
 import { nombre } from './format.js';
 import { LISERE } from './styles.js';
+import { lireHistoriques } from './historiquegroupe.js';
+import { LOGGIA_INDEX } from './state.js';
+import { estDehors } from './app/noyau.jsx';
+import { conseilAerer, dehorsDeLaMaison, foudrePourAerer } from './aerer.js';
+import { useDernierImpact } from './foudre.js';
+
+// Le ton de la phrase « aérer » : vert pour y aller, l'orange du thème pour une aération courte, le rouge pour attendre.
+const TON_AERER = { oui: 'var(--o-ok)', court: 'var(--o-warn2)', non: 'var(--o-bad)', muet: 'var(--o-text3)' };
 
 // Les décimales de la fiche : le `dec` d’App.jsx.
 const dec = (n, d) => nombre(n, d);
@@ -50,6 +60,13 @@ const cf_tag = (v, m, uniteT = 'C') => m.key === 'temp' ? Math.round(deCelsius(v
 /* La pire mesure est celle qui a la plus basse NOTE (`scoreMesure`), jamais sa couleur : le bleu dit l'idéal depuis la v3.57.0,
  * et un classement par couleur qui le tenait pour du froid conseillait de chauffer une pièce parfaite (audit du 19/10, H2). */
 const cf_note = (m, v) => { const n = scoreMesure(m.key, v); return n == null ? 100 : n; };
+/* Les repères de la courbe du jour (audit du 08/12, C3) : son minimum et son maximum écrits aux deux bouts, dans l'unité du
+ * capteur (l'historique arrive tel quel), et l'écart sous lequel elle reste plate — 2 °C (3,6 °F), 10 % d'humidité, 200 ppm de
+ * CO₂, 10 dB. Une pièce qui bouge de 0,3 °C ne dessine plus une montagne. */
+const cf_courbe = (m, uniteT = 'C') => m.key === 'temp' ? { amplitude: uniteT === 'F' ? 3.6 : 2, fmt: v => dec(v, 1) + '°' }
+  : m.key === 'hum' ? { amplitude: 10, fmt: v => Math.round(v) + ' %' }
+    : m.key === 'bruit' ? { amplitude: 10, fmt: v => Math.round(v) + ' dB' }
+      : { amplitude: 200, fmt: v => String(Math.round(v)) };
 
 // Barre dégradée + bulle marqueur sur la valeur + ticks (reproduit l'appli air-quality de référence).
 // Elle redit le chiffre et le mot de son panneau : elle se tait pour un lecteur d'écran (audit du 19/10, lot 4).
@@ -58,17 +75,21 @@ function ComfortBar({ m, value, uniteT = 'C' }) {
   return (
     <div aria-hidden="true">
       <div style={{ position: 'relative', height: 24 }}>
-        <div style={{ position: 'absolute', left: `clamp(28px, ${pct}%, calc(100% - 28px))`, bottom: 0, transform: 'translateX(-50%)', transition: 'left .55s cubic-bezier(.23,1,.32,1)', willChange: 'left' }}>
-          <span style={{ position: 'relative', display: 'block', background: 'var(--o-text)', color: 'var(--o-bg)', fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 10, whiteSpace: 'nowrap' }}>
-            {cf_tag(value, m, uniteT)}
-            <span style={{ position: 'absolute', bottom: -4, left: '50%', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderTop: '4px solid var(--o-text)' }} />
-          </span>
+        {/* La bulle glisse par `transform` (audit du 10/12, H8) : un rail de la largeur de la barre, décalé de la valeur (un
+          * pourcentage de `translateX` se compte sur le rail, donc sur la barre), la bulle centrée à son départ. */}
+        <div style={{ position: 'absolute', inset: 0, transform: `translateX(clamp(28px, ${pct}%, calc(100% - 28px)))`, transition: 'transform var(--o-dur-lente) var(--o-courbe)', willChange: 'transform' }}>
+          <div style={{ position: 'absolute', left: 0, bottom: 0, transform: 'translateX(-50%)' }}>
+            <span style={{ position: 'relative', display: 'block', background: 'var(--o-text)', color: 'var(--o-bg)', fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 10, whiteSpace: 'nowrap' }}>
+              {cf_tag(value, m, uniteT)}
+              <span style={{ position: 'absolute', bottom: -4, left: '50%', transform: 'translateX(-50%)', width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderTop: '4px solid var(--o-text)' }} />
+            </span>
+          </div>
         </div>
       </div>
       <div style={{ height: 13, borderRadius: 10, background: m.grad, marginTop: 3 }} />
       <div style={{ position: 'relative', height: 15, marginTop: 5 }}>
         {m.ticks.map((t, i) => (
-          <span key={t} style={{ position: 'absolute', left: cf_pct(m.tickV[i], m) + '%', transform: 'translateX(-50%)', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>
+          <span key={t} style={{ position: 'absolute', left: cf_pct(m.tickV[i], m) + '%', transform: 'translateX(-50%)', fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>
             {m.key === 'temp' ? Math.round(deCelsius(m.tickV[i], uniteT)) + '°' : t}
           </span>
         ))}
@@ -111,12 +132,25 @@ export default function RoomComfortModal({ piece, hass, bruitId = null, briques 
   // Le mot de la fiche est celui de la barre : l'indice de confort (ADR 0039).
   const confort = indiceConfort(vals, uniteT);
   const overall = confort ? confort.verdict : { t: '—', c: 'var(--o-text2)' };
-  const advice = !verdicts.length ? (configurees.length ? tr('Indisponible') : tr('Aucune donnée capteur pour cette pièce.'))
+  const advice = !verdicts.length ? (configurees.length ? tr('Indisponible') : tr('Aucun capteur trouvé pour cette pièce : rangez-en un dans la zone Home Assistant du même nom.'))
     : (!zonePire || zonePire.bon ? tr('Conditions idéales dans cette pièce.')
-      : worst.m.key === 'co2' ? tr('Niveau de CO2 élevé, pensez à aérer la pièce.')
+      : worst.m.key === 'co2' ? tr('Niveau de CO2 élevé : aérez la pièce.')
         : worst.m.key === 'bruit' ? tr('Niveau sonore élevé dans la pièce.')
-        : worst.m.key === 'temp' ? (vals.temp > 24 ? tr('Il fait chaud, pensez à ventiler ou rafraîchir.') : tr('Il fait frais, un peu de chauffage ?'))
-          : (vals.hum > 60 ? tr('Air humide, aérez pour assainir.') : tr('Air un peu sec, pensez à humidifier.')));
+        : worst.m.key === 'temp' ? (vals.temp > 24 ? tr('Il fait chaud : ventilez ou rafraîchissez la pièce.') : tr('Il fait frais : chauffer un peu ?'))
+          : (vals.hum > 60 ? tr('Air humide : ouvrez quelques minutes.') : tr('Air un peu sec : humidifiez la pièce.')));
+
+  /* Faut-il aérer maintenant (C12) : ce que la pièce demande, croisé avec le dehors de la maison ; jamais dans une pièce du dehors. */
+  const etats = hass ? hass.states : null;
+  const dehorsPiece = estDehors(piece.name);
+  const exterieur = useMemo(() => {
+    if (dehorsPiece || !etats) return null;
+    const em = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
+    // Ses états seulement : `hass` change d'objet à chaque relevé.
+    return dehorsDeLaMaison({ states: etats }, (x) => (em ? em.get(x) || null : null));
+  }, [etats, dehorsPiece]);
+  const impact = useDernierImpact(hass, exterieur && exterieur.foudreIds ? exterieur.foudreIds.compteur : null);
+  const aerer = exterieur ? conseilAerer({ piece: vals, dehors: exterieur.dehors, air: exterieur.air, pollen: exterieur.pollen, pluie: exterieur.pluie,
+    foudre: foudrePourAerer(etats || {}, exterieur.foudreIds, impact) }) : null;
 
   const [hist, setHist] = useState({});
   const [histState, setHistState] = useState('loading');
@@ -134,11 +168,9 @@ export default function RoomComfortModal({ piece, hass, bruitId = null, briques 
     if (!connecte || !list.length) { setHistState('none'); return; }
     setHistState('loading');
     const start = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-    Promise.all(list.map(x =>
-      h.callApi('GET', 'history/period/' + start + '?filter_entity_id=' + encodeURIComponent(x.id) + '&minimal_response&no_attributes')
-        .then(res => ({ k: x.k, arr: (res && res[0]) ? res[0] : [] }))
-        .catch(() => ({ k: x.k, arr: [] }))
-    )).then(results => {
+    /* Toutes les mesures en UNE lecture (rapidité sur appareils lents, 10/12, ADR 0398, P6a) : quatre requêtes
+     * s'attendaient sur un réseau lent. Une mesure dont la lecture échoue reste sans courbe, comme avant. */
+    lireHistoriques(h, start, list.map(x => x.id)).then(par => list.map(x => ({ k: x.k, arr: par[x.id] || [] }))).then(results => {
       if (!alive) return;
       const map = {};
       results.forEach(r => { const pts = r.arr.map(s => parseFloat(s.state)).filter(v => !isNaN(v)); if (pts.length >= 2) map[r.k] = pts; });
@@ -158,10 +190,13 @@ export default function RoomComfortModal({ piece, hass, bruitId = null, briques 
         <div style={{ textAlign: 'center', margin: '16px 0 2px' }}>
           <div style={{ fontSize: 30, fontWeight: 800, color: overall.c, letterSpacing: '-.01em' }}>{overall.t}</div>
           {confort && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', marginTop: 4 }}>{tr('Indice de confort')} · {confort.indice} / 100</div>}
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45, maxWidth: 320, marginLeft: 'auto', marginRight: 'auto' }}>{advice}</div>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6, lineHeight: 1.45, maxWidth: 320, marginLeft: 'auto', marginRight: 'auto' }}>{advice}</div>
+          {aerer && <div style={{ fontSize: 13, fontWeight: 700, color: TON_AERER[aerer.verdict], marginTop: 6, lineHeight: 1.45, maxWidth: 320, marginLeft: 'auto', marginRight: 'auto' }}>{aerer.texte}</div>}
         </div>
+        {/* Sans aucun capteur, la phrase du haut dit déjà quoi faire (audit du 08/12, W15) : plus de « Pas de capteur configuré » en
+          * dessous, qui la redisait. */}
         {!configurees.length
-          ? <div style={{ padding: '28px 0 10px', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Pas de capteur configuré pour cette pièce.')}</div>
+          ? null
           : <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 18 }}>
               {configurees.map(m => { const v = vals[m.key]; if (v == null) return (
                 <div key={m.key} className="o-panne" style={PANNEAU_MESURE}>
@@ -188,10 +223,10 @@ export default function RoomComfortModal({ piece, hass, bruitId = null, briques 
                   <ComfortBar m={m} value={v} uniteT={uniteT} />
                   <div style={{ marginTop: 14 }}>
                     {histState === 'loading'
-                      ? <div style={{ height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{tr("Chargement de l'historique…")}</div>
+                      ? <div style={{ height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{tr("Chargement de l'historique…")}</div>
                       : hist[m.key]
-                        ? <><Sparkline points={hist[m.key]} color={vd.c} /><div style={{ fontSize: 11, color: 'var(--o-text3)', fontWeight: 600, marginTop: 3 }}>{tr('24 dernières heures')}</div></>
-                        : <div style={{ height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Historique indisponible')}</div>}
+                        ? <><Sparkline points={hist[m.key]} color={vd.c} {...cf_courbe(m, uniteT)} /><div style={{ fontSize: 11, color: 'var(--o-text3)', fontWeight: 500, marginTop: 3 }}>{tr('24 dernières heures')}</div></>
+                        : <div style={{ height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Historique indisponible')}</div>}
                   </div>
                 </div>
               ); })}

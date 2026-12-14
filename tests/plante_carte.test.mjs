@@ -248,7 +248,8 @@ test('la coquille garde la feuille et pose la frontière Suspense DEDANS ; le co
   const i = APP.indexOf('\nfunction FichePlante(');
   const coquille = APP.slice(i, APP.indexOf('\n}\n', i));
   // ASSERTION MODIFIÉE (ADR 0390) : le contenu reçoit aussi `onEspece` — l'espèce choisie, la coquille relit la plante.
-  const [feuille, frontiere, contenu] = ['<BottomSheet onClose={onClose}>', '<Suspense fallback={<div style={{ minHeight: 260 }} />}>', '<FichePlanteContent pl={vive} hass={H} onFiche={setFiche} onEspece={() => relire(n => n + 1)} />'].map(x => coquille.indexOf(x));
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0396) : le repli de la fiche n'est plus un vide de 260 px mais le squelette commun, à la même hauteur.
+  const [feuille, frontiere, contenu] = ['<BottomSheet onClose={onClose}>', '<Suspense fallback={<SqueletteFiche hauteur={260} />}>', '<FichePlanteContent pl={vive} hass={H} onFiche={setFiche} onEspece={() => relire(n => n + 1)} />'].map(x => coquille.indexOf(x));
   assert.ok(feuille >= 0 && frontiere > feuille && contenu > frontiere, 'la feuille, puis la frontière, puis le contenu');
   assert.ok(coquille.includes('const H = hassQuiConnait(useHass(ids), hass, ids[0]);') && coquille.includes('{fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}'));
   const d = APP.indexOf('\nfunction useDomainCards(');

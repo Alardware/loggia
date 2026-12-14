@@ -24,7 +24,15 @@ const README = lire('README.fr.md');
 const MOTS = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
   'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt',
   // ASSERTION MODIFIÉE (21/11, ADR 0387) : vingt-et-une commandes réservées avec le planning des purificateurs.
-  'vingt-et-une'];
+  'vingt-et-une',
+  // ASSERTION MODIFIÉE (13/12, ADR 0404) : vingt-deux commandes réservées avec les réglages de la simulation de présence.
+  'vingt-deux',
+  // ASSERTION MODIFIÉE (14/12, ADR 0408) : vingt-quatre commandes réservées avec la lecture et le réglage du Wi-Fi des invités.
+  'vingt-trois', 'vingt-quatre',
+  // ASSERTION MODIFIÉE (14/12, ADR 0411) : vingt-six commandes réservées avec la lecture de l'accès à Home Assistant et la révocation d'un jeton.
+  'vingt-cinq', 'vingt-six',
+  // ASSERTION MODIFIÉE (14/12, ADR 0413) : vingt-sept commandes réservées avec les réglages du confort par épisodes.
+  'vingt-sept'];
 const enLettres = (n) => MOTS[n] || String(n);
 
 test('le nombre de commandes réservées aux administrateurs', () => {
@@ -66,7 +74,8 @@ test('le jeton d’accès : le README ne promet plus « un seul endroit »', () 
 
 test('« le TYPE d’appareil décide, jamais la largeur » : aucune règle de largeur ne montre la barre du bas', () => {
   const css = lire('src', 'index.css');
-  assert.match(README, /le TYPE d'appareil qui décide, jamais\s+la largeur/,
+  // ASSERTION MODIFIÉE (audit du 09/12, W5) : la règle se dit sans capitales d'insistance.
+  assert.match(README, /Ce qui compte, c'est l'appareil \(ordinateur,\s+tablette ou téléphone\), pas la largeur de la fenêtre/,
     'le README ne promet plus la règle : ce test n’a plus d’objet');
   /* Chaque bloc `@media (max-width: …)` est relu en entier : la barre du bas et
    * l'assistant qu'elle reprend n'ont rien à y faire. */

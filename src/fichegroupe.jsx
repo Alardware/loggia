@@ -15,9 +15,13 @@
  * L'historique du jour se lit UNE fois, à l'ouverture, pour tous les membres (journee.jsx) : il fait foi pour « depuis »
  * et « dernière ouverture » — lu sans changement aujourd'hui, l'heure se tait (`depuisQuand`).
  */
+import { useState, useEffect } from 'react';
 import { tr, trN, locale } from './i18n.js';
 import { Fi, useEtatServeur } from './ui.jsx';
-import { EnteteFiche, filet } from './fichecommune.jsx';
+import { EnteteFiche, filet, useJoursRestants, BoutonConfirme } from './fichecommune.jsx';
+import { commanderService } from './actions.js';
+import { LOGGIA_INDEX } from './state.js';
+import { dureeRestante } from './restant.js';
 import { relTime, nombre } from './format.js';
 import { dernierSignal } from './mesuresfiche.js';
 import { motsSurete, ICONES_ATTENTION, couleurPile, seuilsPile } from './attention.js';
@@ -27,6 +31,8 @@ import { useJournee, bandesDuJour, depuisQuand, dernierPassage, resumeJour, heur
 import { vueOuvertures, vuePresence, vueSecurite, delaiCourt, estMuet, estSonnette, sonne as sonneMembre } from './groupes.js';
 import { PANNEAU, SOUS } from './fichekit.js';
 import { chiffreMesure } from './confort.js';
+import { dessinOuverture } from './ouverture.js';
+import DessinOuverture from './dessinouverture.jsx';
 
 const RANGEE = { display: 'flex', flexDirection: 'column', width: '100%', boxSizing: 'border-box', padding: '12px 14px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--o-text)', textAlign: 'left' };
 const NOM = { display: 'block', fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' };
@@ -53,7 +59,7 @@ const enPhrase = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /* Ouvertures (cadre 1c, § 4.2). */
 export function Ouvertures({ ids, S, noms, pieces, briques, journee, maintenant, hass, onMembre }) {
-  const { etatsBinaires, pileDe, soeursDe, Dessin } = briques;
+  const { etatsBinaires, pileDe, soeursDe } = briques;
   const h = (t) => heure(t, locale());
   const lu = journee && journee !== 'erreur' ? journee : null;
   // Les états du jour d'un membre ; null si l'historique n'est pas lu, ou l'ignore (un recorder qui l'exclut) : alors ni bande ni heure devinées.
@@ -95,7 +101,9 @@ export function Ouvertures({ ids, S, noms, pieces, briques, journee, maintenant,
         return (
           <button key={id} type="button" onClick={() => onMembre(id)} style={{ ...RANGEE, borderTop: filet(i) }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
-              <Plaque><Dessin type={a.device_class === 'window' ? 'fenetre' : 'porte'} ouvert={ouvert} taille={28} /></Plaque>
+              {/* Le dessin de la tuile et de la popup d'une ouverture (ADR 0388), en petit (audit du 08/12, C7) : les rangées gardaient
+                * l'ancien, deux battants et un lavis jaune écrit en dur. */}
+              <Plaque><DessinOuverture type={dessinOuverture(a.device_class)} etat={muet ? 'muette' : ouvert ? 'ouverte' : 'fermee'} hauteur={28} /></Plaque>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={NOM}>{noms.get(id)}</span>
                 {/* « boîtier ouvert » : le mot de l'Accueil et de la fiche d'un sabotage (« Boîtier ouvert »), en minuscule au milieu de la ligne. */}
@@ -165,12 +173,48 @@ export function Presence({ ids, S, noms, briques, journee, derniers = null, main
   );
 }
 
+/* Tester un détecteur, couper sa sirène (lot C, M3 ; ADR 0405). Seulement si l'appareil d'un détecteur de fumée, de monoxyde ou de
+ * gaz publie le bouton — reconnu par le composant à sa clé stable (`detecteur` de l'index : 'test', 'silence'), jamais à son nom —
+ * et qu'il répond. Rien n'est jamais pressé seul :
+ *  - « Tester » en deux appuis (`BoutonConfirme` : armé, « Tester ? ») ; jamais pendant une alarme — un test ferait douter d'une
+ *    vraie alerte ;
+ *  - « Couper la sirène » d'un seul geste, seulement pendant une alarme et sur le détecteur qui sonne : quand ça hurle, on ne
+ *    demande pas deux fois. Le danger, lui, reste à l'écran tant que le détecteur le dit. */
+const CLASSES_TESTABLES = ['smoke', 'carbon_monoxide', 'gas'];
+
+/** Les boutons de test et de silence de l'appareil du détecteur `id` : `{ test, silence }`, des identifiants ou null. */
+export function boutonsDetecteur(id, S, soeurs) {
+  const meta = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
+  const classe = ((S[id] && S[id].attributes) || {}).device_class;
+  if (!meta || typeof meta.get !== 'function' || CLASSES_TESTABLES.indexOf(classe) < 0) return { test: null, silence: null };
+  const de = (role) => (soeurs || []).find(x => x.indexOf('button.') === 0 && meta.get(x) && meta.get(x).detecteur === role && S[x] && S[x].state !== 'unavailable') || null;
+  return { test: de('test'), silence: de('silence') };
+}
+
+/** Le geste d'une rangée de Sécurité : « Couper la sirène » ou « Tester », et ce que la demande est devenue, dit 5 s. */
+export function GesteDetecteur({ geste, bouton, hass, nom }) {
+  const [fait, setFait] = useState(false);
+  useEffect(() => { if (!fait) return undefined; const t = setTimeout(() => setFait(false), 5000); return () => clearTimeout(t); }, [fait]);
+  const presser = () => { commanderService(hass, bouton, 'button', 'press', { entity_id: bouton }); setFait(true); };
+  return (
+    <div data-geste-detecteur={geste} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '0 14px 12px 58px' }}>
+      {geste === 'silence'
+        ? <button type="button" onClick={presser} aria-label={tr('Couper la sirène de {nom}', { nom })}
+          style={{ minHeight: 40, padding: '0 14px', borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 800, background: 'var(--o-bad-fond)', color: '#fff' }}>{tr('Couper la sirène')}</button>
+        : <BoutonConfirme libelle={tr('Tester')} nom={tr('Tester {nom}', { nom })} onConfirme={presser} style={{ minHeight: 40 }} />}
+      {/* Toujours montée (ADR 0107) : une région remplie à son apparition se tairait. Vide, elle sort du flux. */}
+      <span role="status" className={fait ? undefined : 'o-vh'} style={fait ? { fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.4 } : undefined}>
+        {fait ? (geste === 'silence' ? tr('Silence demandé au détecteur.') : tr('Test demandé : s’il fonctionne, il sonne quelques secondes.')) : ''}</span>
+    </div>
+  );
+}
+
 /* Sécurité (cadre 1d, § 4.3 ; C4) : le mot — « Rien à signaler », « Fumée détectée », « 1 détecteur muet » —, la phrase — « Les {n}
  * détecteurs répondent », ou « {nom}, depuis 14:05 » —, une rangée par détecteur : la glyphe de sa famille, son nom, « Signal il y a
  * 4 min · pile 92 % » (une caméra n'a pas de pile : la sous-ligne la tait), son état — les mots d'`etatsBinaires()` en neutre, rouge s'il
  * sonne, « Indisponible » en rouge s'il est muet (C26, comme sa fiche ; audit du 19/10, lot 4). Pas de bande : un détecteur ne raconte pas sa journée. La note, sans « une heure »
  * (C4) : un détecteur qui ne répond plus passe en alerte ici. */
-export function Securite({ ids, S, noms, briques, journee, onMembre }) {
+export function Securite({ ids, S, noms, briques, journee, onMembre, hass = null }) {
   const { etatsBinaires, pileDe, soeursDe } = briques;
   const h = (t) => heure(t, locale());
   const v = vueSecurite(ids, S, noms);
@@ -184,6 +228,8 @@ export function Securite({ ids, S, noms, briques, journee, onMembre }) {
   const phrase = premier ? (t0 != null ? tr('{nom}, depuis {h}', { nom: noms.get(premier), h: h(t0) }) : noms.get(premier))
     : trN(ids.length, 'Le détecteur répond', 'Les {n} détecteurs répondent');
   const ordre = [...v.sonnent, ...v.muets, ...ids.filter(id => v.sonnent.indexOf(id) < 0 && v.muets.indexOf(id) < 0)];
+  // Une alarme en cours, n'importe où dans le groupe : aucun test ne se propose (M3).
+  const alarme = v.sonnent.length > 0;
   return (
     <Corps v={v} mot={mot} phrase={phrase} conseils={[]} note={tr('Un détecteur qui ne répond plus passe en alerte ici : sans réponse, il ne protège plus.')}>
       {ordre.map((id, i) => {
@@ -199,9 +245,11 @@ export function Securite({ ids, S, noms, briques, journee, onMembre }) {
         // Le chiffre dans l'unit\u00e9 du capteur (G1-D6) : \u00ab 300 \u00b5g/m\u00b3 \u00bb, plus \u00ab 300 ppm \u00bb ; arrondi comme sa carte l'\u00e9crit.
         const unite = (st && st.attributes && st.attributes.unit_of_measurement) || 'ppm';
         const etat = muet ? tr('Indisponible') : sonne ? e[0] : chiffre ? chiffreMesure('co', st.state, unite) + '\u00a0' + unite : e[1];
-        return (
+        const b = boutonsDetecteur(id, S, soeursDe(id));
+        const geste = sonne && b.silence ? 'silence' : !alarme && !muet && b.test ? 'test' : null;
+        const rangee = (
           /* Sans bande du jour, la rangée est la ligne elle-même : ce que le bouton dit se lit à deux niveaux (jsx-a11y). */
-          <button key={id} type="button" onClick={() => onMembre(id)} style={{ ...RANGEE, flexDirection: 'row', alignItems: 'center', gap: 12, borderTop: filet(i) }}>
+          <button key={id} type="button" onClick={() => onMembre(id)} style={{ ...RANGEE, flexDirection: 'row', alignItems: 'center', gap: 12, borderTop: geste ? 'none' : filet(i) }}>
             <Plaque fond={sonne ? 'rgba(var(--o-bad-rgb),.16)' : 'var(--o-s1)'} encre={sonne ? 'var(--o-bad)' : muet ? PLAQUE_MUETTE.encre : 'var(--o-text1)'}><Fi i={ICONES_ATTENTION[classe(id)] || ICONES_ATTENTION.safety} size={15} /></Plaque>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={NOM}>{noms.get(id)}</span>
@@ -210,6 +258,13 @@ export function Securite({ ids, S, noms, briques, journee, onMembre }) {
             <span style={{ fontSize: 13, fontWeight: 800, flexShrink: 0, color: sonne ? 'var(--o-bad)' : muet ? ENCRE_MUET : 'var(--o-text1)' }}>{etat}</span>
           </button>
         );
+        // Un geste de détecteur se pose sous sa rangée, dans le même filet : jamais un bouton dans le bouton.
+        return geste ? (
+          <div key={id} style={{ borderTop: filet(i) }}>
+            {rangee}
+            <GesteDetecteur geste={geste} bouton={geste === 'silence' ? b.silence : b.test} hass={hass} nom={noms.get(id)} />
+          </div>
+        ) : rangee;
       })}
     </Corps>
   );
@@ -220,9 +275,15 @@ export function Securite({ ids, S, noms, briques, journee, onMembre }) {
  * en tête —, les muettes à la fin. Une rangée chacune : l'appareil, sa pièce, la glyphe au niveau et le pourcentage à la règle de la
  * maison (`couleurPile`) ; une muette, « sans nouvelles depuis {quand} » ; une rangée ouvre la fiche de l'appareil. Le seuil est celui de
  * la veille des piles, que la racine de l'écran relit avec les veilles (§ 19.8, `useSeuilPile`, App.jsx) — la note le dit. */
-export function Piles({ piles, S, pieces, briques = null, maintenant, onMembre }) {
+/* Le temps qui reste à une pile (lot C, C21 ; ADR 0405) : la pente de son historique jusqu'au seuil de la veille, dite sous la
+ * rangée — « à changer dans environ 3 semaines » — quand elle tombe sous deux mois ; plus loin, ça n'aide personne. */
+const PILE_HORIZON_J = 60;
+
+export function Piles({ piles, S, pieces, briques = null, maintenant, onMembre, hass = null }) {
   const seuils = seuilsPile();
   const v = vuePiles(piles, seuils);
+  const restants = useJoursRestants(hass, v.ordre.filter(p => !p.binaire && !p.muette && p.niveau != null && p.niveau > seuils.alerte)
+    .map(p => ({ id: p.id, niveau: p.niveau, seuil: seuils.alerte })));
   const loc = locale();
   const t = maintenant == null ? Date.now() : maintenant;
   const pct = (p) => nombre(p.niveau, 0);
@@ -230,14 +291,15 @@ export function Piles({ piles, S, pieces, briques = null, maintenant, onMembre }
   const phrase = !premiere ? null
     : v.aChanger.length ? (premiere.binaire ? tr('{nom} signale une pile faible', { nom: premiere.nom }) : tr('{nom}, {p} %', { nom: premiere.nom, p: pct(premiere) }))
       : v.muettes.length ? tr('{nom} ne répond plus', { nom: premiere.nom }) : tr('La plus basse : {nom}, {p} %', { nom: premiere.nom, p: pct(premiere) });
-  const note = tr('Une pile est à changer sous {seuil} % — le seuil de la veille des piles (Règles › Veilles) ; critique à {danger} %.', { seuil: seuils.alerte, danger: seuils.danger });
+  const note = tr('Une pile est à changer sous {seuil} % : le seuil de la veille des piles (Règles › Veilles) ; critique à {danger} %.', { seuil: seuils.alerte, danger: seuils.danger });
   return (
     <Corps v={v} mot={v.phrase} phrase={phrase} conseils={[]} note={note}>
       {v.ordre.map((p, i) => {
         const aChanger = v.aChanger.indexOf(p) >= 0;
         const ton = p.muette ? null : aChanger ? (p.niveau != null && p.niveau <= seuils.danger ? 'bad' : 'warn') : null;
         const depuis = p.muette && S[p.id] ? Date.parse(S[p.id].last_changed) : NaN;
-        const sous = [pieces.get(p.id) || null, p.muette ? tr('sans nouvelles depuis {quand}', { quand: Number.isFinite(depuis) ? quandPlante(depuis, t, loc) : '\u2014' }) : null].filter(Boolean).join(' · ');
+        const reste = restants[p.id] != null && restants[p.id] <= PILE_HORIZON_J ? tr('à changer dans {quand}', { quand: dureeRestante(restants[p.id]) }) : null;
+        const sous = [pieces.get(p.id) || null, p.muette ? tr('sans nouvelles depuis {quand}', { quand: Number.isFinite(depuis) ? quandPlante(depuis, t, loc) : '\u2014' }) : null, reste].filter(Boolean).join(' · ');
         // Une pile binaire dit les mots de LA table des binaires (`etatsBinaires().battery`) : « Pile faible », « Pile en forme », comme sa carte.
         const motsPile = (briques && briques.etatsBinaires().battery) || [tr('Pile faible'), tr('Pile en forme')];
         const valeur = p.muette ? tr('Indisponible') : p.binaire ? motsPile[p.allume ? 0 : 1] : pct(p) + '\u00a0%';
@@ -262,11 +324,11 @@ function Corps({ v, mot, phrase, conseils, note = null, children }) {
     <div style={{ ...PANNEAU, padding: 18, background: teinte ? 'rgba(' + teinte + ',.06)' : 'var(--o-s3)' }}>
       {/* Le grand mot se coupe s'il le faut : « Sicherheitswarnung » débordait à 320 px. */}
       <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, color: v.ton ? ENCRES[v.ton] : 'var(--o-text)', overflowWrap: 'anywhere' }}>{mot}</div>
-      {phrase && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 6, color: 'var(--o-text2)' }}>{phrase}</div>}
-      {conseils.map(c => <div key={c} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text1)', marginTop: 6, lineHeight: 1.45 }}>{c}</div>)}
+      {phrase && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6, color: 'var(--o-text2)' }}>{phrase}</div>}
+      {conseils.map(c => <div key={c} style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text1)', marginTop: 6, lineHeight: 1.45 }}>{c}</div>)}
     </div>
     <div style={{ ...PANNEAU, overflow: 'hidden' }}>{children}</div>
-    {note && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.45, padding: '0 4px' }}>{note}</div>}
+    {note && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.45, padding: '0 4px' }}>{note}</div>}
   </>);
 }
 
@@ -291,11 +353,11 @@ export default function FicheGroupeContent({ groupe, nom, ids, hass, noms, piece
     <div className="rb-fiche" data-groupe={groupe} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <EnteteFiche nom={nom} plaque={plaque} sousNom={sorte} />
       {groupe === 'piles'
-        ? <Piles piles={piles || []} S={S} pieces={pieces} briques={briques} maintenant={t} onMembre={onMembre} />
+        ? <Piles piles={piles || []} S={S} pieces={pieces} briques={briques} maintenant={t} onMembre={onMembre} hass={hass} />
         : groupe === 'presence'
         ? <Presence ids={ids} S={S} noms={noms} briques={briques} journee={journee} derniers={derniers} maintenant={t} ctx={ctx} onMembre={onMembre} />
         : groupe === 'securite'
-          ? <Securite ids={ids} S={S} noms={noms} briques={briques} journee={journee} onMembre={onMembre} />
+          ? <Securite ids={ids} S={S} noms={noms} briques={briques} journee={journee} onMembre={onMembre} hass={hass} />
           : <Ouvertures ids={ids} S={S} noms={noms} pieces={pieces} briques={briques} journee={journee} maintenant={t} hass={hass} onMembre={onMembre} />}
     </div>
   );

@@ -118,7 +118,7 @@ export function NuitReglages({ hass, cardSt }) {
   const simu = cfg.simulation || {};
   const label = { fontSize: 12, fontWeight: 700 };
   const ligne = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 };
-  const champ = { padding: '8px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 600 };
+  const champ = { padding: '8px 12px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontSize: 13, fontWeight: 500 };
 
 
   // Le fondu ne tient que si la lampe sait le faire : on le dit plutôt que de
@@ -142,7 +142,7 @@ export function NuitReglages({ hass, cardSt }) {
           desc={tr('Allumée le soir, elle s’éteint toute seule après le délai réglé.')}
           on={v.actif} cb={() => enregistrer({ veilleuse: { actif: !v.actif } })} plie={pliVeilleuse} onPlier={plierVeilleuse} zone="nuit-veilleuse" />
         {etat.en_cours && etat.en_cours.length > 0 && (
-          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 800, color: 'var(--o-warn2)' }}>
+          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--o-warn2)' }}>
             {tr('Décompte en cours.')}
           </div>
         )}
@@ -160,7 +160,7 @@ export function NuitReglages({ hass, cardSt }) {
               <input aria-label={tr('Durée du fondu, en minutes')} type="number" value={v.fondu != null ? v.fondu : 5} min={0} max={30}
                 onChange={e => enregistrer({ veilleuse: { fondu: Math.max(0, Math.min(30, Number(e.target.value) || 0)) } })}
                 style={{ ...champ, width: 74 }} />
-              <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>{tr('min — 0 pour une extinction franche')}</span>
+              <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>{tr('min (0 pour une extinction franche)')}</span>
             </div>
             {v.fondu > 0 && sansFondu.length > 0 && (
               <div style={{ marginTop: 8, fontSize: 12, fontWeight: 700, color: 'var(--o-warn2)' }}>
@@ -181,7 +181,7 @@ export function NuitReglages({ hass, cardSt }) {
             <div style={{ marginTop: 14 }}>
               <div style={{ ...label, marginBottom: 7 }}>{tr('Quelles lampes')}</div>
               {lampes.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Aucune lampe trouvée.')}</div>
+                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Aucune lampe trouvée.')}</div>
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {lampes.map(l => {
@@ -226,7 +226,7 @@ export function NuitReglages({ hass, cardSt }) {
             </div>
             <div style={{ marginTop: 14 }}>
               <div style={{ ...label, marginBottom: 4 }}>{tr('Sauf celles-ci')}</div>
-              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 8 }}>
                 {tr('La veilleuse d’une chambre a rarement sa place ici.')}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -253,7 +253,7 @@ export function NuitReglages({ hass, cardSt }) {
           desc={tr('La nuit, un mouvement dans une pièce allume ses lampes à faible intensité ; sans mouvement, elles s’éteignent seules.')}
           on={ecl.actif} cb={() => enregistrer({ eclairage: { actif: !ecl.actif } })} plie={pliEclairage} onPlier={plierEclairage} zone="nuit-eclairage" />
         {etat.eclairees && Object.keys(etat.eclairees).length > 0 && (
-          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 800, color: 'var(--o-warn2)' }}>
+          <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--o-warn2)' }}>
             {tr('Allumé par la règle : {p}', { p: Object.keys(etat.eclairees).join(', ') })}
           </div>
         )}
@@ -273,13 +273,13 @@ export function NuitReglages({ hass, cardSt }) {
                 style={{ ...champ, width: 74 }} />
               <span style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 700 }}>{tr('min sans mouvement')}</span>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 8 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 8 }}>
               {tr('Une lampe déjà allumée n’est pas touchée. Une lampe montée à la main reste allumée : la règle lâche.')}
             </div>
             <div style={{ marginTop: 14 }}>
               <div style={{ ...label, marginBottom: 7 }}>{tr('Quelles pièces')}</div>
               {piecesMouvement.length === 0 && (
-                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
+                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
                   {tr('Aucune pièce avec un capteur de mouvement et une lampe. Rangez-les dans une zone Home Assistant : la règle s’appuie dessus.')}
                 </div>
               )}

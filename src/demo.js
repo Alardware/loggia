@@ -39,6 +39,8 @@ const estVolet = estVoletDemo;
 const estMuetVolet = estMuetVoletDemo;
 
 const maintenant = () => new Date().toISOString();
+/* Le compte de la démo est celui d'Alex : sa fiche montre ses rappels (lot J, ADR 0412) ; celle des autres personnes n'en montre pas. */
+const ID_COMPTE_DEMO = 'demo';
 /* Un seul endroit traduit les noms : ici. Chaque etat factice passe par `s`,
  * les cent-vingt `friendly_name` sont donc couverts sans les toucher un par
  * un. `toucher()` ne fait que FUSIONNER des attributs deja batis : il ne
@@ -142,6 +144,20 @@ const APPAREILS = {
   'Anniversaires': { en: 'Birthdays', de: 'Geburtstage', nl: 'Verjaardagen', it: 'Compleanni', es: 'Cumpleaños', pl: 'Urodziny' },
   'Recyclables': { en: 'Recycling', de: 'Wertstoffe', nl: 'Recyclebaar', it: 'Riciclabili', es: 'Reciclables', pl: 'Surowce wtórne' },
   'Verre': { en: 'Glass', de: 'Glas', nl: 'Glas', it: 'Vetro', es: 'Vidrio', pl: 'Szkło' },
+  // Lot E (ADR 0407) : les jours fériés et le jour ouvré (C8), l'orage (M19), les tomates du jardin (M10).
+  'Jours fériés': { en: 'Public holidays', de: 'Feiertage', nl: 'Feestdagen', it: 'Festività', es: 'Días festivos', pl: 'Dni wolne od pracy' },
+  'Jour ouvré': { en: 'Workday', de: 'Arbeitstag', nl: 'Werkdag', it: 'Giorno lavorativo', es: 'Día laborable', pl: 'Dzień roboczy' },
+  'Jour de l’an': { en: 'New Year’s Day', de: 'Neujahr', nl: 'Nieuwjaarsdag', it: 'Capodanno', es: 'Año Nuevo', pl: 'Nowy Rok' },
+  'Fête du Travail': { en: 'Labour Day', de: 'Tag der Arbeit', nl: 'Dag van de Arbeid', it: 'Festa dei lavoratori', es: 'Día del Trabajo', pl: 'Święto Pracy' },
+  'Fête nationale': { en: 'National Day', de: 'Nationalfeiertag', nl: 'Nationale feestdag', it: 'Festa nazionale', es: 'Fiesta nacional', pl: 'Święto narodowe' },
+  'Assomption': { en: 'Assumption Day', de: 'Mariä Himmelfahrt', nl: 'Maria-Tenhemelopneming', it: 'Assunzione', es: 'Asunción', pl: 'Wniebowzięcie' },
+  'Toussaint': { en: 'All Saints’ Day', de: 'Allerheiligen', nl: 'Allerheiligen', it: 'Ognissanti', es: 'Todos los Santos', pl: 'Wszystkich Świętych' },
+  'Noël': { en: 'Christmas Day', de: 'Weihnachten', nl: 'Kerstmis', it: 'Natale', es: 'Navidad', pl: 'Boże Narodzenie' },
+  'Fête locale': { en: 'Local holiday', de: 'Lokaler Feiertag', nl: 'Lokale feestdag', it: 'Festa patronale', es: 'Fiesta local', pl: 'Święto lokalne' },
+  'Vacances scolaires': { en: 'School holidays', de: 'Schulferien', nl: 'Schoolvakantie', it: 'Vacanze scolastiche', es: 'Vacaciones escolares', pl: 'Ferie szkolne' },
+  'Compteur de foudre': { en: 'Lightning counter', de: 'Blitzzähler', nl: 'Bliksemteller', it: 'Contatore fulmini', es: 'Contador de rayos', pl: 'Licznik wyładowań' },
+  'Distance de la foudre': { en: 'Lightning distance', de: 'Blitzentfernung', nl: 'Bliksemafstand', it: 'Distanza fulmini', es: 'Distancia de rayos', pl: 'Odległość wyładowań' },
+  'Tomates': { en: 'Tomatoes', de: 'Tomaten', nl: 'Tomaten', it: 'Pomodori', es: 'Tomates', pl: 'Pomidory' },
   'Ordures ménagères': { en: 'Household waste', de: 'Restmüll', nl: 'Restafval', it: 'Rifiuti indifferenziati', es: 'Basura doméstica', pl: 'Odpady zmieszane' },
   'Repas du matin': { en: 'Morning meal', de: 'Morgenmahlzeit', nl: 'Ochtendmaaltijd', it: 'Pasto del mattino', es: 'Comida de la mañana', pl: 'Poranny posiłek' },
   'Repas du soir': { en: 'Evening meal', de: 'Abendmahlzeit', nl: 'Avondmaaltijd', it: 'Pasto della sera', es: 'Comida de la noche', pl: 'Wieczorny posiłek' },
@@ -221,6 +237,9 @@ const APPAREILS = {
   'Caméra entrée Détection des pleurs': { en: 'Entrance camera Crying detection', de: 'Kamera Eingang Weinerkennung', nl: 'Camera entree Huildetectie', it: 'Telecamera ingresso Rilevamento pianto', es: 'Cámara entrada Detección de llanto', pl: 'Kamera wejście Wykrywanie płaczu' },
   'Caméra entrée Mode privé': { en: 'Entrance camera Privacy mode', de: 'Kamera Eingang Privatmodus', nl: 'Camera entree Privémodus', it: 'Telecamera ingresso Modalità privata', es: 'Cámara entrada Modo privado', pl: 'Kamera wejście Tryb prywatny' },
   'Caméra entrée Mouvement': { en: 'Entrance camera Motion', de: 'Kamera Eingang Bewegung', nl: 'Camera entree Beweging', it: 'Telecamera ingresso Movimento', es: 'Cámara entrada Movimiento', pl: 'Kamera wejście Ruch' },
+  'Fenêtre chambre Poignée': { en: 'Bedroom window Handle', de: 'Fenster Schlafzimmer Griff', nl: 'Raam slaapkamer Handgreep', it: 'Finestra camera Maniglia', es: 'Ventana dormitorio Manilla', pl: 'Okno sypialnia Klamka' },
+  'Caméra entrée Pleurs': { en: 'Entrance camera Crying', de: 'Kamera Eingang Weinen', nl: 'Camera entree Huilen', it: 'Telecamera ingresso Pianto', es: 'Cámara entrada Llanto', pl: 'Kamera wejście Płacz' },
+  'Caméra entrée Position': { en: 'Entrance camera Position', de: 'Kamera Eingang Position', nl: 'Camera entree Positie', it: 'Telecamera ingresso Posizione', es: 'Cámara entrada Posición', pl: 'Kamera wejście Pozycja' },
   'Caméra entrée Personne': { en: 'Entrance camera Person', de: 'Kamera Eingang Person', nl: 'Camera entree Persoon', it: 'Telecamera ingresso Persona', es: 'Cámara entrada Persona', pl: 'Kamera wejście Osoba' },
   'Caméra entrée Sonnette': { en: 'Entrance camera Doorbell', de: 'Kamera Eingang Klingel', nl: 'Camera entree Deurbel', it: 'Telecamera ingresso Campanello', es: 'Cámara entrada Timbre', pl: 'Kamera wejście Dzwonek' },
   'Caméra entrée Colis': { en: 'Entrance camera Package', de: 'Kamera Eingang Paket', nl: 'Camera entree Pakket', it: 'Telecamera ingresso Pacco', es: 'Cámara entrada Paquete', pl: 'Kamera wejście Paczka' },
@@ -258,6 +277,9 @@ const APPAREILS = {
   'Echo Show Salon': { en: 'Living room Echo Show', de: 'Echo Show Wohnzimmer', nl: 'Echo Show woonkamer', it: 'Echo Show soggiorno', es: 'Echo Show salón', pl: 'Echo Show salon' },
   'Echo Dot - Bureau': { en: 'Echo Dot - Office', de: 'Echo Dot - Büro', nl: 'Echo Dot - Kantoor', it: 'Echo Dot - Studio', es: 'Echo Dot - Despacho', pl: 'Echo Dot - Biuro' },
   'Partout': { en: 'Everywhere', de: 'Überall', nl: 'Overal', it: 'Ovunque', es: 'En todas partes', pl: 'Wszędzie' },
+  // La console du salon (lot G, M22) : un nom de produit se lit pareil partout.
+  'Console Salon': { en: 'Living room console', de: 'Konsole Wohnzimmer', nl: 'Console woonkamer', it: 'Console soggiorno', es: 'Consola salón', pl: 'Konsola salon' },
+  'Xbox Series X': { en: 'Xbox Series X', de: 'Xbox Series X', nl: 'Xbox Series X', it: 'Xbox Series X', es: 'Xbox Series X', pl: 'Xbox Series X' },
   'Apple TV 4K': { en: 'Apple TV 4K', de: 'Apple TV 4K', nl: 'Apple TV 4K', it: 'Apple TV 4K', es: 'Apple TV 4K', pl: 'Apple TV 4K' },
   'Echo Dot (3e génération)': { en: 'Echo Dot (3rd Gen)', de: 'Echo Dot (3. Generation)', nl: 'Echo Dot (3e generatie)', it: 'Echo Dot (3ª generazione)', es: 'Echo Dot (3.ª generación)', pl: 'Echo Dot (3. generacji)' },
   'Echo Dot': { en: 'Echo Dot', de: 'Echo Dot', nl: 'Echo Dot', it: 'Echo Dot', es: 'Echo Dot', pl: 'Echo Dot' },
@@ -575,6 +597,76 @@ const APPAREILS = {
   'Fontaine jours de filtre': { en: 'Water fountain filter days', de: 'Trinkbrunnen Filtertage', nl: 'Drinkfontein filterdagen', it: 'Fontanella giorni filtro', es: 'Fuente días de filtro', pl: 'Poidło dni filtra' },
   'Fontaine pompe': { en: 'Water fountain pump', de: 'Trinkbrunnen Pumpe', nl: 'Drinkfontein pomp', it: 'Fontanella pompa', es: 'Fuente bomba', pl: 'Poidło pompa' },
   'Fontaine filtre remplacé': { en: 'Water fountain filter replaced', de: 'Trinkbrunnen Filter gewechselt', nl: 'Drinkfontein filter vervangen', it: 'Fontanella filtro sostituito', es: 'Fuente filtro cambiado', pl: 'Poidło filtr wymieniony' },
+  // Lot A (ADR 0401) — début
+  'Cours de piano': { en: 'Piano lesson', de: 'Klavierstunde', nl: 'Pianples', it: 'Lezione di pianoforte', es: 'Clase de piano', pl: 'Lekcja fortepianu' },
+  'Salle de musique': { en: 'Music room', de: 'Musikzimmer', nl: 'Muziekkamer', it: 'Sala di musica', es: 'Sala de música', pl: 'Sala muzyczna' },
+  'Apporter les partitions.': { en: 'Bring the sheet music.', de: 'Die Noten mitbringen.', nl: 'De bladmuziek meenemen.', it: 'Portare gli spartiti.', es: 'Llevar las partituras.', pl: 'Zabrać nuty.' },
+  // Lot J (ADR 0412) : deux rappels en retard de plusieurs jours (K2), le téléphone d'une personne absente (K3).
+  'Rapporter les livres': { en: 'Return the library books', de: 'Die Bücher zurückbringen', nl: 'De bibliotheekboeken terugbrengen', it: 'Restituire i libri alla biblioteca', es: 'Devolver los libros de la biblioteca', pl: 'Oddać książki do biblioteki' },
+  'Payer la cantine': { en: 'Pay the school canteen', de: 'Die Schulkantine bezahlen', nl: 'De schoolkantine betalen', it: 'Pagare la mensa', es: 'Pagar el comedor', pl: 'Zapłacić za stołówkę' },
+  'Téléphone d’Alex batterie': { en: 'Alex’s phone battery', de: 'Alex’ Telefon Batterie', nl: 'Telefoon van Alex batterij', it: 'Telefono di Alex batteria', es: 'Teléfono de Alex batería', pl: 'Telefon Alexa bateria' },
+  'Téléphone d’Alex': { en: 'Alex’s phone', de: 'Alex’ Telefon', nl: 'Telefoon van Alex', it: 'Telefono di Alex', es: 'Teléfono de Alex', pl: 'Telefon Alexa' },
+  'Détartrer la cafetière': { en: 'Descale the coffee machine', de: 'Kaffeemaschine entkalken', nl: 'Koffiemachine ontkalken', it: 'Decalcificare la macchina del caffè', es: 'Descalcificar la cafetera', pl: 'Odkamienić ekspres do kawy' },
+  'Tester les détecteurs de fumée': { en: 'Test the smoke detectors', de: 'Rauchmelder testen', nl: 'Rookmelders testen', it: 'Provare i rilevatori di fumo', es: 'Probar los detectores de humo', pl: 'Sprawdzić czujniki dymu' },
+  'Lait': { en: 'Milk', de: 'Milch', nl: 'Melk', it: 'Latte', es: 'Leche', pl: 'Mleko' },
+  'Blanc chaud, culot E27': { en: 'Warm white, E27 base', de: 'Warmweiß, Sockel E27', nl: 'Warm wit, fitting E27', it: 'Bianco caldo, attacco E27', es: 'Blanco cálido, casquillo E27', pl: 'Ciepła biel, trzonek E27' },
+  'Pâtes': { en: 'Pasta', de: 'Nudeln', nl: 'Pasta', it: 'Pasta', es: 'Pasta', pl: 'Makaron' },
+  'Gâteau': { en: 'Cake', de: 'Kuchen', nl: 'Taart', it: 'Torta', es: 'Tarta', pl: 'Ciasto' },
+  'Vacances à la mer': { en: 'Seaside holiday', de: 'Urlaub am Meer', nl: 'Vakantie aan zee', it: 'Vacanza al mare', es: 'Vacaciones en la playa', pl: 'Wakacje nad morzem' },
+  // Lot A (ADR 0401) — fin
+  // Lot B (ADR 0402) — début
+  'Onduleur de secours': { en: 'Backup UPS', de: 'Notstrom-USV', nl: 'Noodstroom-UPS', it: 'Gruppo di continuità', es: 'SAI de respaldo', pl: 'Awaryjny zasilacz UPS' },
+  'Onduleur de secours Statut': { en: 'Backup UPS Status', de: 'Notstrom-USV Status', nl: 'Noodstroom-UPS Status', it: 'Gruppo di continuità Stato', es: 'SAI de respaldo Estado', pl: 'Awaryjny zasilacz UPS Stan' },
+  'Onduleur de secours Charge': { en: 'Backup UPS Charge', de: 'Notstrom-USV Ladung', nl: 'Noodstroom-UPS Lading', it: 'Gruppo di continuità Carica', es: 'SAI de respaldo Carga', pl: 'Awaryjny zasilacz UPS Naładowanie' },
+  'Onduleur de secours Autonomie': { en: 'Backup UPS Runtime', de: 'Notstrom-USV Laufzeit', nl: 'Noodstroom-UPS Autonomie', it: 'Gruppo di continuità Autonomia', es: 'SAI de respaldo Autonomía', pl: 'Awaryjny zasilacz UPS Czas pracy' },
+  'Mode invité': { en: 'Guest mode', de: 'Gastmodus', nl: 'Gastmodus', it: 'Modalità ospiti', es: 'Modo invitados', pl: 'Tryb gościa' },
+  // Lot B (ADR 0402) — fin
+  // Lot C (ADR 0405) — début
+  'Cuve de fioul': { en: 'Heating oil tank', de: 'Heizöltank', nl: 'Stookolietank', it: 'Serbatoio del gasolio', es: 'Depósito de gasóleo', pl: 'Zbiornik oleju opałowego' },
+  'Cuve de fioul volume': { en: 'Heating oil tank volume', de: 'Heizöltank Volumen', nl: 'Stookolietank volume', it: 'Serbatoio del gasolio volume', es: 'Depósito de gasóleo volumen', pl: 'Zbiornik oleju opałowego objętość' },
+  'Cuve de fioul niveau': { en: 'Heating oil tank level', de: 'Heizöltank Füllstand', nl: 'Stookolietank niveau', it: 'Serbatoio del gasolio livello', es: 'Depósito de gasóleo nivel', pl: 'Zbiornik oleju opałowego poziom' },
+  'Jauge de cuve': { en: 'Tank gauge', de: 'Tankanzeige', nl: 'Tankmeter', it: 'Indicatore di livello', es: 'Medidor de depósito', pl: 'Wskaźnik poziomu' },
+  // L'électroménager connecté (lot G, M1 ; ADR 0409) : un lave-linge qui tourne et un sèche-linge fini, aux mots de deux intégrations.
+  'Lave-linge': { en: 'Washing machine', de: 'Waschmaschine', nl: 'Wasmachine', it: 'Lavatrice', es: 'Lavadora', pl: 'Pralka' },
+  'Sèche-linge': { en: 'Tumble dryer', de: 'Trockner', nl: 'Droger', it: 'Asciugatrice', es: 'Secadora', pl: 'Suszarka' },
+  'Électroménager connecté': { en: 'Connected appliance', de: 'Vernetztes Haushaltsgerät', nl: 'Aangesloten huishoudapparaat', it: 'Elettrodomestico connesso', es: 'Electrodoméstico conectado', pl: 'Urządzenie AGD z łącznością' },
+  'Lave-linge état': { en: 'Washing machine status', de: 'Waschmaschine Status', nl: 'Wasmachine status', it: 'Lavatrice stato', es: 'Lavadora estado', pl: 'Pralka stan' },
+  'Lave-linge porte': { en: 'Washing machine door', de: 'Waschmaschine Tür', nl: 'Wasmachine deur', it: 'Lavatrice sportello', es: 'Lavadora puerta', pl: 'Pralka drzwi' },
+  'Lave-linge fin du programme': { en: 'Washing machine program end', de: 'Waschmaschine Programmende', nl: 'Wasmachine einde programma', it: 'Lavatrice fine programma', es: 'Lavadora fin del programa', pl: 'Pralka koniec programu' },
+  'Lave-linge programme': { en: 'Washing machine program', de: 'Waschmaschine Programm', nl: 'Wasmachine programma', it: 'Lavatrice programma', es: 'Lavadora programa', pl: 'Pralka program' },
+  'Lave-linge avancement': { en: 'Washing machine progress', de: 'Waschmaschine Fortschritt', nl: 'Wasmachine voortgang', it: 'Lavatrice avanzamento', es: 'Lavadora progreso', pl: 'Pralka postęp' },
+  'Lave-linge puissance': { en: 'Washing machine power', de: 'Waschmaschine Leistung', nl: 'Wasmachine vermogen', it: 'Lavatrice potenza', es: 'Lavadora potencia', pl: 'Pralka moc' },
+  'Sèche-linge état': { en: 'Tumble dryer status', de: 'Trockner Status', nl: 'Droger status', it: 'Asciugatrice stato', es: 'Secadora estado', pl: 'Suszarka stan' },
+  'Sèche-linge porte': { en: 'Tumble dryer door', de: 'Trockner Tür', nl: 'Droger deur', it: 'Asciugatrice sportello', es: 'Secadora puerta', pl: 'Suszarka drzwi' },
+  'Sèche-linge réservoir plein': { en: 'Tumble dryer tank full', de: 'Trockner Behälter voll', nl: 'Droger reservoir vol', it: 'Asciugatrice serbatoio pieno', es: 'Secadora depósito lleno', pl: 'Suszarka zbiornik pełny' },
+  'Imprimante': { en: 'Printer', de: 'Drucker', nl: 'Printer', it: 'Stampante', es: 'Impresora', pl: 'Drukarka' },
+  'Imprimante laser couleur': { en: 'Colour laser printer', de: 'Farblaserdrucker', nl: 'Kleurenlaserprinter', it: 'Stampante laser a colori', es: 'Impresora láser a color', pl: 'Kolorowa drukarka laserowa' },
+  'Imprimante état': { en: 'Printer status', de: 'Drucker Status', nl: 'Printer status', it: 'Stampante stato', es: 'Impresora estado', pl: 'Drukarka stan' },
+  'prête': { en: 'ready', de: 'bereit', nl: 'gereed', it: 'pronta', es: 'lista', pl: 'gotowa' },
+  'Imprimante toner noir': { en: 'Printer black toner', de: 'Drucker Toner Schwarz', nl: 'Printer toner zwart', it: 'Stampante toner nero', es: 'Impresora tóner negro', pl: 'Drukarka toner czarny' },
+  'Imprimante toner cyan': { en: 'Printer cyan toner', de: 'Drucker Toner Cyan', nl: 'Printer toner cyaan', it: 'Stampante toner ciano', es: 'Impresora tóner cian', pl: 'Drukarka toner cyjan' },
+  'Imprimante toner magenta': { en: 'Printer magenta toner', de: 'Drucker Toner Magenta', nl: 'Printer toner magenta', it: 'Stampante toner magenta', es: 'Impresora tóner magenta', pl: 'Drukarka toner magenta' },
+  'Imprimante toner jaune': { en: 'Printer yellow toner', de: 'Drucker Toner Gelb', nl: 'Printer toner geel', it: 'Stampante toner giallo', es: 'Impresora tóner amarillo', pl: 'Drukarka toner żółty' },
+  'Imprimante tambour': { en: 'Printer drum', de: 'Drucker Trommel', nl: 'Printer drum', it: 'Stampante tamburo', es: 'Impresora tambor', pl: 'Drukarka bęben' },
+  'Tablette murale': { en: 'Wall tablet', de: 'Wandtablet', nl: 'Wandtablet', it: 'Tablet a parete', es: 'Tableta de pared', pl: 'Tablet ścienny' },
+  'Tablette murale batterie': { en: 'Wall tablet battery', de: 'Wandtablet Akku', nl: 'Wandtablet batterij', it: 'Tablet a parete batteria', es: 'Tableta de pared batería', pl: 'Tablet ścienny bateria' },
+  'Tablette murale état de la batterie': { en: 'Wall tablet battery state', de: 'Wandtablet Akkuzustand', nl: 'Wandtablet batterijstatus', it: 'Tablet a parete stato batteria', es: 'Tableta de pared estado de la batería', pl: 'Tablet ścienny stan baterii' },
+  'Téléphone': { en: 'Phone', de: 'Telefon', nl: 'Telefoon', it: 'Telefono', es: 'Teléfono', pl: 'Telefon' },
+  'Tablette': { en: 'Tablet', de: 'Tablet', nl: 'Tablet', it: 'Tablet', es: 'Tableta', pl: 'Tablet' },
+  // Les jetons longue durée de la page « Accès à Home Assistant » (lot I, ADR 0411) : des noms de clients, comme ceux qu'on donne à un jeton.
+  'Tablette du couloir': { en: 'Hallway tablet', de: 'Flur-Tablet', nl: 'Tablet in de gang', it: 'Tablet del corridoio', es: 'Tableta del pasillo', pl: 'Tablet w korytarzu' },
+  'Script d’export': { en: 'Export script', de: 'Export-Skript', nl: 'Exportscript', it: 'Script di esportazione', es: 'Script de exportación', pl: 'Skrypt eksportu' },
+  'Ardoise du salon': { en: 'Living room slate', de: 'Wohnzimmer-Tafel', nl: 'Schrijfbord in de woonkamer', it: 'Lavagna del salotto', es: 'Pizarra del salón', pl: 'Tablica w salonie' },
+  'Essai de sauvegarde': { en: 'Backup test', de: 'Sicherungstest', nl: 'Back-uptest', it: 'Prova di backup', es: 'Prueba de copia de seguridad', pl: 'Test kopii zapasowej' },
+  'test': { en: 'test', de: 'Test', nl: 'test', it: 'test', es: 'prueba', pl: 'test' },
+  'silence': { en: 'silence', de: 'Stummschaltung', nl: 'stilte', it: 'silenzio', es: 'silencio', pl: 'wyciszenie' },
+  'qualité du lien': { en: 'link quality', de: 'Verbindungsqualität', nl: 'verbindingskwaliteit', it: 'qualità del collegamento', es: 'calidad del enlace', pl: 'jakość łącza' },
+  // Lot C (ADR 0405) — fin
+  // Lot D (ADR 0406) — début : le sous-compteur du bureau (C15), la puissance souscrite (C17), la puissance d'une ampoule (C19).
+  'Tableau du bureau': { en: 'Office sub-panel', de: 'Unterverteilung Büro', nl: 'Groepenkast kantoor', it: 'Quadro dello studio', es: 'Cuadro del despacho', pl: 'Rozdzielnica biura' },
+  'Compteur puissance souscrite': { en: 'Meter subscribed power', de: 'Zähler vertragliche Leistung', nl: 'Meter gecontracteerd vermogen', it: 'Contatore potenza impegnata', es: 'Contador potencia contratada', pl: 'Licznik moc umowna' },
+  'Ampoule Chambre puissance': { en: 'Bedroom bulb power', de: 'Glühbirne Schlafzimmer Leistung', nl: 'Lamp slaapkamer vermogen', it: 'Lampadina camera potenza', es: 'Bombilla dormitorio potencia', pl: 'Żarówka sypialnia moc' },
+  // Lot D (ADR 0406) — fin
 };
 
 /** Le nom d'un appareil, sinon d'un lieu, dans la langue de la demonstration. */
@@ -599,7 +691,8 @@ const PORTE_DEMO = {
   colis: () => new Date(Date.now() - 25 * 60000).toISOString(),
 };
 // Le colis d'UniFi Protect porte la clé de traduction `package` : c'est par elle qu'il se reconnaît.
-const metaPorteDemo = (id) => (id === 'event.camera_entree_colis' ? { key: 'package' } : {});
+const CLES_CAMERA_DEMO = { 'event.camera_entree_colis': 'package', 'binary_sensor.camera_entree_pleurs': 'baby_cry', 'select.camera_entree_position': 'preset' };
+const metaPorteDemo = (id) => (CLES_CAMERA_DEMO[id] ? { key: CLES_CAMERA_DEMO[id] } : {});
 
 function etatsInitiaux() {
   const states = {
@@ -607,8 +700,8 @@ function etatsInitiaux() {
     'sun.sun': etatSoleilDemo(horlogeVolets()),
     'weather.maison': s('partlycloudy', { friendly_name: 'Météo', temperature: 24.3, humidity: 52, temperature_unit: '°C', supported_features: 3,
       apparent_temperature: 26, wind_speed: 9, wind_gust_speed: 20, wind_bearing: 281, wind_speed_unit: 'km/h',
-      pressure: 1014, uv_index: 3, visibility: 12 }),
-    // Ses capteurs de Météo-France (lot 5 Gladys, ADR 0309) : les probabilités, et une averse dans 20 minutes.
+      pressure: 1014, pressure_unit: 'hPa', uv_index: 3, visibility: 12 }),
+    // Ses capteurs de Météo-France (lot 5 du 31/10, ADR 0309) : les probabilités, et une averse dans 20 minutes.
     ...capteursMeteoFranceDemo(),
     /* 39 = maison (1) + absent (2) + nuit (4) + vacances (32), les quatre modes
      * que `callService` modelise plus bas. Un vrai panneau publie ce masque, et
@@ -625,13 +718,17 @@ function etatsInitiaux() {
     'camera.entree': s('idle', { friendly_name: 'Caméra entrée' }),
     'switch.camera_entree_detection_mouvement': s('on', { friendly_name: 'Caméra entrée Détection de mouvement' }),
     'switch.camera_entree_suivi': s('off', { friendly_name: 'Caméra entrée Suivi de mouvement' }),
-    'switch.camera_entree_pleurs': s('off', { friendly_name: 'Caméra entrée Détection des pleurs' }),
+    'switch.camera_entree_pleurs': s('on', { friendly_name: 'Caméra entrée Détection des pleurs' }),
     'switch.camera_entree_prive': s('off', { friendly_name: 'Caméra entrée Mode privé' }),
     'switch.camera_entree_voyant': s('on', { friendly_name: 'Caméra entrée Voyant' }),
     // Ses deux detecteurs : ce que la tuile raconte en dernier evenement (ADR 0031).
     'binary_sensor.camera_entree_mouvement': s('off', { friendly_name: 'Caméra entrée Mouvement', device_class: 'motion' }),
     'binary_sensor.camera_entree_personne': s('off', { friendly_name: 'Caméra entrée Personne' }),
-    /* La sonnette et le colis de la caméra (lot 8 Gladys, ADR 0312) : des entités `event`, dont l'état est l'instant — un appui
+    /* Ses pleurs (clé `baby_cry`, classe `sound`) et ses positions mémorisées (clé `preset`) : lot G, ADR 0409. Le `select` des positions
+     * reste « inconnu » en permanence, comme chez les caméras qui en publient : elle ne dit jamais où elle est. */
+    'binary_sensor.camera_entree_pleurs': s('off', { friendly_name: 'Caméra entrée Pleurs', device_class: 'sound' }),
+    'select.camera_entree_position': s('unknown', { friendly_name: 'Caméra entrée Position', options: [lieu('Entrée'), lieu('Garage'), lieu('Terrasse'), lieu('Jardin')] }),
+    /* La sonnette et le colis de la caméra (lot 8 du 31/10, ADR 0312) : des entités `event`, dont l'état est l'instant — un appui
      * il y a 4 minutes, un colis déposé il y a 25. Le journal de l'écran et « En ce moment » les disent. */
     'event.camera_entree_sonnette': s(PORTE_DEMO.sonnette(), { friendly_name: 'Caméra entrée Sonnette', device_class: 'doorbell', event_types: ['ring'], event_type: 'ring' }),
     'event.camera_entree_colis': s(PORTE_DEMO.colis(), { friendly_name: 'Caméra entrée Colis', event_types: ['detected'], event_type: 'detected' }),
@@ -655,7 +752,7 @@ function etatsInitiaux() {
     'update.home_assistant_core_update': s('on', { friendly_name: 'Home Assistant Core Update', title: 'Home Assistant Core', installed_version: '2026.3.4', latest_version: '2026.4.0' }),
     'update.home_assistant_supervisor_update': s('off', { friendly_name: 'Home Assistant Supervisor Update', title: 'Home Assistant Supervisor', installed_version: '2026.03.2', latest_version: '2026.03.2' }),
     'update.home_assistant_operating_system_update': s('off', { friendly_name: 'Home Assistant Operating System Update', title: 'Home Assistant Operating System', installed_version: '16.2', latest_version: '16.2' }),
-    /* Les sauvegardes automatiques (lot 10 Gladys, ADR 0314) : celle de cette nuit, à 3 h, a échoué ; la dernière réussie est
+    /* Les sauvegardes automatiques (lot 10 du 31/10, ADR 0314) : celle de cette nuit, à 3 h, a échoué ; la dernière réussie est
      * celle de la veille. L'administrateur le lit au rail de l'Accueil, et la pastille de la vue Système passe à l'ambre. */
     'sensor.backup_last_successful_automatic_backup': s(troisHeures(-1), { friendly_name: 'Backup Dernière sauvegarde automatique réussie', device_class: 'timestamp' }),
     'sensor.backup_last_attempted_automatic_backup': s(troisHeures(0), { friendly_name: 'Backup Dernière tentative de sauvegarde automatique', device_class: 'timestamp' }),
@@ -666,6 +763,8 @@ function etatsInitiaux() {
     'update.interrupteur_couloir_firmware': s('on', { friendly_name: 'Interrupteur Couloir', installed_version: '1124102917', latest_version: '1124103169' }),
     'update.interrupteur_chambre_firmware': s('on', { friendly_name: 'Interrupteur Chambre', installed_version: '1107324829', latest_version: '1124103169' }),
     'update.carte_meteo_animee_update': s('on', { friendly_name: 'Carte météo animée', installed_version: 'v2.0.1', latest_version: 'v2.0.2' }),
+    // Un module complémentaire (lot H, ADR 0410, S3) : « Tout installer » le passe avant les firmwares, et le cœur en dernier.
+    'update.esphome_update': s('on', { friendly_name: 'ESPHome Update', title: 'ESPHome', installed_version: '2026.3.1', latest_version: '2026.3.2', supported_features: 25 }),
     // Des automatisations Home Assistant : Loggia les liste, les allume, les
     // lance — il ne les ecrit pas. Sans elles, leur section serait vide ici.
     'automation.lumiere_couloir_la_nuit': s('on', { friendly_name: 'Lumière couloir la nuit', last_triggered: ilYaMin(420) }),
@@ -732,6 +831,13 @@ function etatsInitiaux() {
     'sensor.radiateur_chambre_jour': s(0.61, { friendly_name: etiquette('Radiateur chambre du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
     // La puissance du module du bureau (planning de chauffe) : le moteur de la démo la fait suivre le mode.
     'sensor.radiateur_bureau_puissance': s(0, { friendly_name: etiquette('Radiateur bureau'), unit_of_measurement: 'W', device_class: 'power' }),
+    /* Un onduleur de secours (lot B, ADR 0402, M5) : l'intégration NUT, passé sur batterie — la ligne « Coupure de courant » du rail
+     * de l'Accueil (administrateur) et la carte « Onduleur » des veilles. Aucune commande : il se lit, il ne se pilote pas. */
+    'sensor.onduleur_secours_etat': s('OB DISCHRG', { friendly_name: etiquette('Onduleur de secours Statut') }),
+    'sensor.onduleur_secours_charge': s(64, { friendly_name: etiquette('Onduleur de secours Charge'), unit_of_measurement: '%', device_class: 'battery' }),
+    'sensor.onduleur_secours_autonomie': s(38, { friendly_name: etiquette('Onduleur de secours Autonomie'), unit_of_measurement: 'min', device_class: 'duration' }),
+    // Le mode invité (ADR 0016) : allumé, avec son heure de fin dans la configuration de la présence (lot B, C25).
+    'input_boolean.invite_demo': s('on', { friendly_name: etiquette('Mode invité') }),
     'sensor.box_internet_puissance': s(11, { friendly_name: etiquette('Box internet'), unit_of_measurement: 'W', device_class: 'power' }),
     'sensor.box_internet_jour': s(0.26, { friendly_name: etiquette('Box internet du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
     /* Le TARIF (06/10) : deux prix, et le capteur binaire qui dit lequel court.
@@ -762,14 +868,14 @@ function etatsInitiaux() {
     'sensor.niveau_gramine_paris': s(3, { friendly_name: 'Niveau Graminé-Paris', device_class: 'aqi', 'Libellé': 'Modéré' }),
     'sensor.niveau_ambroisie_paris': s(2, { friendly_name: 'Niveau Ambroisie-Paris', device_class: 'aqi', 'Libellé': 'Faible' }),
     'sensor.vigilance_meteo': s('Jaune', { friendly_name: 'Vigilance météo', vent_violent: 'Jaune', orages: 'Jaune' }),
-    /* La carte des personnes et des traceurs (lot 16 Gladys, ADR 0321) : des positions INVENTÉES autour du point de la démo
+    /* La carte des personnes et des traceurs (lot 16 du 31/10, ADR 0321) : des positions INVENTÉES autour du point de la démo
      * (`config`, Paris). Camille est à la maison, Alex au « Travail », une zone fictive ; Léa n'en donne pas : elle n'est pas
      * posée sur la carte, la liste le dit. Les deux zones, la maison d'abord, comme Home Assistant les publie. */
     'zone.home': s('2', { friendly_name: lieu('Maison'), latitude: 48.8566, longitude: 2.3522, radius: 100, passive: false, icon: 'mdi:home' }),
     'zone.travail': s('1', { friendly_name: lieu('Travail'), latitude: 48.8790, longitude: 2.3290, radius: 150, passive: false, icon: 'mdi:briefcase' }),
     'person.camille': s('home', { friendly_name: 'Camille', latitude: 48.8567, longitude: 2.3519, gps_accuracy: 12, source: 'device_tracker.telephone_de_camille' }),
     // Alex est dans une ZONE de Home Assistant (G1-D8) : sa carte dit « Travail », plus « Absent ».
-    'person.alex': s(lieu('Travail'), { friendly_name: 'Alex', latitude: 48.8792, longitude: 2.3287, gps_accuracy: 20 }),
+    'person.alex': s(lieu('Travail'), { friendly_name: 'Alex', latitude: 48.8792, longitude: 2.3287, gps_accuracy: 20, device_trackers: ['device_tracker.telephone_d_alex'], user_id: ID_COMPTE_DEMO }),
     /* Le chauffe-eau (G1-D7) : son mode traduit, la température relevée et la consigne — « Pompe à chaleur · 52,5° → 55° » —,
      * jamais « heat_pump » ; il ne compte pas « actif » : rien ne dit qu'il chauffe. */
     'water_heater.ballon': s('heat_pump', { friendly_name: 'Chauffe-eau', current_temperature: 52.5, temperature: 55, min_temp: 40, max_temp: 65,
@@ -832,7 +938,7 @@ function etatsInitiaux() {
     'sensor.tondeuse_usage_des_lames': s(52, { friendly_name: "Tondeuse Durée d'utilisation des lames", device_class: 'duration', unit_of_measurement: 'h' }),
     'sensor.tondeuse_seuil_des_lames': s(60, { friendly_name: "Tondeuse Seuil d'usure des lames", device_class: 'duration', unit_of_measurement: 'h' }),
     'sensor.tondeuse_surface': s(210, { friendly_name: 'Tondeuse Surface', unit_of_measurement: 'm²' }),
-    // L'avance de la tonte (lot 9 Gladys, ADR 0313), à leur clé : « Tond · 45 % · 20 min restantes ».
+    // L'avance de la tonte (lot 9 du 31/10, ADR 0313), à leur clé : « Tond · 45 % · 20 min restantes ».
     'sensor.tondeuse_progression': s(45, { friendly_name: 'Tondeuse Progression', unit_of_measurement: '%' }),
     'sensor.tondeuse_temps_restant': s(20, { friendly_name: 'Tondeuse Temps restant', device_class: 'duration', unit_of_measurement: 'min' }),
     'sensor.tondeuse_cycles_de_batterie': s(86, { friendly_name: 'Tondeuse Cycles de batterie', unit_of_measurement: 'cycles' }),
@@ -862,6 +968,12 @@ function etatsInitiaux() {
      * branchée, un état `enum` — et une ligne des appareils mesurés du tableau Énergie. La voiture est branchée depuis 18 h 05,
      * la charge en attente des heures creuses. */
     'sensor.borne_energie': s(1520.4, { friendly_name: 'Borne de recharge énergie', device_class: 'energy', state_class: 'total_increasing', unit_of_measurement: 'kWh' }),
+    /* Lot D (ADR 0406) : un sous-compteur du tableau Énergie, le bureau, sous lequel le tableau range le PC (C15, « Reste de ») ;
+     * la puissance souscrite que publie le compteur, sans `state_class` — un réglage, pas une mesure (C17) ; la puissance de
+     * l'ampoule de la chambre, sur son appareil (C19). */
+    'sensor.tableau_bureau_energie': s(842.6, { friendly_name: 'Tableau du bureau', device_class: 'energy', state_class: 'total_increasing', unit_of_measurement: 'kWh' }),
+    'sensor.compteur_puissance_souscrite': s(9, { friendly_name: 'Compteur puissance souscrite', unit_of_measurement: 'kVA' }),
+    'sensor.ampoule_chambre_puissance': s(8.4, { friendly_name: 'Ampoule Chambre puissance', device_class: 'power', state_class: 'measurement', unit_of_measurement: 'W' }),
     'number.borne_courant_max': s(16, { friendly_name: 'Borne de recharge courant maximum', device_class: 'current', unit_of_measurement: 'A', min: 6, max: 32, step: 1, mode: 'slider' }),
     // Branchée il y a deux heures et vingt minutes : la popup compte les kWh depuis (son index, `historiqueDemo`).
     'binary_sensor.borne_branchee': { ...s('on', { friendly_name: 'Borne de recharge branchée', device_class: 'plug' }), last_changed: ilYaMin(140), last_updated: ilYaMin(140) },
@@ -873,11 +985,36 @@ function etatsInitiaux() {
     'lock.portillon': s('unlocked', { friendly_name: 'Portillon', code_format: '^\\d{4}$', supported_features: 1 }),
     /* LA VOITURE (A11, ADR 0386), aux clés de traduction de Tesla Fleet : branchée sur la borne, elle attend les heures creuses ;
      * verrouillée, portières fermées, aucun pneu en alerte — l'arrière gauche un peu bas, sans que rien ne le dise. */
-    'sensor.voiture_batterie': s(64, { friendly_name: 'Voiture batterie', device_class: 'battery', unit_of_measurement: '%', state_class: 'measurement' }),
+    // `?demo&voiture=basse` (lot C, M8 ; ADR 0405) : 14 %, débranchée — le soir, « Voiture à 14 %, pas branchée » dans le rail.
+    'sensor.voiture_batterie': s(VARIANTE_VOITURE === 'basse' ? 14 : 64, { friendly_name: 'Voiture batterie', device_class: 'battery', unit_of_measurement: '%', state_class: 'measurement' }),
     'sensor.voiture_autonomie': s(287, { friendly_name: 'Voiture autonomie', device_class: 'distance', unit_of_measurement: 'km', state_class: 'measurement' }),
     'sensor.voiture_compteur': s(24512, { friendly_name: 'Voiture compteur kilométrique', device_class: 'distance', unit_of_measurement: 'km', state_class: 'total_increasing' }),
-    'sensor.voiture_etat_de_charge': s('stopped', { friendly_name: 'Voiture état de charge', device_class: 'enum', options: ['starting', 'charging', 'stopped', 'complete', 'disconnected', 'no_power'] }),
-    'binary_sensor.voiture_cable': s('on', { friendly_name: 'Voiture câble de charge', device_class: 'connectivity' }),
+    'sensor.voiture_etat_de_charge': s(VARIANTE_VOITURE === 'basse' ? 'disconnected' : 'stopped', { friendly_name: 'Voiture état de charge', device_class: 'enum', options: ['starting', 'charging', 'stopped', 'complete', 'disconnected', 'no_power'] }),
+    'binary_sensor.voiture_cable': s(VARIANTE_VOITURE === 'basse' ? 'off' : 'on', { friendly_name: 'Voiture câble de charge', device_class: 'connectivity' }),
+    /* LOT C (ADR 0405). La cuve de fioul (M4) : un volume stocké (sa classe le dit) et son pourcentage — la consommation se lit dans son
+     * historique, qui porte une recharge. L'imprimante (M13), aux clés de l'intégration Brother : le jaune presque vide, le magenta
+     * bas. La tablette murale (C20), une application compagnon qu'aucune personne ne porte : 14 %, elle se décharge. */
+    'sensor.cuve_fioul_volume': s(1110, { friendly_name: 'Cuve de fioul volume', device_class: 'volume_storage', unit_of_measurement: 'L', state_class: 'measurement' }),
+    'sensor.cuve_fioul_niveau': s(37, { friendly_name: 'Cuve de fioul niveau', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.imprimante_etat': s(etiquette('prête'), { friendly_name: 'Imprimante état' }),
+    'sensor.imprimante_toner_noir': s(62, { friendly_name: 'Imprimante toner noir', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.imprimante_toner_cyan': s(35, { friendly_name: 'Imprimante toner cyan', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.imprimante_toner_magenta': s(12, { friendly_name: 'Imprimante toner magenta', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.imprimante_toner_jaune': s(4, { friendly_name: 'Imprimante toner jaune', unit_of_measurement: '%', state_class: 'measurement' }),
+    /* LOT G (ADR 0409 ; M1). Un lave-linge qui tourne (aux mots de Home Connect : `run`) depuis 30 minutes, il en reste 72 ; un sèche-linge
+     * fini il y a 25 minutes (aux mots de Miele : `program_ended`), sa porte pas rouverte depuis — le rappel de la popup. */
+    'sensor.lave_linge_etat': { ...s('run', { friendly_name: 'Lave-linge état', device_class: 'enum', options: ['inactive', 'ready', 'delayedstart', 'run', 'pause', 'actionrequired', 'finished', 'error', 'aborting'] }), last_changed: ilYaMin(30) },
+    'binary_sensor.lave_linge_porte': { ...s('off', { friendly_name: 'Lave-linge porte', device_class: 'door' }), last_changed: ilYaMin(35) },
+    'sensor.lave_linge_fin': s(new Date(Date.now() + 72 * 60000).toISOString(), { friendly_name: 'Lave-linge fin du programme', device_class: 'timestamp' }),
+    'sensor.lave_linge_programme': s('cotton', { friendly_name: 'Lave-linge programme', device_class: 'enum', options: ['cotton', 'eco_40_60', 'quick_20'] }),
+    'sensor.lave_linge_avancement': s(38, { friendly_name: 'Lave-linge avancement', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.lave_linge_puissance': s(410, { friendly_name: 'Lave-linge puissance', device_class: 'power', unit_of_measurement: 'W', state_class: 'measurement' }),
+    'sensor.seche_linge_etat': { ...s('program_ended', { friendly_name: 'Sèche-linge état', device_class: 'enum', options: ['off', 'on', 'programmed', 'waiting_to_start', 'in_use', 'pause', 'program_ended', 'failure', 'program_interrupted', 'idle'] }), last_changed: ilYaMin(25) },
+    'binary_sensor.seche_linge_porte': { ...s('off', { friendly_name: 'Sèche-linge porte', device_class: 'door' }), last_changed: ilYaMin(95) },
+    'binary_sensor.seche_linge_reservoir_plein': s('off', { friendly_name: 'Sèche-linge réservoir plein' }),
+    'sensor.imprimante_tambour': s(71, { friendly_name: 'Imprimante tambour', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.tablette_murale_batterie': s(14, { friendly_name: 'Tablette murale batterie', device_class: 'battery', unit_of_measurement: '%', state_class: 'measurement' }),
+    'sensor.tablette_murale_etat_de_la_batterie': s('discharging', { friendly_name: 'Tablette murale état de la batterie' }),
     'lock.voiture': s('locked', { friendly_name: 'Voiture verrou' }),
     'lock.voiture_trappe': s('locked', { friendly_name: 'Voiture trappe de charge' }),
     'binary_sensor.voiture_portiere_conducteur': s('off', { friendly_name: 'Voiture portière conducteur', device_class: 'door' }),
@@ -963,6 +1100,10 @@ function etatsInitiaux() {
     'sensor.fuite_chauffe_eau_pile': s(54, { friendly_name: 'Pile chauffe-eau', device_class: 'battery', unit_of_measurement: '%' }),
     // Le telephone de l'app compagnon : son traceur donne son nom au service notify.
     'device_tracker.telephone_de_camille': s('home', { friendly_name: 'Téléphone de Camille', source_type: 'gps' }),
+    /* Le téléphone d'Alex (lot J, K3) : Alex est au « Travail », son téléphone à 18 % — la fiche de la personne le dit, sans en faire
+     * un point « à regarder » ni vider la maison. Distance et direction : rien, aucune intégration de proximité dans la démo. */
+    'device_tracker.telephone_d_alex': s(lieu('Travail'), { friendly_name: 'Téléphone d’Alex', source_type: 'gps' }),
+    'sensor.telephone_d_alex_batterie': s(18, { friendly_name: 'Téléphone d’Alex batterie', device_class: 'battery', unit_of_measurement: '%', state_class: 'measurement' }),
     /* Un traceur d'objet (ADR 0318) : le vélo, garé à la maison, sa batterie sur le traceur, son dernier signal sur un capteur de son
      * appareil (clé `last_seen`) — comme l'intégration Invoxia les publie. Ce n'est pas une personne : la présence ne le lit pas. */
     'device_tracker.velo': { ...s('home', { friendly_name: 'Vélo', source_type: 'gps', battery_level: 64, latitude: 48.8563, longitude: 2.3527, gps_accuracy: 30 }), last_changed: ilYaMin(26 * 60) },
@@ -978,6 +1119,9 @@ function etatsInitiaux() {
     /* Le programme du poêle, le « Timer » d'un MCZ (D5, audit du 19/10) : un `switch` de SON appareil, allumé — il change
      * les réglages lui-même, et la fiche le dit (`programme_appareil`, 26/10). */
     'switch.poele_timer': s('on', { friendly_name: 'Poêle Timer', icon: 'mdi:timer-outline' }),
+    /* Deux minuteurs (ADR 0401, C6) : l'un tourne, l'autre est en pause — les deux lignes de « En ce moment ». */
+    'timer.pates': s('active', { friendly_name: 'Pâtes', duration: '0:40:00', finishes_at: new Date(Date.now() + 40 * 60000).toISOString(), editable: false }),
+    'timer.gateau': s('paused', { friendly_name: 'Gâteau', duration: '0:20:00', remaining: '0:06:00', editable: false }),
     /* Ce que son appareil a de plus (17/11) : une puissance, un ventilateur, deux interrupteurs, deux capteurs — ce que la
      * fiche d'un thermostat montre sous sa jauge, pour tout appareil (`commandesDeLAppareil`). */
     'select.poele_puissance': s('3', { friendly_name: 'Poêle Puissance', options: ['1', '2', '3', '4', '5'] }),
@@ -1026,6 +1170,8 @@ function etatsInitiaux() {
     'scene.je_rentre': s('unknown', { friendly_name: 'Je rentre' }),
     'scene.cinema': s('unknown', { friendly_name: 'Cinéma' }),
     'scene.nuit': s('unknown', { friendly_name: 'Nuit' }),
+    // Un script qui tourne (lot F, ADR 0408, C29) : le scénario « Arrosage du jardin » le lie, l'appui sur sa carte l'arrête.
+    'script.arrosage_jardin': s('on', { friendly_name: 'Arrosage du jardin', current: 1, last_triggered: new Date(Date.now() - 12 * 60000).toISOString() }),
   };
   PIECES.forEach(([cle, nom, t, h, co2]) => {
     states['sensor.' + cle + '_temperature'] = s(t, { friendly_name: lieu(nom) + ' ' + etiquette('température'), unit_of_measurement: '°C', device_class: 'temperature' });
@@ -1072,7 +1218,10 @@ export function prefsEnergieDemo() {
     { type: 'battery', stat_energy_from: 'sensor.batterie_rendu', stat_energy_to: 'sensor.batterie_stocke', stat_rate: 'sensor.batterie_maison', stat_soc: 'sensor.batterie_niveau', capacity: 10 },
   ];
   if (VARIANTE_TARIF === 'dynamique') sources.push({ type: 'grid', stat_energy_from: 'sensor.conso_jour', entity_energy_price: 'sensor.prix_spot' });
-  return { energy_sources: sources, device_consumption: [{ stat_consumption: 'sensor.borne_energie', name: etiquette('Borne de recharge') }] };
+  // Le bureau a son sous-compteur, et le PC (la prise qui mesure) se range sous lui (lot D, ADR 0406, C15).
+  return { energy_sources: sources, device_consumption: [{ stat_consumption: 'sensor.borne_energie', name: etiquette('Borne de recharge') },
+    { stat_consumption: 'sensor.tableau_bureau_energie', name: etiquette('Tableau du bureau') },
+    { stat_consumption: 'sensor.prise_pc_bureau_atlas_energy', included_in_stat: 'sensor.tableau_bureau_energie' }] };
 }
 
 /* La production prévue (`energy/solar_forecast`) : une cloche, aujourd'hui 12,4 kWh, demain 9,8 kWh, en Wh par heure. */
@@ -1125,6 +1274,8 @@ function configDemo() {
     'loggia-scnrangee': 1,
     // Les alertes de surete : un telephone choisi, les familles de danger
     // allumees. La demo n'envoie rien — il n'y a pas de composant.
+    // Le délai de livraison de la cuve de fioul (lot C, M4) : 7 jours — la fiche dit « Commandez avant le … ».
+    loggia_cuves: { cuve_fioul: 7 },
     loggia_alertes: { actif: true, service: 'mobile_app_telephone_de_camille', cooldown_min: 5,
       categories: { fumee: true, gaz: true, co: true, fuite: true, alarme: true, portes: true },
       calme: { actif: false, debut: '22:00', fin: '07:00' },
@@ -1184,7 +1335,11 @@ function configDemo() {
        * Schefflera reste sans espèce, pour essayer le choix. */
       { base: 'sensor.dracaena_marginata', decouverte: true, espece: { pid: 'dracaena marginata', nom: 'Dracaena marginata', image: './plantes/dracaena.svg',
         dessin: 'dracaena', plages: { hum: [15, 60], temp: [12, 32], lux: [1500, 30000], cond: [350, 1500] } } },
+      // Les tomates du jardin (`?demo&meteo=orage`, lot E, ADR 0407, M10) : une plante du dehors, au sol sec, que la pluie dispense d'arroser.
+      ...(VARIANTE_METEO === 'orage' ? [{ base: 'sensor.tomates', name: etiquette('Tomates'), room: lieu('Jardin') }] : []),
     ],
+    // Le calendrier des vacances (`?demo&demain=vacances`, lot E, ADR 0407, C8) : choisi dans la feuille de l'agenda ; aucun par défaut.
+    ...(VARIANTE_DEMAIN === 'vacances' ? { loggia_cal_vacances: 'calendar.vacances_scolaires' } : {}),
     // Le distributeur a sa cle (alias `feeder` → `loggia_feeder`) : `loggia_entities`
     // ne se lit qu'avec un serveur, que la demo n'a pas. Sa forme suit la variante.
     loggia_feeder: feederDemo(),
@@ -1259,7 +1414,8 @@ let SCN_CFG_ = null;
 const SCN_CFG = () => (SCN_CFG_ || (SCN_CFG_ = {
   integres: { reveil: { lien: 'scene.reveil' }, cinema: { lien: 'scene.cinema' } },
   persos: [{ id: 'perso_apero', nom: etiquette('Apéro'), icone: 'glass-cheers', teinte: 'tendre', accueil: true, masque: false, lien: null, piece: null,
-    actions: [SCN_A('medias', 'lecture', 'piece', { piece: lieu('Salon') }), SCN_A('lumieres', 'allumer', 'piece', { piece: lieu('Salon'), valeur: 40 })] }],
+    actions: [SCN_A('medias', 'lecture', 'piece', { piece: lieu('Salon') }), SCN_A('lumieres', 'allumer', 'piece', { piece: lieu('Salon'), valeur: 40 })] },
+  { id: 'perso_arrosage', nom: etiquette('Arrosage du jardin'), icone: 'umbrella-beach', teinte: 'vert', accueil: true, masque: false, lien: 'script.arrosage_jardin', piece: null, actions: [] }],
   ordre: [],
 }));
 const SCN_DERNIERS = { nuit: Date.now() / 1000 - 9 * 3600, depart: Date.now() / 1000 - 86400 - 1800 };
@@ -1325,10 +1481,92 @@ function scenariosDemo(states) {
       .concat(s.etats ? [{ famille: 'etat', geste: 'appliquer', portee: s.piece ? 'piece' : 'maison', piece: s.piece || null, valeur: null, si: null, n: Object.keys(s.etats).filter(id => scnDiffere(id, s.etats[id], states)).length }] : []);
     // La suggestion suit la même règle de mots-clés que le serveur : « je_rentre » va à Je rentre, « nuit » à Bonne nuit.
     const suggestion = s.integre && !s.lien ? ({ retour: 'scene.je_rentre', nuit: 'scene.nuit' }[s.id] || null) : null;
-    return { ...s, piece_effective: piece, resume, dernier: SCN_DERNIERS[s.id] || null, suggestion: suggestion && states[suggestion] ? suggestion : null, lien_absent: !!s.lien && !states[s.lien] };
+    // Ce que le serveur dit en plus (lot F, ADR 0408) : le script lié qui tourne (C29) ; la maison encore comme le DERNIER scénario composé l'a laissée (C30).
+    const lien = s.lien ? states[s.lien] : null;
+    const enCours = lien && s.lien.indexOf('script.') === 0 && lien.state === 'on' ? Math.max(1, Number((lien.attributes || {}).current) || 1) : 0;
+    const dernierScript = lien && s.lien.indexOf('script.') === 0 ? Date.parse((lien.attributes || {}).last_triggered) / 1000 : null;
+    return { ...s, piece_effective: piece, resume, dernier: SCN_DERNIERS[s.id] || (Number.isFinite(dernierScript) ? dernierScript : null), suggestion: suggestion && states[suggestion] ? suggestion : null, lien_absent: !!s.lien && !states[s.lien],
+      en_cours: enCours, arretable: enCours > 0, lien_indispo: !!lien && lien.state === 'unavailable', en_place: !s.lien && !!SCN_DERNIERS[s.id] && s.id === scnDernierCompose() };
   });
   return { scenarios, liens, pieces: ['Bureau', 'Chambre', 'Cuisine', 'Entrée', 'Salle de bain', 'Salon'].map(lieu).sort(), alarme: 'alarm_control_panel.maison', journal: [],
     lampes: scnCapacites(states), instantane: true };
+}
+/* Le Wi-Fi des invités (ADR 0408, C24), comme le serveur le tient : un réseau réglé, dont l'écran apprend l'existence, et dont
+ * l'administrateur lit le mot de passe — ici un mot de passe de démonstration, qui n'ouvre rien. Il vit le temps de l'onglet. */
+let WIFI_DEMO = { ssid: 'Invites-Maison', securite: 'WPA', motdepasse: 'demo-invites-2026' };
+const wifiVue = () => (WIFI_DEMO ? { regle: true, ssid: WIFI_DEMO.ssid, securite: WIFI_DEMO.securite, protege: !!WIFI_DEMO.motdepasse } : { regle: false, ssid: '', securite: '', protege: false });
+function wifiRegler(r) {
+  if (r && r.effacer) { WIFI_DEMO = null; return wifiVue(); }
+  const mdp = r && typeof r.motdepasse === 'string' ? r.motdepasse : (WIFI_DEMO ? WIFI_DEMO.motdepasse : '');
+  WIFI_DEMO = { ssid: String(r.ssid || ''), securite: r.securite || 'WPA', motdepasse: r.securite === 'nopass' ? '' : mdp };
+  return wifiVue();
+}
+/** La réponse du faux serveur aux trois commandes `loggia/wifi/*` : l'état pour tous, le mot de passe et l'écriture pour un administrateur. */
+export function wifiDemoRepondre(msg, admin = true) {
+  if (msg.type === 'loggia/wifi/etat') return Promise.resolve(wifiVue());
+  if (!admin) return Promise.reject({ code: 'unauthorized', message: 'Unauthorized' });
+  if (msg.type === 'loggia/wifi/lire') return WIFI_DEMO ? Promise.resolve({ ...WIFI_DEMO }) : Promise.reject({ code: 'not_found', message: 'aucun reseau' });
+  if (msg.type === 'loggia/wifi/regler') return Promise.resolve(wifiRegler(msg.reseau));
+  return Promise.reject({ code: 'unknown_command', message: msg.type });
+}
+/* L'accès à Home Assistant (lot I, ADR 0411), comme le serveur le rend à un administrateur : des comptes et des jetons fictifs, et des
+ * refus venus d'adresses de documentation (RFC 5737) qui n'existent sur aucun réseau. Un jeton révoqué le reste le temps de l'onglet ;
+ * celui de la connexion en cours se refuse, comme chez le serveur. */
+const ACCES_REVOQUES = new Set();
+const ACCES_JETONS = [
+  { ref: 'a1b2c3d4e5f6071829304a5b', client: 'Script d’export', compte: 'Alex', role: 'owner', cree: -400 * 86400, dernier: -200 * 86400, adresse: '192.0.2.40', inutilise: true, en_cours: false },
+  { ref: 'b2c3d4e5f60718293a4b5c6d', client: 'Essai de sauvegarde', compte: 'Camille', role: 'admin', cree: -120 * 86400, dernier: null, adresse: null, inutilise: true, en_cours: false },
+  { ref: 'c3d4e5f60718293a4b5c6d7e', client: 'Ardoise du salon', compte: 'Léa', role: 'user', cree: -60 * 86400, dernier: -2 * 3600, adresse: '192.0.2.77', inutilise: false, en_cours: false },
+  { ref: 'd4e5f60718293a4b5c6d7e8f', client: 'Tablette du couloir', compte: 'Alex', role: 'owner', cree: -30 * 86400, dernier: -60, adresse: '192.0.2.20', inutilise: false, en_cours: true },
+];
+function accesDemo() {
+  const t = Date.now() / 1000;
+  const dans = (d) => (d == null ? null : t + d);
+  return {
+    admin: true, maintenant: t, inutilise_jours: 90,
+    comptes: [
+      { nom: 'Alex', role: 'owner', actif: true, local: false, mfa: true, sessions: 2, derniere: t - 300, moi: true },
+      { nom: 'Camille', role: 'admin', actif: true, local: false, mfa: false, sessions: 1, derniere: t - 3 * 86400, moi: false },
+      { nom: 'Léa', role: 'user', actif: true, local: true, mfa: false, sessions: 1, derniere: t - 2 * 3600, moi: false },
+      { nom: 'Sam', role: 'lecture', actif: false, local: false, mfa: null, sessions: 0, derniere: null, moi: false },
+    ],
+    jetons: ACCES_JETONS.filter(j => !ACCES_REVOQUES.has(j.ref)).map(j => ({ ...j, client: etiquette(j.client), cree: dans(j.cree), dernier: dans(j.dernier) })),
+    refus: {
+      jours: 7, depuis: t - 3 * 86400, total: 19, internet: 17,
+      adresses: [
+        { adresse: '203.0.113.42', n: 14, dernier: t - 2 * 3600, internet: true, banni: true },
+        { adresse: '198.51.100.7', n: 3, dernier: t - 86400, internet: true, banni: false },
+        { adresse: '192.0.2.88', n: 2, dernier: t - 3 * 86400, internet: false, banni: false },
+      ],
+    },
+  };
+}
+export function accesDemoRepondre(msg, admin = true) {
+  if (!admin) return Promise.reject({ code: 'unauthorized', message: 'Unauthorized' });
+  if (msg.type === 'loggia/acces/etat') return Promise.resolve(accesDemo());
+  if (msg.type === 'loggia/acces/revoquer') {
+    const j = ACCES_JETONS.find(x => x.ref === msg.jeton && !ACCES_REVOQUES.has(x.ref));
+    if (!j) return Promise.reject({ code: 'not_found', message: 'jeton inconnu' });
+    if (j.en_cours) return Promise.reject({ code: 'jeton_en_cours', message: 'jeton de la connexion en cours' });
+    ACCES_REVOQUES.add(j.ref);
+    return Promise.resolve({ revoque: true });
+  }
+  return Promise.reject({ code: 'unknown_command', message: msg.type });
+}
+/* Le scénario composé lancé en dernier : lui seul est « toujours en place » dans la démo — un autre l'a repris depuis. */
+function scnDernierCompose() {
+  let id = null;
+  scnEffectifs().forEach(s => { if (!s.lien && SCN_DERNIERS[s.id] && (id === null || SCN_DERNIERS[s.id] > SCN_DERNIERS[id])) id = s.id; });
+  return id;
+}
+/* Arrêter le script d'un scénario lié, comme `loggia/scenarios/arreter` : seulement s'il tourne. */
+function scenariosArreter(id, states) {
+  const s = scnEffectifs().find(x => x.id === id);
+  if (!s || !s.lien || s.lien.indexOf('script.') !== 0) return null;
+  const st = states[s.lien];
+  if (!st || st.state !== 'on') return { id, arrete: false, refusees: 0 };
+  states[s.lien] = { ...st, state: 'off', attributes: { ...st.attributes, current: 0 }, last_changed: new Date().toISOString() };
+  return { id, arrete: true, refusees: 0 };
 }
 function scenariosPatch(patch) {
   const p = patch || {};
@@ -1403,7 +1641,15 @@ function scenariosLancer(id, states) {
   const s = scnEffectifs().find(x => x.id === id);
   if (!s) return null;
   const fait = []; let n = 0;
-  if (s.lien) { fait.push({ famille: 'lien', geste: s.lien.split('.')[0], n: 1 }); n = 1; }
+  if (s.lien) {
+    fait.push({ famille: 'lien', geste: s.lien.split('.')[0], n: 1 }); n = 1;
+    // Un script lancé tourne un moment (vingt secondes), puis s'arrête de lui-même ; `Arrêter` le coupe avant.
+    const st = states[s.lien];
+    if (st && s.lien.indexOf('script.') === 0 && st.state !== 'unavailable') {
+      states[s.lien] = { ...st, state: 'on', attributes: { ...st.attributes, current: 1, last_triggered: new Date().toISOString() }, last_changed: new Date().toISOString() };
+      setTimeout(() => { const x = states[s.lien]; if (x && x.state === 'on') states[s.lien] = { ...x, state: 'off', attributes: { ...x.attributes, current: 0 } }; }, 20000);
+    }
+  }
   else if (s.etats) {
     // La maison telle qu'elle était (étape 8) : chaque lampe par le même chemin qu'un appui (`appliquerLumiereDemo`), chaque volet à sa place.
     Object.keys(s.etats).forEach(hid => {
@@ -1563,6 +1809,8 @@ function statistiquesDemo(msg) {
   const maintenant = Date.now();
   const out = {};
   for (const id of ids) {
+    // Le disque suivi (lot H, S5) : sa pente sur trente jours.
+    if (id === 'sensor.system_monitor_disk_use_percent' && msg.period === 'day') { out[id] = statsDisqueDemo(msg, 46); continue; }
     // Le capteur d'une prise : sa journée, tranche par tranche (chantier Prises, § 10).
     if (priseDuCapteurDemo(id)) { out[id] = statsPriseDemo(id, msg); continue; }
     // La plante MUETTE de sa maquette (chantier Capteurs, § 7.3, § 12) : ses relevés à l'heure, jusqu'à ce qu'elle se taise.
@@ -1695,19 +1943,35 @@ export function historiqueDemo(chemin, states) {
   if (plusieurs.some(x => SERIES_DIST.has(x))) return historiqueDistributeurDemo(plusieurs, String(chemin), states);
   // Le purificateur (ADR 0387) : sa qualité d'air et ses modes de la journée.
   if (plusieurs.some(x => PURIFICATEUR_CLES_DEMO[x])) return historiquePurificateurDemo(plusieurs, states);
+  // La pression de la météo (C14) et le compteur de foudre (M19) : lot E, ADR 0407.
+  if (plusieurs.length === 1 && (plusieurs[0] === 'weather.maison' || plusieurs[0] === FOUDRE_DEMO.compteur)) return historiqueMeteoDemo(plusieurs[0], states);
   const id = m ? decodeURIComponent(m[1]) : null;
   const d = String(chemin).match(/history\/period\/([^?]+)/);
   const t0 = d ? Date.parse(decodeURIComponent(d[1])) : Date.now() - 86400000;
   const finVoulue = String(chemin).match(/end_time=([^&]+)/);
   const t1 = Math.min(Date.now(), finVoulue ? Date.parse(decodeURIComponent(finVoulue[1])) : Date.now());
+  // Des niveaux qui baissent (lot C, ADR 0405) : les estimations de C21, la cuve, l'imprimante ; la qualité du lien muette (C23).
+  if (plusieurs.some(x => DECLINS_DEMO[x] || x === LIEN_DEMO)) return historiqueDeclinDemo(plusieurs, t0, t1, states);
   // « Pendant votre absence » (05/11, étape 3) : la présence de la maison, puis ce qui s'est passé pendant l'absence.
   if (plusieurs.some(x => /^(person|event)\./.test(x))) return historiqueAbsenceDemo(plusieurs, t0, t1, states);
   // La voiture (ADR 0392) : sa batterie, son compteur et ses charges de la semaine.
   if (plusieurs.some(x => VOITURE_HISTO_DEMO.indexOf(x) >= 0)) return historiqueVoitureDemo(plusieurs, t0, t1, states);
   // Les capteurs binaires de sa maquette « Cartes capteurs » (chantier Capteurs, § 9, § 12) : l'histoire du jour, plusieurs d'un coup, à l'horloge des capteurs.
   if (plusieurs.length && plusieurs.every(x => CAPTEURS_DEMO.has(x))) return historiqueCapteursDemo(plusieurs, t0, Math.min(horlogeCapteurs(), t1), states);
+  /* Plusieurs entités d'un coup (rapidité sur appareils lents, 10/12, ADR 0398, P6a : la fiche Confort, l'historique de
+   * Système) : une liste par entité qui en a, sa première ligne porte son `entity_id`, comme chez Home Assistant. */
+  if (plusieurs.length > 1) {
+    return plusieurs.flatMap(un => historiqueDemo(String(chemin).replace(/filter_entity_id=[^&]+/, 'filter_entity_id=' + encodeURIComponent(un)), states)
+      .slice(0, 1).filter(l => Array.isArray(l) && l.length).map(l => [{ ...l[0], entity_id: un }, ...l.slice(1)]));
+  }
   // Un chauffage : ses modes et sa consigne n'ont rien d'une courbe à multiplier (tâche 10 du plan 2).
   if (id && (estModuleChauffageDemo(id) || id.indexOf('climate.') === 0)) return historiqueChauffageDemo(id, t0, t1, states);
+  // La poignée de la fenêtre de la chambre (lot G, M9) : ouverte en grand à -130 min, basculée à -52 min — un enum, pas un binaire.
+  if (id === POIGNEE_DEMO) return historiquePoigneeDemo(id, t0, Math.min(horlogeCapteurs(), t1));
+  // Les deux appareils d'électroménager (lot G, M1) : leur état et leur porte, pour le rappel « porte pas rouverte ».
+  if (id && HISTOIRE_ELECTRO_DEMO[id]) return historiqueElectroDemo(id, t0, t1);
+  // La console du salon (lot G, M22) : ses séances de la journée, avec le type de contenu.
+  if (id === CONSOLE_DEMO) return historiqueConsoleDemo(id, t0, t1);
   // Un volet : son histoire de la semaine (chantier Volets, § 9), à l'horloge des volets.
   if (id && VOLETS_DEMO.includes(id)) return historiqueVoletDemo(id, t0, Math.min(horlogeVolets(), finVoulue ? Date.parse(decodeURIComponent(finVoulue[1])) : Infinity), states);
   /* Un capteur BINAIRE n'a pas de valeur a multiplier : `parseFloat('off')`
@@ -1776,6 +2040,38 @@ export function historiqueDemo(chemin, states) {
 /* La semaine de la voiture (ADR 0392), au format de `history/period` : deux trajets les jours de semaine (8 h 05 et 17 h 40), deux
  * plus longs le week-end ; branchée en rentrant, elle charge à 7,1 kW dès 23 h 30 (les heures creuses) jusqu'à sa limite de 80 %.
  * La série est calée à la fin sur l'état du moment : la courbe finit sur le chiffre affiché. */
+/* Lot C (ADR 0405) : des niveaux qui baissent, un point par jour — [baisse par jour, jours depuis la dernière recharge (ou null),
+ * ce que la recharge a ajouté]. La pile d'une porte et le filtre de l'aspirateur (« environ 5 semaines », C21), la cuve de fioul
+ * (M4), les toners de l'imprimante (M13). Et la qualité du lien du détecteur de l'entrée : 38 sur 255 juste avant qu'il se taise (C23). */
+const DECLINS_DEMO = {
+  'sensor.porte_service_pile': [0.9, null, 0], 'sensor.aspirateur_filtre': [1.1, null, 0],
+  'sensor.cuve_fioul_niveau': [1.4, 20, 30], 'sensor.cuve_fioul_volume': [42, 20, 900],
+  'sensor.imprimante_toner_noir': [0.2, null, 0], 'sensor.imprimante_toner_cyan': [0.3, null, 0],
+  'sensor.imprimante_toner_magenta': [0.25, null, 0], 'sensor.imprimante_toner_jaune': [0.3, null, 0],
+};
+const LIEN_DEMO = 'sensor.detecteur_fumee_entree_lien';
+function historiqueDeclinDemo(plusieurs, t0, t1, states) {
+  const iso = (t) => new Date(t).toISOString();
+  return plusieurs.map((id) => {
+    if (id === LIEN_DEMO) {
+      const tue = Date.parse((states[id] || {}).last_changed || '') || t1;
+      return [{ entity_id: id, state: '38', last_changed: iso(Math.max(t0, tue - 3600000)) }, { state: 'unavailable', last_changed: iso(tue) }];
+    }
+    const d = DECLINS_DEMO[id];
+    const cur = parseFloat((states[id] || {}).state);
+    if (!d || !Number.isFinite(cur)) return [];
+    const [pente, recharge, ajout] = d;
+    const out = [];
+    for (let t = t0; t <= t1; t += 86400000) {
+      const jours = (t1 - t) / 86400000;
+      const v = cur + pente * jours - (recharge != null && jours > recharge ? ajout : 0);
+      out.push({ state: String(Math.max(0, Math.round(v * 10) / 10)), last_changed: iso(t) });
+    }
+    out.push({ state: String(cur), last_changed: iso(t1) });
+    if (out.length) out[0] = { entity_id: id, ...out[0] };
+    return out;
+  }).filter(l => l.length);
+}
 const VOITURE_HISTO_DEMO = ['sensor.voiture_batterie', 'sensor.voiture_compteur', 'sensor.voiture_etat_de_charge', 'binary_sensor.voiture_cable'];
 function historiqueVoitureDemo(ids, t0, t1, states) {
   const MIN = 60000;
@@ -1903,7 +2199,23 @@ function reglerPurificateurDemo(msg, states) {
  * journée qui se réchauffe puis retombe, et une semaine qui alterne. Chaque
  * heure porte son indice UV (chantier G4, A2) : 6 vers midi, 3 dès 9 h et
  * jusqu'à 17 h, 0 la nuit. `maintenant` : l'horloge, pour les tests. */
-export function previsionsDemo(type, maintenant = Date.now()) {
+/* L'historique de la météo et de la foudre (lot E, ADR 0407) :
+ *  - la pression de `weather.maison` sur trois heures, dans ses attributs comme Home Assistant la garde : elle monte de 3 hPa en
+ *    trois heures (« En hausse sur 3 h », C14) ; sous l'orage, elle baisse de 6 hPa ;
+ *  - le compteur de foudre de l'orage : 0, puis 2 il y a 30 minutes, puis 5 il y a 4 minutes (« il y a 4 min », M19). */
+export function historiqueMeteoDemo(id, states, maintenant = Date.now()) {
+  const st = states[id];
+  if (!st) return [];
+  const iso = (min) => new Date(maintenant - min * 60000).toISOString();
+  if (id === FOUDRE_DEMO.compteur) return [[{ entity_id: id, state: '0', last_changed: iso(118) }, { state: '2', last_changed: iso(30) }, { state: '5', last_changed: iso(4) }]];
+  const p = Number((st.attributes || {}).pressure);
+  if (!Number.isFinite(p)) return [];
+  const pas = st.state === 'lightning-rainy' ? 2 : -1;
+  return [[200, 120, 60, 0].map((min, k) => ({ ...(k === 0 ? { entity_id: id } : {}), state: k === 3 ? st.state : 'partlycloudy',
+    attributes: { ...st.attributes, pressure: Math.round((p + pas * (3 - k)) * 10) / 10 }, last_changed: iso(min), last_updated: iso(min) }))];
+}
+
+export function previsionsDemo(type, maintenant = Date.now(), orage = VARIANTE_METEO === 'orage') {
   const CONDS = ['partlycloudy', 'sunny', 'cloudy', 'rainy', 'partlycloudy', 'sunny', 'cloudy'];
   const out = [];
   if (type === 'daily') {
@@ -1918,32 +2230,36 @@ export function previsionsDemo(type, maintenant = Date.now()) {
   for (let i = 1; i <= 12; i++) {
     const d = new Date(maintenant + i * 3600000);
     const h = d.getHours();
-    out.push({ datetime: d.toISOString(), condition: h >= 20 || h <= 6 ? 'clear-night' : CONDS[i % CONDS.length],
+    // L'orage (lot E, ADR 0407, M10) : 7 mm dans les trois heures qui viennent.
+    const pluie = orage && i <= 3;
+    out.push({ datetime: d.toISOString(), condition: pluie ? (i === 1 ? 'lightning-rainy' : 'rainy') : h >= 20 || h <= 6 ? 'clear-night' : CONDS[i % CONDS.length],
       temperature: Math.round(19.5 + 6.5 * Math.sin((h - 10) / 24 * 2 * Math.PI)),
-      precipitation: 0, precipitation_probability: 5 * (i % 4),
+      precipitation: pluie ? [0, 3.4, 2.2, 1.4][i] : 0, precipitation_probability: pluie ? 90 : 5 * (i % 4),
       uv_index: h >= 8 && h <= 18 ? Math.round(6 * Math.sin((h - 7) / 12 * Math.PI)) : 0 });
   }
   return out;
 }
 
-/* La météo de la démo est celle de Météo-France (lot 5 Gladys, D14, W1, W2 ; ADR 0309), avec ses capteurs, tels que l'intégration
+/* La météo de la démo est celle de Météo-France (lot 5 du 31/10, D14, W1, W2 ; ADR 0309), avec ses capteurs, tels que l'intégration
  * les publie : les probabilités de pluie, de neige et de gel des prochaines heures, et la pluie de l'heure qui vient — l'état est
  * l'heure de la première tranche pluvieuse, `1_hour_forecast` la description de chaque tranche après `forecast_time_ref`. Une
  * averse faible dans 20 minutes, pour 25 minutes : la phrase du widget le dit. Le composant reconnaît ces capteurs à leur
  * identifiant stable ; l'index de la démo pose leur rôle (`METEO_FRANCE_DEMO`). */
 export const METEO_FRANCE_DEMO = { 'sensor.meteo_maison_rain_chance': 'pluie', 'sensor.meteo_maison_snow_chance': 'neige',
   'sensor.meteo_maison_freeze_chance': 'gel', 'sensor.meteo_maison_next_rain': 'pluie_heure' };
-export function capteursMeteoFranceDemo(maintenant = Date.now()) {
+export function capteursMeteoFranceDemo(maintenant = Date.now(), orage = VARIANTE_METEO === 'orage') {
   const ref = Math.floor(maintenant / 300000) * 300000;
   const TRANCHES = [0, 5, 10, 15, 20, 25, 35, 45, 55];
-  const pluie = (m) => (m >= 20 && m < 45 ? (m === 25 ? 'Pluie modérée' : 'Pluie faible') : 'Temps sec');
+  // L'orage (`?demo&meteo=orage`, lot E, ADR 0407, C13) : une pluie forte maintenant, qui faiblit dans l'heure.
+  const pluie = orage ? (m) => (m < 20 ? 'Pluie forte' : m < 45 ? 'Pluie modérée' : 'Pluie faible')
+    : (m) => (m >= 20 && m < 45 ? (m === 25 ? 'Pluie modérée' : 'Pluie faible') : 'Temps sec');
   const iso = (ms) => new Date(ms).toISOString().replace('.000Z', '+00:00');
   const chance = (nom, n, icone) => s(n, { friendly_name: 'Météo-France ' + nom, unit_of_measurement: '%', icon: icone });
   return {
     'sensor.meteo_maison_rain_chance': chance('Rain chance', 40, 'mdi:weather-rainy'),
     'sensor.meteo_maison_snow_chance': chance('Snow chance', 0, 'mdi:weather-snowy'),
     'sensor.meteo_maison_freeze_chance': chance('Freeze chance', 0, 'mdi:snowflake'),
-    'sensor.meteo_maison_next_rain': s(iso(ref + 20 * 60000), { friendly_name: 'Météo-France Next rain', device_class: 'timestamp', forecast_time_ref: iso(ref),
+    'sensor.meteo_maison_next_rain': s(iso(ref + (orage ? 0 : 20) * 60000), { friendly_name: 'Météo-France Next rain', device_class: 'timestamp', forecast_time_ref: iso(ref),
       '1_hour_forecast': Object.fromEntries(TRANCHES.map(m => [m + ' min', pluie(m)])) }),
   };
 }
@@ -2547,6 +2863,25 @@ function statsPriseDemo(id, msg) {
   return lignes;
 }
 
+/* Le journal de toute la maison (lot E, ADR 0407, C7) : `logbook/get_events` sans `entity_ids`, la feuille « Journal de la journée ».
+ * Ce que la maison a vécu depuis le matin — l'alarme désarmée, la porte, Léa rentrée, la porte du garage, la sonnette deux fois —,
+ * plus le journal des prises ; une mise à jour y passe aussi, comme chez Home Assistant, et l'écran l'écarte. */
+export function journalMaisonDemo(msg, states) {
+  const t = Date.now();
+  const debut = Date.parse(msg && msg.start_time) || 0;
+  const nom = (id) => (states[id] && states[id].attributes ? states[id].attributes.friendly_name : id);
+  const ev = (min, id, state) => ({ when: (t - min * 60000) / 1000, entity_id: id, state: state == null ? new Date(t - min * 60000).toISOString() : state, name: nom(id) });
+  const alex = states['person.alex'] ? states['person.alex'].state : 'not_home';
+  const evts = [
+    ev(4, 'event.camera_entree_sonnette'), ev(6, 'event.camera_entree_sonnette'),
+    ev(95, 'cover.porte_garage', 'closed'), ev(98, 'cover.porte_garage', 'open'),
+    ev(128, 'lock.porte_entree', 'locked'), ev(130, 'person.lea', 'home'), ev(131, 'binary_sensor.porte_entree', 'off'),
+    ev(131.5, 'binary_sensor.porte_entree', 'on'), ev(132, 'lock.porte_entree', 'unlocked'), ev(133, 'alarm_control_panel.maison', 'disarmed'),
+    ev(400, 'person.alex', alex), ev(410, 'update.esphome_update', 'on'),
+  ].filter(e => states[e.entity_id] && e.when * 1000 >= debut && e.when * 1000 <= t);
+  return [...logbookPrisesDemo({ start_time: msg && msg.start_time }, states), ...evts].sort((a, b) => a.when - b.when);
+}
+
 /** `logbook/get_events` : ce que le logbook dit des prises depuis `start_time`, contextes compris, dans l'ordre du temps. */
 function logbookPrisesDemo(msg, states) {
   const t = horlogePrises();
@@ -2947,6 +3282,7 @@ export function maisonLumieresDemo({ quand = null } = {}) {
     // Les cibles d'une action de scénario (`scnCibles`), et le lancement d'un scénario, comme `loggia/scenarios/lancer`.
     cibles: (a) => scnCibles(a, states, null),
     lancerScenario: (id) => scenariosLancer(id, states),
+    arreterScenario: (id) => scenariosArreter(id, states),
     geste: (id, service, data = {}) => gesteLumiereDemo(states, id, service, data, { maintenant: t }),
   };
 }
@@ -3048,7 +3384,46 @@ function erreursDemo() {
     { name: 'homeassistant.helpers.template', message: ["Template returned 'unknown' where a numeric sensor value was expected"], level: 'ERROR', timestamp: ilYA(820), first_occurred: ilYA(820), count: 1, source: ['helpers/template.py', 644], exception: '' },
     { name: 'homeassistant.components.cast.media_player', message: ['Speaker disconnected from the network'], level: 'WARNING', timestamp: ilYA(1010), first_occurred: ilYA(1010), count: 2, source: ['components/cast/media_player.py', 188], exception: '' },
     { name: 'homeassistant.components.websocket_api.http.connection', message: ['Client unable to keep up with pending messages, disconnecting'], level: 'ERROR', timestamp: ilYA(1230), first_occurred: ilYA(1230), count: 1, source: ['components/websocket_api/http.py', 97], exception: '' },
+    /* Deux intégrations qui bavardent (lot H, ADR 0410, S6) : le journal les regroupe en tête, avec leur compte, et le reste tient en une
+     * ligne grise. Messages en anglais, comme ceux de Home Assistant. */
+    { name: 'homeassistant.components.mqtt.client', message: ['Error publishing to homeassistant/status: not connected'], level: 'ERROR', timestamp: ilYA(18), first_occurred: ilYA(960), count: 34, source: ['components/mqtt/client.py', 640], exception: '' },
+    { name: 'homeassistant.components.google_assistant.report_state', message: ['Error reporting state to Google: 401 Unauthorized'], level: 'ERROR', timestamp: ilYA(52), first_occurred: ilYA(700), count: 15, source: ['components/google_assistant/report_state.py', 88], exception: '' },
   ];
+}
+
+/* Les sauvegardes de la démo (lot H, ADR 0410, S2) : une par nuit, à 3 h, sur la machine et chez Nabu Casa, avec quelques jours sans
+ * (un week-end, une absence). Celle de la veille n'est pas partie chez Nabu Casa, et la tentative de cette nuit a échoué : c'est ce que
+ * disent déjà les capteurs de la démo. Format de `backup/info` de Home Assistant (lu dans sa source, non vérifié sur une installation). */
+const JOURS_SANS_SAUVEGARDE_DEMO = [4, 5, 13, 21];
+function sauvegardesDemo() {
+  const backups = [];
+  for (let k = 1; k <= 30; k++) {
+    if (JOURS_SANS_SAUVEGARDE_DEMO.indexOf(k) >= 0) continue;
+    const date = troisHeures(-k);
+    const sansNuage = k === 1;
+    backups.push({ backup_id: 'demo' + String(k).padStart(2, '0'), date, with_automatic_settings: true,
+      agents: Object.assign({ 'hassio.local': { size: 612e6 - k * 1.5e6, protected: true } }, sansNuage ? {} : { 'cloud.cloud': { size: 612e6 - k * 1.5e6, protected: true } }),
+      failed_agent_ids: sansNuage ? ['cloud.cloud'] : [], failed_addons: [], failed_folders: [], extra_metadata: {}, addons: [], folders: ['share'], homeassistant_included: true, homeassistant_version: '2026.3.4', database_included: true });
+  }
+  return { agent_errors: {}, backups, last_attempted_automatic_backup: troisHeures(0), last_completed_automatic_backup: troisHeures(-1), next_automatic_backup: troisHeures(1), state: 'idle' };
+}
+const agentsSauvegardeDemo = () => ({ agents: [{ agent_id: 'hassio.local' }, { agent_id: 'cloud.cloud' }] });
+
+/* Les deux intégrations qui bavardent ont leur entrée de configuration : « Relancer » se montre (`config_entries/get`). */
+const entreesConfigDemo = () => ['mqtt', 'google_assistant', 'systemmonitor', 'hacs'].map(d => ({ entry_id: 'entree_' + d, domain: d, title: d, state: 'loaded', disabled_by: null }));
+
+/* Les moyennes quotidiennes du disque suivi (lot H, ADR 0410, S5) : une pente régulière d'environ un point par jour sur trente jours,
+ * qui finit à la valeur du capteur — assez pour que la tuile dise « Plein dans environ N jours ». */
+function statsDisqueDemo(msg, courant) {
+  const t0 = Date.parse(msg.start_time);
+  const lignes = [];
+  const debut = new Date(t0); debut.setHours(0, 0, 0, 0);
+  const aujourdhui = new Date(); aujourdhui.setHours(0, 0, 0, 0);
+  for (let t = debut.getTime(); t < aujourdhui.getTime(); t += 864e5) {
+    const reste = Math.round((aujourdhui.getTime() - t) / 864e5);
+    lignes.push({ start: t, end: t + 864e5, mean: Math.round((courant - reste * 1.0 + (hasardStable(Math.floor(t / 864e5)) - 0.5) * 0.6) * 10) / 10 });
+  }
+  return lignes;
 }
 
 function logbookDemo() {
@@ -3262,11 +3637,12 @@ const APPAREILS_CAPTEURS_DEMO = {
   contact_porte_entree: ['entree', 'Contact porte entrée', 'Contact de porte', ['binary_sensor.porte_entree', 'sensor.pile_porte_entree', 'binary_sensor.porte_entree_sabotage']],
   contact_baie_vitree: ['salon', 'Contact baie vitrée', 'Contact de porte', ['binary_sensor.baie_vitree', 'sensor.baie_vitree_pile']],
   contact_fenetre_salon: ['salon', 'Contact fenêtre salon', 'Contact de fenêtre', ['binary_sensor.fenetre_salon', 'sensor.fenetre_salon_pile']],
-  contact_fenetre_chambre: ['chambre', 'Contact fenêtre chambre', 'Contact de fenêtre', ['binary_sensor.fenetre_chambre', 'sensor.fenetre_chambre_pile']],
+  contact_fenetre_chambre: ['chambre', 'Contact fenêtre chambre', 'Contact de fenêtre', ['binary_sensor.fenetre_chambre', 'sensor.fenetre_chambre_pile', 'sensor.fenetre_chambre_poignee']],
   contact_porte_garage: [null, 'Contact porte de garage', 'Contact de porte', ['binary_sensor.porte_garage', 'sensor.porte_garage_pile']],
   contact_porte_service: [null, 'Contact porte de service', 'Contact de porte', ['binary_sensor.porte_service', 'sensor.porte_service_pile']],
-  detecteur_fumee_cuisine: ['cuisine', 'Détecteur de fumée cuisine', 'Détecteur de fumée', ['binary_sensor.detecteur_fumee', 'sensor.detecteur_fumee_pile']],
-  detecteur_fumee_entree: ['entree', 'Détecteur de fumée entrée', 'Détecteur de fumée', ['binary_sensor.detecteur_fumee_entree', 'sensor.detecteur_fumee_entree_pile']],
+  // Lot C (ADR 0405) : le test et le silence du détecteur de la cuisine (M3), la qualité du lien de celui de l'entrée (C23).
+  detecteur_fumee_cuisine: ['cuisine', 'Détecteur de fumée cuisine', 'Détecteur de fumée', ['binary_sensor.detecteur_fumee', 'sensor.detecteur_fumee_pile', 'button.detecteur_fumee_test', 'button.detecteur_fumee_silence']],
+  detecteur_fumee_entree: ['entree', 'Détecteur de fumée entrée', 'Détecteur de fumée', ['binary_sensor.detecteur_fumee_entree', 'sensor.detecteur_fumee_entree_pile', 'sensor.detecteur_fumee_entree_lien']],
   detecteur_co_salon: ['salon', 'Détecteur de monoxyde salon', 'Détecteur de monoxyde', ['binary_sensor.detecteur_co_salon', 'sensor.detecteur_co_salon_pile']],
   detecteur_fuite_evier: ['cuisine', 'Détecteur de fuite évier', 'Détecteur de fuite', ['binary_sensor.fuite_evier', 'sensor.fuite_evier_pile']],
   detecteur_fuite_lave_linge: ['sdb', 'Détecteur de fuite lave-linge', 'Détecteur de fuite', ['binary_sensor.fuite_lave_linge', 'sensor.fuite_lave_linge_pile']],
@@ -3292,7 +3668,7 @@ const SANS_APPAREIL_DEMO = { 'binary_sensor.basilic_besoin_eau': 'template', 'bi
 // Atmo France (chantier G4, ADR 0303) : les entités de son SERVICE, sans pièce — sa plateforme, `atmofrance`, dit l'échelle.
 const ATMO_DEMO = ['sensor.qualite_globale_paris', 'sensor.qualite_globale_paris_j_1', 'sensor.qualite_globale_pollen_paris', 'sensor.niveau_gramine_paris', 'sensor.niveau_ambroisie_paris'];
 // Les binaires dont la démo tient l'histoire du jour : ceux de ces appareils, et le mouvement de la caméra.
-const CAPTEURS_DEMO = new Set([...Object.keys(APPAREILS_CAPTEURS_DEMO).flatMap(d => APPAREILS_CAPTEURS_DEMO[d][3]).filter(id => id.indexOf('binary_sensor.') === 0), 'binary_sensor.camera_entree_mouvement']);
+const CAPTEURS_DEMO = new Set([...Object.keys(APPAREILS_CAPTEURS_DEMO).flatMap(d => APPAREILS_CAPTEURS_DEMO[d][3]).filter(id => id.indexOf('binary_sensor.') === 0), 'binary_sensor.camera_entree_mouvement', 'binary_sensor.camera_entree_personne', 'binary_sensor.camera_entree_pleurs']);
 
 /** Les états de ces capteurs, et ce qu'ils changent aux états d'avant : « depuis quand » (`last_changed`) et la fumée muette. */
 function etatsCapteursDemo(states) {
@@ -3307,7 +3683,14 @@ function etatsCapteursDemo(states) {
     // Les ouvrants ouverts : la baie depuis 47 minutes, la fenêtre de la chambre depuis 2 h 10 (`last_changed`, ce que la carte Ouvertures lit, § 3.1).
     'binary_sensor.baie_vitree': depuis(states['binary_sensor.baie_vitree'], t - 47 * MINUTE_MS),
     'binary_sensor.fenetre_chambre': depuis(states['binary_sensor.fenetre_chambre'], t - 130 * MINUTE_MS),
+    /* La poignée de la fenêtre de la chambre (lot G, ADR 0409, M9) : un `sensor` à trois positions, comme en publient les poignées à
+     * capteur. Ouverte en grand à 2 h 10, rabattue en position basculée il y a 52 minutes : le contact, lui, dit « ouverte » depuis le début. */
+    'sensor.fenetre_chambre_poignee': depuis(s('tilted', { friendly_name: 'Fenêtre chambre Poignée', device_class: 'enum', options: ['closed', 'tilted', 'open'] }), t - 52 * MINUTE_MS),
     'binary_sensor.porte_entree_sabotage': s('off', { friendly_name: etiquette('Contact porte entrée') + ' ' + etiquette('sabotage'), device_class: 'tamper' }),
+    // Lot C (ADR 0405) : le bouton de test du détecteur de la cuisine (M3) ; la qualité du lien de celui de l'entrée, muette avec lui (C23).
+    'button.detecteur_fumee_test': s('unknown', { friendly_name: etiquette('Détecteur de fumée cuisine') + ' ' + etiquette('test') }),
+    'button.detecteur_fumee_silence': s('unknown', { friendly_name: etiquette('Détecteur de fumée cuisine') + ' ' + etiquette('silence') }),
+    'sensor.detecteur_fumee_entree_lien': muette(s(38, { friendly_name: etiquette('Détecteur de fumée entrée') + ' ' + etiquette('qualité du lien'), unit_of_measurement: 'lqi', state_class: 'measurement' })),
     'sensor.baie_vitree_pile': pile('Contact baie vitrée', 96), 'sensor.fenetre_salon_pile': pile('Contact fenêtre salon', 88), 'sensor.fenetre_chambre_pile': pile('Contact fenêtre chambre', 12),
     'sensor.porte_garage_pile': pile('Contact porte de garage', 72), 'sensor.porte_service_pile': pile('Contact porte de service', 64),
     // La fumée de l'entrée est MUETTE depuis 14:05 (C4) ; les détecteurs gardent leur pile.
@@ -3377,9 +3760,54 @@ const HISTOIRES_CAPTEURS_DEMO = (t) => {
     'binary_sensor.mouvement_salon': [...matin(7, 30, 7, 34, t - 3 * MINUTE_MS), [t - 2.9 * MINUTE_MS, 'on'], [t - 2.5 * MINUTE_MS, 'off']],
     'binary_sensor.radar_bureau': [...matin(9, 2, 11, 48, t - 47 * MINUTE_MS), [t - 47 * MINUTE_MS, 'on']],
     'binary_sensor.mouvement_entree': [[t - 125 * MINUTE_MS, 'on'], [t - 124 * MINUTE_MS, 'off']],
-    'binary_sensor.camera_entree_mouvement': [[t - 3 * MINUTE_MS, 'on'], [t - 2.5 * MINUTE_MS, 'off']],
+    /* La dernière heure de la caméra de l'entrée (lot G, M18) : du mouvement à -52 et -31 min, une personne à -41, des pleurs de
+     * -27 à -24 puis un autre court à -9 ; plus rien depuis le passage d'il y a 3 minutes. */
+    'binary_sensor.camera_entree_mouvement': [[t - 52 * MINUTE_MS, 'on'], [t - 51 * MINUTE_MS, 'off'], [t - 31 * MINUTE_MS, 'on'], [t - 29.5 * MINUTE_MS, 'off'],
+      [t - 3 * MINUTE_MS, 'on'], [t - 2.5 * MINUTE_MS, 'off']],
+    'binary_sensor.camera_entree_personne': [[t - 41 * MINUTE_MS, 'on'], [t - 40 * MINUTE_MS, 'off']],
+    'binary_sensor.camera_entree_pleurs': [[t - 27 * MINUTE_MS, 'on'], [t - 24 * MINUTE_MS, 'off'], [t - 9 * MINUTE_MS, 'on'], [t - 8 * MINUTE_MS, 'off']],
   };
 };
+/** La poignée de la fenêtre de la chambre (M9) : `history/period` d'un capteur à trois positions — son état au début, puis chaque geste. */
+const POIGNEE_DEMO = 'sensor.fenetre_chambre_poignee';
+function historiquePoigneeDemo(id, t0, t1) {
+  const t = horlogeCapteurs();
+  const geste = [[t - 130 * MINUTE_MS, 'open'], [t - 52 * MINUTE_MS, 'tilted']];
+  const avant = geste.filter(p => p[0] <= t0).pop();
+  const debut = avant ? avant[1] : 'closed';
+  return [[{ entity_id: id, state: debut, last_changed: new Date(t0).toISOString() },
+    ...geste.filter(([ms]) => ms > t0 && ms <= t1).map(([ms, etat]) => ({ state: etat, last_changed: new Date(ms).toISOString() }))]];
+}
+/**
+ * La console du salon (M22) : `history/period` AVEC attributs. Une séance de 20 min (jeu), une application de 10 min (Netflix : ne
+ * compte pas), puis le jeu en cours depuis une heure — 20 + 60 = 1 h 20. L'horloge est celle des médias.
+ */
+const UNE_MINUTE_DEMO = 60000;
+/** L'électroménager de la démo (M1) : `[minutes avant maintenant, état]` — le sèche-linge a tourné puis fini il y a 25 min, sa porte fermée depuis 95 min. */
+const HISTOIRE_ELECTRO_DEMO = {
+  'sensor.seche_linge_etat': [[-300, 'idle'], [-150, 'in_use'], [-25, 'program_ended']],
+  'binary_sensor.seche_linge_porte': [[-160, 'on'], [-95, 'off']],
+  'sensor.lave_linge_etat': [[-120, 'ready'], [-30, 'run']],
+  'binary_sensor.lave_linge_porte': [[-60, 'on'], [-35, 'off']],
+};
+function historiqueElectroDemo(id, t0, t1) {
+  const t = Date.now();
+  const suite = HISTOIRE_ELECTRO_DEMO[id].map(([m, etat]) => [t + m * UNE_MINUTE_DEMO, etat]);
+  const avant = suite.filter(p => p[0] <= t0).pop();
+  return [[{ entity_id: id, state: avant ? avant[1] : suite[0][1], last_changed: new Date(t0).toISOString() },
+    ...suite.filter(([ms]) => ms > t0 && ms <= t1).map(([ms, etat]) => ({ state: etat, last_changed: new Date(ms).toISOString() }))]];
+}
+const CONSOLE_DEMO = 'media_player.console_salon';
+function historiqueConsoleDemo(id, t0, t1) {
+  const t = horlogeMedias();
+  const MIN = 60000;
+  const seances = [[t - 190 * MIN, 'off', null], [t - 150 * MIN, 'playing', 'game'], [t - 130 * MIN, 'off', null], [t - 110 * MIN, 'playing', 'app'],
+    [t - 100 * MIN, 'off', null], [t - 60 * MIN, 'playing', 'game']];
+  const avant = seances.filter(p => p[0] <= t0).pop();
+  const point = ([ms, etat, type]) => ({ state: etat, last_changed: new Date(ms).toISOString(), attributes: type ? { media_content_type: type } : {} });
+  return [[{ ...point(avant || [t0, 'off', null]), entity_id: id, last_changed: new Date(avant ? Math.max(avant[0], t0) : t0).toISOString() },
+    ...seances.filter(([ms]) => ms > t0 && ms <= t1).map(point)]];
+}
 /** `history/period`, la forme minimale : une liste par binaire, son état à `t0` d'abord (nommé), puis chaque changement jusqu'à `t1`. */
 function historiqueCapteursDemo(ids, t0, t1, states) {
   const scripts = HISTOIRES_CAPTEURS_DEMO(horlogeCapteurs());
@@ -3507,6 +3935,8 @@ const APPLIS_ATV_DEMO = ['App Store', 'Arcade', 'Crunchyroll', 'Disney+', 'FaceT
  * et son modèle est celui que les deux intégrations écrivent pour un groupe d'enceintes, « Speaker Group » : c'est à lui que le groupe
  * se reconnaît (ADR 0209). L'empreinte de la démo est une valeur inventée, de la forme de celles du serveur. */
 const EMPREINTE_ECHO_DOT_DEMO = '3f9a1c7e5b2d';
+// En deux morceaux : un nom de plateforme n'est pas un dessin cité (la garde `dessins_rares` lit les mots entre guillemets).
+const PLATEFORME_CONSOLE_DEMO = 'x' + 'box';
 const APPAREILS_MEDIAS_DEMO = {
   apple_tv_chambre: ['chambre', 'Apple TV Chambre', 'Apple TV 4K', 'apple_tv', ['media_player.apple_tv_chambre', 'remote.apple_tv_chambre']],
   echo_dot_chambre: ['chambre', 'Echo Dot - Chambre', 'Echo Dot (3e génération)', 'alexa_devices', ['media_player.chambre_echo_dot', 'notify.chambre_echo_dot_annoncer', 'notify.chambre_echo_dot_parler', 'sensor.chambre_echo_dot_prochaine_alarme', 'switch.chambre_echo_dot_annonces'], [EMPREINTE_ECHO_DOT_DEMO]],
@@ -3514,6 +3944,7 @@ const APPAREILS_MEDIAS_DEMO = {
   echo_cuisine: ['cuisine', 'Echo de la cuisine', 'Echo', 'alexa_media', ['media_player.echo_cuisine']],
   echo_show_salon: ['salon', 'Echo Show Salon', 'Echo Show', 'alexa_media', ['media_player.echo_show']],
   echo_dot_bureau: ['bureau', 'Echo Dot - Bureau', 'Echo Dot (3e génération)', 'alexa_devices', ['media_player.bureau_echo_dot']],
+  console_salon: ['salon', 'Console Salon', 'Xbox Series X', PLATEFORME_CONSOLE_DEMO, ['media_player.console_salon']],
   partout: [null, 'Partout', 'Speaker Group', 'alexa_devices', ['media_player.partout', 'notify.partout_annoncer']],
 };
 /* La fin d'un minuteur de lecteur (ADR 0341), comme le serveur (`fin_lecteur`, minuteurs.py) : `turn_off` si l'entité le sait et
@@ -3588,6 +4019,8 @@ function etatsMediasDemo() {
     'media_player.echo_cuisine': s('idle', { friendly_name: 'Echo de la cuisine', supported_features: 318399, volume_level: .35, shuffle: false, repeat: 'off' }),
     // L'Echo Show du salon : en pause sur une radio, sans durée.
     'media_player.echo_show': s('paused', { friendly_name: 'Echo Show Salon', supported_features: 318399, volume_level: .25, app_name: 'TuneIn', shuffle: false, repeat: 'off', ...attributsMorceau('inter', null, t) }),
+    // La console du salon (lot G, M22) : un jeu en cours depuis une heure — la fiche dit « 1 h 20 de jeu aujourd'hui » sous le volume.
+    'media_player.console_salon': depuis(s('playing', { friendly_name: 'Console Salon', supported_features: 21389, volume_level: .4, media_title: 'Forza Horizon', media_content_type: 'game' }), t - 60 * 60000),
     // L'Echo Dot du bureau : indisponible depuis 14:05, une heure au moins.
     'media_player.bureau_echo_dot': depuis(s('unavailable', { friendly_name: 'Echo Dot - Bureau', supported_features: 5644 }), avantMedias(t, 14, 5, 60)),
     // « Partout », le groupe : officiel, rien en lecture, et sa `notify` « Annoncer » — toute la maison.
@@ -3702,7 +4135,7 @@ const ENFANT_OFF_DEMO = 'media_player.chambre_echo_dot', ENFANT_HACS_DEMO = 'med
 const ENFANT_SOEURS_DEMO = { parler: 'notify.chambre_echo_dot_parler', annonces: 'switch.chambre_echo_dot_annonces' };
 // Les réglages par défaut de `profil_defaut` (enfant_calcul.py), sur la chambre ; le prénom de la maquette ne se traduit pas.
 const ENFANT_CFG_DEFAUT = () => ({ profils: { [ENFANT_ZONE_DEMO]: { nom: 'Lino', zone: ENFANT_ZONE_DEMO, actif: true, ajouts: [ENFANT_ECRAN_DEMO], ecrans: null, volume_max: 40, coucher_max: 20,
-  budget: { semaine: 90, weekend: 90 }, heures: { semaine: ['07:30', '20:30'], weekend: ['08:30', '21:00'] }, dormir: true, voix: true, phrases_dormir: ['joue du bruit blanc', 'joue de la musique pour dormir'] } }, simulation: { actif: false } });
+  budget: { semaine: 90, weekend: 90 }, heures: { semaine: ['07:30', '20:30'], weekend: ['08:30', '21:00'] }, dormir: true, voix: true, phrases_dormir: ['joue du bruit blanc', 'joue de la musique pour dormir'], personne: 'person.lea' } }, simulation: { actif: false } });
 let ENFANT_CFG = ENFANT_CFG_DEFAUT();
 // L'état du jour, ce que le serveur garde dans `.storage/loggia_enfant_etat` : la levée, la demande, les minutes accordées, le son pour dormir.
 const ENFANT_ETAT_DEFAUT = () => ({ leve_jusqua: null, demande: null, bonus_min: 0, dormir: null });
@@ -3752,7 +4185,9 @@ function enfantDemo(states) {
     lecteurs[haid] = vue(ecran);
   }
   return { maintenant: t / 1000, demarre: true, simulation: !!ENFANT_CFG.simulation.actif,
-    profils: { [ENFANT_ZONE_DEMO]: { nom: p.nom, zone: ENFANT_ZONE_DEMO, actif: !!p.actif, leve_jusqua: leve ? ENFANT_ETAT.leve_jusqua : null, demande, appareils, voix: !!p.voix, dormir: !!p.dormir } },
+    profils: { [ENFANT_ZONE_DEMO]: { nom: p.nom, zone: ENFANT_ZONE_DEMO, actif: !!p.actif, leve_jusqua: leve ? ENFANT_ETAT.leve_jusqua : null, demande, appareils, voix: !!p.voix, dormir: !!p.dormir,
+      // La personne que le parent a reliée au profil (lot J, K1) : seulement si le profil en désigne une.
+      ...(p.personne ? { personne: p.personne } : null) } },
     lecteurs };
 }
 /* Un patch de `loggia_enfant`, champ par champ, comme `poser_patch` (enfant_calcul.py) : une valeur que l'écran n'envoie pas fait tout refuser, rien n'est écrit. */
@@ -3778,6 +4213,12 @@ function enfantPatch(patch) {
         const h = p.heures;
         if (!h || typeof h !== 'object' || !['semaine', 'weekend'].every(k => Array.isArray(h[k]) && h[k].length === 2 && h[k].every(heureValide))) throw new Error('mode enfant : heures illisibles');
         cur.heures = { semaine: [...h.semaine], weekend: [...h.weekend] };
+      }
+      // La personne du profil (lot J, K1) : une entité `person`, ou rien (null) ; jamais un prénom.
+      if ('personne' in p) {
+        if (p.personne === null) delete cur.personne;
+        else if (typeof p.personne === 'string' && /^person\.[a-z0-9_]+$/.test(p.personne)) cur.personne = p.personne;
+        else throw new Error('mode enfant : personne : une personne de Home Assistant, ou rien');
       }
       if ('ajouts' in p) {
         if (!Array.isArray(p.ajouts) || !p.ajouts.every(x => typeof x === 'string' && x.indexOf('media_player.') === 0)) throw new Error('mode enfant : ajouts : une liste de lecteurs');
@@ -3955,13 +4396,14 @@ function indexDemo(states) {
             'binary_sensor.fenetre_salon', 'binary_sensor.baie_vitree', 'switch.radiateur_salon', 'media_player.enceinte_salon', 'media_player.tv_salon', 'remote.tv_salon', 'binary_sensor.detecteur_co_salon',
             'climate.poele', 'switch.poele_timer', ...COMMANDES_POELE_CHA],
     cuisine: ['light.cuisine', 'sensor.cuisine_temperature', 'sensor.cuisine_humidite', 'cover.volet_cuisine', 'binary_sensor.detecteur_fumee', 'binary_sensor.fuite_evier', 'valve.arrivee_eau'],
-    chambre: ['light.chambre', 'sensor.chambre_temperature', 'sensor.chambre_humidite', 'sensor.chambre_co2', 'cover.volet_chambre', 'cover.rideau_chambre',
+    chambre: ['light.chambre', 'sensor.ampoule_chambre_puissance', 'sensor.chambre_temperature', 'sensor.chambre_humidite', 'sensor.chambre_co2', 'cover.volet_chambre', 'cover.rideau_chambre',
               'binary_sensor.fenetre_chambre', 'switch.radiateur_chambre', 'select.radiateur_chambre_fil_pilote', 'sensor.radiateur_chambre_puissance'],
     bureau: ['light.bureau', 'cover.volet_bureau', 'sensor.bureau_temperature', 'sensor.bureau_humidite', 'sensor.bureau_co2',
              'select.radiateur_bureau_fil_pilote', 'switch.radiateur_bureau', 'sensor.radiateur_bureau_puissance', 'climate.climatisation'],
     entree: ['light.entree', 'sensor.entree_temperature', 'binary_sensor.porte_entree', 'binary_sensor.detecteur_fumee_entree', 'binary_sensor.mouvement_entree', 'lock.porte_entree', 'siren.interieure',
              'camera.entree', 'switch.camera_entree_detection_mouvement', 'switch.camera_entree_suivi', 'switch.camera_entree_pleurs',
              'switch.camera_entree_prive', 'switch.camera_entree_voyant', 'binary_sensor.camera_entree_mouvement', 'binary_sensor.camera_entree_personne',
+             'binary_sensor.camera_entree_pleurs', 'select.camera_entree_position',
              'event.camera_entree_sonnette', 'event.camera_entree_colis',
              'cover.volet_entree', 'cover.porte_garage', 'cover.portail',
              // La borne de recharge (chantier G3, E3) : un appareil devant le garage.
@@ -3976,8 +4418,10 @@ function indexDemo(states) {
   // aussi : son `select`, son interrupteur et sa puissance (planning de chauffe).
   const APPAREIL_DE = (id) => appareilChauffageDemo(id) || appareilPriseDemo(id) || appareilMesureDemo(id) || appareilCapteurDemo(id) || appareilMediaDemo(id) || (
     /^(sensor\.borne_|number\.borne_|binary_sensor\.borne_|switch\.borne_)/.test(id) ? 'borne'
+    // L'ampoule de la chambre et sa puissance : un appareil (lot D, ADR 0406, C19).
+    : /^(light\.ampoule_chambre|sensor\.ampoule_chambre_puissance)$/.test(id) ? 'ampoule_chambre'
     : /^(media_player|remote)\.tv_salon$/.test(id) ? 'tv_salon'
-    : /^(camera\.entree$|switch\.camera_entree_|binary_sensor\.camera_entree_|event\.camera_entree_)/.test(id) ? 'cam_entree' : null);
+    : /^(camera\.entree$|switch\.camera_entree_|binary_sensor\.camera_entree_|select\.camera_entree_|event\.camera_entree_)/.test(id) ? 'cam_entree' : null);
   // Les prises de la démo, leurs capteurs et la sirène de l'alarme : chacune dans sa pièce (chantier Prises, § 10).
   PRISES_DEMO.forEach(id => ZONE_DE[PIECES_PRISES_DEMO[id]].push(id, capteursPriseDemo(id).power, capteursPriseDemo(id).energy));
   // Les lampes de sa maquette qui n'avaient pas de pièce (chantier Lumières, § 9).
@@ -4044,7 +4488,7 @@ function indexDemo(states) {
       const famille = familleChauffageDemo(id);
       // La plateforme et la catégorie : celles de la démo, sauf pour les capteurs de sa maquette « Cartes capteurs » (Zigbee, Bluetooth, les piles en diagnostic).
       entities.push({ id, name: at.friendly_name || id, device: APPAREIL_DE(id), area: zone,
-        ...metaCapteurDemo(id), ...metaMediaDemo(id), ...metaChauffageDemo(id), ...metaPorteDemo(id), ...metaPurificateurDemo(id), device_class: at.device_class || null,
+        ...metaCapteurDemo(id), ...metaMediaDemo(id), ...metaChauffageDemo(id), ...metaPorteDemo(id), ...metaPurificateurDemo(id), ...(DETECTEURS_DEMO[id] ? { detecteur: DETECTEURS_DEMO[id] } : {}), device_class: at.device_class || null,
         unit: at.unit_of_measurement || null, hidden: false, ...(famille ? { famille } : {}) });
     });
   });
@@ -4085,9 +4529,10 @@ function indexDemo(states) {
         device_class: at.device_class || null, unit: at.unit_of_measurement || null, hidden: false });
     });
   });
-  // La voiture, la litière et la fontaine (A11, A12 ; ADR 0386) : sur le patron des robots.
-  Object.keys(COMPOSES_DEMO).forEach(appareil => {
-    const [plateforme, liste] = COMPOSES_DEMO[appareil];
+  // La voiture, la litière et la fontaine (A11, A12 ; ADR 0386) : sur le patron des robots — la cuve, l'imprimante et la tablette aussi (lot C).
+  const COMPOSES_ET_LOT_C = { ...COMPOSES_DEMO, ...TABLETTE_DEMO };
+  Object.keys(COMPOSES_ET_LOT_C).forEach(appareil => {
+    const [plateforme, liste] = COMPOSES_ET_LOT_C[appareil];
     Object.keys(liste).forEach(id => {
       if (!states[id]) return;
       const at = states[id].attributes || {};
@@ -4120,7 +4565,7 @@ function indexDemo(states) {
   // Les mises a jour : chacune publiee par son integration — c'est elle qui
   // fait le groupe dans la section des mises a jour.
   [['update.interrupteur_couloir_firmware', 'mqtt'], ['update.interrupteur_chambre_firmware', 'mqtt'], ['update.carte_meteo_animee_update', 'hacs'],
-    ['update.home_assistant_core_update', 'hassio'], ['update.home_assistant_supervisor_update', 'hassio'], ['update.home_assistant_operating_system_update', 'hassio']].forEach(([id, plateforme]) => {
+    ['update.home_assistant_core_update', 'hassio'], ['update.home_assistant_supervisor_update', 'hassio'], ['update.home_assistant_operating_system_update', 'hassio'], ['update.esphome_update', 'hassio']].forEach(([id, plateforme]) => {
     if (!states[id]) return;
     const at = states[id].attributes || {};
     entities.push({ id, name: at.friendly_name || id, device: null, area: null, platform: plateforme, category: 'config',
@@ -4145,6 +4590,22 @@ function indexDemo(states) {
     entities.push({ id, name: states[id].attributes.friendly_name, device: null, area: null, platform: 'backup', key, category: null,
       device_class: states[id].attributes.device_class, unit: null, hidden: false });
   });
+  /* Lot E (ADR 0407) : le calendrier des jours fériés (Holiday) et le jour ouvré (Workday), reconnus à leur plateforme (C8) ; le
+   * détecteur de foudre de l'orage (M19), un appareil, ses deux capteurs reconnus à leur plateforme et à leur clé. */
+  [['calendar.jours_feries', 'holiday', null, null], ['binary_sensor.jour_ouvre', 'workday', null, null],
+    [FOUDRE_DEMO.compteur, 'blitzortung', 'lightning_counter', 'foudre'], [FOUDRE_DEMO.distance, 'blitzortung', 'lightning_distance', 'foudre']].forEach(([id, plateforme, key, appareil]) => {
+    if (!states[id]) return;
+    const at = states[id].attributes || {};
+    entities.push({ id, name: at.friendly_name || id, device: appareil, area: null, platform: plateforme, key, category: null,
+      device_class: at.device_class || null, unit: at.unit_of_measurement || null, hidden: false });
+  });
+  // Un onduleur de secours (lot B, ADR 0402, M5) : NUT, reconnu à sa plateforme et à la classe de ses capteurs, jamais à son nom.
+  [['sensor.onduleur_secours_etat', 'ups_status'], ['sensor.onduleur_secours_charge', 'battery_charge'], ['sensor.onduleur_secours_autonomie', 'battery_runtime']].forEach(([id, key]) => {
+    if (!states[id]) return;
+    const at = states[id].attributes || {};
+    entities.push({ id, name: at.friendly_name, device: 'onduleur_secours', area: null, platform: 'nut', key, category: null,
+      device_class: at.device_class || null, unit: at.unit_of_measurement || null, hidden: false });
+  });
   return {
     version: 1,
     /* Deux etages, pour que le filtre des pieces ait de quoi se montrer : sans
@@ -4161,10 +4622,11 @@ function indexDemo(states) {
       /* Les lecteurs de sa maquette « Cartes médias » (chantier Médias, § 8 ; M1) : l'Echo Dot de la chambre est DEUX appareils, l'un par
        * intégration — comme chez lui — ; « Partout » n'a pas de zone. Le fabricant est celui du registre, le modèle dit le genre (§ 6.5). */
       // Les lecteurs de sa maquette ; les empreintes des identifiants, comme le composant les pose pour un appareil qui porte un lecteur.
-      ...Object.keys(APPAREILS_MEDIAS_DEMO).map(id => ({ id, name: etiquette(APPAREILS_MEDIAS_DEMO[id][1]), area: APPAREILS_MEDIAS_DEMO[id][0], manufacturer: APPAREILS_MEDIAS_DEMO[id][3] === 'apple_tv' ? 'Apple' : 'Amazon',
+      ...Object.keys(APPAREILS_MEDIAS_DEMO).map(id => ({ id, name: etiquette(APPAREILS_MEDIAS_DEMO[id][1]), area: APPAREILS_MEDIAS_DEMO[id][0], manufacturer: APPAREILS_MEDIAS_DEMO[id][3] === 'apple_tv' ? 'Apple' : APPAREILS_MEDIAS_DEMO[id][3] === PLATEFORME_CONSOLE_DEMO ? 'Microsoft' : 'Amazon',
         model: etiquette(APPAREILS_MEDIAS_DEMO[id][2]), firmware: null, via: null, entry_type: null, integration: APPAREILS_MEDIAS_DEMO[id][3],
         ...(APPAREILS_MEDIAS_DEMO[id][5] ? { empreintes: APPAREILS_MEDIAS_DEMO[id][5] } : {}) })),
       { id: 'cam_entree', name: etiquette('Caméra entrée'), area: 'entree', manufacturer: 'Démo', model: etiquette('Caméra'), firmware: null, via: null, entry_type: null, integration: 'demo' },
+      { id: 'onduleur_secours', name: etiquette('Onduleur de secours'), area: null, manufacturer: 'Démo', model: etiquette('Onduleur de secours'), firmware: null, via: null, entry_type: null, integration: 'nut' },
       { id: 'sysmon', name: 'System Monitor', area: null, manufacturer: 'Démo', model: 'System Monitor', firmware: null, via: null, entry_type: 'service', integration: 'systemmonitor' },
       { id: 'spotify_demo', name: 'Spotify', area: null, manufacturer: 'Spotify AB', model: 'Spotify Premium', firmware: null, via: null, entry_type: 'service', integration: 'spotify' },
       { id: 'atmo_paris', name: 'Atmo France', area: null, manufacturer: 'Atmo France', model: 'Atmo France API', firmware: null, via: null, entry_type: 'service', integration: 'atmofrance' },
@@ -4183,10 +4645,20 @@ function indexDemo(states) {
       { id: 'alarme_sirene', name: etiquette('Alarme sirène'), area: 'entree', manufacturer: 'Démo', model: etiquette('Sirène'), firmware: null, via: 'pont_z2m', entry_type: null, integration: 'mqtt' },
       // La borne de recharge (chantier G3, E3).
       { id: 'borne', name: etiquette('Borne de recharge'), area: 'entree', manufacturer: 'Démo', model: etiquette('Borne de recharge'), firmware: null, via: null, entry_type: null, integration: 'demo' },
+      // L'ampoule de la chambre et sa puissance (lot D, ADR 0406, C19) : la fiche de la lampe dit « · 8,4 W ».
+      { id: 'ampoule_chambre', name: etiquette('Ampoule') + ' ' + lieu('Chambre'), area: 'chambre', manufacturer: 'Démo', model: etiquette('Ampoule'), firmware: null, via: null, entry_type: null, integration: 'demo' },
       // La voiture, la litière et la fontaine (A11, A12 ; ADR 0386).
       { id: 'voiture', name: etiquette('Voiture'), area: null, manufacturer: 'Démo', model: etiquette('Voiture électrique'), firmware: null, via: null, entry_type: null, integration: 'tesla_fleet' },
       { id: 'litiere', name: etiquette('Litière'), area: 'sdb', manufacturer: 'Démo', model: etiquette('Litière autonettoyante'), firmware: null, via: null, entry_type: null, integration: 'petkit' },
       { id: 'fontaine', name: etiquette('Fontaine'), area: 'cuisine', manufacturer: 'Démo', model: etiquette('Fontaine à eau'), firmware: null, via: null, entry_type: null, integration: 'petkit' },
+      // La cuve, l'imprimante, la tablette murale (lot C, ADR 0405).
+      { id: 'cuve_fioul', name: etiquette('Cuve de fioul'), area: 'technique', manufacturer: 'Démo', model: etiquette('Jauge de cuve'), firmware: null, via: null, entry_type: null, integration: 'esphome' },
+      // L'électroménager connecté (lot G, M1 ; ADR 0409).
+      { id: 'lave_linge', name: etiquette('Lave-linge'), area: 'sdb', manufacturer: 'Démo', model: etiquette('Électroménager connecté'), firmware: null, via: null, entry_type: null, integration: 'home_connect' },
+      { id: 'seche_linge', name: etiquette('Sèche-linge'), area: 'sdb', manufacturer: 'Démo', model: etiquette('Électroménager connecté'), firmware: null, via: null, entry_type: null, integration: 'miele' },
+      { id: 'imprimante', name: etiquette('Imprimante'), area: 'bureau', manufacturer: 'Démo', model: etiquette('Imprimante laser couleur'), firmware: null, via: null, entry_type: null, integration: 'brother' },
+      { id: 'telephone_alex', name: etiquette('Téléphone d’Alex'), area: null, manufacturer: 'Démo', model: etiquette('Téléphone'), firmware: null, via: null, entry_type: null, integration: 'mobile_app' },
+      { id: 'tablette_murale', name: etiquette('Tablette murale'), area: 'entree', manufacturer: 'Démo', model: etiquette('Tablette'), firmware: null, via: null, entry_type: null, integration: 'mobile_app' },
       /* Les appareils des mesures (chantier Capteurs, § 9 ; C14, C16) : chacun PHYSIQUE, dans sa pièce — le thermomètre du salon, sa
        * température, son hygromètre et sa pile ; le capteur de chaque pièce ; la station du jardin, dans sa pièce du dehors (C17). */
       ...Object.keys(APPAREILS_MESURES_DEMO).map(id => ({ id, name: etiquette(APPAREILS_MESURES_DEMO[id][1]), area: APPAREILS_MESURES_DEMO[id][0], manufacturer: 'Démo',
@@ -4203,7 +4675,12 @@ function indexDemo(states) {
       { id: 'etage', name: etiquette('Étage'), level: 1 },
     ],
     // L'intégration Open Plantbook et ses deux actions (ADR 0390) : « Choisir l'espèce » se montre, la démo répond (`plantbookDemo`).
-    services: { openplantbook: { search: { fields: ['alias'] }, get: { fields: ['cache', 'include', 'species'] } } },
+    // Les services du minuteur (ADR 0401, C6) : Loggia ne montre pause, + 1 min et annuler que si Home Assistant les publie.
+    services: { openplantbook: { search: { fields: ['alias'] }, get: { fields: ['cache', 'include', 'species'] } },
+      timer: { start: { fields: ['duration'] }, pause: { fields: [] }, cancel: { fields: [] }, change: { fields: ['duration'] }, finish: { fields: [] } },
+      // La santé du système (lot H, ADR 0410) : sauvegarder maintenant, relancer une intégration, recharger la configuration.
+      backup: { create_automatic: { fields: [] } },
+      homeassistant: { reload_config_entry: { fields: ['entry_id'] }, reload_all: { fields: [] } } },
     component_version: null,
   };
 }
@@ -4216,6 +4693,8 @@ const PRE_CFG = {
     alarme: { actif: true, entite: 'alarm_control_panel.maison', mode: 'away' } },
   retour: { lumieres: true, seulement_la_nuit: true, chauffage: true, desarmer: false },
   indices: { actif: true, mains: true },
+  // Le mode invité et son heure de fin (lot B, ADR 0402, C25) : coupé à 01:00.
+  invite: { entite: 'input_boolean.invite_demo', fin: '01:00' },
 };
 
 function presenceDemo() {
@@ -4224,6 +4703,8 @@ function presenceDemo() {
     dehors: false,
     en_attente: false,
     eteintes: [],
+    // Le mode invité : allumé, coupé à l'heure choisie — « Invité jusqu'à 01:00 », « Plus que 25 min » (lot B, C25).
+    invite: { entite: PRE_CFG.invite.entite, present: false, coupure_prevue: true, fin: PRE_CFG.invite.fin, fin_a: Math.round(Date.now() / 1000) + 25 * 60 },
     indices: { capteurs: ['binary_sensor.fenetre_chambre', 'binary_sensor.fenetre_salon', 'binary_sensor.porte_entree'],
       // Le nom que le serveur lirait sur l'état, donc traduit comme lui (audit du 03/10).
       dernier: { entite: 'binary_sensor.porte_entree', nom: etiquette("Porte d'entrée"), genre: 'ouverture', ts: Date.now() / 1000 - 600 } },
@@ -4247,6 +4728,49 @@ function presencePatch(patch) {
     } else PRE_CFG[k] = patch[k];
   });
   return PRE_CFG;
+}
+
+/* La simulation de présence (lot B3, ADR 0404) : cochée, en Planning — « prête, elle démarre avec les vacances » ; la maison en
+ * Vacances, elle joue son plan du jour. Ses lampes sont celles de la démo ; rien ne s'allume ici, le plan se lit seulement. */
+const HAB_CFG = { actif: true, plage: { debut: '17:00', fin: '23:30' }, lampes: [], jours_avant: 7, simulation: { actif: false } };
+const HAB_POSSIBLES = ['light.bureau', 'light.chambre', 'light.cuisine', 'light.entree', 'light.salon'];
+const NOMS_HAB = { 'light.bureau': 'Bureau', 'light.chambre': 'Chambre', 'light.cuisine': 'Cuisine', 'light.entree': 'Entrée', 'light.salon': 'Salon' };
+const hhmm = (ts) => { const d = new Date(ts * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+
+function habiteeDemo() {
+  const maison = CHA_ && CHA_.cfg && CHA_.cfg.maison ? CHA_.cfg.maison : {};
+  const code = !HAB_CFG.actif ? 'desactivee' : maison.mode !== 'vacances' ? 'pas_en_vacances' : 'active';
+  const lampes = HAB_CFG.lampes.length ? HAB_CFG.lampes.filter(h => HAB_POSSIBLES.includes(h)) : HAB_POSSIBLES;
+  const maintenant = Date.now() / 1000;
+  const aujourdhui = new Date();
+  const a = (h, m) => new Date(aujourdhui.getFullYear(), aujourdhui.getMonth(), aujourdhui.getDate(), h, m).getTime() / 1000;
+  // Chaque créneau dit où il en est, à l'heure où on regarde : à venir, en cours, fini.
+  const creneau = (lampe, debut, fin, source) => ({ lampe, debut: a(...debut), fin: a(...fin), source,
+    etat: maintenant >= a(...fin) ? 'fini' : maintenant >= a(...debut) ? 'en_cours' : 'attente', raison: '' });
+  const plan = code === 'active' ? { jour: aujourdhui.toISOString().slice(0, 10), creneaux: [
+    creneau('light.cuisine', [18, 5], [19, 0], 'historique'), creneau('light.salon', [18, 50], [21, 10], 'historique'),
+    creneau('light.bureau', [19, 30], [20, 15], 'historique'), creneau('light.entree', [20, 40], [21, 5], 'hasard'),
+    creneau('light.chambre', [21, 20], [22, 30], 'hasard'),
+  ].filter(c => lampes.includes(c.lampe)) } : null;
+  return {
+    config: HAB_CFG, code, simule: !!HAB_CFG.simulation.actif, lampes, possibles: HAB_POSSIBLES, personnes: 2, plan,
+    en_cours: plan ? plan.creneaux.filter(c => c.etat === 'en_cours').map(c => c.lampe) : [],
+    journal: plan ? [
+      ligneJournal({ module: 'habitee', regle: 'plan', quoi: 'plan du jour', cibles: lampes, n: 0,
+        motif: [['d’après il y a {n} jours', { n: HAB_CFG.jours_avant }], ['au hasard dans la plage', {}]],
+        detail: plan.creneaux.map(c => ['{lampe} : {creneaux}', { lampe: etiquette(NOMS_HAB[c.lampe]), creneaux: hhmm(c.debut) + '–' + hhmm(c.fin) }]),
+        simule: false, ts: a(0, 5) }),
+    ] : [],
+  };
+}
+
+function habiteePatch(patch) {
+  const objet = (x) => x && typeof x === 'object' && !Array.isArray(x);
+  Object.keys(patch || {}).forEach(k => {
+    if (objet(HAB_CFG[k]) && objet(patch[k])) Object.assign(HAB_CFG[k], patch[k]);
+    else HAB_CFG[k] = patch[k];
+  });
+  return HAB_CFG;
 }
 
 /* La nuit : la veilleuse d'une chambre reglee, l'extinction du soir armee et
@@ -4306,6 +4830,16 @@ const VEI_CFG = {
   collecte: { actif: true, heure: '19:00', source: '' },
   // « Observer sans agir » (audit du 19/10, H3) : le drapeau du vrai composant, que l'interrupteur des Règles pose avec les autres.
   simulation: { actif: false },
+  // Une pièce trop chaude (lot B, ADR 0402, C4) : allumée d'emblée, 27 °C, quinze minutes.
+  chaleur: { actif: true, seuil: 27, duree_min: 15, exclues: [], seuils: { chambre: 25, bureau: 28 } },
+  // Le froid d'un frigo (M2) : le capteur du frigo de la démo, DÉSIGNÉ — un frigo ne se devine pas à son nom.
+  froid: { actif: true, mesures: { 'sensor.capteur_frigo_temperature': { genre: 'frigo', seuil: 8, duree_min: 15, porte: '', critique: false } } },
+  // L'onduleur (M5) : allumé d'emblée, ordinaire ; la case « Critique » est décochée.
+  onduleur: { actif: true, critique: false, seuil: 20, delai_s: 30 },
+  // Les pompes (M11) : aucune désignée tant qu'on n'en a pas choisi une dans la fiche d'une prise qui mesure sa puissance.
+  pompes: { actif: true, pompes: {} },
+  // La charge du disjoncteur (lot D, ADR 0406, C17) : allumée d'emblée, comme au serveur.
+  disjoncteur: { actif: true, seuil: 90, duree_min: 3 },
 };
 
 /* Le journal de la maison : les lignes de chaque module, melees dans l'ordre
@@ -4355,6 +4889,9 @@ export function reglesDemo(states) {
   };
 }
 
+// La dernière sonnerie demandée par personne (lot C, ADR 0405, C22) : en mémoire, comme le composant.
+const SONNERIES_DEMO = {};
+
 /* Qui reçoit quoi (chantier G2 ; ADR 0301) : la forme de `loggia/notifications/destinataires`. Camille a
  * l'application compagnon — son traceur porte le nom du téléphone — et administre la maison, comme le compte
  * « Démo » ; les autres personnes n'ont pas de téléphone relié. Les corrections sont celles de `loggia_alertes`. */
@@ -4391,7 +4928,21 @@ function veillesDemo(states) {
     capteurs_co2: classe('carbon_dioxide'),
     capteurs_batterie: classe('battery'),
     notification: true,
-    signales: [],
+    // Deux piles à changer : la santé du système les compte (lot H, ADR 0410, S1).
+    signales: ['coupure:onduleur_secours', 'bat:demo_detecteur_entree', 'bat:demo_telecommande'],
+    // Les pièces qui portent un thermomètre, avec la température du moment (lot B, C4) : la chaleur les surveille.
+    pieces: [{ id: 'salon', nom: lieu('Salon'), t: 22.6, dehors: false }, { id: 'chambre', nom: lieu('Chambre'), t: 19.8, dehors: false },
+      { id: 'bureau', nom: lieu('Bureau'), t: 23.1, dehors: false }, { id: 'zone_terrasse', nom: lieu('Terrasse'), t: 29.4, dehors: true }],
+    // L'onduleur de la maison (M5) : la carte des veilles ne se montre que s'il y en a un.
+    onduleurs: [{ id: 'onduleur_secours', nom: etiquette('Onduleur de secours Statut') }],
+    // La charge du disjoncteur (C17) : la souscription que publie le compteur de la démo, et la mesure du réseau — sa carte se montre.
+    disjoncteur: { kva: 9, mesure: true },
+    // Ce que chaque pompe désignée a fait aujourd'hui (M11) : la démo en invente de quoi remplir les puces.
+    pompes: Object.fromEntries(Object.keys((VEI_CFG.pompes || {}).pompes || {}).map(id => [id, { passages_jour: 6, plus_long_s: 48, limite_s: 600, apprentissage: true, depuis: null }])),
+    // Le compresseur de chaque frigo lié à une prise (lot B2, M2) : la démo ne lie rien d'emblée — aucune prise de la démo n'est un frigo —,
+    // et chiffre une part de marche de 37 % dès qu'on en lie une depuis la fiche d'une prise qui mesure.
+    compresseurs: Object.fromEntries(Object.entries((VEI_CFG.froid || {}).mesures || {}).filter(([, m]) => m.prise).map(([id, m]) => [id,
+      { prise: m.prise, etat: 'repos', depuis: Date.now() / 1000 - 25 * 60, part_24h: 0.37, observe_s: 86400, repos_h: m.repos_h || 3, marche_h: m.marche_h || 2 }])),
     /* Un capteur FIGÉ (ADR 0311) : la température de l'entrée n'a rien relevé depuis 7 h 10 — sa carte et sa fiche écrivent
      * « Dernier relevé il y a 7 h », sans zone. Le serveur en juge sur `last_reported`, que la démo n'a pas : elle le pose. */
     figees: { 'sensor.entree_temperature': Math.round(Date.now() / 1000) - 7 * 3600 - 600 },
@@ -4406,6 +4957,40 @@ function veillesPatch(patch) {
     if (VEI_CFG[k]) Object.assign(VEI_CFG[k], patch[k]);
   });
   return VEI_CFG;
+}
+
+/* Le confort par épisodes (lot K, ADR 0413) : le froid et l'humidité sont allumés, le reste éteint d'office ; la chambre est humide
+ * depuis quarante minutes — la carte « En ce moment » a de quoi se montrer. Les réglages se nettoient comme au serveur : un vrai
+ * booléen allume, un seuil hors plage ou un délai illisible reprend le défaut. */
+const CONF_CFG = {
+  froid: { actif: true, seuil: null, delai: null, critique: false }, humidite: { actif: true, seuil: null, delai: null },
+  co2: { actif: false, seuil: null, delai: null }, particules: { actif: false, seuil: null, delai: null }, bruit: { actif: false, seuil: null, delai: null },
+};
+
+export function confortDemo() {
+  const maintenant = Date.now() / 1000;
+  return {
+    config: { familles: CONF_CFG },
+    capteurs: { froid: [lieu('Bureau'), lieu('Chambre'), lieu('Salon')], humidite: [lieu('Chambre'), lieu('Salon')], co2: [lieu('Salon')], particules: [], bruit: [] },
+    episodes: CONF_CFG.humidite.actif
+      ? [{ id: 'chambre.humidite.humidity', famille: 'humidite', classe: 'humidity', piece: lieu('Chambre'), valeur: 78, texte: '78 %', depuis: maintenant - 40 * 60, gravite: 'info', compris: false, reporte: null }]
+      : [],
+    annexes: [],
+    affiche: CONF_CFG.humidite.actif ? 1 : 0,
+  };
+}
+
+export function confortPatch(patch) {
+  const familles = (patch && patch.familles) || {};
+  Object.keys(familles).forEach(nom => {
+    const f = CONF_CFG[nom]; const v = familles[nom];
+    if (!f || !v || typeof v !== 'object') return;
+    if ('actif' in v) f.actif = v.actif === true;
+    if ('seuil' in v && 'seuil' in f) f.seuil = Number.isFinite(Number(v.seuil)) && v.seuil !== null ? Number(v.seuil) : null;
+    if ('delai' in v) f.delai = Number.isFinite(Number(v.delai)) && v.delai !== null && Number(v.delai) >= 1 && Number(v.delai) <= 240 ? Math.round(Number(v.delai)) : null;
+    if ('critique' in v && 'critique' in f) f.critique = v.critique === true;
+  });
+  return { config: { familles: CONF_CFG }, etat: confortDemo() };
 }
 
 /* Le planning des robots (ADR 0043). Lundi vaut 0, comme côté serveur. La
@@ -4685,7 +5270,7 @@ function robotsDemo(states, entites = null) {
     passages: c.passages.slice().sort((a, b) => b.fin - a.fin).map(p => ({ robot: p.robot, debut: p.debut, fin: p.fin, duree_min: Math.round(p.travail_s / 60), issue: p.issue,
       zones: zones(p.zones), tout: p.tout, source: p.source, surface: p.surface, motif: p.motif, libelle: p.libelle || null })),
     // Plus de `maintenant` (passe bis du 18/10, point 10), comme le serveur : l'écran ne le lisait pas.
-    /* Une erreur récente, gardée par le carnet (lot 9 Gladys, ADR 0313) : l'aspirateur s'est coincé il y a deux heures, puis il est
+    /* Une erreur récente, gardée par le carnet (lot 9 du 31/10, ADR 0313) : l'aspirateur s'est coincé il y a deux heures, puis il est
      * rentré ; sa popup la dit encore, avec son heure. */
     en_cours, erreurs: { 'vacuum.aspirateur': { texte: etiquette('Bloqué sous le canapé'), t: t - 2 * 3600, date: t - 2 * 3600 } },
     // Les pièces de chaque aspirateur selon Home Assistant (tranche robots 2, R3) : la variante décide, et ses scripts désignés.
@@ -4956,7 +5541,31 @@ const COMPOSES_DEMO = {
     'binary_sensor.fontaine_manque_d_eau': ['lack_warning', null], 'sensor.fontaine_filtre': ['filter_percent', null],
     'sensor.fontaine_jours_de_filtre': ['filter_left_days', null], 'switch.fontaine_pompe': ['power', null], 'button.fontaine_filtre_remplace': ['reset_filter', 'config'],
   }],
+  // L'électroménager connecté (lot G, M1) : deux appareils aux clés de leur intégration — Home Connect, Miele.
+  lave_linge: ['home_connect', {
+    'sensor.lave_linge_etat': ['operation_state', null], 'binary_sensor.lave_linge_porte': ['door', null], 'sensor.lave_linge_fin': ['program_finish_time', null],
+    'sensor.lave_linge_programme': ['active_program', null], 'sensor.lave_linge_avancement': ['program_progress', null], 'sensor.lave_linge_puissance': [null, null],
+  }],
+  seche_linge: ['miele', {
+    'sensor.seche_linge_etat': ['status', null], 'binary_sensor.seche_linge_porte': ['door', null], 'binary_sensor.seche_linge_reservoir_plein': ['water_tank_full', null],
+  }],
+  // La cuve de fioul (lot C, M4) : une jauge ESPHome, sans clé de traduction — sa classe `volume_storage` la fait reconnaître.
+  cuve_fioul: ['esphome', { 'sensor.cuve_fioul_volume': [null, null], 'sensor.cuve_fioul_niveau': [null, null] }],
+  // L'imprimante (lot C, M13), aux clés de l'intégration Brother.
+  imprimante: ['brother', {
+    'sensor.imprimante_etat': ['status', null], 'sensor.imprimante_toner_noir': ['black_toner_remaining', null],
+    'sensor.imprimante_toner_cyan': ['cyan_toner_remaining', null], 'sensor.imprimante_toner_magenta': ['magenta_toner_remaining', null],
+    'sensor.imprimante_toner_jaune': ['yellow_toner_remaining', null], 'sensor.imprimante_tambour': ['drum_remaining_life', 'diagnostic'],
+  }],
 };
+/* La tablette murale (lot C, C20) : une application compagnon, que la ligne « Tablettes » du rail d'administration reconnaît. */
+const TABLETTE_DEMO = {
+  tablette_murale: ['mobile_app', { 'sensor.tablette_murale_batterie': [null, null], 'sensor.tablette_murale_etat_de_la_batterie': [null, null] }],
+  // Le téléphone d'une personne (lot J, K3) : son traceur et sa pile, sur le même appareil — la fiche de la personne les relie.
+  telephone_alex: ['mobile_app', { 'device_tracker.telephone_d_alex': [null, null], 'sensor.telephone_d_alex_batterie': [null, null] }],
+};
+/* Les boutons de test et de silence d'un détecteur (lot C, M3) : le drapeau que le composant pose à leur clé stable. */
+const DETECTEURS_DEMO = { 'button.detecteur_fumee_test': 'test', 'button.detecteur_fumee_silence': 'silence' };
 /* Le portillon de la démo (A4, ADR 0386) : combien de fois on l'a verrouillé — il accroche une fois sur deux. */
 const PORTILLON_DEMO = { verrouillages: 0 };
 const APPAREIL_DIST = {
@@ -6681,12 +7290,41 @@ function parcoursDemo(cid) {
  * reste du dashboard s'emploie a eviter. */
 const calSupprimes = new Set();
 const calModifies = new Map();
+// Les rendez-vous crees par WebSocket (qui se repetent) : l'agenda les relit avec les autres.
+const calCrees = [];
 
 /* Les taches cochees dans la demo : `todo.update_item` les y range, et
  * `todo.get_items` ne les rend plus — sans quoi cocher ne ferait rien a
  * l'ecran, ce qui est justement le geste a montrer. */
-const todoFaits = new Set();
+/* Le carnet des remplacements (lot J, ADR 0412, K18), comme `remplacements.py` : trois cents lignes au plus, la plus récente d'abord,
+ * jamais de bouton pressé. Deux lignes d'avant, pour que l'historique se montre : une brosse notée SANS bouton de remise à zéro (le
+ * compteur reste à remettre dans l'application de l'appareil), un déshydratant remis à zéro depuis Loggia. */
+const remplacementsDemo = [
+  { t: Date.now() / 1000 - 40 * 86400, piece: 'sensor.aspirateur_brosse_principale', nom: 'Aspirateur Brosse principale', remise: false },
+  { t: Date.now() / 1000 - 20 * 86400, piece: 'sensor.granary_remaining_desiccant', nom: 'Déshydratant', remise: true },
+];
+const remplacementsVue = (pieces) => ({ lignes: remplacementsDemo.filter(l => !Array.isArray(pieces) || pieces.indexOf(l.piece) >= 0).slice().reverse().map(l => ({ ...l })) });
+const todoFaits = new Set(['d8']);
 const todoAjoutes = [];
+// Ce que les gestes de la feuille d'un article changent (ADR 0401) : un nouveau nom, des détails, une échéance, une suppression.
+const todoModifs = new Map();
+const todoSupprimes = new Set();
+/* Les tâches qui reviennent (ADR 0401, M15) : la fréquence tenue au serveur, `{ liste: { uid: { n, unite } } }`. Une
+ * cafetière à détartrer (loin), des détecteurs de fumée à tester (dans neuf jours : « bientôt »). */
+const recDemo = { 'todo.maison': { r1: { n: 2, unite: 'mois' }, r2: { n: 6, unite: 'mois' } } };
+// Le jour + la fréquence, la fin de mois ramenée au dernier jour — comme `recurrences.py`.
+function recSuivante(n, unite) {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (unite === 'semaines') d.setDate(d.getDate() + 7 * n);
+  else {
+    const m = unite === 'ans' ? 12 * n : n, jour = d.getDate();
+    d.setDate(1); d.setMonth(d.getMonth() + m);
+    d.setDate(Math.min(jour, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  }
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+// Les abonnements `todo/item/subscribe` : chaque geste les relance, comme Home Assistant pousse le contenu d'une liste.
+const todoAbonnes = new Map();
 
 function todosDemo(id) {
   /* `due` est une heure LOCALE sans fuseau : `toISOString()` rendrait de
@@ -6701,23 +7339,36 @@ function todosDemo(id) {
        * l'etat que la maquette montre, et il ne se verrait jamais avec des
        * heures toutes a venir. */
       { uid: 'd1', summary: etiquette('Fermer les volets du bureau'), status: 'needs_action', due: h(-1, 21) },
+      // En retard de plusieurs jours (lot J, K2) : « depuis 3 jours ». La veille au soir (d1) dit « depuis hier ».
+      { uid: 'd9', summary: etiquette('Rapporter les livres'), status: 'needs_action', due: j(-3) },
       { uid: 'd2', summary: etiquette('Arroser les plantes'), status: 'needs_action', due: h(0, 18) },
       { uid: 'd3', summary: etiquette('Sortir le linge'), status: 'needs_action', due: j(2) },
       // Demain : l'onglet garde de quoi se montrer depuis que les croquettes sont des courses (ADR 0315).
       { uid: 'd7', summary: etiquette('Rappeler le garage'), status: 'needs_action', due: h(1, 10) },
+      // Deux tâches qui reviennent (ADR 0401, M15) : la seconde est « bientôt » (dans 14 jours ou moins).
+      { uid: 'r1', summary: etiquette('Détartrer la cafetière'), status: 'needs_action', due: j(45) },
+      { uid: 'r2', summary: etiquette('Tester les détecteurs de fumée'), status: 'needs_action', due: j(9) },
     ],
     /* Une liste de courses (`shopping_list`, ADR 0315) : ses articles n'ont pas de date. */
     'todo.courses': [
-      { uid: 'd4', summary: etiquette('Croquettes du chat'), status: 'needs_action', due: null },
-      { uid: 'd5', summary: etiquette('Ampoules'), status: 'needs_action', due: null },
+      // Une quantité courte (une pastille à droite), une note plus longue (sous le nom) et un article déjà acheté (ADR 0401).
+      { uid: 'd4', summary: etiquette('Croquettes du chat'), status: 'needs_action', due: null, description: '2 kg' },
+      { uid: 'd5', summary: etiquette('Ampoules'), status: 'needs_action', due: null, description: etiquette('Blanc chaud, culot E27') },
+      { uid: 'd8', summary: etiquette('Lait'), status: 'completed' },
     ],
     'todo.partagee': [
       { uid: 'd6', summary: etiquette('Prendre les médicaments'), status: 'needs_action', due: h(0, 20) },
+      // Une liste en lecture seule, en retard de deux jours : la ligne le dit, sans case à cocher.
+      { uid: 'd10', summary: etiquette('Payer la cantine'), status: 'needs_action', due: j(-2) },
     ],
   };
   const base = (T[id] || []).concat(todoAjoutes.filter(t => t.liste === id).map(t => t.item));
-  return base.filter(t => !todoFaits.has(t.uid));
+  return base.filter(t => !todoSupprimes.has(t.uid))
+    .map(t => ({ ...t, ...(todoModifs.get(t.uid) || null), status: todoFaits.has(t.uid) ? 'completed' : 'needs_action' }));
 }
+// Ce qu'il reste à faire : le compte de l'entité, et ce que `todo.get_items` rend sans autre précision.
+const todosAFaire = (id) => todosDemo(id).filter(t => t.status === 'needs_action');
+const diffuserTodos = (id) => (todoAbonnes.get(id) || new Set()).forEach(cb => cb({ items: todosDemo(id) }));
 
 function calendrierDemo(id) {
   /* Une journee entiere se dit en date LOCALE : `toISOString()` rend de l'UTC,
@@ -6729,7 +7380,7 @@ function calendrierDemo(id) {
   const h = (n, hh) => { const d = new Date(Date.now() + n * 864e5); d.setHours(hh, 0, 0, 0); return d.toISOString(); };
   // Avec les MINUTES : un poste de nuit ne commence pas a l'heure pile.
   const hm = (n, hh, mm) => { const d = new Date(Date.now() + n * 864e5); d.setHours(hh, mm, 0, 0); return d.toISOString(); };
-  const vivants = (l) => l
+  const vivants = (l) => l.concat(calCrees.filter(c => c.cal === id).map(c => c.ev))
     .filter(e => !calSupprimes.has(e.uid))
     .map(e => (calModifies.has(e.uid) ? { ...e, ...calModifies.get(e.uid) } : e));
   /* Une collecte DEMAIN : c'est la veille au soir que le bandeau se montre,
@@ -6756,6 +7407,9 @@ function calendrierDemo(id) {
    * ne montre pas le cas qu'elle est la pour montrer — un agenda sans aucun
    * rendez-vous, qui doit quand meme figurer dans « Mes agendas ». */
   if (id === 'calendar.anniversaires') return [];
+  // Les jours fériés (lot E, ADR 0407, C8), et les vacances de la variante `demain=vacances` : retour dans 7 jours.
+  if (id === 'calendar.jours_feries') return feriesDemo();
+  if (id === 'calendar.vacances_scolaires') return [{ uid: 'demo-vacances', summary: etiquette('Vacances scolaires'), start: { date: j(-2) }, end: { date: j(7) } }];
   return vivants([
     { uid: 'demo-poubelles', summary: etiquette('Ramassage des poubelles'), start: { date: j(1) }, end: { date: j(2) } },
     { uid: 'demo-cafe', summary: etiquette('Café avec Sam'), start: { dateTime: h(2, 10) }, end: { dateTime: h(2, 11) } },
@@ -6763,12 +7417,20 @@ function calendrierDemo(id) {
     // Un rendez-vous AUJOURD'HUI et une journee a deux : sans eux, deux etats
     // du calendrier ne se voyaient nulle part — le halo du jour courant et
     // l'anneau epaissi d'une journee chargee.
+    // Une journée entière APRÈS la semaine : la ligne « Dans 12 jours : … » sous la bande des jours (ADR 0401).
+    { uid: 'demo-mer', summary: etiquette('Vacances à la mer'), start: { date: j(12) }, end: { date: j(19) } },
     { uid: 'demo-colis', summary: etiquette('Livraison colis'), start: { dateTime: h(0, 16) }, end: { dateTime: h(0, 17) } },
     { uid: 'demo-ramoneur', summary: etiquette('Visite du ramoneur'), start: { dateTime: h(2, 15) }, end: { dateTime: h(2, 16) } },
+    /* Un rendez-vous qui SE REPETE, avec son lieu et sa note (ADR 0401) : la fiche les montre, et le formulaire demande « cette
+     * fois » ou « celle-ci et les suivantes ». */
+    { uid: 'demo-piano', summary: etiquette('Cours de piano'), start: { dateTime: h(3, 18) }, end: { dateTime: h(3, 19) },
+      location: etiquette('Salle de musique'), description: etiquette('Apporter les partitions.'),
+      rrule: 'FREQ=WEEKLY', recurrence_id: h(3, 18).replace(/[-:]/g, '').slice(0, 15) },
   ]);
 }
 
-/* Ce que dit l'assistant de la démonstration (relecture du 03/10).
+/* Ce que dit l'assistant de la démonstration (relecture du 03/10). La réponse « autre » porte de la mise en forme (du gras,
+ * deux puces : lot F, ADR 0408, C26) : c'est ce que l'écran en fait qui se montre.
  *
  * Ses phrases étaient écrites en dur, en français sans accents : une démo
  * anglaise ou polonaise montrait un historique français, et la suggestion
@@ -6839,13 +7501,13 @@ const PAROLES_DEMO = {
     pl: 'Wszystko jest zamknięte: rolety są opuszczone, a światła w salonie zgaszone.',
   },
   autre: {
-    fr: 'Je suis la démonstration : je ne sais rien de ta maison, mais je sais montrer le chemin. Pose la même question à ton assistant, et il répondra pour de vrai.',
-    en: 'I’m the demo: I know nothing about your home, but I can show you the way. Ask your own assistant the same question, and it will answer for real.',
-    de: 'Ich bin die Demo: Ich weiß nichts über dein Zuhause, aber ich kann dir den Weg zeigen. Stell deinem Assistenten dieselbe Frage, und er antwortet wirklich.',
-    nl: 'Ik ben de demo: ik weet niets van jouw huis, maar ik kan je de weg wijzen. Stel dezelfde vraag aan je eigen assistent, en die antwoordt echt.',
-    it: 'Sono la demo: non so nulla della tua casa, ma so mostrarti la strada. Fai la stessa domanda al tuo assistente, e risponderà davvero.',
-    es: 'Soy la demostración: no sé nada de tu casa, pero sé enseñarte el camino. Haz la misma pregunta a tu asistente, y te responderá de verdad.',
-    pl: 'Jestem demonstracją: nic nie wiem o twoim domu, ale umiem pokazać drogę. Zadaj to samo pytanie swojemu asystentowi, a odpowie naprawdę.',
+    fr: '**Je suis la démonstration.** Je ne sais rien de ta maison, mais je sais montrer le chemin :\n- pose la même question à ton assistant, et il répondra pour de vrai ;\n- ouvre la conversation pour relire ce fil.',
+    en: '**I’m the demo.** I know nothing about your home, but I can show you the way:\n- ask your own assistant the same question, and it will answer for real;\n- open the conversation to read this thread again.',
+    de: '**Ich bin die Demo.** Ich weiß nichts über dein Zuhause, aber ich kann dir den Weg zeigen:\n- stell deinem Assistenten dieselbe Frage, und er antwortet wirklich;\n- öffne die Unterhaltung, um diesen Verlauf noch einmal zu lesen.',
+    nl: '**Ik ben de demo.** Ik weet niets van jouw huis, maar ik kan je de weg wijzen:\n- stel dezelfde vraag aan je eigen assistent, en die antwoordt echt;\n- open het gesprek om deze draad terug te lezen.',
+    it: '**Sono la demo.** Non so nulla della tua casa, ma so mostrarti la strada:\n- fai la stessa domanda al tuo assistente, e risponderà davvero;\n- apri la conversazione per rileggere questo filo.',
+    es: '**Soy la demostración.** No sé nada de tu casa, pero sé enseñarte el camino:\n- haz la misma pregunta a tu asistente, y te responderá de verdad;\n- abre la conversación para releer este hilo.',
+    pl: '**Jestem demonstracją.** Nic nie wiem o twoim domu, ale umiem pokazać drogę:\n- zadaj to samo pytanie swojemu asystentowi, a odpowie naprawdę;\n- otwórz rozmowę, aby przeczytać ten wątek jeszcze raz.',
   },
 };
 
@@ -6889,6 +7551,8 @@ let numeroMessageDemo = 0;
  * compte ordinaire (`?compte=ordinaire`) lit la règle, et `loggia/eau/regle` le refuse comme `require_admin`. Une vanne motorisée met
  * trois secondes : « Ouverture… », puis l'état ; un appareil muet reste muet. */
 const VARIANTES_EAU = ['fuite', 'mouillee', 'fermee', 'plusieurs', 'prise', 'gaz', 'muet'];
+// `voiture=basse` (lot C, M8 ; ADR 0405) : la voiture à 14 %, débranchée.
+let VARIANTE_VOITURE = null;
 let VARIANTE_EAU = null;
 /* `tarif=dynamique` (chantier G3, D4 et E5) : une seule connexion, un prix spot qui varie et sa prévision — « Prix du moment » et
  * « Le moins cher : 13:00–15:00 ». */
@@ -6898,7 +7562,7 @@ let VARIANTE_TARIF = null;
  * l'ouverture —, en heures pleines : « Dernier cycle en heures pleines » dans les conseils de la vue Énergie. */
 const VARIANTES_PRISES = ['soir'];
 let VARIANTE_PRISES = null;
-/* `vigilance=orange|rouge` (lot 6 Gladys, ADR 0310) : la vigilance de Météo-France passe à l'orange — une ligne en tête
+/* `vigilance=orange|rouge` (lot 6 du 31/10, ADR 0310) : la vigilance de Météo-France passe à l'orange — une ligne en tête
  * d'« En ce moment » — ou au rouge — un point d'attention —, aux orages. Sans elle, la vigilance jaune reste dans la popup. */
 const VARIANTES_VIGILANCE = { orange: 'Orange', rouge: 'Rouge' };
 let VARIANTE_VIGILANCE = null;
@@ -6907,6 +7571,54 @@ export function varianteVigilance(states, variante) {
   const id = 'sensor.paris_weather_alert', st = states[id], niveau = VARIANTES_VIGILANCE[variante];
   if (!st || !niveau) return;
   states[id] = { ...st, state: niveau, attributes: { ...st.attributes, 'Orages': niveau } };
+}
+/* `meteo=orage` (lot E, ADR 0407) : un orage sur la maison — la foudre à 12 km il y a 4 minutes (M19), des rafales à 72 km/h et la
+ * pression qui baisse (C14), une pluie forte dans l'heure (C13), et les tomates du jardin au sol sec, que la pluie dispense d'arroser
+ * (M10). Sans elle, la démo garde son ciel du jour et n'a pas de détecteur de foudre. */
+const VARIANTES_METEO = ['orage'];
+let VARIANTE_METEO = null;
+/* `demain=ferie|vacances` (lot E, ADR 0407, C8) : un jour férié demain, ou des vacances en cours (leur calendrier choisi). */
+const VARIANTES_DEMAIN = ['ferie', 'vacances'];
+let VARIANTE_DEMAIN = null;
+// Le détecteur de foudre de l'orage : son compteur et sa distance, d'un même appareil, reconnus à leur plateforme et à leur clé.
+export const FOUDRE_DEMO = { compteur: 'sensor.foudre_compteur', distance: 'sensor.foudre_distance' };
+/** Pose l'orage de la variante sur la maison : le ciel et le vent de la météo, le détecteur de foudre, les tomates du jardin. */
+export function varianteMeteo(states, variante) {
+  if (variante !== 'orage') return;
+  const w = states['weather.maison'];
+  if (w) states['weather.maison'] = { ...w, state: 'lightning-rainy', attributes: { ...w.attributes, temperature: 19.6, apparent_temperature: 19, humidity: 88, wind_speed: 34, wind_gust_speed: 72, pressure: 1006 } };
+  states[FOUDRE_DEMO.compteur] = s(5, { friendly_name: 'Compteur de foudre', unit_of_measurement: '↯', state_class: 'total_increasing' });
+  states[FOUDRE_DEMO.distance] = s(12, { friendly_name: 'Distance de la foudre', unit_of_measurement: 'km', device_class: 'distance', state_class: 'measurement' });
+  const nom = (mot) => etiquette('Tomates') + ' ' + etiquette(mot);
+  states['sensor.tomates_moisture'] = s(9, { friendly_name: nom('humidité du sol'), device_class: 'moisture', unit_of_measurement: '%' });
+  states['sensor.tomates_temperature'] = s(19.2, { friendly_name: nom('température'), device_class: 'temperature', unit_of_measurement: '°C' });
+  states['sensor.tomates_illuminance'] = s(5200, { friendly_name: nom('lumière'), device_class: 'illuminance', unit_of_measurement: 'lx' });
+  states['sensor.tomates_battery'] = s(74, { friendly_name: nom('pile'), device_class: 'battery', unit_of_measurement: '%' });
+}
+/* Les jours fériés de la démo, cette année et la suivante, au format d'un calendrier de l'intégration Holiday ; la variante
+ * `demain=ferie` en ajoute un demain. */
+function feriesDemo(maintenant = Date.now()) {
+  const p2 = (x) => String(x).padStart(2, '0');
+  const cle = (d) => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const an = new Date(maintenant).getFullYear();
+  const out = [];
+  [an, an + 1].forEach(y => [[1, 1, etiquette('Jour de l’an')], [5, 1, etiquette('Fête du Travail')], [7, 14, etiquette('Fête nationale')],
+    [8, 15, etiquette('Assomption')], [11, 1, etiquette('Toussaint')], [12, 25, etiquette('Noël')]].forEach(([m, j, nom]) => {
+    out.push({ uid: 'demo-ferie-' + y + p2(m) + p2(j), summary: nom, start: { date: cle(new Date(y, m - 1, j)) }, end: { date: cle(new Date(y, m - 1, j + 1)) } });
+  }));
+  if (VARIANTE_DEMAIN === 'ferie') {
+    const d = new Date(maintenant); d.setDate(d.getDate() + 1);
+    const f = new Date(d); f.setDate(f.getDate() + 1);
+    out.push({ uid: 'demo-ferie-local', summary: etiquette('Fête locale'), start: { date: cle(d) }, end: { date: cle(f) } });
+  }
+  return out;
+}
+/** Un jour ouvré pour le capteur Workday de la démo : du lundi au vendredi, hors jours fériés. */
+export function ouvreDemo(jour, maintenant = Date.now()) {
+  const d = new Date(jour);
+  const p2 = (x) => String(x).padStart(2, '0');
+  const cle = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  return d.getDay() >= 1 && d.getDay() <= 5 && !feriesDemo(maintenant).some(e => e.start.date === cle);
 }
 const PRISE_EAU_DEMO = 'switch.prise_arrivee_eau';
 let CARNET_EAU = { vannes: {}, detecteurs: {}, journal: [] };
@@ -7023,9 +7735,13 @@ export function installerDemo(langue) {
     if (VARIANTES_ROBOTS.indexOf(q.get('robots')) >= 0) VARIANTE_ROBOTS = q.get('robots');
     // `eau=fuite|mouillee|fermee|plusieurs|prise|gaz|muet` (chantier IoT, étape 3 ; § 10) : l'arrivée d'eau, cas par cas.
     if (VARIANTES_EAU.indexOf(q.get('eau')) >= 0) VARIANTE_EAU = q.get('eau');
+    if (q.get('voiture') === 'basse') VARIANTE_VOITURE = 'basse';
     if (VARIANTES_TARIF.indexOf(q.get('tarif')) >= 0) VARIANTE_TARIF = q.get('tarif');
     if (VARIANTES_PRISES.indexOf(q.get('prises')) >= 0) VARIANTE_PRISES = q.get('prises');
     if (Object.prototype.hasOwnProperty.call(VARIANTES_VIGILANCE, q.get('vigilance'))) VARIANTE_VIGILANCE = q.get('vigilance');
+    // `meteo=orage`, `demain=ferie|vacances` (lot E, ADR 0407).
+    if (VARIANTES_METEO.indexOf(q.get('meteo')) >= 0) VARIANTE_METEO = q.get('meteo');
+    if (VARIANTES_DEMAIN.indexOf(q.get('demain')) >= 0) VARIANTE_DEMAIN = q.get('demain');
     ordinaire = q.get('compte') === 'ordinaire';
     /* `heure=HH:MM` (chantier Mode enfant, § 10) : l'horloge des médias figée à cette heure du jour — les trois situations du mode
      * enfant se regardent l'une après l'autre (`?demo&heure=18:20`, `?demo&heure=21:30`) sans attendre l'heure. */
@@ -7055,6 +7771,7 @@ export function installerDemo(langue) {
   CARNET_EAU = maisonEauDemo(states, VARIANTE_EAU);
   if (VARIANTE_TARIF === 'dynamique') states['sensor.prix_spot'] = prixSpotDemo();
   varianteVigilance(states, VARIANTE_VIGILANCE);
+  varianteMeteo(states, VARIANTE_METEO);
   /* Le chauffe-eau de G1 sait aussi le mode absence et l'arrêt (chantier G3, E2) : l'option du mode absence pendant les Vacances
    * se montre dans sa popup. */
   if (states['water_heater.ballon']) states['water_heater.ballon'] = { ...states['water_heater.ballon'], attributes: { ...states['water_heater.ballon'].attributes, supported_features: 7, away_mode: 'off' } };
@@ -7152,19 +7869,54 @@ export function installerDemo(langue) {
     /* Cocher une tache, et en ajouter une : sans ca le geste de la carte
      * Rappels partirait dans le vide, et c'est justement lui qu'on montre.
      * Le compte de l'entite suit, car c'est lui qui declenche la relecture. */
+    /* Creer un rendez-vous simple : le service prend `summary` et l'une des deux paires de dates (ADR 0401). */
+    if (domaine === 'calendar' && service === 'create_event' && data && data.summary) {
+      const jour = !!data.start_date;
+      calCrees.push({ cal: id, ev: { uid: 'cree-' + calCrees.length, summary: String(data.summary),
+        start: jour ? { date: data.start_date } : { dateTime: new Date(String(data.start_date_time).replace(' ', 'T')).toISOString() },
+        end: jour ? { date: data.end_date } : { dateTime: new Date(String(data.end_date_time).replace(' ', 'T')).toISOString() },
+        location: data.location || undefined, description: data.description || undefined } });
+      return Promise.resolve();
+    }
     if (domaine === 'todo') {
       const liste = id;
-      if (service === 'update_item' && data && data.status === 'completed') todoFaits.add(String(data.item));
-      if (service === 'remove_item' && data) todoFaits.add(String(data.item));
+      const cle = data && data.item != null ? String(data.item) : '';
+      // Un article se désigne par son identifiant ou par son nom, comme chez Home Assistant.
+      const uid = (todosDemo(liste).find(t => t.uid === cle || t.summary === cle) || {}).uid || cle;
+      if (service === 'update_item' && data) {
+        const rec = (recDemo[liste] || {})[uid];
+        // Une tâche qui revient, cochée : la MÊME tâche reste à faire, avec son échéance suivante (le serveur, `recurrences.py`).
+        if (data.status === 'completed' && rec) { todoFaits.delete(uid); todoModifs.set(uid, { ...(todoModifs.get(uid) || null), due: recSuivante(rec.n, rec.unite) }); toucher(liste, String(todosAFaire(liste).length), {}); diffuserTodos(liste); return Promise.resolve(); }
+        if (data.status === 'completed') todoFaits.add(uid);
+        if (data.status === 'needs_action') todoFaits.delete(uid);
+        const m = { ...(todoModifs.get(uid) || null) };
+        if (data.rename) m.summary = String(data.rename);
+        if ('description' in data) m.description = data.description || '';
+        if ('due_date' in data || 'due_datetime' in data) m.due = data.due_datetime ? String(data.due_datetime).replace(' ', 'T') : (data.due_date || null);
+        todoModifs.set(uid, m);
+      }
+      if (service === 'remove_item' && data) todoSupprimes.add(uid);
+      if (service === 'remove_completed_items') todosDemo(liste).filter(t => t.status === 'completed').forEach(t => todoSupprimes.add(t.uid));
       if (service === 'add_item' && data && data.item) {
         todoAjoutes.push({ liste, item: { uid: 'ajout-' + todoAjoutes.length, summary: String(data.item),
           status: 'needs_action', due: data.due_datetime || data.due_date || null } });
       }
-      toucher(liste, String(todosDemo(liste).length), {});
+      toucher(liste, String(todosAFaire(liste).length), {});
+      diffuserTodos(liste);
       return Promise.resolve();
     }
     if (domaine === 'automation' && service === 'trigger') {
       toucher(id, null, { last_triggered: maintenant() });
+    } else if (domaine === 'backup' && service === 'create_automatic') {
+      // Sauvegarder maintenant (lot H, S2) : le gestionnaire travaille quelques secondes, puis la dernière réussie avance.
+      toucher('sensor.backup_backup_manager_state', 'create_backup', {});
+      return new Promise((ok) => setTimeout(() => {
+        const t = new Date().toISOString();
+        toucher('sensor.backup_backup_manager_state', 'idle', {});
+        toucher('sensor.backup_last_attempted_automatic_backup', t, {});
+        toucher('sensor.backup_last_successful_automatic_backup', t, {});
+        ok();
+      }, 3500));
     } else if (domaine === 'update') {
       // Une installation prend du temps : la section montre sa progression.
       const at = (states[id] && states[id].attributes) || {};
@@ -7242,6 +7994,20 @@ export function installerDemo(langue) {
         toucher(x, vers === 'open' ? 'opening' : 'closing');
         setTimeout(() => { if (states[x] && states[x].state === (vers === 'open' ? 'opening' : 'closing')) toucher(x, vers); }, 3000);
       });
+    } else if (domaine === 'timer') {
+      // Le minuteur de la démo : pause garde le reste, reprendre repart de lui, + 1 min le rallonge, annuler le range.
+      const cur = states[id];
+      if (cur) {
+        const a = cur.attributes || {};
+        const reste = cur.state === 'active' ? Math.max(0, Math.round((Date.parse(a.finishes_at) - Date.now()) / 1000)) : null;
+        const hms = (n) => Math.floor(n / 3600) + ':' + String(Math.floor((n % 3600) / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+        const dur = (v) => { const m = String(v || '').match(/^(\d+):(\d{2}):(\d{2})$/); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0; };
+        if (service === 'pause' && reste != null) toucher(id, 'paused', { remaining: hms(reste), finishes_at: undefined });
+        else if (service === 'start' && cur.state === 'paused') toucher(id, 'active', { finishes_at: new Date(Date.now() + dur(a.remaining) * 1000).toISOString(), remaining: undefined });
+        else if (service === 'change' && reste != null) toucher(id, 'active', { finishes_at: new Date(Date.now() + (reste + dur(data && data.duration)) * 1000).toISOString() });
+        else if (service === 'cancel' || service === 'finish') toucher(id, 'idle', { finishes_at: undefined, remaining: undefined });
+      }
+      return Promise.resolve();
     } else if (domaine === 'lock') {
       // Une serrure motorisee met deux bonnes secondes : sans ce passage par
       // `locking`, la demo montrerait un mouvement instantane qui n'existe pas.
@@ -7371,7 +8137,7 @@ export function installerDemo(langue) {
      * personne. La maison de demonstration est inventee ; sa position aussi. */
     // La version d'un Home Assistant récent (tranche robots 2, R4) : `spot_area` attend une liste depuis 2026.3.
     config: { latitude: 48.8566, longitude: 2.3522, time_zone: 'Europe/Paris', version: '2026.10.1' },
-    user: { id: 'demo', name: 'Démo', is_admin: !ordinaire },
+    user: { id: ID_COMPTE_DEMO, name: 'Démo', is_admin: !ordinaire },
     /* Le websocket n'existe pas ici — sauf pour les PRÉVISIONS météo, que la
      * vue Météo demande par service. Sans elles, sa bannière n'aurait ni
      * heures ni semaine, et la démonstration montrerait une vue à moitié
@@ -7400,9 +8166,16 @@ export function installerDemo(langue) {
         const rep = plantbookDemo(msg.service, msg.service_data);
         return new Promise((ok) => { setTimeout(() => ok({ context: { id: 'demo' }, response: rep }), msg.service === 'search' ? 450 : 300); });
       }
+      // Le capteur Workday (lot E, ADR 0407, C8) : « tel jour est-il ouvré ? », d'après la semaine et les jours fériés de la démo.
+      if (msg && msg.type === 'call_service' && msg.domain === 'workday' && msg.service === 'check_date') {
+        const cible = (msg.target && msg.target.entity_id) || 'binary_sensor.jour_ouvre';
+        const [a, mo, jr] = String((msg.service_data || {}).check_date || '').split('-').map(Number);
+        return Promise.resolve({ context: { id: 'demo' }, response: { [cible]: { workday: ouvreDemo(new Date(a, mo - 1, jr)) } } });
+      }
       if (msg && msg.type === 'call_service' && msg.domain === 'todo' && msg.service === 'get_items') {
         const cible = (msg.target && msg.target.entity_id) || '';
-        return Promise.resolve({ response: { [cible]: { items: todosDemo(cible) } } });
+        const statuts = ((msg.service_data || {}).status) || ['needs_action'];
+        return Promise.resolve({ response: { [cible]: { items: todosDemo(cible).filter(t => statuts.indexOf(t.status) >= 0) } } });
       }
       if (msg && msg.type === 'media_player/browse_media') {
         if (msg.entity_id === 'media_player.spotify_demo') {
@@ -7419,6 +8192,9 @@ export function installerDemo(langue) {
       // Ranger (audit du 03/10) : la commande ouverte a tout compte ne touche qu'a l'ordre.
       if (msg && msg.type === 'loggia/scenarios/ordre') return Promise.resolve({ ordre: scenariosPatch({ ordre: msg.ordre }).ordre, etat: scenariosDemo(states) });
       if (msg && msg.type === 'loggia/scenarios/lancer') return Promise.resolve(scenariosLancer(msg.scenario, states));
+      if (msg && typeof msg.type === 'string' && msg.type.indexOf('loggia/wifi/') === 0) return wifiDemoRepondre(msg, !ordinaire);
+      if (msg && typeof msg.type === 'string' && msg.type.indexOf('loggia/acces/') === 0) return accesDemoRepondre(msg, !ordinaire);
+      if (msg && msg.type === 'loggia/scenarios/arreter') return Promise.resolve(scenariosArreter(msg.scenario, states));
       if (msg && msg.type === 'loggia/scenarios/capturer') return Promise.resolve(scenariosCapturer(msg, states));
       if (msg && msg.type === 'loggia/interrupteurs/etat') return Promise.resolve(interDemo());
       if (msg && msg.type === 'loggia/interrupteurs/ecouter') {
@@ -7443,6 +8219,8 @@ export function installerDemo(langue) {
         if (ordinaire) return Promise.reject({ code: 'unauthorized', message: 'Unauthorized' });
         return Promise.resolve({ config: prisesPatch(msg.patch), etat: prisesDemo() });
       }
+      // Le journal de la journée (lot E, ADR 0407, C7) : toute la maison, sans `entity_ids`.
+      if (msg && msg.type === 'logbook/get_events' && !Array.isArray(msg.entity_ids)) return Promise.resolve(journalMaisonDemo(msg, states));
       if (msg && msg.type === 'logbook/get_events') return Promise.resolve(logbookPrisesDemo(msg, states));
       // Le carnet des lumières (chantier Lumières, § 6.2) : ouvert à tout compte, d'après leur histoire et les gestes de la session.
       if (msg && msg.type === 'loggia/lumieres/etat') return Promise.resolve(lumieresDemo(states));
@@ -7470,6 +8248,18 @@ export function installerDemo(langue) {
         faux.setItem('loggia_collecte', JSON.stringify(etat));
         return Promise.resolve(etat);
       }
+      /* « Où est mon téléphone ? » (lot C, ADR 0405, C22) : Camille a un téléphone découvert, comme dans les destinataires. La démo
+       * ne fait rien sonner : elle répond comme le composant, une sonnerie toutes les 30 s par personne. */
+      if (msg && msg.type === 'loggia/telephones') {
+        return Promise.resolve({ personnes: destinatairesDemo(states, lireCfgDemo('loggia_alertes')).personnes.filter(p => p.appareils.length).map(p => p.person) });
+      }
+      if (msg && msg.type === 'loggia/telephone/sonner') {
+        const t = Date.now(), avant = SONNERIES_DEMO[msg.person] || 0;
+        if (t - avant < 30000) return Promise.resolve({ envoye: false, attendre: Math.max(1, Math.round((30000 - (t - avant)) / 1000)) });
+        if (msg.person !== 'person.camille') return Promise.reject({ code: 'invalid_format', message: 'aucun telephone a faire sonner pour cette personne' });
+        SONNERIES_DEMO[msg.person] = t;
+        return Promise.resolve({ envoye: true, attendre: 0 });
+      }
       // Les services notify : ceux que la section Alertes propose comme cible.
       if (msg && msg.type === 'get_services') return Promise.resolve({ notify: { mobile_app_telephone_de_camille: {}, notify: {}, persistent_notification: {} } });
       if (msg && msg.type === 'loggia/fenetres/etat') return Promise.resolve(fenetresDemo());
@@ -7481,6 +8271,11 @@ export function installerDemo(langue) {
       if (msg && msg.type === 'loggia/presence/etat') return Promise.resolve(presenceDemo());
       if (msg && msg.type === 'loggia/presence/config') {
         return Promise.resolve({ config: presencePatch(msg.patch) });
+      }
+      if (msg && msg.type === 'loggia/habitee/etat') return Promise.resolve(habiteeDemo());
+      if (msg && msg.type === 'loggia/habitee/config') {
+        const config = habiteePatch(msg.patch);
+        return Promise.resolve({ config, etat: habiteeDemo() });
       }
       if (msg && msg.type === 'loggia/nuit/etat') return Promise.resolve(nuitDemo());
       if (msg && msg.type === 'loggia/nuit/config') {
@@ -7524,6 +8319,27 @@ export function installerDemo(langue) {
         return Promise.resolve({ uri, sortie: msg.sortie || null });
       }
       // Les rappels d'un conseil d'énergie (usage étape 11), comme le vrai composant (`rappels.py`).
+      // Les tâches qui reviennent (ADR 0401, M15), comme le vrai composant (`recurrences.py`).
+      if (msg && msg.type === 'loggia/recurrences/etat') return Promise.resolve({ regles: JSON.parse(JSON.stringify(recDemo)) });
+      if (msg && msg.type === 'loggia/recurrences/creer') {
+        const uid = 'ajout-' + todoAjoutes.length;
+        todoAjoutes.push({ liste: msg.entity_id, item: { uid, summary: String(msg.titre), status: 'needs_action', due: msg.premiere || recSuivante(msg.n, msg.unite) } });
+        (recDemo[msg.entity_id] = recDemo[msg.entity_id] || {})[uid] = { n: msg.n, unite: msg.unite };
+        toucher(msg.entity_id, String(todosAFaire(msg.entity_id).length), {}); diffuserTodos(msg.entity_id);
+        return Promise.resolve({ regles: JSON.parse(JSON.stringify(recDemo)) });
+      }
+      if (msg && msg.type === 'loggia/recurrences/retirer') {
+        if (recDemo[msg.entity_id]) delete recDemo[msg.entity_id][msg.uid];
+        return Promise.resolve({ regles: JSON.parse(JSON.stringify(recDemo)) });
+      }
+      // Le carnet des remplacements (lot J, K18) : lire, noter — la démo ne presse aucun bouton, elle note.
+      if (msg && msg.type === 'loggia/remplacements/etat') return Promise.resolve(remplacementsVue(msg.pieces));
+      if (msg && msg.type === 'loggia/remplacements/noter') {
+        if (!states[msg.piece] || !/^(sensor|number)\./.test(msg.piece)) return Promise.reject({ code: 'invalid_format', message: 'piece inconnue' });
+        remplacementsDemo.push({ t: Date.now() / 1000, piece: msg.piece, nom: String(msg.nom).slice(0, 60), remise: msg.remise === true });
+        if (remplacementsDemo.length > 300) remplacementsDemo.shift();
+        return Promise.resolve(remplacementsVue(msg.pieces || [msg.piece]));
+      }
       if (msg && msg.type === 'loggia/rappels/etat') return Promise.resolve(rappelsDemo());
       if (msg && msg.type === 'loggia/rappels/poser') return Promise.resolve(rappelPoserDemo(msg));
       if (msg && msg.type === 'loggia/rappels/annuler') {
@@ -7571,6 +8387,11 @@ export function installerDemo(langue) {
       const chauffage = repondreChauffageDemo(msg, contexteChauffage());
       if (chauffage) return chauffage;
       if (msg && msg.type === 'loggia/veilles/etat') return Promise.resolve(veillesDemo(states));
+      if (msg && msg.type === 'loggia/confort/etat') return Promise.resolve(confortDemo());
+      if (msg && msg.type === 'loggia/confort/config') {
+        if (ordinaire) return Promise.reject({ code: 'unauthorized', message: 'Unauthorized' });
+        return Promise.resolve(confortPatch(msg.patch));
+      }
       if (msg && msg.type === 'loggia/regles/etat') return Promise.resolve(reglesDemo(states));
       if (msg && msg.type === 'loggia/regles/degeler') {
         const etait = msg.entity_id in GELS_DEMO;
@@ -7588,17 +8409,21 @@ export function installerDemo(langue) {
         calSupprimes.add(msg.uid);
         return Promise.resolve({});
       }
-      if (msg && msg.type === 'calendar/event/update') {
+      /* Modifier et creer par WebSocket : la demo n'accepte que la forme de Home Assistant — `dtstart`/`dtend` (une date, ou une
+       * date-heure avec son decalage), jamais les cles du service. Une cle de service ici ferait croire a la demo ce que le
+       * vrai serveur refuse (ADR 0401). */
+      if (msg && (msg.type === 'calendar/event/update' || msg.type === 'calendar/event/create')) {
         const ev = msg.event || {};
-        const patch = { summary: ev.summary };
-        if (ev.start_date) { patch.start = { date: ev.start_date }; patch.end = { date: ev.end_date }; }
-        else if (ev.start_date_time) {
-          // La demo garde l'heure locale telle qu'envoyee : `T` a la place de
-          // l'espace suffit a en refaire une date que le dashboard sait lire.
-          patch.start = { dateTime: String(ev.start_date_time).replace(' ', 'T') };
-          patch.end = { dateTime: String(ev.end_date_time).replace(' ', 'T') };
-        }
-        calModifies.set(msg.uid, patch);
+        if (!ev.dtstart || !ev.dtend || !ev.summary) return Promise.reject({ code: 'invalid_format', message: 'required key not provided' });
+        const jour = !String(ev.dtstart).includes('T');
+        const patch = {
+          summary: ev.summary,
+          start: jour ? { date: ev.dtstart } : { dateTime: ev.dtstart },
+          end: jour ? { date: ev.dtend } : { dateTime: ev.dtend },
+          location: ev.location || undefined, description: ev.description || undefined, rrule: ev.rrule || undefined,
+        };
+        if (msg.type === 'calendar/event/update') calModifies.set(msg.uid, patch);
+        else calCrees.push({ cal: msg.entity_id, ev: { uid: 'cree-' + calCrees.length, ...patch } });
         return Promise.resolve({});
       }
       /* L'assistant de demonstration. Il ne pense rien : il rend un historique
@@ -7640,6 +8465,10 @@ export function installerDemo(langue) {
       if (msg && msg.type === 'supervisor/api') return superviseurDemo(msg);
       if (msg && msg.type === 'system_log/list') return Promise.resolve(erreursDemo());
       if (msg && msg.type === 'cloud/status') return Promise.resolve({ logged_in: true, cloud: 'connected' });
+      // La santé du système (lot H, ADR 0410) : les sauvegardes et leurs emplacements, les entrées de configuration (administrateur).
+      if (msg && msg.type === 'backup/info') return Promise.resolve(sauvegardesDemo());
+      if (msg && msg.type === 'backup/agents/info') return Promise.resolve(agentsSauvegardeDemo());
+      if (msg && msg.type === 'config_entries/get') return Promise.resolve(entreesConfigDemo());
       /* L'historique au-dela de vingt-quatre heures (06/10) : la vue Energie
        * lit les statistiques longue duree, et la demo en fabrique une annee
        * plausible -- meme journee, meme valeur, sinon le calendrier scintille. */
@@ -7673,6 +8502,14 @@ export function installerDemo(langue) {
           let mort = false;
           setTimeout(() => { if (!mort && vus.length) rappel({ events: vus }); }, 120);
           return Promise.resolve(() => { mort = true; });
+        }
+        /* Le contenu d'une liste, poussé : une livraison tout de suite, puis une à chaque geste (ADR 0401). */
+        if (msg && msg.type === 'todo/item/subscribe') {
+          const abonnes = todoAbonnes.get(msg.entity_id) || new Set();
+          todoAbonnes.set(msg.entity_id, abonnes);
+          abonnes.add(rappel);
+          setTimeout(() => { if (abonnes.has(rappel)) rappel({ items: todosDemo(msg.entity_id) }); }, 60);
+          return Promise.resolve(() => { abonnes.delete(rappel); });
         }
         /* Les previsions de la carte meteo du rail (ADR 0038) : un abonnement,
          * comme sur une vraie installation — une livraison, puis le silence. */
@@ -7721,6 +8558,8 @@ export function installerDemo(langue) {
       }
       if (methode === 'GET' && String(chemin).indexOf('history/period/') === 0) return Promise.resolve(historiqueDemo(String(chemin), states));
       if (methode === 'GET' && String(chemin).indexOf('logbook/') === 0) return Promise.resolve(logbookDemo());
+      // La configuration est valide : « Redémarrer HA » reste possible (lot H, ADR 0410, S15).
+      if (methode === 'POST' && chemin === 'config/core/check_config') return Promise.resolve({ result: 'valid', errors: null, warnings: null });
       return Promise.resolve({});
     },
     auth: { data: { access_token: null } },
@@ -7746,6 +8585,16 @@ export function installerDemo(langue) {
    * agenda vide, elle ne pouvait donc pas montrer le defaut. Celui-ci n'a
    * jamais d'evenement : il doit paraitre dans la liste, avec un zero. */
   states['calendar.anniversaires'] = s('off', { friendly_name: etiquette('Anniversaires'), supported_features: 0 });
+  /* Les jours fériés et le jour ouvré (lot E, ADR 0407, C8) : un calendrier de l'intégration Holiday et un capteur Workday, reconnus à
+   * leur plateforme (l'index la pose). La carte Agenda dit « Demain : week-end » le vendredi soir et le samedi ; la feuille de
+   * l'agenda teinte les jours fériés. `?demo&demain=ferie` met un jour férié demain ; `?demo&demain=vacances`, des vacances en cours. */
+  states['calendar.jours_feries'] = s('off', { friendly_name: 'Jours fériés', supported_features: 0 });
+  states['binary_sensor.jour_ouvre'] = s(ouvreDemo(new Date()) ? 'on' : 'off', { friendly_name: 'Jour ouvré', workdays: ['mon', 'tue', 'wed', 'thu', 'fri'],
+    excludes: ['sat', 'sun', 'holiday'], days_offset: 0 });
+  if (VARIANTE_DEMAIN === 'vacances') states['calendar.vacances_scolaires'] = s('on', { friendly_name: 'Vacances scolaires', supported_features: 0 });
+  /* La pluie de l'heure se relit toutes les cinq minutes, comme chez Météo-France (lot E, ADR 0407, C13) : une démo restée ouverte
+   * ne dit pas « prévision périmée » au bout de vingt minutes. */
+  setInterval(() => { Object.assign(states, capteursMeteoFranceDemo()); el.hass = { ...el.hass, states }; }, 300000);
 
   /* Deux LISTES DE TACHES (`todo.*`) : les rappels de l'Accueil. Les categories
    * sont les listes elles-memes — chez chacun les siennes. « Partagee » est en
@@ -7753,7 +8602,7 @@ export function installerDemo(langue) {
    * tout est permis (creer 1 + supprimer 2 + modifier 4 + dater 8... voir
    * TodoListEntityFeature). */
   states['todo.maison'] = s('4', { friendly_name: etiquette('Maison'), supported_features: 1 | 2 | 4 | 16 | 32 });
-  states['todo.courses'] = s('2', { friendly_name: etiquette('Courses'), supported_features: 1 | 2 | 4 | 8 });
+  states['todo.courses'] = s('2', { friendly_name: etiquette('Courses'), supported_features: 1 | 2 | 4 | 8 | 64 });
   states['todo.partagee'] = s('1', { friendly_name: etiquette('Liste partagée'), supported_features: 0 });
 
   /* Deux entites de conversation, pour que le choix de l'assistant se montre :
@@ -7788,14 +8637,15 @@ export function installerDemo(langue) {
   const [texteBadge, texteLien] = BADGE[LANGUE_DEMO] || BADGE.fr;
   const badge = document.createElement('div');
   badge.textContent = texteBadge;
-  badge.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + var(--o-navh, 0px) + min(var(--o-navh, 0px), 18px));transform:translateX(-50%);z-index:99999;padding:6px 14px;border-radius:999px;background:#13233d;background:color-mix(in srgb, var(--o-accent, #4f8cff) 16%, var(--o-bg, #0b101b));border:1px solid rgba(77,163,255,.4);color:#eaf0fb;color:var(--o-text, #eaf0fb);font:700 11.5px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none;';
+  badge.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + var(--o-navh, 0px) + min(var(--o-navh, 0px), 18px));transform:translateX(-50%);z-index:99999;padding:6px 14px;border-radius:999px;background:#13233d;background:color-mix(in srgb, var(--o-accent, #4f8cff) 16%, var(--o-bg, #0b101b));border:1px solid rgba(77,163,255,.4);color:#eaf0fb;color:var(--o-text, #eaf0fb);font:700 12px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none;';
   /* Il s'efface pendant qu'une fenêtre est ouverte (audit du 03/10) : peint
    * au-dessus de tout, il couvrait le bas de chaque feuille, et son lien
    * « Mentions légales » prenait les clics destinés aux boutons du pied. */
   badge.setAttribute('data-demo-badge', '');
   const effacement = document.createElement('style');
   // Et pendant les cinq secondes de « Annuler » (06/11, étape 7) : posé au même endroit, il en couvrait le bas et le bouton.
-  effacement.textContent = 'html:has([role="dialog"]) [data-demo-badge],html:has(.o-annuler) [data-demo-badge]{display:none!important}';
+  // Et tant que le bandeau d'échec est là (audit du 10/12, H7) : il reste jusqu'à un appui, au même endroit.
+  effacement.textContent = 'html:has([role="dialog"]) [data-demo-badge],html:has(.o-annuler) [data-demo-badge],html:has(.o-refus) [data-demo-badge]{display:none!important}';
   document.head.appendChild(effacement);
   /* Sur le site en ligne seulement, le badge mène aux pages légales
    * (`site/legal/`, ADR 0062) : la loi veut que l'éditeur et l'hébergeur d'un

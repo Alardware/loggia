@@ -21,6 +21,8 @@ import { domaineDe } from './outils.js';
 const PTZ = {
   reolink: { mode: 'continu', haut: 'ptz_up', bas: 'ptz_down', gauche: 'ptz_left', droite: 'ptz_right', stop: 'ptz_stop' },
   tplink: { mode: 'pas', haut: 'tilt_up', bas: 'tilt_down', gauche: 'pan_left', droite: 'pan_right' },
+  // Les caméras Tapo de l'intégration locale (lot G, M17) : un cran par appui, `move_*` ; rien à arrêter.
+  tapo_cameras: { mode: 'pas', haut: 'move_up', bas: 'move_down', gauche: 'move_left', droite: 'move_right' },
 };
 const SENS = ['haut', 'bas', 'gauche', 'droite'];
 

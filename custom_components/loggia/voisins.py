@@ -92,6 +92,51 @@ def est_rearmement(domaine: str, unique_id: Any, translation_key: Any) -> bool:
     return any(isinstance(c, str) and REARMER.search(c) for c in (unique_id, translation_key))
 
 
+# Le TEST et le SILENCE d'un detecteur de fumee, de monoxyde ou de gaz (lot C,
+# ADR 0405, M3) : comme le rearmement, le bouton se reconnait a la cle stable que
+# son integration lui donne - jamais a son nom. Releves dans la documentation de
+# chaque integration : la `translation_key` du bouton, par plateforme ; sous
+# Zigbee2MQTT (plateforme `mqtt`, sans cle de traduction), la fin de l'`unique_id`
+# que le pont pose a chaque expose. Le drapeau n'est qu'un candidat : l'ecran
+# n'en fait un bouton que sur l'appareil d'un detecteur (`smoke`, `carbon_monoxide`,
+# `gas`), et rien ne se presse sans un geste.
+BOUTONS_DETECTEUR: dict[str, dict[str, str]] = {
+    "shelly": {"self_test": "test", "mute_alarm": "silence"},
+    "matter": {"self_test_request": "test", "temporary_mute_request": "silence"},
+    "bosch_shc": {"smoke_test": "test"},
+    "zha": {"self_test": "test"},
+}
+BOUTON_Z2M = re.compile(r"_(selftest|test|silence)_zigbee2mqtt$")
+
+
+def bouton_detecteur(domaine: str, plateforme: Any, unique_id: Any, translation_key: Any) -> str | None:
+    """'test', 'silence' ou None : le role de ce bouton sur un detecteur."""
+    if domaine != "button":
+        return None
+    if plateforme == "mqtt":
+        m = BOUTON_Z2M.search(unique_id) if isinstance(unique_id, str) else None
+        return None if m is None else ("silence" if m.group(1) == "silence" else "test")
+    table = BOUTONS_DETECTEUR.get(plateforme) if isinstance(plateforme, str) else None
+    return table.get(translation_key) if table and isinstance(translation_key, str) else None
+
+
+# Le code a scanner du Wi-Fi invite que la box publie elle-meme (lot F, ADR 0408, C24) : une entite `image`, reconnue a sa
+# plateforme et a sa cle stable - jamais a son nom. Fritz!Box : l'identifiant unique finit par `guest_wifi_qr_code` ; UniFi : la cle
+# de traduction `wlan_qr_code` (desactivee par defaut dans Home Assistant : a activer) ; devolo : `image_guest_wifi`.
+QR_WIFI_FRITZ = "guest_wifi_qr_code"
+QR_WIFI_CLES = {"unifi": "wlan_qr_code", "devolo_home_network": "image_guest_wifi"}
+
+
+def qr_wifi(domaine: str, plateforme: Any, unique_id: Any, translation_key: Any) -> bool:
+    """Cette entite est-elle le code a scanner du Wi-Fi invite d'une box ?"""
+    if domaine != "image" or not isinstance(plateforme, str):
+        return False
+    if plateforme == "fritz":
+        return isinstance(unique_id, str) and unique_id.endswith(QR_WIFI_FRITZ)
+    cle = QR_WIFI_CLES.get(plateforme)
+    return cle is not None and translation_key == cle
+
+
 def entendue(dc: Any, voisins: Iterable[str]) -> bool:
     """Ce binaire est-il une alarme qu'une camera ENTEND (fumee, monoxyde, sur
     l'appareil d'une camera) ? Le son ne prouve pas un danger dans la maison."""

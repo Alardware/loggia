@@ -25,7 +25,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { composant } from './rendu.mjs';
 
-const { railBascule, rondBascule } = await import('../src/cartes/briques.jsx');
+const { railBascule } = await import('../src/cartes/briques.jsx');
+const { RondBascule } = await import('../src/ui.jsx');
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lire = (f) => readFileSync(join(RACINE, f), 'utf8').replace(/\r\n/g, '\n');
@@ -56,22 +57,32 @@ const sources = () => {
 
 // ── A. Les bascules ──────────────────────────────────────────────────────────
 
+// ASSERTIONS MODIFIÉES (audit du 08/12, C18) : le rail éteint se tire du gris du thème, plus d'un gris bleuté en dur.
+const RAIL_ETEINT = 'color-mix(in srgb, var(--o-text3) 22%, transparent)';
+
+// ASSERTIONS MODIFIÉES (audit du 09/12, T3 et T4) : le rail passe sur la charte du mouvement (`var(--o-dur) var(--o-courbe)`),
+// et le rond n'est plus un objet de style de cartes/briques.jsx : c'est `RondBascule` (ui.jsx), la seule pastille de Loggia,
+// dessinée par `.o-bascule-rond` (index.css) — 20 px, à 3 px des bords, qui glisse de 20 px par `transform`.
+const RAIL_TRANSITION = 'background var(--o-dur) var(--o-courbe)';
+
 test('A : le dessin d’une bascule de la maison — 46 × 26, un rond de 20 — s’écrit une fois', () => {
-  assert.deepEqual(railBascule(true), { width: 46, height: 26, borderRadius: 14, background: 'var(--o-accent-fond)', position: 'relative', flexShrink: 0, transition: 'background .25s' });
-  assert.equal(railBascule(false).background, 'rgba(150,162,184,.2)', 'le gris du rail éteint');
+  assert.deepEqual(railBascule(true), { width: 46, height: 26, borderRadius: 14, background: 'var(--o-accent-fond)', position: 'relative', flexShrink: 0, transition: RAIL_TRANSITION });
+  assert.equal(railBascule(false).background, RAIL_ETEINT, 'le gris du rail éteint');
   assert.equal(railBascule(true, 'var(--o-bascule-lampe)').background, 'var(--o-bascule-lampe)', 'l’ambre d’une lumière passe par l’appelant');
-  assert.equal(railBascule(false, 'var(--o-bascule-lampe)').background, 'rgba(150,162,184,.2)');
-  assert.deepEqual(rondBascule(true), { position: 'absolute', top: 3, left: 23, width: 20, height: 20, borderRadius: '50%', background: '#fff', boxShadow: '0 2px 5px rgba(0,0,0,.35)', transition: 'left .32s cubic-bezier(.34,1.56,.64,1)' });
-  assert.equal(rondBascule(false).left, 3);
-  // Le rond tient dans le rail, à 3 px de chaque bord : 3 + 20 + 3 = 26 ; 23 + 20 + 3 = 46.
-  assert.equal(rondBascule(false).top + rondBascule(false).height + 3, railBascule(false).height);
-  assert.equal(rondBascule(true).left + rondBascule(true).width + 3, railBascule(true).width);
-  // Une seule écriture, à côté de `RmBascule` : le gris du rail et l'ombre du rond ne vivent qu'une fois, dans cartes/briques.jsx.
-  const ou = sources().filter(([, s]) => s.includes('rgba(150,162,184,.2)') || s.includes('0 2px 5px rgba(0,0,0,.35)')).map(([f]) => f);
+  assert.equal(railBascule(false, 'var(--o-bascule-lampe)').background, RAIL_ETEINT);
+  assert.equal(renderToStaticMarkup(createElement(RondBascule, { on: true })), '<span aria-hidden="true" class="o-bascule-rond" data-on=""></span>');
+  assert.equal(renderToStaticMarkup(createElement(RondBascule, { on: false })), '<span aria-hidden="true" class="o-bascule-rond"></span>');
+  // Le rond tient dans le rail, à 3 px de chaque bord : 3 + 20 + 3 = 26 ; 3 + 20 (course) + 20 + 3 = 46.
+  const rond = CSS.slice(CSS.indexOf('.o-bascule-rond {'), CSS.indexOf('}', CSS.indexOf('.o-bascule-rond {')));
+  assert.ok(rond.includes('top: 3px; left: 3px; width: 20px; height: 20px;') && rond.includes('--o-bascule-course: 20px;'));
+  assert.equal(3 + 20 + 3, railBascule(false).height);
+  assert.equal(3 + 20 + 20 + 3, railBascule(true).width);
+  // Une seule écriture du gris du rail, à côté de `RmBascule`, dans cartes/briques.jsx.
+  const ou = sources().filter(([, s]) => s.includes(RAIL_ETEINT)).map(([f]) => f);
   assert.deepEqual(ou, ['src/cartes/briques.jsx']);
   const briques = lire('src/cartes/briques.jsx');
-  assert.equal(briques.split('rgba(150,162,184,.2)').length - 1, 1, '`RmBascule` a gardé une copie du rail');
-  assert.equal(briques.split('0 2px 5px rgba(0,0,0,.35)').length - 1, 1, '`RmBascule` a gardé une copie du rond');
+  assert.equal(briques.split(RAIL_ETEINT).length - 1, 1, '`RmBascule` a gardé une copie du rail');
+  assert.ok(!/const rondBascule\b/.test(briques), 'le rond est revenu dans cartes/briques.jsx');
   // Pas dans styles.js : ce fichier ne porte aucune couleur en dur (tests/etats.test.mjs), et le gris du rail en est une.
   assert.ok(!/Bascule/.test(lire('src/styles.js')), 'le dessin de la bascule est revenu dans styles.js');
 });
@@ -80,16 +91,14 @@ test('A : `RmBascule` rend ce qu’elle rendait — même rail, même rond, à l
   const RmBascule = await composant('cartes/briques.jsx', 'RmBascule');
   const rendu = (props) => renderToStaticMarkup(createElement(RmBascule, { nom: 'Lampe', onToggle: () => {}, ...props }));
   const rail = (fond, curseur = 'pointer', opacite = '1') => ['width:46px', 'height:26px', 'border-radius:14px', 'background:' + fond, 'position:relative', 'cursor:' + curseur,
-    'opacity:' + opacite, 'flex-shrink:0', 'display:inline-block', 'transition:background .25s'].sort();
-  const rond = (gauche) => ['position:absolute', 'top:3px', 'left:' + gauche + 'px', 'width:20px', 'height:20px', 'border-radius:50%', 'background:#fff',
-    'box-shadow:0 2px 5px rgba(0,0,0,.35)', 'transition:left .32s cubic-bezier(.34,1.56,.64,1)'].sort();
+    'opacity:' + opacite, 'flex-shrink:0', 'display:inline-block', 'transition:' + RAIL_TRANSITION].sort();
   const allumee = rendu({ on: true });
   assert.deepEqual(declarations(allumee, '<span role="switch"'), rail('var(--o-accent-fond)'));
-  assert.deepEqual(declarations(allumee, '><span style='), rond(23));
+  assert.ok(allumee.includes('<span aria-hidden="true" class="o-bascule-rond" data-on=""></span>'), 'le rond allumé');
   assert.ok(allumee.includes('aria-checked="true"') && allumee.includes('aria-label="Éteindre Lampe"'));
   const eteinte = rendu({ on: false });
-  assert.deepEqual(declarations(eteinte, '<span role="switch"'), rail('rgba(150,162,184,.2)'));
-  assert.deepEqual(declarations(eteinte, '><span style='), rond(3));
+  assert.deepEqual(declarations(eteinte, '<span role="switch"'), rail(RAIL_ETEINT));
+  assert.ok(eteinte.includes('<span aria-hidden="true" class="o-bascule-rond"></span>'), 'le rond éteint');
   // L'ambre d'une lumière, et la bascule d'une prise muette : dessinée, effacée, sans main.
   assert.deepEqual(declarations(rendu({ on: true, couleur: 'var(--o-bascule-lampe)' }), '<span role="switch"'), rail('var(--o-bascule-lampe)'));
   assert.deepEqual(declarations(rendu({ on: true, inerte: true }), '<span role="switch"'), rail('var(--o-accent-fond)', 'default', '0.4'));
@@ -99,23 +108,26 @@ test('A : `RmBascule` rend ce qu’elle rendait — même rail, même rond, à l
 
 test('A : les trois bascules de 42 × 24 lisent ce dessin, et gardent leur geste', () => {
   const fiches = lire('src/appareils/fiches.jsx');
-  assert.ok(fiches.includes("onClick={basculer} style={{ ...railBascule(on), cursor: 'pointer' }}><span style={rondBascule(on)} /></span>;"), 'le réglage d’un appareil dans sa fiche');
-  assert.ok(fiches.includes("aria-label={enDemande ? tr('Couper') + ' ' + label : label}") && fiches.includes('const geste = appuiBascule({ on, garde: gs.garde, enDemande });'), 'sa garde et son libellé');
+  // ASSERTIONS MODIFIÉES (audit du 09/12, T4) : le rond est `RondBascule` (ui.jsx), le rail reste `railBascule`.
+  assert.ok(fiches.includes("onClick={basculer} style={{ ...railBascule(on), cursor: 'pointer' }}><RondBascule on={on} /></span>;"), 'le réglage d’un appareil dans sa fiche');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : « Couper {nom} », une phrase entière que chaque langue peut ordonner.
+  assert.ok(fiches.includes("aria-label={enDemande ? tr('Couper {nom}', { nom: label }) : label}") && fiches.includes('const geste = appuiBascule({ on, garde: gs.garde, enDemande });'), 'sa garde et son libellé');
   const chauffage = lire('src/cartes/chauffage.jsx');
-  assert.ok(chauffage.includes("{tr('Auto')}</span><span style={railBascule(!!z.auto)}><span style={rondBascule(!!z.auto)} /></span></span>}"), 'la programmation automatique d’une zone');
+  assert.ok(chauffage.includes("{tr('Auto')}</span><span style={railBascule(!!z.auto)}><RondBascule on={!!z.auto} /></span></span>}"), 'la programmation automatique d’une zone');
   assert.ok(chauffage.includes("aria-label={z.auto ? tr('Désactiver la programmation automatique') : tr('Activer la programmation automatique')}"));
   const capteur = lire('src/fichecapteur.jsx');
-  assert.ok(capteur.includes('<span aria-hidden="true" style={railBascule(!!nonJugee)}><span style={rondBascule(!!nonJugee)} /></span>'), '« Ne pas juger cette mesure »');
+  assert.ok(capteur.includes('<span aria-hidden="true" style={railBascule(!!nonJugee)}><RondBascule on={!!nonJugee} /></span>'), '« Ne pas juger cette mesure »');
   assert.ok(capteur.includes("<button type=\"button\" role=\"switch\" aria-checked={nonJugee} aria-label={tr('Ne pas juger cette mesure')} onClick={basculerJugement}"), 'la rangée entière bascule');
   for (const [f, s, d] of [['src/appareils/fiches.jsx', fiches, '../cartes/briques.jsx'], ['src/cartes/chauffage.jsx', chauffage, './briques.jsx'], ['src/fichecapteur.jsx', capteur, './cartes/briques.jsx']]) {
     const ligne = s.split('\n').find(l => l.startsWith('import {') && l.endsWith("} from '" + d + "';")) || '';
-    assert.ok(/\brailBascule, rondBascule\b/.test(ligne), f + ' : le dessin vient de cartes/briques.jsx');
+    assert.ok(/\brailBascule\b/.test(ligne), f + ' : le rail vient de cartes/briques.jsx');
+    assert.ok(/^import \{[^}]*\bRondBascule\b[^}]*\} from '\.{1,2}\/ui\.jsx';$/m.test(s), f + ' : le rond vient de ui.jsx');
   }
 });
 
 test('A : plus aucune bascule de 42 × 24, ni de rond de 18 qui glisse à 21', () => {
   const restes = sources().filter(([, s]) => /width: 42, height: 24/.test(s) || /\? 21 : 3, width: 18/.test(s)).map(([f]) => f);
-  assert.deepEqual(restes, [], 'une petite bascule est revenue : prends `railBascule` et `rondBascule` (cartes/briques.jsx)');
+  assert.deepEqual(restes, [], 'une petite bascule est revenue : prends `railBascule` (cartes/briques.jsx) et `RondBascule` (ui.jsx)');
 });
 
 // ── B. Les croix ─────────────────────────────────────────────────────────────

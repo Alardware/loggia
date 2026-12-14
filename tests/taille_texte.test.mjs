@@ -126,7 +126,10 @@ test('les tailles passées par une variable suivent aussi ; le greffon est branc
   assert.ok(!/font-size:\d/.test(src('cartegeo.js')), 'la carte des présences : ses étiquettes aussi');
   assert.match(src('views/energie.jsx'), /const PASTILLE_GRANDIT = \{ transform: 'scale\(var\(--o-texte, 1\)\)', transformBox: 'fill-box', transformOrigin: 'center' \};/);
   assert.equal((src('views/energie.jsx').match(/<g style=\{PASTILLE_GRANDIT\}>/g) || []).length, 2, 'les pastilles du schéma, en entier');
-  assert.equal(petitesCapitales(10).fontSize, 'calc(10px * var(--o-texte, 1))');
+  // ASSERTION MODIFIÉE (audit du 08/12, T8) : l'étiquette commune ne descend plus sous 12 px — elle suit toujours
+  // la taille du texte.
+  assert.equal(petitesCapitales(10).fontSize, 'calc(12px * var(--o-texte, 1))');
+  assert.equal(petitesCapitales(14).fontSize, 'calc(14px * var(--o-texte, 1))');
   assert.match(src('fichevolet.jsx'), /fontSize: `calc\(\$\{taille\}px \* var\(--o-texte, 1\)\)`/);
   assert.match(src('views/parametres.jsx'), /fontSize: `calc\(\$\{tailleTitre\}px \* var\(--o-texte, 1\)\)`/);
   assert.match(lire('vite.config.js'), /plugins: \[react\(\), orbeRechargee, prechargerBoot, tailleDuTexte\]/);

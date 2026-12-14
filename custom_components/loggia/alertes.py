@@ -53,7 +53,8 @@ from homeassistant.core import Event, HomeAssistant, callback
 from .const import DOMAIN
 from .lumieres_maison import async_interrupteurs_declares, lumieres_de_la_maison, par_service, registre_de
 from .ouvrants import CLASSES_VOLETS, STORE_BANNE, ouvre_et_ferme
-from .regles import niveau
+from .regles import est_entite, etiquette, niveau
+from .textes import langue_serveur, traduire
 from .voisins import domaines_voisins, entendue, pluie_de_robot
 
 if TYPE_CHECKING:  # l'annotation seule — les tests chargent ce module hors paquet
@@ -91,6 +92,34 @@ MSG_MUETS = "Détecteurs muets, à vérifier"
 # l'entree -, mais la maison ne reagit pas : le son ne prouve pas le danger, il
 # peut venir d'un voisin ou de la television. Le texte dit ce qu'on sait.
 MSG_ENTENDUE = "Alarme entendue par une caméra"
+# « Je m'en occupe » (lot B, ADR 0402) : le bouton d'une alerte de DANGER. Un appui
+# de n'importe quel compte arrete la repetition pour tous et retire la
+# notification. Le titre est une cle de catalogue (CLES_VOIX), rendu dans la
+# langue du serveur ; l'identifiant (`LOGGIA_DANGER_<categorie>_<entite>`) n'est
+# lu que s'il a la forme que Loggia a emise, pour un danger qu'il suit encore.
+BOUTON_JE_M_EN_OCCUPE = "Je m’en occupe"
+PREFIXE_BOUTON = "LOGGIA_DANGER_"
+# La repetition tant que personne n'a repondu : toutes les 5 minutes, 3 reprises
+# (Parametres > Alertes ; 0 reprise la coupe). Tenue par le serveur : un
+# redemarrage de Home Assistant la refait, la revue du demarrage re-dit chaque danger.
+REPETITION_DEFAUT = {"min": 5, "reprises": 3}
+REPETITION_MINUTES = (1, 60)
+REPETITION_REPRISES = (0, 10)
+
+
+def repetition_de(cfg: Any) -> tuple[int, int]:
+    """(minutes, reprises) de la repetition d'un danger, relus de `loggia_alertes` :
+    ce qui n'est pas un nombre garde le defaut, le reste se borne."""
+    brut = cfg.get("repetition") if isinstance(cfg, dict) else None
+    brut = brut if isinstance(brut, dict) else {}
+
+    def borne(valeur: Any, defaut: int, bornes: tuple[int, int]) -> int:
+        if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or valeur != valeur:
+            return defaut
+        return max(bornes[0], min(bornes[1], int(valeur)))
+
+    return (borne(brut.get("min"), REPETITION_DEFAUT["min"], REPETITION_MINUTES),
+            borne(brut.get("reprises"), REPETITION_DEFAUT["reprises"], REPETITION_REPRISES))
 
 
 def gabarit(message: str) -> str:
@@ -210,6 +239,12 @@ class LoggiaAlertes:
     _vannes_coupees: tuple = ()
     # Home Assistant a-t-il fini de demarrer — la revue est-elle passee ?
     _demarre = False
+    # Lot B (ADR 0402) : les dangers dont la notification attend une reponse
+    # {entity_id: episode}, les retraits differes, l'ecoute des boutons. Crees a la
+    # demande : une instance montee sans `__init__` (les tests) fonctionne aussi.
+    _episodes: dict | None = None
+    _retraits: dict | None = None
+    _defait_boutons = None
 
     def __init__(self, hass: HomeAssistant, store: "LoggiaStore", regles) -> None:
         self._hass = hass
@@ -247,6 +282,9 @@ class LoggiaAlertes:
         self._muets: dict[str, dict] = {}
         self._muets_dits: set[str] = set()
         self._demarre = False
+        # « Je m'en occupe » (lot B, ADR 0402) : l'appui d'un compte arrete la repetition de ce danger.
+        boutons = getattr(regles, "ecouter_boutons", None)
+        self._defait_boutons = boutons(PREFIXE_BOUTON, self._sur_bouton) if callable(boutons) else None
         # On GARDE de quoi se taire : sans ce fil, l'ecoute survivait au
         # dechargement du composant et un rechargement en posait une seconde
         # (24/09, plan S7).
@@ -757,6 +795,8 @@ class LoggiaAlertes:
     async def _danger_passe(self, haid: str, muet: bool = False) -> None:
         """Un capteur retombe. Tant qu'un autre danger dure, on ne rend rien."""
         self._dangers.pop(haid, None)
+        # La repetition s'arrete ; la notification se retire — sauf si le capteur s'est tu : sa fin est incertaine.
+        await self._fin_episode(haid, effacer=not muet)
         if muet:
             _LOGGER.warning("Loggia alertes : %s s'est tu pendant un danger — la maison est rendue", haid)
             await self._regles.noter("alertes", "danger", "capteur muet", cibles=[haid], motif="danger",
@@ -843,17 +883,20 @@ class LoggiaAlertes:
         if armee:
             await self._envoyer(etat, "portes", MSG_SABOTAGE)
 
-    async def _envoyer(self, etat: Any, categorie: str, message: str, urgent: bool = False) -> None:
+    async def _envoyer(self, etat: Any, categorie: str, message: str, urgent: bool = False,
+                       repetition: bool = False) -> None:
         cfg = await self._store.async_get_shared(CLE_CONFIG)
         if not isinstance(cfg, dict) or not cfg.get("actif"):
             return
         cats = cfg.get("categories") or {}
         if not cats.get(categorie):
             return
+        # Une nouvelle alerte remplace la notification qui attendait son retrait (lot B).
+        self._annuler_retrait(etat.entity_id)
         # « La plante a soif » n'est pas une fuite (audit du 19/10, M1).
         if categorie == "fuite" and await self._est_plante(etat.entity_id):
             return
-        if not urgent:
+        if not urgent and not repetition:
             try:
                 minutes = max(1, int(cfg.get("cooldown_min", 5)))
             except (TypeError, ValueError):
@@ -872,11 +915,157 @@ class LoggiaAlertes:
         nom = etat.attributes.get("friendly_name") or etat.entity_id
         # Le message est un gabarit : « Fumée détectée : {nom} » a sa cle dans
         # chaque langue, le nom de l'appareil vient de Home Assistant (ADR 0070).
+        # Pour un danger, l'etiquette est stable (categorie + entite) : une alerte qui se repete remplace la
+        # precedente, et la fin du danger la retire. Le bouton « Je m'en occupe » ne va qu'aux dangers (lot B, ADR 0402) ;
+        # une porte ou un sabotage gardent leur notification d'avant.
+        boutons = None
+        if categorie in DANGER:
+            boutons = {"actions": [{"action": PREFIXE_BOUTON + categorie + "_" + etat.entity_id,
+                                    "title": traduire(BOUTON_JE_M_EN_OCCUPE, langue_serveur(self._hass))}]}
         parti = await self._regles.prevenir(
             "alertes", categorie, (gabarit(message), {"nom": nom}), titre=TITRE,
-            critique=categorie in DANGER, motif=etat.entity_id, pour="tous")
+            critique=categorie in DANGER, motif=etat.entity_id, pour="tous",
+            etiquette=etiquette("alertes", categorie, etat.entity_id) if categorie in DANGER else None, data=boutons)
         if parti:
             _LOGGER.info("Loggia : alerte %s envoyée pour %s", categorie, etat.entity_id)
+            if categorie in DANGER and not repetition:
+                self._ouvrir_episode(etat.entity_id, categorie, nom, cfg)
+
+    # ── « Je m'en occupe », la repetition et le retrait (lot B, ADR 0402) ──────
+    def _eps(self) -> dict:
+        if self._episodes is None:
+            self._episodes = {}
+        return self._episodes
+
+    def _ouvrir_episode(self, haid: str, categorie: str, nom: str, cfg: dict) -> None:
+        """Un danger vient d'etre dit : sa notification attend une reponse. Sans reponse,
+        le serveur la redit (`repetition_de`), puis se tait."""
+        ancien = self._eps().pop(haid, None)
+        if ancien and ancien.get("annule"):
+            self._lever(ancien["annule"])
+        minutes, reprises = repetition_de(cfg)
+        self._eps()[haid] = {"cat": categorie, "nom": nom, "essais": 0, "annule": None,
+                             "minutes": minutes, "reprises": reprises}
+        if reprises:
+            self._reprogrammer(haid)
+
+    @staticmethod
+    def _lever(annule: Any) -> None:
+        try:
+            annule()
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Loggia alertes : minuteur deja passe")
+
+    def _reprogrammer(self, haid: str) -> None:
+        from homeassistant.helpers.event import async_call_later
+
+        ep = self._eps().get(haid)
+        if ep is None:
+            return
+
+        @callback
+        def echu(_now) -> None:
+            if self._eps().get(haid) is not ep:
+                return  # remplace ou termine entre-temps
+            ep["annule"] = None
+            self._hass.async_create_task(self._async_repeter(haid))
+
+        ep["annule"] = async_call_later(self._hass, ep["minutes"] * 60, echu)
+
+    async def _async_repeter(self, haid: str) -> None:
+        """Redit un danger que personne n'a repris : meme texte, meme etiquette (il remplace la
+        notification), jamais plus de `reprises` fois. Le danger doit encore etre la."""
+        ep = self._eps().get(haid)
+        if ep is None:
+            return
+        etat = self._hass.states.get(haid)
+        if etat is None or etat.state in MUETS:
+            # Sans nouvelle du capteur : on ne redit plus, et la notification reste.
+            await self._fin_episode(haid, effacer=False)
+            return
+        if self._danger_de(etat) is None:
+            await self._fin_episode(haid)
+            return
+        ep["essais"] += 1
+        # Les trois envois, comme a la revue du demarrage : un texte qui part au
+        # telephone se nomme dans l'appel (test_lot16_alertes_traduites.py).
+        if haid.startswith("alarm_control_panel."):
+            await self._envoyer(etat, "alarme", MSG_ALARME, urgent=True, repetition=True)
+        elif self._entendue(haid, etat.attributes.get("device_class")):
+            await self._envoyer(etat, BINAIRES[etat.attributes.get("device_class")][0], MSG_ENTENDUE, repetition=True)
+        else:
+            cat, msg = BINAIRES[etat.attributes.get("device_class")]
+            await self._envoyer(etat, cat, msg, repetition=True)
+        if self._eps().get(haid) is ep and ep["essais"] < ep["reprises"]:
+            self._reprogrammer(haid)
+
+    async def _fin_episode(self, haid: str, *, effacer: bool = True, par: str | None = None) -> bool:
+        """Le danger n'attend plus de reponse : il est passe, ou quelqu'un l'a repris. La
+        repetition s'arrete, et la notification se retire (`effacer`). Rend vrai si un episode finissait."""
+        ep = self._eps().pop(haid, None)
+        if ep is None:
+            return False
+        if ep.get("annule"):
+            self._lever(ep["annule"])
+        if par:
+            await self._regles.noter("alertes", ep["cat"], "prise en charge", cibles=[haid], motif=ep["nom"],
+                                     detail=("pris en charge par {compte}", {"compte": par}))
+        if effacer:
+            # Un appui est une reponse : le retrait est immediat, le danger dure encore.
+            await self._retirer(haid, ep["cat"], ep["nom"], immediat=par is not None)
+        return True
+
+    async def _retirer(self, haid: str, categorie: str, nom: str, immediat: bool = False) -> None:
+        """Retire la notification d'un danger. Quand le danger PASSE, dans la fenetre de l'anti-rafale suivant
+        la derniere alerte envoyee, on attend sa fin : un capteur qui bat (on, off, on) ne doit pas effacer
+        l'alerte que l'anti-rafale empechera de refaire. Une nouvelle alerte annule l'attente."""
+        cfg = await self._store.async_get_shared(CLE_CONFIG)
+        try:
+            minutes = max(1, int((cfg or {}).get("cooldown_min", 5)))
+        except (TypeError, ValueError):
+            minutes = 5
+        precedent = self._dernier.get(haid)
+        reste = 0.0 if immediat or precedent is None else minutes * 60 - (time.monotonic() - precedent)
+        marque = etiquette("alertes", categorie, haid)
+        if reste <= 0:
+            await self._regles.effacer("alertes", categorie, marque, motif=nom)
+            return
+        from homeassistant.helpers.event import async_call_later
+
+        self._annuler_retrait(haid)
+
+        @callback
+        def echu(_now) -> None:
+            (self._retraits or {}).pop(haid, None)
+            self._hass.async_create_task(self._regles.effacer("alertes", categorie, marque, motif=nom))
+
+        if self._retraits is None:
+            self._retraits = {}
+        self._retraits[haid] = async_call_later(self._hass, reste, echu)
+
+    def _annuler_retrait(self, haid: str) -> None:
+        annule = (self._retraits or {}).pop(haid, None)
+        if annule:
+            self._lever(annule)
+
+    async def _sur_bouton(self, reste: str, user_id: str | None) -> None:
+        """Un appui sur « Je m'en occupe » : `reste` = `<categorie>_<entite>`. Rien n'est lu qui ne soit un
+        danger que Loggia suit encore ; le compte vient du contexte de l'evenement, et doit exister."""
+        categorie, _, haid = reste.partition("_")
+        ep = self._eps().get(haid)
+        if categorie not in DANGER or not est_entite(haid) or ep is None or ep["cat"] != categorie:
+            return
+        compte = None
+        if user_id:
+            try:
+                utilisateur = await self._hass.auth.async_get_user(user_id)
+            except Exception:  # noqa: BLE001
+                utilisateur = None
+            if utilisateur is not None and getattr(utilisateur, "is_active", True):
+                compte = str(getattr(utilisateur, "name", "") or user_id)
+        if compte is None:
+            return
+        await self._fin_episode(haid, par=compte)
 
     @callback
     def async_arreter(self) -> None:
@@ -891,6 +1080,19 @@ class LoggiaAlertes:
         self._au_demarrage = None
         for haid in list(getattr(self, "_muets", None) or {}):
             self._lever_guet(haid)
+        # Lot B : la repetition, les retraits en attente et l'ecoute des boutons partent avec le reste.
+        for ep in list((self._episodes or {}).values()):
+            if ep.get("annule"):
+                self._lever(ep["annule"])
+        self._episodes = {}
+        for haid in list(self._retraits or {}):
+            self._annuler_retrait(haid)
+        if self._defait_boutons is not None:
+            try:
+                self._defait_boutons()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia alertes : ecoute des boutons deja retiree")
+        self._defait_boutons = None
         # L'ecoute des mains part avec le reste (S1) : sans cela, l'instance
         # retiree resterait abonnee au socle.
         if getattr(self, "_defait_mains", None) is not None:

@@ -71,9 +71,10 @@ test('l’autosuffisance : pas de cadran sans production ET consommation lisible
 });
 
 test('l’en-tête de la vue Énergie ne dit que ce qui se lit', () => {
-  assert.equal(resumeEnergie({ conso: 640, solaire: 0, reseau: 640 }), 'Consommation 640 W · production solaire 0 W · réseau 640 W', 'un solaire LU à 0 W se dit');
-  assert.equal(resumeEnergie({ conso: null, solaire: 320, reseau: 250 }), 'Production solaire 320 W · réseau 250 W', 'la consommation muette part, et la ligne garde sa majuscule');
-  assert.equal(resumeEnergie({ reseau: 250 }), 'Réseau 250 W');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4, H11) : des virgules entre les morceaux ; chaque puissance par `fmtWatts`, liée à son unité.
+  assert.equal(resumeEnergie({ conso: 640, solaire: 0, reseau: 640 }), 'Consommation 640\u00a0W, production solaire 0\u00a0W, réseau 640\u00a0W', 'un solaire LU à 0 W se dit');
+  assert.equal(resumeEnergie({ conso: null, solaire: 320, reseau: 250 }), 'Production solaire 320\u00a0W, réseau 250\u00a0W', 'la consommation muette part, et la ligne garde sa majuscule');
+  assert.equal(resumeEnergie({ reseau: 250 }), 'Réseau 250\u00a0W');
   assert.equal(resumeEnergie({ conso: null, solaire: NaN, reseau: undefined }), '', 'rien de lisible : pas de ligne');
   assert.equal(resumeEnergie(), '');
 });
@@ -122,7 +123,8 @@ test('le branchement de l’Accueil et de la carte Énergie : sans compteur, ni 
   const carte = code('function CvEnergie(');
   assert.ok(!carte.includes('grid || 0'), 'un compteur muet refait du solaire toute la maison');
   assert.ok(carte.includes('const maison = grid != null ?'), 'sans compteur réseau, la consommation de la maison est inconnue');
-  assert.ok(carte.includes('maison != null ? 100 - (part || 0) : 0'), 'la barre se peint en réseau sur une maison inconnue');
+  // ASSERTION MODIFIÉE (audit du 10/12, H8) : la barre du réseau glisse en transform ; sans maison mesurée, elle reste hors de la piste.
+  assert.ok(carte.includes("transform: maison != null ? 'translateX(0%)' : 'translateX(-100%)'"), 'la barre se peint en réseau sur une maison inconnue');
 });
 
 /* Relecture du 03/10 : un compteur CONFIGURÉ qui se tait n'est pas un compteur

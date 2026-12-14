@@ -97,7 +97,8 @@ test('la barre de confort : son nom est l’indice qu’elle affiche, ce qu’el
   const BarreConfort = await composant('barreconfort.jsx', 'BarreConfort');
   const confort = { indice: 64, verdict: { t: 'Correct', c: 'var(--o-warn)' }, mesures: [{ cle: 'hum', nom: 'Humidité', valeur: '58 %', icone: 'humidity', verdict: { t: 'Bon', c: 'var(--o-ok)' } }] };
   const html = rendre(BarreConfort, { confort, onOpen: () => {} });
-  assert.match(html, /aria-label="Indice de confort, 64 \/ 100, Correct"/, 'le nom commence par le titre affiché, puis l’indice et son mot');
+  // ASSERTION MODIFIÉE (audit du 08/12, C21) : la barre ne dit plus « 64 / 100 » — son nom est ce qu'elle affiche, le mot.
+  assert.match(html, /aria-label="Confort, Correct"/, 'le nom commence par le titre, puis le mot affiché');
   assert.ok(html.includes('aria-haspopup="dialog"') && html.includes('title="Historique du confort"'), 'ce qu’elle ouvre, en infobulle');
   assert.ok(!html.includes('aria-label="Historique du confort"'));
   // Relecture du lot 13 : les mesures et leurs verdicts, que le rôle bouton
@@ -136,9 +137,10 @@ test('les cartes de pièce : l’anneau de focus de leur surface se trace en ded
   const piece = app.slice(app.indexOf('function PieceCard('), app.indexOf('\n}\n', app.indexOf('function PieceCard(')));
   assert.equal(piece.split('<button type="button" className="o-surface" onClick={onOpen}').length - 1, 2, 'la compacte et la standard');
   assert.ok(lire('src', 'index.css').includes('.o-surface:focus-visible { outline-offset: -2px; }'));
-  // La variante d'origine reste un bouton (aucune commande dedans), nommée
-  // par ce qu'elle affiche.
-  assert.ok(piece.includes('aria-label={nomCarte(p.name, statut, p.temp)}'));
+  // ASSERTION MODIFIÉE (audit du 09/12, A12) : la variante d'origine (ni `compact` ni `chip`, avec sa goutte 💧) est
+  // retirée — rien ne la rendait plus. Il ne reste que la compacte et la standard ; la carte ne rend rien d'autre.
+  assert.ok(!piece.includes('aria-label={nomCarte(p.name, statut, p.temp)}'), 'la variante d’origine est revenue');
+  assert.ok(piece.trimEnd().endsWith('return null;'), 'sans `compact` ni `chip`, la carte de pièce ne rend rien');
   // Relecture du lot 13 : les deux tuiles RENDUES suivent la même règle —
   // « Salon, 20,4°, Tout est éteint » ; elles changent de vue, sans fiche.
   assert.equal(piece.split('aria-label={nomCarte(p.name, temp, amb && amb.texte)}').length - 1, 1, 'la chip : le nom, la température, l’état affichés');

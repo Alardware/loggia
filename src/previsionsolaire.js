@@ -6,13 +6,15 @@
  * commande à lui, `energy/solar_forecast` — la même que son propre tableau
  * Énergie. Elle répond, pour chaque entrée : `{ wh_hours: { instant ISO: Wh } }`.
  *
- * On n'en garde que deux chiffres : ce qui est prévu AUJOURD'HUI et DEMAIN, en
- * kWh, au jour de l'écran. Rien n'est relu sans entrée rattachée : une maison
+ * On en garde deux chiffres : ce qui est prévu AUJOURD'HUI et DEMAIN, en
+ * kWh, au jour de l'écran — et, depuis le lot D (ADR 0406, M6), les heures. Rien n'est relu sans entrée rattachée : une maison
  * sans prévision n'envoie pas la commande.
  *
  * La vue Énergie seule s'en sert (elle se charge à la demande, ADR 0274).
  */
 import { useEffect, useRef, useState } from 'react';
+// Les heures prévues, que garde aussi le soleil de la vue (lot D, ADR 0406, M6).
+import { heuresPrevision } from './energiecomptes.js';
 
 const jourDe = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
@@ -45,7 +47,8 @@ export function totauxPrevision(reponse, entrees, maintenant = Date.now()) {
   return out;
 }
 
-/** La prévision du jour et du lendemain, relue à chaque `tour` ; `{ aujourdhui: null, demain: null }` sans entrée ni réponse. */
+/** La prévision du jour et du lendemain, relue à chaque `tour` ; `{ aujourdhui: null, demain: null }` sans entrée ni réponse.
+ * `heures` (lot D, ADR 0406, M6) : les kWh prévus heure par heure, `[]` sans prévision — le reste à venir et la fenêtre de soleil. */
 export function usePrevisionSolaire(hass, entrees, tour = 0) {
   const [reponse, setReponse] = useState(null);
   // Le `hass` du moment, sans relancer l'effet à chaque état qui bouge (le patron de `useEtatsHist`).
@@ -63,5 +66,5 @@ export function usePrevisionSolaire(hass, entrees, tour = 0) {
       .catch(() => { if (actif) setReponse(null); });
     return () => { actif = false; };
   }, [cle, connecte, tour]);
-  return totauxPrevision(reponse, entrees);
+  return { ...totauxPrevision(reponse, entrees), heures: heuresPrevision(reponse, entrees) };
 }

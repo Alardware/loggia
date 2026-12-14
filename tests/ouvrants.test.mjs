@@ -19,17 +19,17 @@ test('la carte d’un ouvrant : celle d’avant, plus le filigrane qui suit l’
   assert.ok(c.includes("const ouvrant = dom === 'binary_sensor' && OUVRANT_DCS.indexOf(a.device_class) >= 0;"), 'porte, fenetre, garage, ouverture, portail');
   // ASSERTION MODIFIÉE (22/11, ADR 0388) : ses maquettes du 22/11 donnent à l'ouvrant sa tuile (carteouverture.jsx, à la
   // demande) ; le dessin, porte ou vantaux, ouvert ou fermé, y vit (dessinouverture.jsx). `IlluOuvrant` reste aux rangées du groupe.
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : une fenêtre dont la poignée dit « basculée » se dessine inclinée (`v.bascule`).
   assert.ok(c.includes('<CarteOuvertureContent id={id} hass={hass} nom={nom} ico={ico} pile={pile} onOpen={onOpen} />')
-    && readFileSync(join(RACINE, 'src', 'carteouverture.jsx'), 'utf8').includes("<DessinOuverture type={dessinOuverture(classe)} etat={v.muet ? 'muette' : v.ouvert ? 'ouverte' : 'fermee'} hauteur={70} />"), 'l’illustration, fenetre ou porte, ouverte ou fermee');
+    && readFileSync(join(RACINE, 'src', 'carteouverture.jsx'), 'utf8').includes("<DessinOuverture type={dessinOuverture(classe)} etat={v.muet ? 'muette' : v.bascule ? 'basculee' : v.ouvert ? 'ouverte' : 'fermee'} hauteur={70} />"), 'l’illustration, fenetre ou porte, ouverte ou fermee');
   assert.ok(!c.includes("tr('Historique')") && !c.includes('depuis {d}') && !c.includes('useMinute') && !c.includes('reperOuvrant'), 'rien d’autre n’a bouge : ni bouton, ni duree, ni repere');
   assert.ok(c.includes('<Fi i="video-camera" size={15} />') && c.includes("color: direct ? icoTexte : 'var(--o-text3)'"), 'le repere de la camera est celui d’avant');
   // ASSERTION MODIFIÉE (12/11, audit) : le nom porte la classe de la grille commune (deux lignes sur la carte étroite, E6) ; il reste sans retrait.
   assert.ok(c.includes('<div className="o-gab-nom" style={RM_NAME}>{nom}</div>'), 'le nom sans retrait : le filigrane est derriere, comme la plante');
-  const i = bloc('function IlluOuvrant(', NL + '}');
-  assert.ok(i.includes("position: 'absolute', right: 8, bottom: 8, height: 100") && i.includes("pointerEvents: 'none'"), 'en filigrane bas droite, comme la plante');
-  assert.ok(i.includes("color: ouvert ? 'var(--o-warn)' : 'var(--o-text3)'") && i.includes('opacity: ouvert ? .6 : .28'), 'gris ferme, ambre ouvert');
-  assert.equal((i.match(/<svg /g) || []).length, 2, 'deux dessins : fenetre et porte');
-  assert.ok(i.includes('polygon points="6,6 28,16 28,64 6,74"') && i.includes('polygon points="14,8 50,2 50,82 14,76"'), 'le battant pivote quand c’est ouvert');
+  // ASSERTION MODIFIÉE (audit du 08/12, C7) : `IlluOuvrant`, le second dessin de fenêtre, est parti ; les rangées du groupe
+  // prennent le dessin de la fiche Ouvertures, `DessinOuverture`.
+  assert.ok(!src.includes('function IlluOuvrant('), 'le second dessin de fenêtre est revenu');
+  assert.ok(readFileSync(join(RACINE, 'src', 'fichegroupe.jsx'), 'utf8').includes("<DessinOuverture type={dessinOuverture(a.device_class)} etat={muet ? 'muette' : ouvert ? 'ouverte' : 'fermee'} hauteur={28} />"), 'les rangées du groupe');
 });
 
 test('la fiche du capteur est restee celle d’avant', () => {

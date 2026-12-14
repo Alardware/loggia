@@ -6,7 +6,7 @@ Assistant. Le client ne peut pas designer un autre utilisateur — aucune comman
 n'accepte de champ `user_id`. Un utilisateur ne lit et n'ecrit donc que sa propre
 configuration, et les permissions Home Assistant restent celles de sa session.
 
-Les 68 commandes, toutes prefixees `loggia/`, chacune une ligne de la table
+Les 85 commandes, toutes prefixees `loggia/`, chacune une ligne de la table
 `COMMANDES` (lot 8, ADR 0291). Le compte et la repartition entre ouvertes,
 reservees et ouvertes au code de la maison sont verrouilles par
 `test_websocket_api.py` et `test_websocket_registre.py` : une commande
@@ -27,9 +27,14 @@ nouvelle doit y etre rangee d'un cote ou de l'autre.
                        telephones, les corrections, le repli (admin ; ADR 0301)
     collecte/sorti  -> « C'est sorti » pour un jour de ramassage, dans la
                        partie commune (tout compte ; ADR 0301)
+    telephones      -> les personnes dont on peut faire sonner le telephone
+                       (tout compte ; lot C, ADR 0405)
+    telephone/sonner -> « Ou est mon telephone ? » : il sonne, meme en
+                       silencieux (tout compte, au journal ; ADR 0405)
   Les modules de regles — `etat` se lit de tout compte, `config` est reservee
-  aux administrateurs : volets, fenetres, presence, nuit, veilles, scenarios,
-  robots, distributeurs (ADR 0155 : `etat` rend un RESUME filtre par les
+  aux administrateurs : volets, fenetres, presence, habitee, nuit, veilles,
+  confort (lot K, ADR 0413 : les episodes de froid, d'humidite, de CO2, de particules et de bruit),
+  scenarios, robots, distributeurs (ADR 0155 : `etat` rend un RESUME filtre par les
   droits du compte, jamais la configuration brute d'une automatisation).
     volets/manoeuvres       -> les lignes du journal qui parlent d'un volet,
                                pour l'historique de sa fiche (tous)
@@ -78,6 +83,15 @@ nouvelle doit y etre rangee d'un cote ou de l'autre.
   Les gestes, ouverts a tout compte mais bornes a ce qu'il a le droit de
   piloter
     scenarios/lancer        -> lancer un scenario
+    scenarios/arreter       -> arreter le script qu'un scenario lie a lance
+    wifi/etat               -> le Wi-Fi des invites, sans son mot de passe (tout compte)
+    wifi/lire               -> le meme, avec son mot de passe (administrateurs)
+    wifi/regler             -> l'ecrire ou l'effacer (administrateurs)
+    acces/etat              -> comptes, jetons longue duree et refus de connexion des sept derniers jours (administrateurs ;
+                               lot I, ADR 0411) - jamais un jeton, ni son identifiant
+    acces/revoquer          -> revoquer UN jeton longue duree, designe par une reference opaque (administrateurs)
+    remplacements/etat|noter -> le carnet des remplacements d'une piece d'usure : le lire, y noter « remplace » (tout
+                               compte, sous ses droits de lecture ; lot J, ADR 0412) - jamais un bouton appuye d'ici
     scenarios/capturer      -> l'etat des lumieres et des volets maintenant, pour
                                « la maison telle qu'elle est » ; rien n'est
                                ecrit (admin ; etape 8, 06/11)
@@ -95,6 +109,8 @@ nouvelle doit y etre rangee d'un cote ou de l'autre.
     purificateurs/regler    -> l'allumer, l'eteindre, sa semaine (admin)
     rappels/etat|poser|annuler -> « me prevenir a 22 h 30 » : SES rappels,
                                vers SES telephones (usage etape 11, 07/11)
+    recurrences/etat|creer|retirer -> les taches qui reviennent : leur frequence,
+                               tenue ici, sur la liste todo de HA (ADR 0401)
     sirene/tester           -> sonner trois secondes, tenu ici
   L'agencement, ouvert a tout compte (ADR 0125)
     scenarios/ordre         -> ranger les scenarios, et rien d'autre : des
@@ -136,7 +152,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
-from . import appareils
+from . import acces_ha, appareils, remplacements, telephone, wifi_invite
 from .code_admin import LaissezPasser, Limiteur, VerrousParCompte, code_valide, hacher, longueur_de, passage_admin, verifier
 from .discovery import async_index
 from .refus import RefusNomme
@@ -162,17 +178,25 @@ WS_FEN_ETAT = "loggia/fenetres/etat"
 WS_FEN_CONFIG = "loggia/fenetres/config"
 WS_PRE_ETAT = "loggia/presence/etat"
 WS_PRE_CONFIG = "loggia/presence/config"
+WS_HAB_ETAT = "loggia/habitee/etat"
+WS_HAB_CONFIG = "loggia/habitee/config"
 WS_NUI_ETAT = "loggia/nuit/etat"
 WS_NUI_CONFIG = "loggia/nuit/config"
 WS_VEI_ETAT = "loggia/veilles/etat"
 WS_VEI_CONFIG = "loggia/veilles/config"
+# Le confort par episodes (lot K, ADR 0413) : ce qui dure et les familles allumees ; leur ecriture, aux administrateurs.
+WS_CONF_ETAT = "loggia/confort/etat"
+WS_CONF_CONFIG = "loggia/confort/config"
 WS_COL_SORTI = "loggia/collecte/sorti"
 WS_NOT_DESTINATAIRES = "loggia/notifications/destinataires"
+WS_TEL_LISTE = "loggia/telephones"
+WS_TEL_SONNER = "loggia/telephone/sonner"
 WS_REG_ETAT = "loggia/regles/etat"
 WS_REG_DEGELER = "loggia/regles/degeler"
 WS_SCN_ETAT = "loggia/scenarios/etat"
 WS_SCN_CONFIG = "loggia/scenarios/config"
 WS_SCN_LANCER = "loggia/scenarios/lancer"
+WS_SCN_ARRETER = "loggia/scenarios/arreter"
 WS_SCN_ORDRE = "loggia/scenarios/ordre"
 # « Enregistrer la maison telle qu'elle est » (06/11, etape 8) : l'etat des lumieres et des volets, sans rien ecrire.
 WS_SCN_CAPTURER = "loggia/scenarios/capturer"
@@ -211,8 +235,18 @@ WS_SPOTIFY_PLAYLISTS = "loggia/spotify/playlists"
 WS_RAP_ETAT = "loggia/rappels/etat"
 WS_RAP_POSER = "loggia/rappels/poser"
 WS_RAP_ANNULER = "loggia/rappels/annuler"
+WS_REC_ETAT = "loggia/recurrences/etat"
+WS_REC_CREER = "loggia/recurrences/creer"
+WS_REC_RETIRER = "loggia/recurrences/retirer"
 WS_PIN_VERIFIER = "loggia/pin/verifier"
 WS_PIN_DEFINIR = "loggia/pin/definir"
+WS_WIFI_ETAT = "loggia/wifi/etat"
+WS_WIFI_LIRE = "loggia/wifi/lire"
+WS_WIFI_REGLER = "loggia/wifi/regler"
+WS_ACCES_ETAT = "loggia/acces/etat"
+WS_ACCES_REVOQUER = "loggia/acces/revoquer"
+WS_REMP_ETAT = "loggia/remplacements/etat"
+WS_REMP_NOTER = "loggia/remplacements/noter"
 WS_PROF_MOI = "loggia/profils/moi"
 WS_VER_LISTE = "loggia/versions/liste"
 WS_VER_RENDRE = "loggia/versions/rendre"
@@ -298,8 +332,10 @@ INDISPONIBLE = {
     "volets": "regles de volets indisponibles",
     "fenetres": "regle des fenetres indisponible",
     "presence": "regle de presence indisponible",
+    "habitee": "simulation de présence indisponible",
     "nuit": "regles de nuit indisponibles",
     "veilles": "veilles indisponibles",
+    "confort": "confort par episodes indisponible",
     "regles": "socle des regles indisponible",
     "scenarios": "scenarios indisponibles",
     "robots": "planning des robots indisponible",
@@ -313,6 +349,8 @@ INDISPONIBLE = {
     "purificateurs": "planning des purificateurs indisponible",
     "sirene": "test de sirene indisponible",
     "rappels": "rappels indisponibles",
+    "recurrences": "taches qui reviennent indisponibles",
+    "acces_ha": "acces a Home Assistant indisponible",
 }
 
 # Les roles qu'un script d'aspirateur peut tenir dans la roue de la popup.
@@ -704,6 +742,24 @@ async def handle_not_destinataires(ctx, connection, msg, regles):
     connection.send_result(msg["id"], await regles.async_destinataires())
 
 
+# Faire sonner le telephone d'une personne (lot C, ADR 0405, C22) : ouvert a
+# tout compte - on cherche son telephone depuis la tablette de la maison, qui
+# porte un compte ordinaire. La liste ne dit que des identifiants `person.*`,
+# jamais un service ; la sonnerie ne part qu'aux telephones DECOUVERTS de la
+# personne, une fois toutes les trente secondes, et laisse sa ligne au journal.
+async def handle_tel_liste(ctx, connection, msg, regles):
+    connection.send_result(msg["id"], {"personnes": await regles.telephones()})
+
+
+async def handle_tel_sonner(ctx, connection, msg, regles):
+    try:
+        etat = await telephone.sonner(regles, msg["person"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    connection.send_result(msg["id"], etat)
+
+
 # « C'est sorti », depuis le bandeau de l'Accueil : ouvert a tout compte —
 # sortir les bacs n'est pas un privilege. Le meme endroit que le bouton de la
 # notification (`loggia_collecte`, la partie commune).
@@ -769,6 +825,18 @@ async def handle_scn_lancer(ctx, connection, msg, scenarios):
     connection.send_result(msg["id"], resultat)
 
 
+# Arreter le script qu'un scenario lie lance (lot F, ADR 0408, C29). Meme main et memes droits qu'un lancement : `scenario`,
+# jamais `id`. Un scenario inconnu, ou lie a autre chose qu'un script : `not_found`. Un script qui ne tourne pas : un resultat
+# `arrete: false`, pas une erreur - l'ecran se relit.
+async def handle_scn_arreter(ctx, connection, msg, scenarios):
+    resultat = await scenarios.async_stopper(msg["scenario"], user_id=connection.user.id,
+                                             controle=controle_de(connection.user))
+    if resultat is None:
+        connection.send_error(msg["id"], "not_found", "aucun script a arreter pour : %s" % msg["scenario"])
+        return
+    connection.send_result(msg["id"], resultat)
+
+
 # Ce que la maison est maintenant, lumieres et volets (06/11, etape 8) : la fiche le montre et l'envoie avec le
 # scenario, que `loggia/scenarios/config` - aux administrateurs - relit. Aux administrateurs aussi : il ne sert qu'a
 # composer. Une portee inconnue : `invalid_format`, comme une action illisible.
@@ -820,6 +888,102 @@ async def handle_pin_verifier(ctx, connection, msg, module):
         if duree:
             _LOGGER.warning("Loggia : code administrateur — trop d'essais rates, compte bloque %d s", duree)
         connection.send_result(msg["id"], {"ok": False, "bloque": duree})
+
+
+async def handle_wifi_etat(ctx, connection, msg, module):
+    """Le Wi-Fi des invites (lot F, ADR 0408, C24) : le reseau existe-t-il, son nom, sa securite - JAMAIS son mot de passe."""
+    connection.send_result(msg["id"], wifi_invite.vue_publique(await ctx.store.async_get_shared(wifi_invite.CLE, None)))
+
+
+async def handle_wifi_lire(ctx, connection, msg, module):
+    """Le reseau en entier, mot de passe compris, pour un administrateur qui ouvre le code a scanner."""
+    reseau = wifi_invite.vue_secrete(await ctx.store.async_get_shared(wifi_invite.CLE, None))
+    if reseau is None:
+        connection.send_error(msg["id"], "not_found", "aucun reseau Wi-Fi invite n'est regle")
+        return
+    connection.send_result(msg["id"], reseau)
+
+
+async def handle_wifi_regler(ctx, connection, msg, module):
+    """Ecrire (ou effacer) le Wi-Fi des invites. Les messages d'erreur disent le champ, jamais sa valeur."""
+    erreurs: list[str] = []
+
+    def changer(ancien):
+        try:
+            return wifi_invite.appliquer(ancien, msg["reseau"])
+        except wifi_invite.WifiInvalide as err:
+            erreurs.append(str(err))
+            return ancien
+
+    nouveau = await ctx.store.async_modifier_shared(wifi_invite.CLE, changer)
+    if erreurs:
+        connection.send_error(msg["id"], wifi_invite.REFUS, erreurs[0])
+        return
+    connection.send_result(msg["id"], wifi_invite.vue_publique(nouveau))
+
+
+async def handle_acces_etat(ctx, connection, msg, module):
+    """Comptes, jetons longue duree et refus de connexion (lot I, ADR 0411, S7) - pour un administrateur.
+
+    `require_admin` ecarte deja un compte ordinaire avant d'arriver ici ; la garde est redite, car la reponse d'un compte qui
+    n'est pas administrateur est VIDE : aucun compte, aucun jeton, aucune adresse. Le jeton qui porte CETTE connexion se lit
+    sur la connexion elle-meme, jamais dans le message de l'ecran."""
+    jeton = getattr(connection, "refresh_token_id", None)
+    try:
+        etat = await module.async_etat(connection.user, jeton if isinstance(jeton, str) else None)
+    except acces_ha.RefusAcces as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], etat)
+
+
+async def handle_acces_revoquer(ctx, connection, msg, module):
+    """Revoquer UN jeton longue duree (lot I, ADR 0411, S7). Tout est reverifie par le module : appelant administrateur, jeton
+    longue duree qui existe encore, ce n'est pas celui de la connexion en cours. Le refus dit son code, jamais un nom."""
+    jeton = getattr(connection, "refresh_token_id", None)
+    try:
+        resultat = await module.async_revoquer(msg["jeton"], connection.user, jeton if isinstance(jeton, str) else None)
+    except acces_ha.RefusAcces as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], resultat)
+
+
+# ── Le carnet des remplacements (lot J, ADR 0412, K18) ──────────────────────
+# Ouvert a tout compte, sous ses droits de LECTURE : une ligne n'est rendue ni notee pour une entite que le compte ne lit pas.
+# Rien ici n'appuie un bouton : l'ecran le fait, apres un geste, sous les droits du compte.
+async def handle_remp_etat(ctx, connection, msg, module):
+    from .discovery import _lecture_autorisee
+
+    lignes = remplacements.lire(await ctx.store.async_get_shared(remplacements.CLE, None))
+    connection.send_result(msg["id"], remplacements.vue(lignes, msg.get("pieces"), _lecture_autorisee(connection.user)))
+
+
+async def handle_remp_noter(ctx, connection, msg, module):
+    from .discovery import _lecture_autorisee
+
+    piece = msg["piece"]
+    lecture = _lecture_autorisee(connection.user)
+    if not remplacements.piece_valide(piece) or ctx.hass.states.get(piece) is None:
+        connection.send_error(msg["id"], "invalid_format", "piece inconnue")
+        return
+    if lecture is not None and not lecture(piece):
+        connection.send_error(msg["id"], "unauthorized", "pas le droit de lire cette piece")
+        return
+    erreurs: list[str] = []
+
+    def changer(ancien):
+        try:
+            return remplacements.ajouter(remplacements.lire(ancien), piece, msg["nom"], msg["remise"])
+        except ValueError as err:
+            erreurs.append(str(err))
+            return ancien
+
+    nouveau = await ctx.store.async_modifier_shared(remplacements.CLE, changer)
+    if erreurs:
+        connection.send_error(msg["id"], "invalid_format", erreurs[0])
+        return
+    connection.send_result(msg["id"], remplacements.vue(remplacements.lire(nouveau), msg.get("pieces") or [piece], lecture))
 
 
 async def handle_pin_definir(ctx, connection, msg, module):
@@ -1247,6 +1411,35 @@ async def handle_rap_annuler(ctx, connection, msg, rappels):
     connection.send_result(msg["id"], await rappels.async_annuler(msg["id_rappel"], par=connection.user.id))
 
 
+# ── Les taches qui reviennent (ADR 0401, M15) ───────────────────────────────
+# Ouvert a tout compte qui peut piloter la liste : la frequence est celle de la
+# tache, commune a la maison. Aucune commande ne touche un appareil.
+async def handle_rec_etat(ctx, connection, msg, recurrences):
+    connection.send_result(msg["id"], recurrences.async_etat())
+
+
+async def handle_rec_creer(ctx, connection, msg, recurrences):
+    try:
+        etat = await recurrences.async_creer(msg["entity_id"], msg["titre"], msg["n"], msg["unite"], msg.get("premiere"),
+                                             controle=controle_de(connection.user))
+    except PermissionError as err:
+        connection.send_error(msg["id"], "unauthorized", str(err))
+        return
+    except ValueError as err:
+        _relayer(connection, msg, err)
+        return
+    connection.send_result(msg["id"], etat)
+
+
+async def handle_rec_retirer(ctx, connection, msg, recurrences):
+    try:
+        etat = await recurrences.async_retirer(msg["entity_id"], msg["uid"], controle=controle_de(connection.user))
+    except PermissionError as err:
+        connection.send_error(msg["id"], "unauthorized", str(err))
+        return
+    connection.send_result(msg["id"], etat)
+
+
 # ── La table : chaque commande, une ligne ──────────────────────────────────
 # `patch: dict` est le schema de toutes les commandes `config` d'un module.
 _PATCH = {vol.Required("patch"): dict}
@@ -1286,12 +1479,19 @@ COMMANDES: tuple[Commande, ...] = (
     # Depart et retour
     Commande(WS_PRE_ETAT, _etat(), module="presence"),
     Commande(WS_PRE_CONFIG, _config(), _PATCH, acces=ADMIN, module="presence"),
+    # La simulation de presence (ADR 0404) : l'etat sous les droits de LECTURE du compte (une lampe qu'il ne lit
+    # pas n'y est pas) ; la configuration, et donc la case, est reservee aux administrateurs.
+    Commande(WS_HAB_ETAT, _etat(par_compte=True), module="habitee"),
+    Commande(WS_HAB_CONFIG, _config(etat="compte"), _PATCH, acces=ADMIN, module="habitee"),
     # La nuit : l'etat sous les droits de LECTURE du compte (audit du 19/10)
     Commande(WS_NUI_ETAT, _etat(par_compte=True), module="nuit"),
     Commande(WS_NUI_CONFIG, _config(), _PATCH, acces=ADMIN, module="nuit"),
     # Les veilles
     Commande(WS_VEI_ETAT, _etat(), module="veilles"),
     Commande(WS_VEI_CONFIG, _config(), _PATCH, acces=ADMIN, module="veilles"),
+    # Le confort par episodes (lot K, ADR 0413) : lire ce qui dure (ouvert a tout compte, comme les veilles), regler les familles.
+    Commande(WS_CONF_ETAT, _etat(), module="confort"),
+    Commande(WS_CONF_CONFIG, _config("seul"), _PATCH, acces=ADMIN, module="confort"),
     # Le rappel de collecte : « C'est sorti » depuis le bandeau (ADR 0301)
     Commande(WS_COL_SORTI, handle_col_sorti, {
         vol.Required("date"): vol.All(str, vol.Length(min=10, max=10)),
@@ -1305,6 +1505,9 @@ COMMANDES: tuple[Commande, ...] = (
     Commande(WS_REG_DEGELER, handle_reg_degeler, {vol.Required("entity_id"): str}, acces=ADMIN, module="regles"),
     # Qui recoit quoi (ADR 0301)
     Commande(WS_NOT_DESTINATAIRES, handle_not_destinataires, acces=ADMIN, module="regles"),
+    # Faire sonner un telephone (lot C, ADR 0405, C22) : tout compte.
+    Commande(WS_TEL_LISTE, handle_tel_liste, module="regles"),
+    Commande(WS_TEL_SONNER, handle_tel_sonner, {vol.Required("person"): vol.All(str, vol.Length(min=8, max=128))}, module="regles"),
     # Les scenarios (24 scenarios, 12 actions : la limite se dit par son code)
     Commande(WS_SCN_ETAT, _etat(), module="scenarios"),
     Commande(WS_SCN_CONFIG, _config(etat="seul"), _PATCH, acces=ADMIN, module="scenarios"),
@@ -1312,6 +1515,8 @@ COMMANDES: tuple[Commande, ...] = (
              {vol.Required("ordre"): vol.All([vol.All(str, vol.Length(min=1, max=64))], vol.Length(max=64))},
              module="scenarios"),
     Commande(WS_SCN_LANCER, handle_scn_lancer, {vol.Required("scenario"): vol.All(str, vol.Length(min=1, max=64))},
+             module="scenarios"),
+    Commande(WS_SCN_ARRETER, handle_scn_arreter, {vol.Required("scenario"): vol.All(str, vol.Length(min=1, max=64))},
              module="scenarios"),
     Commande(WS_SCN_CAPTURER, handle_scn_capturer, {
         vol.Required("familles"): vol.All([vol.In(["lumieres", "volets"])], vol.Length(min=1, max=2)),
@@ -1321,6 +1526,19 @@ COMMANDES: tuple[Commande, ...] = (
     # Le code administrateur, et le profil du compte (ADR 0276)
     Commande(WS_PIN_VERIFIER, handle_pin_verifier, {vol.Required("pin"): str}),
     Commande(WS_PIN_DEFINIR, handle_pin_definir, {vol.Required("pin"): str}, acces=ADMIN),
+    Commande(WS_WIFI_ETAT, handle_wifi_etat),
+    Commande(WS_WIFI_LIRE, handle_wifi_lire, acces=ADMIN),
+    Commande(WS_WIFI_REGLER, handle_wifi_regler, {vol.Required("reseau"): dict}, acces=ADMIN),
+    # L'acces a Home Assistant (lot I, ADR 0411) : lire, puis revoquer - deux commandes, administrateurs. Le champ se nomme
+    # `jeton`, jamais `id` (le numero du message) ; il porte une reference opaque, pas un identifiant de Home Assistant.
+    Commande(WS_ACCES_ETAT, handle_acces_etat, acces=ADMIN, module="acces_ha"),
+    Commande(WS_ACCES_REVOQUER, handle_acces_revoquer, {vol.Required("jeton"): vol.All(str, vol.Length(min=24, max=24))},
+             acces=ADMIN, module="acces_ha"),
+    # Le carnet des remplacements (lot J, ADR 0412) : lire, puis noter - ouvertes, sous les droits de lecture du compte.
+    Commande(WS_REMP_ETAT, handle_remp_etat, {vol.Optional("pieces"): vol.All([_NOM_128], vol.Length(max=remplacements.MAX_PIECES))}),
+    Commande(WS_REMP_NOTER, handle_remp_noter, {vol.Required("piece"): _NOM_128, vol.Required("nom"): vol.All(str, vol.Length(min=1, max=remplacements.MAX_NOM)),
+                                                vol.Required("remise"): bool,
+                                                vol.Optional("pieces"): vol.All([_NOM_128], vol.Length(max=remplacements.MAX_PIECES))}),
     Commande(WS_PROF_MOI, handle_prof_moi),
     # Les robots (24 plannings au plus)
     Commande(WS_ROB_ETAT, _etat(par_compte=True), module="robots"),
@@ -1414,6 +1632,13 @@ COMMANDES: tuple[Commande, ...] = (
     Commande(WS_RAP_POSER, handle_rap_poser, {vol.Required("quand"): vol.Coerce(float), vol.Required("sorte"): str,
                                               vol.Optional("entity_id"): str}, module="rappels"),
     Commande(WS_RAP_ANNULER, handle_rap_annuler, {vol.Required("id_rappel"): str}, module="rappels"),
+    # Les taches qui reviennent (ADR 0401, M15)
+    Commande(WS_REC_ETAT, handle_rec_etat, module="recurrences"),
+    Commande(WS_REC_CREER, handle_rec_creer, {vol.Required("entity_id"): str, vol.Required("titre"): str,
+                                              vol.Required("n"): int, vol.Required("unite"): str,
+                                              vol.Optional("premiere"): str}, module="recurrences"),
+    Commande(WS_REC_RETIRER, handle_rec_retirer, {vol.Required("entity_id"): str, vol.Required("uid"): str},
+             module="recurrences"),
     # Spotify : l'enceinte, puis la playlist (ADR 0344)
     Commande(WS_SPOTIFY_JOUER, handle_spotify_jouer, {vol.Required("entity_id"): str, vol.Required("uri"): str,
                                                       vol.Optional("sortie"): str}),

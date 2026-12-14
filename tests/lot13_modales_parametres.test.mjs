@@ -44,7 +44,10 @@ test('les deux éditeurs sont des feuilles, nommées par leur ligne de titre', (
   const debut = PROFIL.indexOf('title={(');
   assert.ok(debut >= 0, 'la ligne de titre du profil a changé de forme');
   const titre = PROFIL.slice(debut, PROFIL.indexOf(')}>', debut));
-  assert.ok(titre.includes('<span aria-hidden="true"') && titre.includes("(name.trim()[0] || '?').toUpperCase()"),
+  // ASSERTION MODIFIÉE (audit du 09/12, A14) : l'initiale est celle de l'avatar commun (chrome/avatar.jsx), en aplat ;
+  // son rond reste `aria-hidden`, hors du nom de la feuille.
+  assert.ok(titre.includes("<AvatarProfil u={{ ...(user || {}), c, name: name.trim() || '?' }} taille={44} />")
+    && readFileSync(join(RACINE, 'src', 'chrome', 'avatar.jsx'), 'utf8').includes('<span aria-hidden="true" style={{ width: taille'),
     'l’initiale a quitté la ligne de titre, ou elle se lit dans le nom de la feuille');
   assert.ok(titre.includes("{user ? tr(\"Modifier l'utilisateur\") : tr('Nouvel utilisateur')}"), 'la feuille d’un profil a perdu son nom');
 });

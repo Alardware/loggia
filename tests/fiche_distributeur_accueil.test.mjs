@@ -498,7 +498,7 @@ test('G : l’Entretien sur le modèle du robot — « Remplacé » demande, l�
   const rouge = e2.trouver(x => x.props && x.props.style && x.props.style.color === 'var(--o-bad)');
   const ambre = e2.trouver(x => x.props && x.props.style && x.props.style.color === 'var(--o-warn)');
   assert.ok(rouge.length >= 1 && ambre.length >= 1, 'le rouge du déshydratant, l’ambre du filtre');
-  assert.ok(e2.trouver(x => x.type === 'span' && x.props.children === '30 %').length === 1, 'le pourcentage du filtre');
+  assert.ok(e2.trouver(x => x.type === 'span' && x.props.children === '30\u00a0%').length === 1, 'le pourcentage du filtre'); // ASSERTION MODIFIÉE (audit du 10/12, H11) : espace insécable
 }));
 
 test('au téléphone, la mise en page cède : la puce du bac passe sous le chiffre, la valeur d’une tuile se resserre', () => dans(async () => {
@@ -542,7 +542,14 @@ test('passe bis 2 : « Remplacé » n’est pas là quand le bouton de remise à
   // Le bouton muet : ni « Remplacé », ni la phrase qui y invite — la pièce et ses jours restent.
   const w = maisonDe('unavailable');
   const muet = await entretien(w);
-  assert.ok(!bouton(muet, 'Remplacé'), '« Remplacé » s’offre sur un bouton qui ne répond plus : ' + muet.texte());
+  // ASSERTION MODIFIÉE (14/12, ADR 0412, K18) : « Remplacé » s'offre aussi sans bouton de remise à zéro — mais il n'APPUIE rien : il demande
+  // de noter le remplacement et dit de remettre le compteur dans l'application de l'appareil. Le bouton muet n'est jamais pressé.
+  assert.ok(bouton(muet, 'Remplacé'), 'sans bouton, « Remplacé » note le remplacement au carnet');
+  muet.appuyer(bouton(muet, 'Remplacé'));
+  assert.ok(muet.texte().includes('Noter le remplacement de Déshydratant ?') && muet.texte().includes('Remettez le compteur dans l’application de l’appareil'), muet.texte());
+  muet.appuyer(bouton(muet, 'Noter'));
+  await attendre();
+  assert.deepEqual(w.appels, [], 'noter un remplacement n’appuie aucun bouton');
   assert.ok(muet.texte().includes('2 jours restants') && muet.texte().includes('1 pièce à changer bientôt.') && !muet.texte().includes('Touchez'), muet.texte());
   // La parité avec le serveur ne bouge pas : la brique garde le bouton, c'est la fiche qui l'écarte.
   const lu = lireDistributeur(w.index, w.hass().states, CFG);

@@ -23,7 +23,7 @@ const nombre = (v) => { const n = typeof v === 'number' ? v : parseFloat(v); ret
 const borne = (n, a, b) => Math.min(b, Math.max(a, n));
 
 /** « Tous les jours », « En semaine », « Le week-end », sinon les jours courts dans l'ordre de la langue. Venu de robots.js (lot 9
- *  Gladys, ADR 0313) : seules les fiches le lisent, et le démarrage y gagne la place de l'avance d'une tonte. */
+ *  du 31/10, ADR 0313) : seules les fiches le lisent, et le démarrage y gagne la place de l'avance d'une tonte. */
 export function resumeJours(jours, premier = 1, loc = 'fr-FR') {
   const retenus = new Set((jours || []).filter(j => Number.isInteger(j) && j >= 0 && j <= 6));
   if (!retenus.size) return tr('Aucun jour');
@@ -459,7 +459,7 @@ export function etatAccueil({ domaine = 'vacuum', phase = 'absent', bipe = false
   return { mot: tr('À l’arrêt'), encre: gris, phrase: choix };
 }
 
-/* ════════════ La tondeuse au travail (lot 9 Gladys, R2, R3 ; ADR 0313) ════════════ */
+/* ════════════ La tondeuse au travail (lot 9 du 31/10, R2, R3 ; ADR 0313) ════════════ */
 
 /**
  * L'avance d'un passage, d'après les capteurs de SON appareil reconnus à leur clé — `progress` (le pourcentage) et `left_time` (le
@@ -733,7 +733,7 @@ export function lignesPieces({ pieces = null, admin = false, nomRobot = '', parI
   if (pieces.carte_changee) out.push({ cle: 'carte', glyphe: 'triangle-warning', encre: 'var(--o-warn)', texte: tr('La carte du robot a changé : refaites l’association dans Home Assistant.') });
   (Array.isArray(pieces.autres_cartes) ? pieces.autres_cartes : []).forEach(c => {
     const n = Number(c && c.n) || 0;
-    if (n > 0) info('ailleurs', trN(n, '{n} pièce sur une autre carte ({carte}) — changez de carte dans les réglages du robot.', '{n} pièces sur une autre carte ({carte}) — changez de carte dans les réglages du robot.', { carte: String(c.carte || '') }));
+    if (n > 0) info('ailleurs', trN(n, '{n} pièce sur une autre carte ({carte}). Changez de carte dans les réglages du robot.', '{n} pièces sur une autre carte ({carte}). Changez de carte dans les réglages du robot.', { carte: String(c.carte || '') }));
   });
   return out;
 }
@@ -824,7 +824,7 @@ export function commandeZonesHA({ idRobot = null, zones = [] } = {}) {
   return idRobot && ids.length ? { domaine: 'vacuum', service: 'clean_area', data: { entity_id: idRobot, cleaning_area_id: ids } } : null;
 }
 
-/* ── Les pièces de l'aspirateur (venues de state.js, lot 13 Gladys, ADR 0318) ──
+/* ── Les pièces de l'aspirateur (venues de state.js, lot 13 du 31/10, ADR 0318) ──
  * Le robot publie `attributes.rooms` sous des clés de TYPE de pièce ; la configuration porte les zones nommées, leur couleur et
  * leur interrupteur. On garde le robot comme source des pièces, et on rattache à chacune sa zone. Seule la fiche du robot,
  * chargée à la demande, s'en sert : le démarrage n'en porte rien. */

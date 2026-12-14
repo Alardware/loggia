@@ -92,6 +92,10 @@ class Scenarios:
         self.lances.append((ident, user_id))
         return {"n": 3, "erreurs": 0, "refusees": 0} if ident == "cinema" else None
 
+    async def async_stopper(self, ident, user_id=None, controle=None):
+        self.arretes = getattr(self, "arretes", []) + [(ident, user_id, controle)]
+        return {"id": ident, "arrete": True, "refusees": 0} if ident == "depart" else None
+
 
 PROFILS = [{"name": "Papa", "role": "Admin"}, {"name": "Léa", "role": "Famille"}]
 
@@ -130,7 +134,15 @@ def test_toutes_les_commandes_sont_enregistrees(banc):
     # ASSERTION MODIFIÉE (11/11, ADR 0344) : 64 -> 65, Spotify.
     # ASSERTION MODIFIÉE (11/11, ADR 0346) : 65 -> 66, les playlists Spotify.
     # ASSERTION MODIFIÉE (21/11, ADR 0387) : 66 -> 68, le planning des purificateurs.
-    assert len(banc.hass.commandes) == 68, sorted(banc.hass.commandes)
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : 68 -> 71, les taches qui reviennent.
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : 71 -> 73, la simulation de presence.
+    # ASSERTION MODIFIÉE (13/12, ADR 0405) : 73 -> 75, faire sonner un telephone.
+    # ASSERTION MODIFIÉE (14/12, ADR 0408) : 75 -> 76, arreter le script qu'un scenario lie a lance ; 76 -> 79, le Wi-Fi des
+    # invites (etat, lire, regler).
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : 79 -> 81, l'acces a Home Assistant (etat, revoquer).
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : 81 -> 83, le carnet des remplacements (etat, noter).
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : 83 -> 85, le confort par épisodes (etat, config).
+    assert len(banc.hass.commandes) == 85, sorted(banc.hass.commandes)
 
 
 def test_aucune_commande_ne_declare_id(banc):
@@ -153,6 +165,21 @@ def test_un_scenario_inconnu_se_dit(banc):
     lancer(envoyer(banc.hass, cx, {"id": 13, "type": "loggia/scenarios/lancer", "scenario": "inconnu"}))
     assert [e[1] for e in cx.erreurs] == ["not_found"]
     assert "inconnu" in cx.erreurs[0][2]
+
+
+def test_arreter_le_script_d_un_scenario_comme_le_navigateur_l_envoie(banc):
+    """Lot F (ADR 0408, C29) : `scenario`, jamais `id`, ouverte a tout compte - ses droits d'entite sont ceux du compte."""
+    cx = Connexion()
+    lancer(envoyer(banc.hass, cx, {"id": 15, "type": "loggia/scenarios/arreter", "scenario": "depart"}))
+    assert cx.erreurs == [], cx.erreurs
+    assert cx.resultats == [(15, {"id": "depart", "arrete": True, "refusees": 0})]
+    assert banc.scenarios.arretes[0][:2] == ("depart", "u-lea")
+    cx = Connexion()
+    lancer(envoyer(banc.hass, cx, {"id": 16, "type": "loggia/scenarios/arreter", "scenario": "cinema"}))
+    assert [e[1] for e in cx.erreurs] == ["not_found"]
+    cx = Connexion()
+    lancer(envoyer(banc.hass, cx, {"id": 17, "type": "loggia/scenarios/arreter"}))
+    assert [e[1] for e in cx.erreurs] == ["invalid_format"]
 
 
 def test_l_ancien_message_est_refuse_comme_il_l_etait(banc):
@@ -1305,3 +1332,61 @@ def test_le_journal_des_regles_se_lit_sous_les_droits_du_compte(creer_store):
     libre = Connexion(uid="u-lea", admin=False)
     lancer(envoyer(hass, libre, {"id": 301, "type": "loggia/regles/etat"}))
     assert len(libre.resultats[-1][1]["journal"]) == 2, "un compte sans restriction voit tout"
+
+
+# ── Le Wi-Fi des invites (lot F, ADR 0408, C24) ─────────────────────────────
+
+MOT_DE_PASSE = "motdepassetressecret"
+
+
+def _regler_wifi(banc, **reseau):
+    cx = Connexion(uid="u-papa", admin=True)
+    lancer(envoyer(banc.hass, cx, {"id": 40, "type": "loggia/wifi/regler", "reseau": reseau}))
+    return cx
+
+
+def test_wifi_un_admin_regle_et_lit_le_reseau_un_compte_ordinaire_n_en_apprend_que_l_existence(banc):
+    cx = _regler_wifi(banc, ssid="Maison", securite="WPA", motdepasse=MOT_DE_PASSE)
+    assert cx.erreurs == [] and cx.resultats == [(40, {"regle": True, "ssid": "Maison", "securite": "WPA", "protege": True})]
+    assert MOT_DE_PASSE not in repr(cx.resultats), "la reponse d'ecriture ne le rend pas"
+    # Tout compte : l'etat sans mot de passe.
+    ordinaire = Connexion(uid="u-lea", admin=False)
+    lancer(envoyer(banc.hass, ordinaire, {"id": 41, "type": "loggia/wifi/etat"}))
+    assert ordinaire.resultats == [(41, {"regle": True, "ssid": "Maison", "securite": "WPA", "protege": True})]
+    # Lire le mot de passe, ecrire : reserves aux administrateurs.
+    for message in ({"id": 42, "type": "loggia/wifi/lire"},
+                    {"id": 43, "type": "loggia/wifi/regler", "reseau": {"effacer": True}}):
+        refuse = Connexion(uid="u-lea", admin=False)
+        lancer(envoyer(banc.hass, refuse, message))
+        assert refuse.resultats == [] and [e[1] for e in refuse.erreurs] == ["unauthorized"], message
+    admin = Connexion(uid="u-papa", admin=True)
+    lancer(envoyer(banc.hass, admin, {"id": 44, "type": "loggia/wifi/lire"}))
+    assert admin.resultats == [(44, {"ssid": "Maison", "securite": "WPA", "motdepasse": MOT_DE_PASSE})]
+
+
+def test_wifi_le_mot_de_passe_ne_sort_ni_par_la_configuration_ni_par_une_erreur(banc):
+    _regler_wifi(banc, ssid="Maison", securite="WPA", motdepasse=MOT_DE_PASSE)
+    for uid, admin in (("u-papa", True), ("u-lea", False)):
+        cx = Connexion(uid=uid, admin=admin)
+        lancer(envoyer(banc.hass, cx, {"id": 50, "type": "loggia/config/get"}))
+        assert MOT_DE_PASSE not in repr(cx.resultats), "config/get ne rend pas le mot de passe"
+        assert "loggia_wifi_invite" not in repr(cx.resultats)
+    # Une ecriture refusee dit le champ, jamais la valeur.
+    cx = _regler_wifi(banc, ssid="Maison", securite="WPA", motdepasse="zq7k")
+    assert [e[1] for e in cx.erreurs] == ["invalid_format"] and "zq7k" not in repr(cx.erreurs)
+    # ... et ne touche pas a ce qui etait regle.
+    admin = Connexion(uid="u-papa", admin=True)
+    lancer(envoyer(banc.hass, admin, {"id": 51, "type": "loggia/wifi/lire"}))
+    assert admin.resultats[0][1]["motdepasse"] == MOT_DE_PASSE
+
+
+def test_wifi_effacer_et_rien_a_lire(banc):
+    admin = Connexion(uid="u-papa", admin=True)
+    lancer(envoyer(banc.hass, admin, {"id": 60, "type": "loggia/wifi/lire"}))
+    assert [e[1] for e in admin.erreurs] == ["not_found"]
+    _regler_wifi(banc, ssid="Maison", securite="WPA", motdepasse=MOT_DE_PASSE)
+    cx = _regler_wifi(banc, effacer=True)
+    assert cx.resultats == [(40, {"regle": False, "ssid": "", "securite": "", "protege": False})]
+    lecteur = Connexion(uid="u-papa", admin=True)
+    lancer(envoyer(banc.hass, lecteur, {"id": 61, "type": "loggia/wifi/lire"}))
+    assert [e[1] for e in lecteur.erreurs] == ["not_found"]

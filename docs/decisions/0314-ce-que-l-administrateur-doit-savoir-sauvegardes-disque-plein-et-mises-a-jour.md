@@ -1,6 +1,6 @@
 # 0314 — Ce que l'administrateur doit savoir : les sauvegardes, le disque plein et les mises à jour
 
-*1er novembre 2026 — appliqué (v3.97.0) (lot 10 du rapport « Gladys comparé au catalogue », 31/10 : D17, D18, K2, K3, K4)*
+*1er novembre 2026 — appliqué (v3.97.0) (lot 10 de la revue du 31/10 : D17, D18, K2, K3, K4)*
 
 *Amendée par l'ADR [0384](0384-la-sauvegarde-ratee-et-la-fuite-de-nuit-au-telephone.md) (21/11).*
 

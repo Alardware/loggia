@@ -32,26 +32,56 @@ html, body { overflow-x: clip; max-width: 100%; }
 /* iframe plein écran : pas de rubber-band iOS (révélait une bande noire au Dynamic Island au slide),
    fond html = thème (sinon overscroll/safe-area montre du noir), remplit toute la hauteur dynamique. */
 html { background: var(--o-bg); overscroll-behavior: none; min-height: 100vh; min-height: 100dvh; }
+/* Le schéma de couleurs du navigateur suit le thème, une fois pour toute la page (audit du 10/12, H6) : l'horloge et le
+ * calendrier des champs natifs, leurs flèches, les barres de défilement se dessinent pour le fond du thème. Sans lui, ils
+ * restaient dessinés pour un fond clair (noirs sur une fiche sombre, vu le 05/10) ; deux corrections locales (`.rb-fiche`,
+ * `.o-vacances`) ne couvraient que les robots et les vacances, pas la Nuit, les Veilles, Paramètres, l'agenda ni les rappels. */
+html { color-scheme: dark; } /* le thème clair pose `color-scheme: light` en tête de son bloc de jetons, plus bas */
 body { overscroll-behavior: none; min-height: 100vh; min-height: 100dvh; }
 #root { min-height: 100vh; min-height: 100dvh; }
+/* Le bandeau d'alerte du haut pousse la page (`BandeauAlerte`, App.jsx) : 0 tant qu'il n'est pas là. */
+#root { padding-top: var(--o-alerte-haut, 0px); }
 * { min-width: 0; }
-.loggia-aside { transition: width .25s ease; }
+.loggia-aside { transition: width var(--o-dur) var(--o-courbe); }
 .loggia-aside.is-closed { width: 72px !important; }
 .loggia-aside.is-closed .o-side-text { display: none !important; }
 .loggia-aside.is-closed .o-nav-item { justify-content: center !important; padding-left: 0 !important; padding-right: 0 !important; gap: 0 !important; }
 .loggia-backdrop { display: none; }
 .loggia-mobilenav { display: none; }
-.o-piece-badge-top { display: none; }
 button { color: inherit; font-family: inherit; }
 
-/* ── Charte du mouvement (audit des thèmes du 13/11, V6) : cinq réglages nommés, posés une fois, qu'un thème peut changer
- *    par le bloc `fine` de son preset (theme.js). Branché aujourd'hui : tout le retour d'appui.
- *    Les autres transitions gardent leurs chiffres ; `--o-dur-lente` est en réserve.
- *    LE RYTHME DE PRISME POUR TOUS (17/11, « Oui, avec le rythme ») : l'appui dure 0,28 s et ne rebondit plus. `--o-rebond`
- *    garde son nom (c'est le réglage de l'appui), mais sa courbe n'a plus de dépassement.
+/* ── Charte du mouvement (audit des thèmes du 13/11, V6) : des réglages nommés, posés une fois, qu'un thème peut changer
+ *    par le bloc `fine` de son preset (theme.js).
+ *    LE RYTHME DE PRISME POUR TOUS (17/11, « Oui, avec le rythme ») : l'appui d'une carte dure 0,28 s et ne rebondit plus.
+ *    `--o-rebond` garde son nom (c'est le réglage de l'appui), mais sa courbe n'a plus de dépassement.
+ *    TOUTE TRANSITION S'Y RÉFÈRE (audit du 08/12, T3) : `transition: <propriété> var(--o-dur) var(--o-courbe)`,
+ *    jamais `all`, jamais `ease` écrit à la main. Quatre durées :
+ *      • `--o-dur-vif`    0,12 s — l'enfoncement d'un bouton, un retour immédiat (le rythme des boutons de Prisme) ;
+ *      • `--o-dur`        0,25 s — le défaut : survol, fond, couleur, ombre, opacité ;
+ *      • `--o-dur-rapide` 0,28 s — l'appui d'une carte, la pastille d'un interrupteur (son nom date d'avant ; il n'est pas plus
+ *                                  court que `--o-dur`) ;
+ *      • `--o-dur-lente`  0,45 s — ce qui se remplit ou se pose : une jauge, un anneau, un badge qui arrive.
+ *    Hors charte, et dit sur place : la nuit qui tombe (4 s), les chorégraphies d'un dessin (le robot qui se pose, la pastille
+ *    des onglets qui s'étire). Ce sont des dessins, pas des gestes.
+ *    Une seule courbe, `--o-courbe`, qui décélère sans dépasser ; `--o-rebond` pour l'appui. Rien ne dépasse sa cible.
  *    Sur `html`, pas sur la pseudo-classe racine : c'est le même élément, mais le premier bloc « racine » de cette feuille
  *    doit rester celui des couleurs sombres (tests/clair.test.mjs le lit ainsi — ne pas en écrire le sélecteur ici). */
-html { --o-dur-rapide: .28s; --o-dur: .25s; --o-dur-lente: .45s; --o-courbe: cubic-bezier(.22, .61, .36, 1); --o-rebond: cubic-bezier(.2, .8, .2, 1); }
+html { --o-dur-rapide: .28s; --o-dur: .25s; --o-dur-lente: .45s; --o-courbe: cubic-bezier(.22, .61, .36, 1); --o-rebond: cubic-bezier(.2, .8, .2, 1); --o-dur-vif: .12s; }
+/* ── Trois flous, pas onze (audit du 08/12, T12). Le verre de Loggia avait des flous de 4 à 28 px, posés au cas par
+ *    cas ; ils tombent sur trois crans, et le rendu ne bouge presque pas :
+ *      • `--o-flou-carte` 16 px — une carte, une barre (l'en-tête, la barre du bas) ;
+ *      • `--o-flou-puce`  12 px — ce qui est petit : une puce, un badge, une tuile de la bannière, un bouton posé sur une image,
+ *                                 une bulle, le fondu du bas du rail ;
+ *      • `--o-flou-fiche` 28 px — ce qui flotte au-dessus de tout : une fiche, un menu, une liste de choix.
+ *    Le voile derrière une fiche floute au tiers d'une puce (4 px) : ce n'est pas du verre, c'est un fond qu'on éloigne, et un flou
+ *    plein écran coûte cher sur une tablette. Le réglage « Verre » (Auto / Plein / Léger) et le flou propre d'un thème repris
+ *    d'ailleurs (`--o-flou`, Frosted Glass) restent maîtres : ces jetons ne sont que le défaut de Loggia. Hors champ, parce que
+ *    ce ne sont pas des verres : l'adoucissement d'un dessin (`filter: blur`, les nuages de la météo, le voile sous la bannière). */
+html { --o-flou-carte: 16px; --o-flou-puce: 12px; --o-flou-fiche: 28px; }
+/* Les crans d'empilement nommés (audit du 10/12, H7) : le bandeau d'alerte en haut, puis la pile du bas — « Nouvelle
+ * version », « Annuler » au-dessus, le refus d'une commande au-dessus des deux. Les valeurs sont celles que leurs
+ * composants écrivaient après la virgule. */
+html { --o-z-alerte: 400; --o-z-version: 9000; --o-z-annuler: 9500; --o-z-refus: 9600; }
 
 /* Retour tactile : léger enfoncement au press + rebond (spring) au relâcher. transform = GPU. */
 button, .o-nav-item, .o-piece, .o-light-card, .o-scene-room, .grid-par-pal button, [role="switch"], [role="button"] {
@@ -94,6 +124,22 @@ button:active, .o-nav-item:active, .o-piece:active, .o-light-card:active, .o-sce
 /* Cible tactile des interrupteurs : le visuel fait 46x26, la zone cliquable est étendue à ~44px de haut. */
 [role="switch"] { position: relative; }
 [role="switch"]::after { content: ''; position: absolute; inset: -9px -5px; }
+/* LA PASTILLE D'UN INTERRUPTEUR, une seule (audit du 08/12, T4). Six copies l'écrivaient à la main, en animant `left`
+ * sur une courbe qui dépassait (`cubic-bezier(.34,1.56,.64,1)`) : la pastille passait sa place et revenait — le rebond que
+ * l'appui a perdu le 17/11. Elle glisse ici par `transform`, sur la courbe commune, et s'arrête où elle doit.
+ * Usage, dans la piste (qui reste écrite par le composant, avec ses dimensions et son fond) :
+ *   <span className="o-bascule-rond" data-on={on || undefined} />                     piste 46 × 26 (rond de 20, course 20)
+ *   <span className="o-bascule-rond" data-taille="m" data-on={on || undefined} />     piste 44 × 25 (rond de 19, course 19)
+ *   <span className="o-bascule-rond" data-taille="s" data-on={on || undefined} />     piste 34 × 20 (rond de 16, course 14)
+ * Le rond est blanc (le blanc sur l'accent, seule couleur fixe que le guide admet) avec son ombre courte ; un composant qui le
+ * veut autrement (le rond gris d'un interrupteur éteint dans Paramètres) pose `background` en ligne, qui l'emporte. Ne pas
+ * écrire `left`, `transform` ni `transition` en ligne : c'est cette règle qui les tient. */
+.o-bascule-rond { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.3); pointer-events: none; --o-bascule-course: 20px; transform: translateX(0); transition: transform var(--o-dur-rapide) var(--o-courbe), background-color var(--o-dur) var(--o-courbe); }
+.o-bascule-rond[data-taille="m"] { width: 19px; height: 19px; --o-bascule-course: 19px; }
+.o-bascule-rond[data-taille="s"] { top: 2px; left: 2px; width: 16px; height: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.3); --o-bascule-course: 14px; }
+.o-bascule-rond[data-on] { transform: translateX(var(--o-bascule-course)); }
+@media (prefers-reduced-motion: reduce) { .o-bascule-rond { transition: none; } }
+html.loggia-calme .o-bascule-rond { transition: none; }
 
 /* ── Jetons de Loggia : sombre = :root, clair = html.loggia-light ──────────────
  *
@@ -106,9 +152,9 @@ button:active, .o-nav-item:active, .o-piece:active, .o-light-card:active, .o-sce
  * l'opacité qu'`applyLook` impose, et qui est donc écrite telle quelle ici :
  * ce qui est déclaré est ce qui s'affiche.
  *
- * Références de la gamme : la neutre quasi achromatique de GlassHome
- * (teinte 250-262, chroma ≈ 0,01), la hiérarchie d'encre et de remplissages
- * d'Apple via DomusUI, les pastilles d'icône teintées de Mushroom. */
+ * La gamme : une neutre quasi achromatique (teinte 250-262, chroma ≈ 0,01),
+ * une encre en quatre crans (`--o-text` à `--o-text3`), des pastilles
+ * d'icône teintées. */
 :root {
   /* Fonds — le bleu nuit de Loggia, inchangé. Seules les cartes s'éclaircissent d'un cran
      pour se détacher de la page ; les valeurs que la garde corrigeait sont écrites telles qu'elle les rend. */
@@ -125,21 +171,38 @@ button:active, .o-nav-item:active, .o-piece:active, .o-light-card:active, .o-sce
   --o-well0:#2a3242; --o-well:#10141c; --o-well2:#0a0e15;
   /* Accent — #4f8cff, tel que la garde l'affiche déjà : éclairci juste assez pour 4,5:1 sur son propre disque. */
   --o-accent:#70a2ff; --o-accent-rgb:112,162,255; --o-accent-soft:#6ea8ff; --o-accent-soft-rgb:110,168,255;
-  /* Statuts — une seule famille OKLCH, même poids de lecture (≥ 4,6:1 partout, 4,5:1 sur leur lavis). */
-  --o-ok:#34d399; --o-ok-rgb:52,211,153; --o-warn:#ffce73; --o-warn-rgb:255,206,115; --o-warn2:#f59e0b; --o-warn2-rgb:245,158,11;
-  --o-bad:#f26666; --o-bad-rgb:242,102,102; --o-cold:#60a5fa; --o-cold-rgb:96,165,250;
-  /* Teintes des pièces — identifier, pas décorer : même clarté, cinq teintes bien séparées. */
-  --o-piece-ambre:#ff9d3c; --o-piece-ambre-rgb:255,157,60; --o-piece-tendre:#f472b6; --o-piece-tendre-rgb:244,114,182; --o-piece-chambre:#a88dfa; --o-piece-chambre-rgb:168,141,250;
-  --o-piece-bain:#54c8f0; --o-piece-bain-rgb:84,200,240; --o-piece-vert:#34d399; --o-piece-vert-rgb:52,211,153;
-  /* Identités — la lampe, la chaleur, les médias, l'épingle, les volets, les scènes. */
+  /* Statuts — UNE échelle OKLCH (audit du 08/12, T1) : même clarté (L 0,80) et même chroma (C 0,13), seule la
+     teinte change — ok 155, attention 75, chauffe 50, alerte 25, info 250, scènes 224. Ce n'est plus la palette Tailwind
+     (#34d399, #f59e0b, #60a5fa). Écrites en hexadécimal : la garde de contraste ne lit pas `oklch()`. Une teinte que sRGB ne
+     peut pas rendre à cette chroma la perd, jamais sa clarté ni sa teinte. 8,4 à 9,6:1 sur la carte ; la garde n'y touche pas.
+     Seule l'alerte sort de l'échelle : à L 0,80, la teinte 25 ne rend qu'un saumon qu'on prenait pour l'orange ; elle descend
+     à L 0,72, C 0,17 pour rester rouge (7:1 sur le fond). */
+  --o-ok:#72d699; --o-ok-rgb:114,214,153; --o-warn:#eeb154; --o-warn-rgb:238,177,84; --o-warn2:#ffa571; --o-warn2-rgb:255,165,113;
+  --o-bad:#fd736d; --o-bad-rgb:253,115,109; --o-cold:#89c3fe; --o-cold-rgb:137,195,254;
+  /* Teintes des pièces — identifier, pas décorer : la même échelle, cinq teintes bien séparées (61, 350, 293, 224, 155). */
+  --o-piece-ambre:#faa961; --o-piece-ambre-rgb:250,169,97; --o-piece-tendre:#fc9ac9; --o-piece-tendre-rgb:252,154,201; --o-piece-chambre:#c0b0fe; --o-piece-chambre-rgb:192,176,254;
+  --o-piece-bain:#47cffb; --o-piece-bain-rgb:71,207,251; --o-piece-vert:#72d699; --o-piece-vert-rgb:114,214,153;
+  /* Identités — la lampe, la chaleur, les médias, l'épingle, les volets, les scènes. La lampe, l'orange, le rose et le violet
+     gardent leur couleur : le violet et le rose donnent le bouton de l'assistant (`--o-rose-fond`, `--o-purple-fond`). */
   --o-lampe:#ffce73; --o-lampe-rgb:255,206,115; --o-lampe-b:#f59e0b; --o-orange:#ff8a4c; --o-orange-rgb:255,138,76; --o-rose:#ff4d8c; --o-rose-rgb:255,77,140;
   --o-rose-fond:#ff377e; --o-purple-fond:#9574f9;
   --o-piste:var(--o-s1);
-  --o-flux-solaire:#fbbf24; --o-flux-panneau:#ffa63c; --o-flux-maison:#ec4899; --o-flux-reseau:#a855f7; --o-flux-ve:#38bdf8; --o-flux-batterie:#4ade80;
-  --o-gold:#ffd166; --o-gold-rgb:255,209,102; --o-purple:#a88dfa; --o-purple-rgb:168,141,250; --o-cyan:#54c8f0; --o-cyan-rgb:84,200,240;
+  /* Les flux de l'Énergie parlent de leur sujet (T1) : le soleil jaune, les panneaux ambrés, la batterie verte, la voiture bleu
+     ciel — la même échelle que les statuts —, le réseau gris-bleu et la maison d'un neutre chaud (la lumière de ses fenêtres).
+     Lumineux dans les deux modes : ils courent sur le dessin de la maison, sombre, éclairci en clair. Un thème les reteint
+     (`flux` dans son preset, theme.js) ; sinon, ceux-là. */
+  --o-flux-solaire:#eec55e; --o-flux-panneau:#f6ac5c; --o-flux-maison:#d8c8b2; --o-flux-reseau:#9eb4ca; --o-flux-ve:#69caff; --o-flux-batterie:#7cd591;
+  --o-gold:#ffd166; --o-gold-rgb:255,209,102; --o-purple:#a88dfa; --o-purple-rgb:168,141,250; --o-cyan:#47cffb; --o-cyan-rgb:71,207,251;
   /* Profondeur — un filet de lumière en haut de la carte, deux ombres courtes ; au survol, un cran à peine. */
   --o-shadow:inset 0 1px 0 rgba(255,255,255,.035), 0 1px 2px rgba(0,0,0,.22), 0 6px 16px -8px rgba(0,0,0,.42);
   --o-shadow-hover:inset 0 1px 0 rgba(255,255,255,.06), 0 2px 4px rgba(0,0,0,.34), 0 16px 32px -12px rgba(0,0,0,.72);
+  /* La COULEUR de l'ombre portée d'une fiche (audit du 08/12, T13) — sa profondeur et son filet sont dans la règle
+     des fiches (`html:root .o-sheet`). Chaque thème peut la porter (THEME_KEYS, theme.js). */
+  --o-ombre-fiche:rgba(0,0,0,.7);
+  /* Le voile sombre posé SUR UNE IMAGE (une caméra en mode privé, audit du 08/12, C18) : l'image reste une image,
+     claire ou sombre, quel que soit le thème. Il n'a donc pas de valeur claire — `html.loggia-light` ne le redéfinit pas —, et
+     le texte qu'il porte reste blanc. */
+  --o-sombre-fond:rgba(8,12,20,.78);
   --o-font:'Manrope', -apple-system, sans-serif;
   /* La police des titres. Elle n'existait pas comme jeton : les titres
    * écrivaient « 'Newsreader',serif » en dur, et restaient donc en serif
@@ -148,6 +211,7 @@ button:active, .o-nav-item:active, .o-piece:active, .o-light-card:active, .o-sce
 }
 
 html.loggia-light {
+  color-scheme: light; /* audit du 10/12, H6 : le pendant du schéma sombre posé sur html */
   /* Fonds — porcelaine : un gris neutre pour la page, du blanc pour le cadre (rail, bandeau). */
   --o-bg:#edeff3; --o-bg2:#f6f7f9; --o-side1:#fcfdfe; --o-side2:#f9fafb;
   /* Encre — quatre vraies marches : 16,2:1 · 11,2:1 · 6,9:1 · 5,6:1 sur la carte. */
@@ -161,22 +225,26 @@ html.loggia-light {
   --o-well0:#ebedf0; --o-well:#e6e8eb; --o-well2:#dee0e3;
   /* Accent — le même bleu, assombri pour le clair : la garde n'a plus à le pousser vers #0051ea. */
   --o-accent:#104fca; --o-accent-rgb:16,79,202; --o-accent-soft:#114cbf; --o-accent-soft-rgb:17,76,191;
-  /* Statuts — une seule famille OKLCH, même poids de lecture (≥ 4,6:1 partout, 4,5:1 sur leur lavis). */
-  --o-ok:#03683a; --o-ok-rgb:3,104,58; --o-warn:#805201; --o-warn-rgb:128,82,1; --o-warn2:#964205; --o-warn2-rgb:150,66,5;
-  --o-bad:#b71920; --o-bad-rgb:183,25,32; --o-cold:#1358b3; --o-cold-rgb:19,88,179;
-  /* Teintes des pièces — identifier, pas décorer : même clarté, cinq teintes bien séparées. */
-  --o-piece-ambre:#8e4802; --o-piece-ambre-rgb:142,72,2; --o-piece-tendre:#a61d65; --o-piece-tendre-rgb:166,29,101; --o-piece-chambre:#6d40b8; --o-piece-chambre-rgb:109,64,184;
-  --o-piece-bain:#07637d; --o-piece-bain-rgb:7,99,125; --o-piece-vert:#03683a; --o-piece-vert-rgb:3,104,58;
+  /* Statuts — la même échelle OKLCH que le sombre (T1), un cran plus sombre : L 0,46, C 0,11 (la chroma que l'ambre, le vert et
+     le cyan peuvent encore porter dans sRGB à cette clarté), mêmes teintes. 6,4 à 7,2:1 sur la carte ; la garde n'y touche pas. L'alerte, comme en sombre, garde plus de chroma
+     (L 0,50, C 0,17) pour rester rouge, et non brique. */
+  --o-ok:#0a693c; --o-ok-rgb:10,105,60; --o-warn:#774f02; --o-warn-rgb:119,79,2; --o-warn2:#874213; --o-warn2-rgb:135,66,19;
+  --o-bad:#b02a2d; --o-bad-rgb:176,42,45; --o-cold:#1d5b92; --o-cold-rgb:29,91,146;
+  /* Teintes des pièces — identifier, pas décorer : la même échelle, cinq teintes bien séparées. */
+  --o-piece-ambre:#814702; --o-piece-ambre-rgb:129,71,2; --o-piece-tendre:#843b61; --o-piece-tendre-rgb:132,59,97; --o-piece-chambre:#5b4a8f; --o-piece-chambre-rgb:91,74,143;
+  --o-piece-bain:#01627b; --o-piece-bain-rgb:1,98,123; --o-piece-vert:#0a693c; --o-piece-vert-rgb:10,105,60;
   /* Identités — la lampe, la chaleur, les médias, l'épingle, les volets, les scènes. */
   --o-lampe:#874d04; --o-lampe-rgb:135,77,4; --o-lampe-b:#763b02; --o-orange:#9a3e01; --o-orange-rgb:154,62,1; --o-rose:#b60152; --o-rose-rgb:182,1,82;
   --o-rose-fond:#b60152; --o-purple-fond:#6e3dbd;
-  --o-gold:#855100; --o-gold-rgb:133,81,0; --o-purple:#6e3dbd; --o-purple-rgb:110,61,189; --o-cyan:#00647c; --o-cyan-rgb:0,100,124;
+  --o-gold:#855100; --o-gold-rgb:133,81,0; --o-purple:#6e3dbd; --o-purple-rgb:110,61,189; --o-cyan:#01627b; --o-cyan-rgb:1,98,123;
   /* Profondeur — le filet blanc en haut de la carte, une ombre courte ; au survol, un cran à peine. */
   --o-shadow:inset 0 1px 0 rgba(255,255,255,.7), 0 1px 2px rgba(18,24,38,.05), 0 4px 12px -6px rgba(18,24,38,.08);
   --o-shadow-hover:inset 0 1px 0 rgba(255,255,255,.7), 0 2px 4px rgba(18,24,38,.07), 0 12px 26px -10px rgba(18,24,38,.2);
+  /* L'ombre portée d'une fiche (T13) : l'encre de Loggia clair, presque neutre — plus le bleu nuit de Prisme pour tous. */
+  --o-ombre-fiche:rgba(18,24,38,.3);
 }
 
-body { background: var(--o-bggrad, var(--o-bg)); font-family: var(--o-font); color: var(--o-text); transition: background .3s; }
+body { background: var(--o-bggrad, var(--o-bg)); font-family: var(--o-font); color: var(--o-text); transition: background var(--o-dur) var(--o-courbe); }
 
 /* Les icônes météo en mode CLAIR. Première réponse (10/10, « on distingue
    mal en clair ») : un filtre — brightness(.58) saturate(1.8), 3,12:1 mesuré —
@@ -194,9 +262,9 @@ body { background: var(--o-bggrad, var(--o-bg)); font-family: var(--o-font); col
   --o-text-lavis: var(--o-text); --o-text1-lavis: var(--o-text1); --o-accent-soft-lavis: var(--o-accent-soft); --o-ok-lavis: var(--o-ok); --o-warn-lavis: var(--o-warn); --o-warn2-lavis: var(--o-warn2); --o-bad-lavis: var(--o-bad); --o-cold-lavis: var(--o-cold); --o-cyan-lavis: var(--o-cyan); --o-purple-lavis: var(--o-purple); --o-gold-lavis: var(--o-gold); --o-lampe-lavis: var(--o-lampe); --o-orange-lavis: var(--o-orange); --o-rose-lavis: var(--o-rose); --o-piece-ambre-lavis: var(--o-piece-ambre); --o-piece-tendre-lavis: var(--o-piece-tendre); --o-piece-chambre-lavis: var(--o-piece-chambre); --o-piece-bain-lavis: var(--o-piece-bain); --o-piece-vert-lavis: var(--o-piece-vert);
   --o-s1:rgba(255,255,255,.05); --o-s2:rgba(255,255,255,.04); --o-bd1:rgba(255,255,255,.08); --o-bd2:rgba(255,255,255,.07); --o-bd3:rgba(255,255,255,.06);
   --o-accent-soft:#6ea8ff; --o-accent-soft-rgb:110,168,255;
-  --o-ok:#34d399; --o-ok-rgb:52,211,153; --o-warn:#ffce73; --o-warn-rgb:255,206,115; --o-warn2:#f59e0b; --o-warn2-rgb:245,158,11;
-  --o-bad:#f26666; --o-bad-rgb:242,102,102; --o-cold:#60a5fa; --o-cold-rgb:96,165,250;
-  --o-gold:#ffd166; --o-gold-rgb:255,209,102; --o-purple:#a88dfa; --o-purple-rgb:168,141,250; --o-cyan:#54c8f0; --o-cyan-rgb:84,200,240;
+  --o-ok:#72d699; --o-ok-rgb:114,214,153; --o-warn:#eeb154; --o-warn-rgb:238,177,84; --o-warn2:#ffa571; --o-warn2-rgb:255,165,113;
+  --o-bad:#fd736d; --o-bad-rgb:253,115,109; --o-cold:#89c3fe; --o-cold-rgb:137,195,254;
+  --o-gold:#ffd166; --o-gold-rgb:255,209,102; --o-purple:#a88dfa; --o-purple-rgb:168,141,250; --o-cyan:#47cffb; --o-cyan-rgb:71,207,251;
   --o-lampe:#ffce73; --o-lampe-rgb:255,206,115; --o-lampe-b:#f59e0b; --o-orange:#ff8a4c; --o-orange-rgb:255,138,76; --o-rose:#ff4d8c; --o-rose-rgb:255,77,140;
 }
 html.loggia-frosted body { background-attachment: fixed; }
@@ -207,7 +275,7 @@ html.loggia-frosted body { background-attachment: fixed; }
 html.loggia-titres-droits [style*="--o-serif"] { font-style: normal !important; font-weight: 700 !important; letter-spacing: -.01em; }
 
 /* Frosted Glass : flou de l'arrière-plan derrière chaque carte translucide (toute carte stylée avec --o-surfA). */
-html.loggia-frosted [style*="--o-surfA"] { -webkit-backdrop-filter: var(--o-flou, blur(16px) saturate(1.35)); backdrop-filter: var(--o-flou, blur(16px) saturate(1.35)); }
+html.loggia-frosted [style*="--o-surfA"] { -webkit-backdrop-filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); backdrop-filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); }
 /* Une carte DANS une carte ne refloute pas : une seule couche suffit.
  *
  * `body` en tete du selecteur, et ce n'est pas cosmetique. Les presets posent
@@ -231,6 +299,18 @@ html.loggia-frosted body [style*="--o-surfA"] [style*="--o-surfA"] { -webkit-bac
  * change pas — `--o-surfA` posee sur une base pleine donne exactement la
  * teinte qu'elle avait sur fond sombre —, seule la transparence part. */
 html.loggia-frosted .o-sheet-opaque { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* LA FENÊTRE DE TOUS LES THÈMES EN VERRE (14/12, sa demande : « pour les popups, le niveau de transparence c'est mieux avec
+ * Brume, applique-le aux autres »). Une fiche ou un menu de l'en-tête prenait le verre des cartes (62 % chez Loggia) : la page
+ * se lisait au travers. Ils prennent la surface des cartes posée sur le fond du thème, presque pleine (`--o-fond-fenetre`,
+ * calculé par la garde de contraste : 90 % en sombre, 92 % en clair), et le voile floute la page derrière au cran « fiche »
+ * (28 px), comme Brume. Chaque thème dans ses couleurs. Seulement sous un thème en verre (`loggia-frosted`) : un thème opaque
+ * (Neumorphix, Google, GitHub…) a déjà sa fiche pleine et ne reçoit pas de flou. Un thème qui déclare sa propre fenêtre
+ * (`--o-fenetre`, règle suivante) garde la sienne. Ni en verre « Léger », ni sous « Réduire la transparence » (plus bas). */
+html.loggia-frosted:not([style*="--o-fenetre"]):not(.loggia-verre-leger) .o-sheet:not(.o-sheet-opaque),
+html.loggia-frosted:not([style*="--o-fenetre"]):not(.loggia-verre-leger) .loggia-hdr [style*="top: calc(100% + 8px)"][style*="--o-surfA"] {
+  background: var(--o-fond-fenetre, var(--o-surfA)) !important;
+  -webkit-backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.2); backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.2); }
+html.loggia-frosted:not([style*="--o-fenetre"]):not(.loggia-verre-leger) .o-voile { -webkit-backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.2) !important; backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.2) !important; }
 /* LES FENÊTRES D'UN THÈME DE VERRE (audit des thèmes du 13/11, F1). Frosted Glass, refait sur sa source, a des cartes presque
  * transparentes : une fiche ou un menu de l'en-tête, qui prennent la surface des cartes, laissaient voir la page à travers
  * leurs réglages. La source leur donne un fond à elles (35 % du fond du thème) et un flou plus fort (18 px) : un thème qui
@@ -239,10 +319,10 @@ html.loggia-frosted .o-sheet-opaque { -webkit-backdrop-filter: none; backdrop-fi
 html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-sheet:not(.o-sheet-opaque),
 html[style*="--o-fenetre"] .loggia-hdr [style*="top: calc(100% + 8px)"][style*="--o-surfA"] {
   background: var(--o-fenetre) !important;
-  -webkit-backdrop-filter: var(--o-flou-fenetre, var(--o-flou, blur(16px) saturate(1.35))); backdrop-filter: var(--o-flou-fenetre, var(--o-flou, blur(16px) saturate(1.35))); }
+  -webkit-backdrop-filter: var(--o-flou-fenetre, var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35))); backdrop-filter: var(--o-flou-fenetre, var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35))); }
 /* Le flou d'une fiche ne voit que ce que le voile lui laisse (un flou dans un flou ne refloute pas la page) : c'est donc le VOILE
  * qui porte le flou de la fenêtre. Sans lui, à 35 % de fond, les interrupteurs de la page se lisaient à travers la fiche. */
-html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-voile { -webkit-backdrop-filter: var(--o-flou-fenetre, blur(4px)) !important; backdrop-filter: var(--o-flou-fenetre, blur(4px)) !important; }
+html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-voile { -webkit-backdrop-filter: var(--o-flou-fenetre, blur(calc(var(--o-flou-puce) / 3))) !important; backdrop-filter: var(--o-flou-fenetre, blur(calc(var(--o-flou-puce) / 3))) !important; }
 /* L'INTERRUPTEUR ALLUMÉ D'UN THÈME (audit des thèmes du 13/11, F7). iOS allume ses interrupteurs en vert (systemGreen), quel que
  * soit son accent : un thème qui déclare `--o-bascule-on` (theme.js, `fine`) le pose ici. Sans ce jeton — tous les autres
  * thèmes — rien ne change. La règle ne vise QUE la piste d'un interrupteur allumé : ses dimensions (les quatre tailles du
@@ -274,7 +354,7 @@ html.loggia-verre-leger .o-voile { -webkit-backdrop-filter: none !important; bac
  * en Plein ; le calque déborde de 40 px de chaque côté pour que le bord flou
  * (transparent) reste hors de l'écran. Les cartes, posées dessus, montrent ce
  * qu'elles montraient ; entre elles, la photo est floue elle aussi. */
-html.loggia-verre-leger .o-fond-photo { inset: -40px !important; filter: var(--o-flou, blur(16px) saturate(1.35)); }
+html.loggia-verre-leger .o-fond-photo { inset: -40px !important; filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); }
 
 /* « Nuit de l'écran » (ADR 0287, Paramètres > Effets) : posées sur la racine
  * par `nuitecran.js`, avant le premier rendu. `loggia-nuit-sol` dit que cet
@@ -291,12 +371,12 @@ html.loggia-verre-leger .o-fond-photo { inset: -40px !important; filter: var(--o
 html[data-nuit="peu"] { --o-nuit-voile: .15; --o-nuit-photo: .85; }
 html[data-nuit="moyen"] { --o-nuit-voile: .3; --o-nuit-photo: .7; }
 html[data-nuit="beaucoup"] { --o-nuit-voile: .45; --o-nuit-photo: .55; }
-html.loggia-nuit-sol body::after { content: ''; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background: #000; opacity: 0; transition: opacity 4s ease; }
+html.loggia-nuit-sol body::after { content: ''; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; background: #000; opacity: 0; transition: opacity 4s var(--o-courbe); } /* 4 s : la nuit tombe, ce n'est pas un geste (hors charte, voulu) */
 html.loggia-nuit body::after { opacity: var(--o-nuit-voile, .3); }
 html.loggia-nuit-sol body:has(.o-sombre[style*="position: fixed"])::after { content: none; }
-html.loggia-nuit-sol .o-fond-photo { transition: filter 4s ease; }
+html.loggia-nuit-sol .o-fond-photo { transition: filter 4s var(--o-courbe); }
 html.loggia-nuit .o-fond-photo { filter: brightness(var(--o-nuit-photo, .7)); }
-html.loggia-nuit.loggia-verre-leger .o-fond-photo { filter: var(--o-flou, blur(16px) saturate(1.35)) brightness(var(--o-nuit-photo, .7)); }
+html.loggia-nuit.loggia-verre-leger .o-fond-photo { filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)) brightness(var(--o-nuit-photo, .7)); }
 
 /* Contraste renforcé : les tokens sont posés en inline par applyLook() — une règle de
    classe ne battrait pas le style inline du preset. La classe ne sert que de marqueur. */
@@ -306,12 +386,12 @@ html.loggia-nuit.loggia-verre-leger .o-fond-photo { filter: var(--o-flou, blur(1
  * barre du bas prend la navigation. Posée par App d'après `pointer: coarse` —
  * le TYPE d'appareil décide, jamais la largeur. */
 html.loggia-tactile .loggia-hdr { display: none !important; }
-html.loggia-tactile .loggia-aside { position: fixed !important; top: 0; left: 0; height: 100vh !important; overflow-y: auto !important; padding-bottom: var(--o-safe-bottom, 0px) !important; z-index: 100; transition: transform .3s ease; box-shadow: 0 0 50px rgba(0,0,0,.55); }
+html.loggia-tactile .loggia-aside { position: fixed !important; top: 0; left: 0; height: 100vh !important; overflow-y: auto !important; padding-bottom: var(--o-safe-bottom, 0px) !important; z-index: 100; transition: transform var(--o-dur) var(--o-courbe); box-shadow: 0 0 50px rgba(0,0,0,.55); }
 /* Fermé, le tiroir n'a plus d'ombre : poussé à x = −264, son halo de 50 px
  * débordait sur la gauche de toute la page, un bord gris sur toute la hauteur
  * (bien visible en thème clair, 23/11). L'ombre ne s'en va qu'une fois le tiroir
  * sorti (délai = durée du glissement) : la fermeture reste la même à l'œil. */
-html.loggia-tactile .loggia-aside.is-closed { display: flex !important; transform: translateX(-100%); width: 264px !important; box-shadow: none; transition: transform .3s ease, box-shadow 0s .3s; }
+html.loggia-tactile .loggia-aside.is-closed { display: flex !important; transform: translateX(-100%); width: 264px !important; box-shadow: none; transition: transform var(--o-dur) var(--o-courbe), box-shadow 0s var(--o-dur); }
 html.loggia-tactile .loggia-aside.is-closed .o-side-text { display: block !important; }
 html.loggia-tactile .loggia-aside.is-closed .o-nav-item { justify-content: flex-start !important; padding: 9px 8px 9px 13px !important; gap: 12px !important; }
 html.loggia-tactile .loggia-aside.is-open { transform: translateX(0); }
@@ -335,6 +415,9 @@ html.loggia-tactile .loggia-content { padding-bottom: calc(112px + var(--o-safe-
 @media (max-width: 640px) {
   html.loggia-tactile .loggia-content { padding-top: max(16px, var(--o-safe-top, 0px)) !important; }
 }
+/* Le bandeau d'alerte du haut porte déjà la zone sûre (`BandeauAlerte`) : la page ne la rajoute pas sous lui. */
+html.loggia-tactile.loggia-alerte .loggia-content { padding-top: 28px !important; }
+@media (max-width: 640px) { html.loggia-tactile.loggia-alerte .loggia-content { padding-top: 16px !important; } }
 /* Le degagement pour la barre du bas ne vaut que pour le DERNIER bloc.
  *
  * Pose sur chacun, il creusait 112 px de vide au milieu des vues qui empilent
@@ -607,12 +690,12 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
   .o-panneau-tete { padding: 18px 18px 10px !important; }
   .o-panneau-corps { padding: 0 18px 14px !important; }
   .o-panneau-titre { font-family: var(--o-font) !important; font-style: normal !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: 0 !important; }
-  .o-panneau-desc { font-size: 11.5px !important; margin-top: 2px !important; line-height: 1.4 !important; }
+  .o-panneau-desc { font-size: 12px !important; margin-top: 2px !important; line-height: 1.4 !important; }
   .o-panneau-pied { padding: 12px 18px !important; }
   .o-optrow { gap: 10px 12px !important; padding: 11px 18px !important; }
   .o-optrow[data-retrait] { padding-left: 44px !important; }
   .o-optrow-titre { font-size: 12.5px !important; font-weight: 800 !important; }
-  .o-optrow-desc { font-size: 11px !important; line-height: 1.35 !important; }
+  .o-optrow-desc { font-size: 12px !important; line-height: 1.35 !important; }
   /* Un réglage passé SOUS sa phrase part de la gauche, comme au téléphone ;
    * resté à côté, il reste au bout de la ligne (le texte prend la place). */
   .o-optrow-reglage { margin-left: 0 !important; justify-content: flex-start !important; flex-shrink: 1 !important; max-width: 100%; }
@@ -694,12 +777,14 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
 /* Plusieurs caméras par ligne (20/09, ADR 0061) : sur une vignette étroite, le
    nom et sa sous-ligne se chevauchaient, l'heure mordait sur le badge LIVE et
    le repère d'agrandissement passait par-dessus le texte. Le pied se resserre,
-   et le repère s'efface — toute la tuile agrandit, il n'était qu'un indice. */
+   et le repère s'efface — toute la tuile agrandit, il n'était qu'un indice.
+   Le badge, l'heure et la sous-ligne remontent à 11 px, le plancher des textes utilitaires (audit du 10/12, H3) : ils
+   étaient à 9, 9,5 et 10,5 px. Badge et heure tiennent ensemble sur une vignette de 170 px (8 + 63 + 30 + 9 px). */
 .o-cams-serre .o-campied { padding: 22px 10px 9px !important; }
 .o-cams-serre .o-camnom { font-size: 12.5px !important; }
-.o-cams-serre .o-camsous { font-size: 10.5px !important; gap: 4px !important; }
-.o-cams-serre .o-livebadge { top: 8px !important; left: 8px !important; padding: 3px 7px !important; font-size: 9px !important; gap: 5px !important; }
-.o-cams-serre .o-camheure { top: 8px !important; right: 9px !important; font-size: 9.5px !important; }
+.o-cams-serre .o-camsous { font-size: 11px !important; gap: 4px !important; }
+.o-cams-serre .o-livebadge { top: 8px !important; left: 8px !important; padding: 3px 7px !important; font-size: 11px !important; gap: 5px !important; }
+.o-cams-serre .o-camheure { top: 8px !important; right: 9px !important; font-size: 11px !important; }
 .o-cams-serre .o-camzoom { display: none !important; }
 .o-cam-tuile.o-panne { overflow: hidden !important; }
 .o-cam-tuile.o-panne::before { inset: 0; }
@@ -842,8 +927,8 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
   .grid-qscenes::-webkit-scrollbar { height: 4px; }
   .grid-qscenes::-webkit-scrollbar-thumb { background: var(--o-bd1); border-radius: 4px; }
   .grid-qscenes::-webkit-scrollbar-track { background: transparent; }
-  .loggia-aside { position: fixed !important; top: 0; left: 0; height: 100vh !important; overflow-y: auto !important; padding-bottom: var(--o-safe-bottom, 0px) !important; z-index: 100; transition: transform .3s ease; box-shadow: 0 0 50px rgba(0,0,0,.55); }
-  .loggia-aside.is-closed { display: flex !important; transform: translateX(-100%); width: 264px !important; box-shadow: none; transition: transform .3s ease, box-shadow 0s .3s; }
+  .loggia-aside { position: fixed !important; top: 0; left: 0; height: 100vh !important; overflow-y: auto !important; padding-bottom: var(--o-safe-bottom, 0px) !important; z-index: 100; transition: transform var(--o-dur) var(--o-courbe); box-shadow: 0 0 50px rgba(0,0,0,.55); }
+  .loggia-aside.is-closed { display: flex !important; transform: translateX(-100%); width: 264px !important; box-shadow: none; transition: transform var(--o-dur) var(--o-courbe), box-shadow 0s var(--o-dur); }
   .loggia-aside.is-closed .o-side-text { display: block !important; }
   .loggia-aside.is-closed .o-nav-item { justify-content: flex-start !important; padding: 9px 8px 9px 13px !important; gap: 12px !important; }
   .loggia-aside.is-open { transform: translateX(0); }
@@ -869,7 +954,7 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
   .o-cal-case { height: 11px !important; border-radius: 2px !important; }
   .o-cal-jours > span { display: none; }
   .o-cal-jours > span:nth-child(2), .o-cal-jours > span:nth-child(11),
-  .o-cal-jours > span:nth-child(21), .o-cal-jours > span:nth-child(32) { display: block; font-size: 9px; }
+  .o-cal-jours > span:nth-child(21), .o-cal-jours > span:nth-child(32) { display: block; font-size: 11px; } /* 11 px, le plancher des repères (audit du 10/12, H3) */
   /* Le grand titre garde les 36 px des autres vues (10/10) : « sur mobile le
      titre énergie est plus petit que les autres ». Il était passé à 28 pour
      qu’il ne mange pas l’écran — mais « Scénarios », aussi long, tient à 36.
@@ -910,10 +995,7 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
   .o-scene-room { flex-direction: column !important; gap: 4px !important; padding: 12px 4px !important; font-size: 12px !important; border-radius: 14px !important; }
   .loggia-hdr { padding-left: 14px !important; padding-right: 14px !important; gap: 10px !important; }
   .o-piece { padding: 13px !important; border-radius: var(--o-radius,18px) !important; box-shadow: var(--o-shadow, 0 6px 16px rgba(0,0,0,.28)) !important; }
-  .o-piece-name { margin-top: 9px !important; font-size: 15px !important; }
   .o-piece-temp { font-size: 22px !important; }
-  .o-piece-badge-top { display: inline-flex !important; }
-  .o-piece-badge-inline { display: none !important; }
   .o-light-card { padding: 14px !important; border-radius: var(--o-radius,18px) !important; box-shadow: var(--o-shadow, 0 6px 16px rgba(0,0,0,.28)) !important; }
 }
 /* Le champ de recherche de l'en-tête garde 200 px (audit du 03/10) : partagé à
@@ -951,9 +1033,11 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
   .grid-sec-etat { gap: 6px !important; }
   .grid-sec-etat > .sec-tuile { flex-direction: column !important; align-items: flex-start !important; gap: 6px !important; padding: 8px !important; }
   .sec-tuile .sec-ico { width: 26px !important; height: 26px !important; }
-  .sec-tuile .sec-nom { font-size: 10px !important; }
+  /* 11 px, le plancher des textes fonctionnels (audit du 10/12, H3 ; c'était 10) : cinq tuiles sur UNE rangée de 375 px laissent
+     environ 49 px de texte à chacune, et le nom se coupe déjà en « … » ; à 12, il ne resterait que quatre lettres. */
+  .sec-tuile .sec-nom { font-size: 11px !important; }
   .sec-tuile .sec-val { font-size: 12px !important; white-space: normal !important; }
-  .sec-tuile .sec-lib { display: block; font-size: 10px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sec-tuile .sec-lib { display: block; font-size: 11px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .o-hdr-search, .o-hdr-date, .o-hdr-div { display: none !important; }
   .o-banner-row { gap: 8px !important; }
   /* Les modes de l'alarme au telephone : l'icone seule (ADR 0035). */
@@ -994,7 +1078,7 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
 .o-ripple { position: absolute; border-radius: 50%; background: currentColor; pointer-events: none; animation: o-rippleK .6s ease-out forwards; }
 /* La tuile Alarme de la banniere, ET ELLE SEULE, en verre depoli teinte par
    son etat (retour user du 17/09) : `--al-rgb` vient de `tuileAlarme`. */
-.o-tuile-alarme { background: rgba(var(--al-rgb), .16) !important; -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); border-radius: 12px !important; }
+.o-tuile-alarme { background: rgba(var(--al-rgb), .16) !important; -webkit-backdrop-filter: blur(var(--o-flou-puce)) saturate(1.2); backdrop-filter: blur(var(--o-flou-puce)) saturate(1.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); border-radius: 12px !important; }
 
 /* Une ligne « En ce moment » ou « À surveiller » n'est plus un
    `role="button"` (lot 13 de l'audit du 03/10) : son geste « ouvrir » passe
@@ -1019,7 +1103,7 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
    Ce qui reste : les tuiles de la banniere, qui sont des BOUTONS (ADR 0030)
    et dont le survol change le fond, pas l'ombre. */
 @media (hover: hover) and (pointer: fine) {
-  .o-tuile-hero { transition: background .2s ease; }
+  .o-tuile-hero { transition: background var(--o-dur) var(--o-courbe); }
   .o-tuile-hero:hover, .o-tuile-hero:focus-visible { background: var(--o-s1) !important; }
   .o-tuile-hero.o-tuile-alarme:hover, .o-tuile-hero.o-tuile-alarme:focus-visible { background: rgba(var(--al-rgb), .26) !important; }
 }
@@ -1032,8 +1116,9 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
 @keyframes o-barre-pousse { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .o-barre { animation: none; } }
 
-/* lot 4 — pill de sélection sidebar qui glisse entre items */
-.o-navpill { transition: transform .32s cubic-bezier(.22,1.1,.36,1), height .2s ease; }
+/* lot 4 — pill de sélection sidebar qui glisse entre items. Sans dépassement (audit du 08/12, T4) : sa courbe
+   montait à 1,1 et la pilule passait l'entrée choisie avant d'y revenir. */
+.o-navpill { transition: transform var(--o-dur-rapide) var(--o-courbe), height var(--o-dur) var(--o-courbe); }
 .loggia-aside.is-closed .o-navpill { left: 14px !important; right: 14px !important; }
 @media (prefers-reduced-motion: reduce) { .o-navpill { transition: none; } }
 /* lot 4 fix : un clic sur un interrupteur ne doit pas « enfoncer » la carte parente (pas de scale sur le .o-piece) */
@@ -1095,9 +1180,24 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
 .loggia-ambient-on :is(.loggia-main, .loggia-aside) :is([style*="o-ic-"], [style*="o-wxm-"], [style*="lgWave"], [style*="loggia-energy-flow"], [style*="pulse 1.2s"]) { animation-play-state: paused !important; }
 html.loggia-calme :is([style*="o-ic-"], [style*="o-wxm-"], [style*="lgWave"], [style*="loggia-energy-flow"], [style*="pulse 1.2s"]),
 html.loggia-calme :is(.o-panne, .o-livedot), html.loggia-calme :is(.o-panne, .o-livedot)::before { animation: none !important; }
-@keyframes o-liveIn { 0% { transform: translateY(-6px) scale(.9); opacity: 0; } 60% { transform: translateY(1px) scale(1.03); opacity: 1; } 100% { transform: none; } }
-.o-livebadge { animation: o-liveIn .5s cubic-bezier(.22,1.2,.36,1) both; }
+/* Le badge « en direct » se pose, sans dépasser (audit du 08/12, T4) : il passait 103 % et redescendait, sur une
+   courbe qui montait à 1,2. */
+@keyframes o-liveIn { from { transform: translateY(-6px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.o-livebadge { animation: o-liveIn var(--o-dur-lente) var(--o-courbe) both; }
 @media (prefers-reduced-motion: reduce) { .o-skel, .o-livedot, .o-livebadge { animation: none; } }
+/* Les squelettes d'attente (squelettes.jsx, rapidité sur appareils lents, 10/12, ADR 0396) : une vue, une section ou le
+   contenu d'une fiche qui arrivent à la demande. Invisibles 0,2 s — un morceau en cache arrive avant, sans éclair gris —,
+   puis une pulsation d'OPACITÉ sur le conteneur seul : le compositeur l'anime sans repeindre, quand le balayage de
+   `.o-skel` repeint chaque forme à chaque image, sur l'appareil lent qui charge justement. Le squelette de la page,
+   dans index.html, suit la même règle. Le délai EST l'animation (son remplissage `both`), jamais une opacité de départ :
+   « réduire les animations » coupe toutes les animations (plus haut, `* { animation: none !important }`), et les formes
+   s'affichent alors aussitôt, immobiles, au lieu de rester invisibles. « Animations réduites » garde le délai, sans pulsation. */
+@keyframes o-squelette-voir { from { opacity: 0; } to { opacity: 1; } }
+@keyframes o-squelette-pouls { from { opacity: 1; } to { opacity: .55; } }
+.o-squelette { animation: o-squelette-voir 0s .2s both, o-squelette-pouls 1.4s .2s ease-in-out infinite alternate; }
+html.loggia-calme .o-squelette { animation: o-squelette-voir 0s .2s both; }
+.o-squelette-forme { background: var(--o-s1); }
+.o-squelette-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 8px; }
 
 /* ── Animations lot 6 ── */
 /* 1. courbes qui se dessinent (pathLength=1) + aires en fondu */
@@ -1105,15 +1205,16 @@ html.loggia-calme :is(.o-panne, .o-livedot), html.loggia-calme :is(.o-panne, .o-
 .o-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: o-drawK 1.3s cubic-bezier(.4,0,.2,1) both; }
 @keyframes o-fadeinK { from { opacity: 0; } }
 .o-fadein { animation: o-fadeinK .8s ease both; }
-/* 2. pop bref d'une carte scène au clic (complète le ripple) */
-@keyframes o-scenefxK { 0% { transform: scale(1); } 35% { transform: scale(.95); } 70% { transform: scale(1.025); } 100% { transform: scale(1); } }
-.o-scenefx { animation: o-scenefxK .45s cubic-bezier(.34,1.4,.64,1); }
+/* 2. pop bref d'une carte scène au clic (complète le ripple). Sans dépassement (T4) : elle se creuse et revient à sa taille,
+   sans passer par 102,5 % ni par une courbe qui rebondit. */
+@keyframes o-scenefxK { 0% { transform: scale(1); } 40% { transform: scale(.95); } 100% { transform: scale(1); } }
+.o-scenefx { animation: o-scenefxK var(--o-dur-lente) var(--o-courbe); }
 /* 4. jauge liquide : reflets qui dérivent dans le remplissage */
 @keyframes o-liquidK { from { background-position: 0 0, 0 0; } to { background-position: 48px 0, 0 0; } }
 .o-liquid { background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.22) 0 10px, transparent 10px 24px), linear-gradient(0deg, rgba(255,255,255,.08), rgba(255,255,255,.08)); background-size: 48px 100%, 100% 100%; animation: o-liquidK 1.6s linear infinite; }
-/* 6. glow du slider pendant le drag */
-.o-sliding [data-fill] { box-shadow: 0 0 14px 2px rgba(var(--o-accent-rgb), .5); }
-@media (prefers-reduced-motion: reduce) { .o-draw, .o-fadein, .o-scenefx, .o-liquid { animation: none; } .o-draw { stroke-dasharray: none; stroke-dashoffset: 0; } .o-sliding [data-fill] { box-shadow: none; } }
+/* 6. le curseur qu'on fait glisser s'éclaire d'un pas (audit du 08/12, T10) : un halo de 14 px l'entourait. */
+.o-sliding [data-fill] { filter: brightness(1.15); }
+@media (prefers-reduced-motion: reduce) { .o-draw, .o-fadein, .o-scenefx, .o-liquid { animation: none; } .o-draw { stroke-dasharray: none; stroke-dashoffset: 0; } }
 
 /* ── Animations lot 7 ── */
 /* 2. cloche qui tinte à l'arrivée d'une notification */
@@ -1139,7 +1240,7 @@ html.loggia-calme :is(.o-panne, .o-livedot), html.loggia-calme :is(.o-panne, .o-
   .o-theme-ok { display: none !important; }
   .o-theme-pts { height: 46px !important; }
   .o-theme-pt { width: 6px !important; height: 6px !important; top: 12px !important; }
-  .o-theme-desc { white-space: normal !important; font-size: 10.5px !important; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .o-theme-desc { white-space: normal !important; font-size: 12px !important; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 /* sous 350 px, deux par rangée : à trois, « Neumorphix » ne tiendrait plus entier */
 @media (max-width: 350px) { .grid-par-pal { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
@@ -1271,10 +1372,11 @@ html.loggia-light .o-sur-ciel > div:not(:has(button)) { color: rgba(255, 255, 25
  * sur la photo du ciel : par ciel clair de jour, presque invisibles (sur tablette surtout, où le ciel descend plus bas). Posés sur le
  * ciel (`o-ciel-titre`, mesuré par wx3d.jsx), ils prennent l'ENCRE du thème et un halo doux de son FOND derrière les lettres — le
  * blanc sur un halo sombre en thème sombre, l'encre foncée sur un halo clair en thème clair ; en thème clair sous un ciel sombre,
- * l'inverse : le fond pour encre, l'encre pour halo. Rien d'écrit en dur : chaque thème garde sa paire. Les titres posés sur le fond
+ * l'inverse : le fond pour encre, l'encre pour halo — sur la ligne vraiment posée sur le ciel sombre (`o-sur-ciel`) ; dans le fondu
+ * d'un ciel masqué (fond dégradé), elle garde l'encre du thème (14/12, wx3d.jsx). Rien d'écrit en dur : chaque thème garde sa paire. Les titres posés sur le fond
  * de la page (« Pièces », plus bas) ne changent pas ; le bouton d'édition (`data-drag-ui`) garde sa pastille. */
 .o-ciel-titre { --o-ciel-encre: var(--o-text); --o-ciel-encre2: var(--o-text1); --o-ciel-halo: var(--o-bg); }
-html.loggia-light main:has(.o-wx3d-sombre) .o-ciel-titre { --o-ciel-encre: var(--o-bg); --o-ciel-encre2: var(--o-bg); --o-ciel-halo: var(--o-text); }
+html.loggia-light main:has(.o-wx3d-sombre) .o-ciel-titre.o-sur-ciel { --o-ciel-encre: var(--o-bg); --o-ciel-encre2: var(--o-bg); --o-ciel-halo: var(--o-text); }
 .o-ciel-titre > h2 { color: var(--o-ciel-encre) !important; text-shadow: 0 1px 2px var(--o-ciel-halo), 0 0 10px var(--o-ciel-halo); }
 .o-ciel-titre > span,
 .o-ciel-titre > div > span,
@@ -1383,6 +1485,46 @@ html.loggia-light .o-en-house img { filter: brightness(2.1) saturate(.85); }
    sélectionné dans un encadré bleu », sur toute la largeur. */
 h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
 
+/* ── Ce que le système demande (thème Brume, 13/12, ADR 0400) ─────────────
+ * « Contraste renforcé » de Windows, macOS, Android : `prefers-contrast: more`. Le réglage de l'Apparence (`loggia-contrast`)
+ * ne s'y reliait pas. Ici, sans JavaScript et pour tous les thèmes : des filets tirés de l'encre du thème (et non d'une
+ * couleur en dur), les deux gris secondaires ramenés au second texte, un anneau de focus d'un pixel plus épais. « Liserés »
+ * coupé le reste (`--o-bw` n'est pas touché). Les `!important` battent les jetons que le thème pose en ligne sur la racine ;
+ * ils ne contournent pas la garde : ils ne font que FONCER ce qu'elle a déjà tenu. */
+@media (prefers-contrast: more) {
+  html {
+    --o-bd1: color-mix(in srgb, var(--o-text) 46%, transparent) !important;
+    --o-bd2: color-mix(in srgb, var(--o-text) 38%, transparent) !important;
+    --o-bd3: color-mix(in srgb, var(--o-text) 30%, transparent) !important;
+    --o-text2: var(--o-text1) !important;
+    --o-text3: var(--o-text1) !important;
+  }
+  :focus-visible { outline-width: 3px; }
+}
+/* « Couleurs forcées » (contraste élevé de Windows) : `forced-colors: active`. Le navigateur remplace les couleurs par celles
+ * du système et retire les ombres : une carte sans liseré se fondrait dans la page, une puce choisie (qui ne se distingue que
+ * par son fond) ne se verrait plus. On rend le liseré, on marque le choisi d'un trait intérieur, le focus d'un trait
+ * extérieur plus épais, et les aperçus de thème gardent leurs couleurs (ils sont décoratifs : leur nom est écrit dessous). */
+@media (forced-colors: active) {
+  html { --o-bw: 1px !important; }
+  :is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) { outline: 2px solid Highlight; outline-offset: -2px; }
+  :focus-visible { outline: 3px solid CanvasText; outline-offset: 2px; }
+  :where(.o-theme-pts) { forced-color-adjust: none; }
+}
+/* « Réduire la transparence » du système : `prefers-reduced-transparency: reduce`. Le même effet que le verre « Léger »
+ * (`html.loggia-verre-leger`, plus haut) : plus aucune carte ne floute ce qui passe dessous, la fiche devient pleine. */
+@media (prefers-reduced-transparency: reduce) {
+  html.loggia-frosted [style*="--o-surfA"], html.loggia-frosted .o-tuile-alarme, html .grid-qscenes > button, html .o-voile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html .o-sheet:not(.o-sheet-opaque) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: linear-gradient(var(--o-surfA), var(--o-surfA)), linear-gradient(rgba(0,0,0,.32), rgba(0,0,0,.32)), var(--o-bg) !important; }
+  /* Les fenêtres des thèmes en verre (plus haut) pèsent plus lourd : les mêmes sélecteurs, ici, plus bas, ont le dernier mot. */
+  html.loggia-frosted:not([style*="--o-fenetre"]):not(.loggia-verre-leger) .o-sheet:not(.o-sheet-opaque),
+  html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-sheet:not(.o-sheet-opaque) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: linear-gradient(var(--o-surfA), var(--o-surfA)), linear-gradient(rgba(0,0,0,.32), rgba(0,0,0,.32)), var(--o-bg) !important; }
+  html.loggia-frosted:not([style*="--o-fenetre"]):not(.loggia-verre-leger) .loggia-hdr [style*="top: calc(100% + 8px)"][style*="--o-surfA"],
+  html[style*="--o-fenetre"] .loggia-hdr [style*="top: calc(100% + 8px)"][style*="--o-surfA"],
+  html.loggia-frosted:not([style*="--o-fenetre"]):not(.loggia-verre-leger) .o-voile,
+  html[style*="--o-fenetre"]:not(.loggia-verre-leger) .o-voile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+
 /* L'ombre au passage de la souris (10/10). « Il y a un léger effet de passage
    avec une ombre sous la carte au passage de la souris (Loggia Vues v2) […] à
    l'époque elle était trop prononcée, là c'est pas mal, c'est léger. »
@@ -1439,7 +1581,7 @@ h1[tabindex="-1"]:focus, h1[tabindex="-1"]:focus-visible { outline: none; }
 /* Ranger hors édition (05/11, étape 5 ; `useRangerLibre`, glisser.js) : sous l'appui long, la grille ne choisit pas de texte et le
  * navigateur n'ouvre pas sa bulle ; la carte prise s'efface, la place visée s'allume. */
 [data-rangeable] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-[data-range="prise"] { opacity: .35; transition: opacity .15s; }
+[data-range="prise"] { opacity: .35; transition: opacity var(--o-dur-vif) var(--o-courbe); }
 [data-range="visee"] { outline: 2px solid var(--o-accent); outline-offset: 3px; border-radius: var(--o-radius, 18px); }
 .o-pointille.o-saisie, .o-pointille:focus-visible { outline: 2px solid var(--o-accent); }
 /* Relecture du 04/10 : rangées à 8 px dans les grilles denses et les vues
@@ -1506,8 +1648,8 @@ h1[tabindex="-1"] { scroll-margin-top: 84px; }
     padding: 14px 0 4px; border-top: var(--o-bw,1px) solid var(--o-bd3); }
   .o-entrow:first-child { border-top: none; padding-top: 4px; }
   .o-entrow > span { flex: 1 1 auto !important; flex-direction: column !important; align-items: stretch !important; gap: 4px; }
-  .o-entlabel { display: block; font-size: 10px; font-weight: 800; letter-spacing: .05em;
-    text-transform: uppercase; color: var(--o-text3); }
+  /* En casse de phrase, à l'étiquette commune (12 px, 700, sans espacement ; audit du 10/12, H1) : capitales de 10 px à 800. */
+  .o-entlabel { display: block; font-size: calc(12px * var(--o-texte, 1)); font-weight: 700; line-height: 1.2; color: var(--o-text3); }
   /* la pastille de validation suit l'input, pas le bloc intitule + input */
   .o-entrow > span > span:not(.o-entlabel) { top: auto !important; bottom: 13px !important; transform: none !important; }
   .o-entrow > button { width: 100% !important; height: 34px !important; }
@@ -1522,7 +1664,7 @@ h1[tabindex="-1"] { scroll-margin-top: 84px; }
  * déjà `.o-sheet` pour son rembourrage et pour sa hauteur. */
 .o-assist { height: min(760px, calc(88vh - 56px - var(--o-safe-bottom, 0px))); }
 html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh, 60px) - 56px)); }
-.o-assist-mic { transition: transform .12s ease, background-color .2s ease, opacity .2s ease; }
+.o-assist-mic { transition: transform var(--o-dur-vif) var(--o-courbe), background-color var(--o-dur) var(--o-courbe), opacity var(--o-dur) var(--o-courbe); }
 .o-assist-mic:active:not(:disabled) { transform: scale(.94); }
 .o-assist-chips { scrollbar-width: none; }
 .o-assist-chips::-webkit-scrollbar { display: none; }
@@ -1551,54 +1693,49 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
  * et quatre mesures passaient sur deux rangees. */
 .o-confort { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--o-radius,18px); background: var(--o-surfA); border: var(--o-bw,1px) solid var(--o-bd2); box-sizing: border-box; min-width: 0; cursor: pointer; }
 .o-confort-indice { display: flex; align-items: center; gap: 10px; flex-shrink: 0; min-width: 0; padding-left: 2px; }
-.o-confort-anneau { position: relative; width: 34px; height: 34px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
-.o-confort-anneau svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.o-confort-anneau .fi { font-size: 12px !important; }
-.o-confort-anneau circle { transition: stroke-dashoffset .6s cubic-bezier(.22,.61,.36,1), stroke .3s ease; }
-.o-confort-titre { font-size: 9.5px; font-weight: 800; letter-spacing: .09em; color: var(--o-text3); white-space: nowrap; }
-.o-confort-note { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; white-space: nowrap; }
-.o-confort-note .n { font-size: 17px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.o-confort-note .sur { font-size: 11px; font-weight: 700; color: var(--o-text3); }
-.o-confort-note .mot { font-size: 12.5px; font-weight: 700; margin-left: 4px; }
+/* Le verdict seul, sans anneau ni « / 100 » (audit du 08/12, C21) : la feuille et son mot à la couleur du verdict. */
+.o-confort-note { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.o-confort-note .mot { font-size: 15px; font-weight: 700; }
 .o-confort-sep { width: 1px; align-self: stretch; margin: 2px 0; background: var(--o-bd2); flex-shrink: 0; }
 .o-confort-mesures { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
-.o-confort-mesure { display: flex; align-items: center; gap: 9px; padding: 4px 12px 4px 5px; border-radius: 10px; background: var(--o-s2); min-width: 0; }
-.o-confort-ico { width: 27px; height: 27px; border-radius: 8px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+/* Les mesures en ligne, sans cadre (audit du 08/12, C21) : plus de fond ni de carré teinté, l'icône prend la couleur de son verdict. */
+.o-confort-mesure { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 0; min-width: 0; }
+.o-confort-ico { width: 18px; height: 18px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
 .o-confort-ico .fi { font-size: 13px !important; }
 .o-confort-txt { min-width: 0; }
-.o-confort-nom { font-size: 10.5px; line-height: 1.15; font-weight: 600; color: var(--o-text2); white-space: nowrap; }
+/* Le nom au premier cran (12 px, audit du 10/12, H3 ; c'était 10,5) ; 11 px sur la tablette, où quatre mesures se partagent la rangée. */
+.o-confort-nom { font-size: 12px; line-height: 1.15; font-weight: 500; color: var(--o-text2); white-space: nowrap; }
 .o-confort-val { display: flex; align-items: center; gap: 6px; margin-top: 1px; font-size: 12.5px; line-height: 1.2; white-space: nowrap; min-width: 0; }
 .o-confort-val .v { font-weight: 800; font-variant-numeric: tabular-nums; }
 .o-confort-val .pt { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.o-confort-val .mot { font-size: 11.5px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.o-confort-val .mot { font-size: 12px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (hover: hover) and (pointer: fine) { .o-confort:hover { filter: brightness(1.06); } }
 @media (hover: hover) and (pointer: fine) { .o-boutons-projet a:hover { filter: brightness(1.12); } }
 @media (max-width: 900px) {
   .o-confort { flex-direction: column; align-items: stretch; gap: 12px; }
   .o-confort-sep { display: none; }
   .o-confort-mesures { display: grid; grid-template-columns: repeat(var(--conf-n, 4), minmax(0, 1fr)); gap: 8px; }
-  .o-confort-mesure { padding: 7px 8px; gap: 8px; }
+  .o-confort-mesure { padding: 2px 0; gap: 6px; }
   /* Quatre pastilles sur une tablette : le point de couleur cede sa place au
      verdict, qui ne doit pas se tronquer (« Excellent »). Sa couleur le dit deja. */
   .o-confort-val { gap: 5px; }
   .o-confort-val .pt { display: none; }
+  .o-confort-nom { font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 560px) {
   .o-confort { padding: 12px; }
   .o-confort-mesures { gap: 6px; }
-  .o-confort-mesure { flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px; }
+  .o-confort-mesure { flex-direction: column; align-items: flex-start; gap: 4px; padding: 2px 0; }
   /* DEUX mesures ou moins : on ne les empile pas. L'empilement sert a tenir
      quatre pastilles sur 375 px ; a deux, il ne fait que des tuiles hautes et
      vides. L'icone reste donc a cote du texte, et respire un peu plus. */
-  .o-confort-peu .o-confort-mesure { flex-direction: row; align-items: center; gap: 10px; padding: 9px 10px; }
-  .o-confort-peu .o-confort-ico { width: 30px; height: 30px; border-radius: 10px; }
-  .o-confort-ico { width: 26px; height: 26px; border-radius: 9px; }
+  .o-confort-peu .o-confort-mesure { flex-direction: row; align-items: center; gap: 8px; padding: 2px 0; }
   .o-confort-ico .fi { font-size: 13px !important; }
   .o-confort-txt { max-width: 100%; }
   .o-confort-nom { display: none; }
   .o-confort-val { flex-direction: column; align-items: flex-start; gap: 1px; font-size: 12px; max-width: 100%; }
   .o-confort-val .pt { display: none; }
-  .o-confort-val .mot { font-size: 10px; max-width: 100%; }
+  .o-confort-val .mot { font-size: 11px; max-width: 100%; } /* 11 px au téléphone (audit du 10/12, H3 ; c'était 10) : le verdict se coupe en « … » plutôt que de déborder */
 }
 
 /* ── L'alarme et la présence dans une carte STANDARD (retour du 17/09) ─────────
@@ -1740,12 +1877,15 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
 .o-jauge-plafond { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--o-text3) 32%, transparent) 0 3px, transparent 3px 8px); }
 /* La carte étroite d'une MESURE (chantier Capteurs, tâche 4 bis) : sur la grille commune, la barre des zones prend la
  * place de la ligne de commandes. Le nom y garde ses lignes de 16 px (sur une carte large, 18 : `--o-nom-ligne`). Les
- * chiffres sous la barre passent de 10,5 à 9,5 px — à 360 px, « 1 400 » et « 1 600 » se touchaient — et, sous 120 px
- * de contenu (le téléphone de 320 px), ceux qui toucheraient leur voisin se taisent (`data-serre`, que la carte pose
- * d'après leur place sur la barre : le « 1 600 » du CO₂, le « 17 » d'une température, le « 80 » d'une humidité). */
+ * chiffres sous la barre gardent le plancher de 11 px (audit du 10/12, H3 ; ils passaient à 9,5 px). Ceux qui toucheraient
+ * leur voisin se taisent, d'après leur place sur la barre que la carte compte deux fois : sur toute carte étroite, comptés
+ * sur 120 px (`data-serre-moyen` : le « 1 600 » du CO₂, le « 17 » d'une température, le « 80 » d'une humidité) — à 360 px,
+ * « 1 400 » et « 1 600 » ne se touchent plus ; sous 120 px de contenu (le téléphone de 320 px), comptés sur 104 px
+ * (`data-serre`). */
 @container (width < 188px) {
   .o-mesure-nom { --o-nom-ligne: calc(16px * var(--o-texte, 1)); }
-  .o-mesure-reperes { font-size: 9.5px !important; }
+  .o-mesure-reperes { font-size: 11px !important; }
+  .o-mesure-reperes > [data-serre-moyen] { display: none; }
 }
 @container (width < 120px) { .o-mesure-reperes > [data-serre] { display: none; } }
 /* La carte LARGE d'une mesure : aucun mot coupé au milieu (correction bis du chantier Capteurs, point 6 ; mesuré à 1280 px :
@@ -1874,22 +2014,6 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
  * celui des Lumières, des Volets, du Multimédia et de l'IoT. */
 .o-objets-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 
-/* ── Les trois tuiles du haut d'Objets (chantier Lumières, revue du 14/10, R9) ──
- * « 50 appareils reliés », « 4 scènes », « 1 entités absentes » : trois colonnes,
- * 14 px d'écart, 20 px de rembourrage. À 320 px — une grille de 292 px, des tuiles
- * de 88 px —, il ne reste que 46 px au texte : « verbundene » (71,6 px à 12,5 px)
- * débordait de sa tuile de 4,6 px, « ontbrekende » (76,7), « dispositivos » (72) et
- * « urządzenia » de même. Sous 330 px de grille — un téléphone de moins de 358 px —,
- * le rembourrage passe à 12 px et le libellé à 11,5 px : le mot le plus long des sept
- * langues finit à 4 px de sa tuile. Au-delà, rien ne change : la tuile d'un téléphone de
- * 360 px (101 px) tient « ontbrekende » à 3 px près. La grille est le conteneur de
- * ses tuiles ; leurs styles en ligne cèdent par `!important`, comme le nom d'une carte. */
-.grid-objstats { container-type: inline-size; }
-@container (width < 330px) {
-  .grid-objstats > div { padding-left: 12px !important; padding-right: 12px !important; }
-  .grid-objstats > div > :last-child { font-size: 11.5px !important; }
-}
-
 /* ── Les quatre blancs nommés de la fiche d'une lumière (chantier Lumières, § 3.7) ──
  * Une rangée, à toute largeur. Sous 300 px de rangée — le téléphone de 360 px et
  * moins —, l'écart se resserre et le mot passe à 11 px / 700 : « Neutralna »
@@ -1915,8 +2039,9 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
 /* ── La carte météo du rail de l'Accueil (ADR 0038) ───────────────────────────
  * Le rail fait 330 px sur grand écran, 276 px en dessous : le chiffre de la
  * température se dimensionne sur la LARGEUR DE LA CARTE, pas sur celle de
- * l'écran — d'où la requête de conteneur. */
-.o-carte-meteo { container-type: inline-size; transition: filter .2s ease; }
+ * l'écran — d'où la requête de conteneur. Sa transition n'est pas ici : la règle commune des cartes (en tête de feuille,
+ * `!important`) anime déjà son filtre, et celle qui était écrite ici ne servait jamais (audit du 08/12, T3). */
+.o-carte-meteo { container-type: inline-size; }
 .o-carte-meteo .o-meteo-temp { font-size: 52px; font-size: clamp(40px, 17.7cqw, 52px); }
 @media (hover: hover) and (pointer: fine) { .o-carte-meteo[role="button"]:hover { filter: brightness(1.07); } }
 
@@ -1957,7 +2082,7 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
   .sys-mesure .sys-mesure-ico .fi { font-size: 13px !important; }
   .sys-mesure .sys-mesure-val { font-size: 14px !important; }
   .sys-mesure .sys-mesure-titre, .sys-mesure .sys-mesure-sous { display: none !important; }
-  .sys-mesure .sys-mesure-court { display: block !important; font-size: 10px !important; color: var(--o-text2) !important; }
+  .sys-mesure .sys-mesure-court { display: block !important; font-size: 11px !important; color: var(--o-text2) !important; }
   .sys-mesure .sys-mesure-court + .sys-mesure-sous + div { margin-top: 6px !important; }
   .sys-barres { gap: 2px !important; }
   .grid-sys-modules { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -2020,9 +2145,9 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
 @property --o-rail-haut { syntax: '<length>'; inherits: true; initial-value: 16px; }
 .o-rail-cell {
   min-width: 0;
-  --o-rail-haut: calc(var(--o-hdrh, 0px) + 16px);
+  --o-rail-haut: calc(var(--o-hdrh, 0px) + 16px + var(--o-alerte-haut, 0px));
   --o-rail-bas: calc(var(--o-navh, 0px) + 16px);
-  transition: --o-rail-haut .3s ease;
+  transition: --o-rail-haut var(--o-dur) var(--o-courbe);
 }
 .o-rail-cell:not(.o-rail-edit) {
   align-self: stretch; contain: size;
@@ -2062,7 +2187,7 @@ html.loggia-light .o-rail-cell:not(.o-rail-edit) > .o-rail-col { --o-shadow: var
 .o-rail-cell:not(.o-rail-edit) > .o-rail-col::after {
   content: ''; flex: none; position: sticky; bottom: -14px;
   height: 28px; margin-top: -40px; margin-inline: -8px; pointer-events: none; opacity: 0;
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(var(--o-flou-puce)); backdrop-filter: blur(var(--o-flou-puce));
   -webkit-mask-image: linear-gradient(to bottom, transparent, black 65%, black 80%, transparent), linear-gradient(to right, transparent, black 8px, black calc(100% - 8px), transparent);
   mask-image: linear-gradient(to bottom, transparent, black 65%, black 80%, transparent), linear-gradient(to right, transparent, black 8px, black calc(100% - 8px), transparent);
   -webkit-mask-composite: source-in; mask-composite: intersect;
@@ -2071,10 +2196,12 @@ html.loggia-light .o-rail-cell:not(.o-rail-edit) > .o-rail-col { --o-shadow: var
   .o-rail-cell:not(.o-rail-edit) > .o-rail-col::after { animation: o-rail-suite linear both; animation-timeline: scroll(nearest block); }
 }
 @keyframes o-rail-suite { 0%, 96% { opacity: 1; } 100% { opacity: 0; } }
-html.loggia-hdr-cache .o-rail-cell { --o-rail-haut: 16px; }
+html.loggia-hdr-cache .o-rail-cell { --o-rail-haut: calc(16px + var(--o-alerte-haut, 0px)); }
 /* APRÈS la règle de l'en-tête masqué, même spécificité : au doigt, il n'y a
  * pas d'en-tête, seulement la zone sûre. */
 html.loggia-tactile .o-rail-cell { --o-rail-haut: max(16px, var(--o-safe-top, 0px)); }
+/* Sous le bandeau d'alerte, qui porte déjà la zone sûre : 16 px sous lui. */
+html.loggia-tactile.loggia-alerte .o-rail-cell { --o-rail-haut: calc(16px + var(--o-alerte-haut, 0px)); }
 /* Au doigt, arrivé au bout de la colonne, le geste n'entraîne pas la page. À
  * la souris, la molette enchaîne sur la page : la piéger sur un quart de
  * l'écran serait pire. */
@@ -2131,14 +2258,8 @@ html.loggia-light .grid-qscenes > button { box-shadow: var(--o-shadow-rangee, 0 
  * est orange, le froid bleu, et le rouge reste aux alertes. « Reprendre le
  * planning » n'est plus un bouton plein : doux, à l'accent. */
 .rb-chauffage { --rb-rgb: var(--o-accent-rgb); --rb-doux: var(--o-accent-soft); --rb-fond: var(--o-accent-fond); }
-/* Le champ d'heure natif dessine son horloge selon le schéma de couleurs :
- * sans lui, noire sur la fiche sombre (05/10). */
-.rb-fiche { color-scheme: dark; }
-html.loggia-light .rb-fiche { color-scheme: light; }
-/* Le champ date de la feuille des Vacances (barre « Maison », tâche 11 du
- * chantier Chauffage) : son calendrier au schéma du thème, comme l'horloge. */
-.o-vacances { color-scheme: dark; }
-html.loggia-light .o-vacances { color-scheme: light; }
+/* Le champ d'heure natif (l'horloge des fiches de robot, 05/10) et le calendrier des Vacances suivent le schéma de
+ * couleurs posé sur `html` (audit du 10/12, H6) : leurs deux corrections locales sont parties. */
 /* L'heure d'un changement du planning de chauffe, centrée dans son champ :
  * Safari (iOS) aligne la valeur d'un champ d'heure à part du champ. */
 .rb-chauffage input[type="time"]::-webkit-date-and-time-value { text-align: center; }
@@ -2146,7 +2267,10 @@ html.loggia-light .o-vacances { color-scheme: light; }
  * la largeur — l'agencement du telephone, partout : la fiche est une feuille
  * de 480 px au plus (ajustement du 18/09). */
 .rb-onglets { display: flex; gap: 4px; padding: 5px; border-radius: 16px; background: var(--o-s2); max-width: 100%; box-sizing: border-box; }
-.rb-onglet { flex: 1 1 0; min-width: 0; flex-direction: column; display: inline-flex; align-items: center; gap: 4px; padding: 8px 2px; border: none; border-radius: 12px; cursor: pointer; font: inherit; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.rb-onglet { flex: 1 1 0; min-width: 0; flex-direction: column; display: inline-flex; align-items: center; gap: 4px; padding: 8px 2px; border: none; border-radius: 12px; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; }
+/* 11 px, le plancher (audit du 10/12, H3 ; c'était 10,5) — sauf les CINQ onglets du robot, qui gardent leurs 10,5 px mesurés :
+ * à 11, « Panoramica Zone Programma Cronologia Manutenzione » passerait de 295 à 309 px et sortirait d'une barre de 320. */
+.rb-onglets:has(> .rb-onglet:nth-child(5)) > .rb-onglet { font-size: 10.5px; }
 /* Un mot plus long que sa part (« Harmonogram », « Geschiedenis » à 320 px)
  * élargit SON onglet au lieu de sortir de la pastille bleue : les onglets
  * restent égaux tant que les mots tiennent, et cèdent ensuite — la mise en
@@ -2158,13 +2282,15 @@ html.loggia-light .o-vacances { color-scheme: light; }
  * premier ; l'arrière le suit avec un temps de retard et une courbe plus
  * lente : elle s'étire, puis se referme sur le nouvel onglet. Le mot du nouvel
  * onglet passe au blanc quand elle arrive. Sans `data-anime` (ouverture,
- * redimensionnement), elle est posée net. */
+ * redimensionnement), elle est posée net.
+ * Charte du mouvement (audit du 08/12, T3) : le bord avant et le mot prennent les jetons ; le bord ARRIÈRE garde sa
+ * courbe lente et son retard, écrits en chiffres — c'est l'écart entre les deux bords qui fait couler la pastille, un dessin. */
 .rb-onglets { position: relative; }
-.rb-onglets > .rb-onglet { position: relative; z-index: 1; transition: color .16s ease; }
+.rb-onglets > .rb-onglet { position: relative; z-index: 1; transition: color var(--o-dur-vif) var(--o-courbe); }
 .rb-onglets > .rb-onglet[aria-selected="true"] { transition-delay: .18s; }
 .rb-pastille { position: absolute; z-index: 0; border-radius: 12px; background: var(--o-accent-fond); pointer-events: none; }
-.rb-pastille[data-anime][data-sens="avant"] { transition: right .26s cubic-bezier(.3,.9,.3,1), left .34s cubic-bezier(.6,0,.25,1) .09s; }
-.rb-pastille[data-anime][data-sens="arriere"] { transition: left .26s cubic-bezier(.3,.9,.3,1), right .34s cubic-bezier(.6,0,.25,1) .09s; }
+.rb-pastille[data-anime][data-sens="avant"] { transition: right var(--o-dur) var(--o-courbe), left .34s cubic-bezier(.6,0,.25,1) .09s; }
+.rb-pastille[data-anime][data-sens="arriere"] { transition: left var(--o-dur) var(--o-courbe), right .34s cubic-bezier(.6,0,.25,1) .09s; }
 @media (prefers-reduced-motion: reduce) {
   .rb-pastille[data-anime], .rb-onglets > .rb-onglet { transition: none; }
 }
@@ -2304,7 +2430,7 @@ html.loggia-light .o-vacances { color-scheme: light; }
 
 /* Le réglage trouvé par la recherche (07/11, usage étape 12 ; reglagesindex.js) : un liseré et un lavis d'accent,
  * 1,8 s — le temps de le repérer. Sans mouvement : le fondu seul, que « réduire les animations » coupe. */
-.o-reglage-trouve { box-shadow: inset 0 0 0 2px var(--o-accent) !important; background-color: rgba(var(--o-accent-rgb), .1) !important; border-radius: 12px; transition: box-shadow .3s, background-color .3s; }
+.o-reglage-trouve { box-shadow: inset 0 0 0 2px var(--o-accent) !important; background-color: rgba(var(--o-accent-rgb), .1) !important; border-radius: 12px; transition: box-shadow var(--o-dur) var(--o-courbe), background-color var(--o-dur) var(--o-courbe); }
 @media (prefers-reduced-motion: reduce) { .o-reglage-trouve { transition: none; } }
 
 /* ── Spotify dans les Médias (ADR 0344) ──
@@ -2365,40 +2491,43 @@ html:root .o-favrow .o-cvfit > .o-rmcard:hover { box-shadow: none !important; }
 
 /* Les puces de scénarios : en verre (thèmes en verre seulement), et la lumière DANS la puce au survol (la rangée défile et rogne
  * ce qui dépasse). */
-html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .grid-qscenes > button { -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); }
+html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .grid-qscenes > button { -webkit-backdrop-filter: blur(var(--o-flou-puce)) saturate(1.4); backdrop-filter: blur(var(--o-flou-puce)) saturate(1.4); }
 html:root .grid-qscenes > button:hover { border-color: rgba(var(--o-accent-rgb), .5) !important; }
 /* La lueur arrive en FONDU (18/11, retour de l'installation : elle apparaissait d'un coup ; planche validée : « Oui, les deux »).
  * Deux causes : la transition écrite sur la puce (`background .25s`) retenait l'ombre ; et sous un thème dont la puce porte une
  * ombre EXTÉRIEURE (le thème par défaut…), passer d'une ombre extérieure à une lueur INTÉRIEURE ne s'anime pas : le navigateur
  * saute. La lueur vit donc sur une couche à part (::after, sous le texte), qui apparaît en fondu ; l'ombre de la puce reste la
  * sienne au survol. `overflow: hidden` : l'onde de l'appui (`fxTap`) reste dans la pilule, maintenant que la puce la porte. */
-html:root .grid-qscenes > button { position: relative; isolation: isolate; overflow: hidden; transition: background .25s, border-color .28s, transform .12s ease-out !important; }
-html:root .grid-qscenes > button::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(var(--o-accent-rgb), .28), inset 0 0 16px rgba(var(--o-accent-rgb), .2); opacity: 0; transition: opacity .28s cubic-bezier(.2, .8, .2, 1); }
+html:root .grid-qscenes > button { position: relative; isolation: isolate; overflow: hidden; transition: background var(--o-dur) var(--o-courbe), border-color var(--o-dur) var(--o-courbe), transform var(--o-dur-vif) var(--o-courbe) !important; }
+html:root .grid-qscenes > button::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(var(--o-accent-rgb), .28), inset 0 0 16px rgba(var(--o-accent-rgb), .2); opacity: 0; transition: opacity var(--o-dur) var(--o-courbe); }
 @media (hover: hover) and (pointer: fine) {
   html:root .grid-qscenes > button:hover::after { opacity: 1; }
 }
 
-/* Les boutons : ils s'éclairent de l'intérieur au survol, et s'enfoncent de 3 % à l'appui, en 0,12 s — plus vif que les cartes
- * (0,28 s, les jetons du mouvement plus haut) : c'est le rythme de Prisme, bouton et carte. */
-html:root :is(button, [role="button"]):not(.o-surface):not(:disabled) { transition: box-shadow .28s cubic-bezier(.2, .8, .2, 1), transform .12s ease-out, border-color .28s, background-color .2s; }
+/* Les boutons : ils s'éclairent de l'intérieur au survol, et s'enfoncent de 3 % à l'appui, en 0,12 s (`--o-dur-vif`) — plus vif
+ * que les cartes (0,28 s, `--o-dur-rapide`) : c'est le rythme de Prisme, bouton et carte. Tout passe par la charte (T3). */
+html:root :is(button, [role="button"]):not(.o-surface):not(:disabled) { transition: box-shadow var(--o-dur) var(--o-courbe), transform var(--o-dur-vif) var(--o-courbe), border-color var(--o-dur) var(--o-courbe), background-color var(--o-dur) var(--o-courbe); }
 html:root :is(button, [role="button"]):not(.o-surface):not(:disabled):active { transform: scale(.97); }
 /* Les onglets des fiches (`FicheOnglets`) : leur mot passe au blanc QUAND la pastille arrive (`color` avec un retard, plus haut).
  * La règle des boutons, plus lourde, retirait `color` et le retard : le mot blanchissait sur le fond nu. Même poids, après. */
-html:root .rb-onglets > .rb-onglet:not(:disabled) { transition: color .16s ease, box-shadow .28s cubic-bezier(.2, .8, .2, 1), transform .12s ease-out, border-color .28s, background-color .2s; }
+html:root .rb-onglets > .rb-onglet:not(:disabled) { transition: color var(--o-dur-vif) var(--o-courbe), box-shadow var(--o-dur) var(--o-courbe), transform var(--o-dur-vif) var(--o-courbe), border-color var(--o-dur) var(--o-courbe), background-color var(--o-dur) var(--o-courbe); }
 html:root .rb-onglets > .rb-onglet[aria-selected="true"] { transition-delay: .18s, 0s, 0s, 0s, 0s; }
 /* Le bouton du micro de l'assistant garde son fondu (occupé : 0,45 ↔ 1) et son appui plus franc. Un poids de plus que la règle
  * des boutons (`button.o-assist-mic`). */
-html:root button.o-assist-mic:not(.o-surface):not(:disabled) { transition: transform .12s ease, background-color .2s ease, opacity .2s ease; }
+html:root button.o-assist-mic:not(.o-surface):not(:disabled) { transition: transform var(--o-dur-vif) var(--o-courbe), background-color var(--o-dur) var(--o-courbe), opacity var(--o-dur) var(--o-courbe); }
 html:root button.o-assist-mic:not(.o-surface):not(:disabled):active { transform: scale(.94); }
 /* Les puces de scénarios en sont exclues (`:where`, qui ne pèse rien) : leur lueur arrive en fondu, plus haut. */
 html:root :is(button, [role="button"]):is([style*="border-radius: 8px"], [style*="border-radius: 9px"], [style*="border-radius: 10px"], [style*="border-radius: 11px"], [style*="border-radius: 12px"], [style*="border-radius: 14px"], [style*="border-radius: 999px"], [style*="border-radius: 50%"], .o-rmbtn, .o-objfiltre, .o-armchip):not([style*="flex-direction: column"]):not(.o-surface):not(:disabled):not(:where(.grid-qscenes > *)):hover { box-shadow: inset 0 0 0 1px rgba(var(--o-accent-rgb), .32), inset 0 0 14px rgba(var(--o-accent-rgb), .18) !important; }
 
 /* Les fiches : le filet de lumière en haut, l'ombre profonde, et — sous un thème en verre, hors verre « Léger », pas sur une
- * fiche opaque — le flou de 28 px derrière. Un thème qui pose sa propre fenêtre (`--o-fenetre`, plus haut) garde son flou :
- * sa règle est plus lourde. */
-html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .o-sheet:not(.o-sheet-opaque) { -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }
-html:root .o-sheet { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 var(--o-bw, 1px) var(--o-bd1), 0 30px 80px -20px rgba(0, 0, 0, .7) !important; }
-html:root.loggia-light .o-sheet { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 var(--o-bw, 1px) var(--o-bd1), 0 30px 70px -24px rgba(14, 22, 44, .35) !important; }
+ * fiche opaque — le flou de 28 px derrière (`--o-flou-fiche`). Un thème qui pose sa propre fenêtre (`--o-fenetre`, plus haut)
+ * garde son flou : sa règle est plus lourde.
+ * La COULEUR de l'ombre est celle du thème (`--o-ombre-fiche`, T13) : elle était le bleu nuit de Prisme, en dur, sous Alucard
+ * comme sous Material clair. Le filet et la profondeur ne changent pas. Prisme garde exactement la sienne (theme.js) ; en sombre
+ * le défaut reste le noir d'avant ; en clair, l'encre presque neutre de Loggia (index.css, `html.loggia-light`). */
+html:root:where(.loggia-frosted:not(.loggia-verre-leger)) .o-sheet:not(.o-sheet-opaque) { -webkit-backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.4); backdrop-filter: blur(var(--o-flou-fiche)) saturate(1.4); }
+html:root .o-sheet { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 var(--o-bw, 1px) var(--o-bd1), 0 30px 80px -20px var(--o-ombre-fiche, rgba(0, 0, 0, .7)) !important; }
+html:root.loggia-light .o-sheet { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 0 0 var(--o-bw, 1px) var(--o-bd1), 0 30px 70px -24px var(--o-ombre-fiche, rgba(18, 24, 38, .3)) !important; }
 
 /* La barre latérale : 4 px entre deux entrées (17/11, sa capture : « les bords des boutons se touchent ») — l'active et celle
  * qu'on survole, chacune avec son fond, se collaient. */
@@ -2483,9 +2612,8 @@ html.loggia-prisme {
 :where([style*="border-radius: 18px;"]):not(:where([data-rayons-fixes], [data-rayons-fixes] *, .o-par-preview, .o-par-preview *, [data-fill], [style*="height: 7px;"], [style*="height: 8px;"], [style*="height: 9px;"], [style*="height: 10px;"], [style*="height: 11px;"], [style*="height: 12px;"], [style*="height: 13px;"], [style*="height: 14px;"], [style*="height: 15px;"], [style*="height: 16px;"], [style*="height: 17px;"], [style*="height: 18px;"], [style*="height: 19px;"], [style*="height: 20px;"], [style*="height: 21px;"], [style*="height: 22px;"], [style*="height: 23px;"], [style*="height: 24px;"], [style*="height: 25px;"], [style*="height: 26px;"], [style*="height: 27px;"], [style*="height: 28px;"], [style*="height: 29px;"], [style*="height: 30px;"], [style*="height: 31px;"], [style*="height: 32px;"], [style*="height: 33px;"], [style*="height: 34px;"], [style*="height: 35px;"], [style*="height: 36px;"], [style*="height: 37px;"])) { border-radius: var(--o-r-18) !important; }
 /* Les rayons fixes portés par une classe, plus haut dans cette feuille : mêmes sélecteurs, même ordre, le jeton à la place du chiffre.
  * Sauf les pastilles des cartes personnalisées (`o-cvpastille`, `o-cvico`) : leur lot interdit toute règle hors de son bloc (lot16_boutons_compacts). */
-.o-confort-mesure { border-radius: var(--o-r-10); }
-.o-confort-ico { border-radius: var(--o-r-8); }
-@media (max-width: 560px) { .o-confort-peu .o-confort-ico { border-radius: var(--o-r-10); } .o-confort-ico { border-radius: var(--o-r-9); } .sys-mesure .sys-mesure-ico { border-radius: var(--o-r-9) !important; } }
+/* La barre de confort n'a plus de boîtes (audit du 08/12, C21) : ses mesures et leurs icônes n'ont plus de rayon à porter. */
+@media (max-width: 560px) { .sys-mesure .sys-mesure-ico { border-radius: var(--o-r-9) !important; } }
 @media (max-width: 820px) { .o-scene-room { border-radius: var(--o-r-14) !important; } }
 .rb-onglets { border-radius: var(--o-r-16); }
 .rb-pastille { border-radius: var(--o-r-12); }
@@ -2526,7 +2654,7 @@ html.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr { background: transparent
 .loggia-hdr > button,
 .loggia-hdr .o-hdr-search,
 .loggia-hdr .o-hdr-assist > button,
-.loggia-hdr > div:last-child > button:not(:last-of-type) { border-radius: var(--o-radius, 16px) !important; box-shadow: none !important; -webkit-backdrop-filter: var(--o-flou, blur(16px) saturate(1.35)); backdrop-filter: var(--o-flou, blur(16px) saturate(1.35)); }
+.loggia-hdr > div:last-child > button:not(:last-of-type) { border-radius: var(--o-radius, 16px) !important; box-shadow: none !important; -webkit-backdrop-filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); backdrop-filter: var(--o-flou, blur(var(--o-flou-carte)) saturate(1.35)); }
 .loggia-hdr > button,
 .loggia-hdr .o-hdr-assist > button,
 .loggia-hdr > div:last-child > button { width: 44px !important; height: 44px !important; }
@@ -2576,6 +2704,10 @@ html.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr .o-noel-entete { color: #
 .pu-pales { animation: pu-tourne 14s linear infinite; }
 @keyframes pu-tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pu-pt, .pu-anime .pu-halo, .pu-pales { animation: none; } .pu-pt { opacity: 0; } }
+/* « Animations réduites » de l'appareil (`html.loggia-calme`, calme.js) les coupe aussi (audit du 08/12, C6) : seul le réglage du
+   système les arrêtait, et sur une tablette murale elles tournaient toujours. */
+html.loggia-calme :is(.pu-pt, .pu-anime .pu-halo, .pu-pales) { animation: none; }
+html.loggia-calme .pu-pt { opacity: 0; }
 
 /* ── Le dessin d'un robot dans sa fiche (sa demande du 22/11, ADR 0389 ; dessinrobot.jsx) ──
  * L'appareil vu de dessus, dans un disque, au milieu du panneau de tête de l'Accueil : 176 px, 132 au téléphone (le
@@ -2675,6 +2807,14 @@ html.loggia-calme .rb-dessin .rbd-brin-d { opacity: 1; transform: translate(12px
 .o-ouv-pouls { animation: o-ouv-pouls 1.8s ease-out infinite; }
 @keyframes o-ouv-pouls { from { box-shadow: 0 0 0 0 rgba(var(--o-warn-rgb), .55); } to { box-shadow: 0 0 0 10px rgba(var(--o-warn-rgb), 0); } }
 @media (prefers-reduced-motion: reduce) { .o-ouv-pouls { animation: none; } }
+/* L'anneau ambre reste dessiné, immobile, sous « Animations réduites » de l'appareil (audit du 08/12, C6). */
+html.loggia-calme .o-ouv-pouls { animation: none; }
+/* Une fenêtre BASCULÉE (lot G, ADR 0409) : le vantail incliné « respire » — une opacité qui va et vient, lentement. Immobile sous
+ * « Animations réduites », de l'appareil comme de Loggia. */
+.o-ouv-respire { animation: o-ouv-respire 3.6s ease-in-out infinite; }
+@keyframes o-ouv-respire { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }
+@media (prefers-reduced-motion: reduce) { .o-ouv-respire { animation: none; } }
+html.loggia-calme .o-ouv-respire { animation: none; }
 /* La carte étroite du téléphone (1c, sous 188 px de contenu) : le dessin descend dans la place de la ligne de commandes — 42 px, en
  * bas à droite —, sous le texte ; l'état et l'heure rétrécissent pour tenir (`o-gab-phrase`). Mesuré à 390 px : rien ne se croise. */
 @container (width < 188px) {

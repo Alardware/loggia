@@ -154,7 +154,8 @@ test('la carte générique : le décor laisse filer le clic, les commandes passe
   // texte puis de l'appareil, et il garde son arrêt de propagation.
   const v = f.slice(f.indexOf('{voirFlux && ('));
   const bouton = balise(v, v.indexOf('<button'));
-  assert.ok(bouton.includes("aria-label={tr('Voir le flux') + ' ' + nom}"), '« Voir le flux » ne nomme pas la caméra');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par une clé avec `{nom}`.
+  assert.ok(bouton.includes("aria-label={tr('Voir le flux de {nom}', { nom })}"), '« Voir le flux » ne nomme pas la caméra');
   assert.ok(bouton.includes('aria-haspopup="dialog"') && bouton.includes('e.stopPropagation()'));
   assert.ok(bouton.includes("position: 'relative' }}"), '« Voir le flux » passe sous la surface');
   // En édition, la grille rend la carte inerte par un `none` hérité : un
@@ -179,7 +180,8 @@ test('la lampe : un div au dessin du bouton, sa bascule et sa glissière hors de
     assert.ok(racine.includes(s), 'la racine a perdu ' + s);
   }
   const apres = f.slice(d + racine.length).trimStart();
-  assert.ok(apres.startsWith("{onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, chiffre ? v.bri + ' %' : null, v.phrase.texte)} />}"), 'la surface, premier enfant, nommée « nom, pourcentage, état affiché »');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le pourcentage passe par `fmtPourcent`.
+  assert.ok(apres.startsWith("{onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, chiffre ? fmtPourcent(v.bri) : null, v.phrase.texte)} />}"), 'la surface, premier enfant, nommée « nom, pourcentage, état affiché »');
   /* ASSERTION MODIFIÉE (retours du 15/10) : la phrase pose aussi sa longueur (`'--o-n'`), dont la feuille tire sa taille — de 12 à 11 px — sur une carte étroite, où elle passe sous le nom
    * et le pourcentage, sur une ligne, comme celle d'un radiateur. Ce qu'elle dit ne change pas : l'état de l'écran (`v.phrase.texte`), en rouge s'il est en panne. */
   /* ASSERTION MODIFIÉE (passe téléphone, tâche 3) : la phrase porte la classe de la grille commune et, allumée, l'encre de la lampe pour la carte étroite (T8) ;
@@ -198,7 +200,8 @@ test('la lampe : un div au dessin du bouton, sa bascule et sa glissière hors de
   assert.ok(f.includes('const inerte = v.muette || !!v.coupee;'), 'muette ou sans courant, rien ne commande');
   // ASSERTION MODIFIÉE (sa décision du 20/11, ADR 0380) : une seule bascule, montrée sur toutes les cartes ; la plaque n'est plus un interrupteur.
   assert.ok(f.includes('<RmBascule on={v.on} nom={v.nom} onToggle={basculer} inerte={inerte} couleur={RM_AMBRE} />') && !f.includes('PlaqueBascule')
-    && f.includes("label={tr('Luminosité') + ' ' + v.nom}"), 'les commandes nomment la lampe');
+    // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom de la glissière passe par une clé avec `{nom}`.
+    && f.includes("label={tr('Luminosité {nom}', { nom: v.nom })}"), 'les commandes nomment la lampe');
 });
 
 test('ce qui lit .o-light-card la trouve toujours', () => {

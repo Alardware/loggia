@@ -14,17 +14,21 @@
  *  - le RAPPEL (pour qui règle la maison) : « Me prévenir si elle reste ouverte » — Jamais, 5, 10, 30 min — et « Prévenir dès
  *    l'ouverture la nuit ». Le composant envoie (`ouvertures.py`) : une minuterie vit au serveur, jamais dans un onglet ;
  *  - l'APPAREIL : le dernier signal, la pile et sa jauge, et « L'appareil », la fiche universelle.
+ * Fenêtre BASCULÉE (lot G, ADR 0409) : quand la poignée de l'appareil dit « basculée », le haut dit « Basculée », compte depuis le geste de la
+ * poignée, et dessine le vantail incliné ; l'alerte parle de la bascule. Le contact reste maître d'ouvert ou fermé (basculee.js).
  * Une lecture de l'historique sur 7 jours, à l'ouverture, relue quand l'état change (`useSemaine`).
  */
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { tr } from './i18n.js';
-import { Fi } from './ui.jsx';
+import { Fi, RondBascule } from './ui.jsx';
 import { relTime, dureeMinutes, heureCourte } from './format.js';
 import { EnteteFiche, filet } from './fichecommune.jsx';
 import { PANNEAU, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
-import { railBascule, rondBascule } from './cartes/briques.jsx';
+import { railBascule } from './cartes/briques.jsx';
 import { couleurPile } from './attention.js';
-import { cfgVal, cfgSet, compteOrdinaire } from './state.js';
+import { cfgVal, cfgSet, compteOrdinaire, LOGGIA_INDEX, entitesAppareilDe } from './state.js';
+import { useHass } from './app/noyau.jsx';
+import { poigneeDe } from './basculee.js';
 import { lireJournee, minuitDe, depuisQuand } from './journeelue.js';
 import { dernierSignal } from './mesuresfiche.js';
 import {
@@ -33,7 +37,8 @@ import {
 } from './ouverture.js';
 import DessinOuverture from './dessinouverture.jsx';
 
-const CAPS = { fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--o-text2)' };
+// Les repères de la fiche, en casse de phrase (audit du 08/12, A6) — sa maquette les voulait en capitales espacées.
+const CAPS = { fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' };
 const AMBRE = 'var(--o-warn)';
 /* Le liseré de l'ambre suit le réglage « Liserés » (`--o-bw`) comme celui des panneaux. */
 const LISERE_AMBRE = 'var(--o-bw,1px) solid rgba(var(--o-warn-rgb),.45)';
@@ -42,7 +47,7 @@ const LISTE_MAX = 6;
 
 /** L'historique de la semaine : UNE lecture à l'ouverture (`history/period`, de minuit il y a six jours à maintenant), relue quand
  *  l'état change et le lendemain. null tant qu'elle n'est pas lue, 'erreur' si elle ne se lit pas, sinon `{ debut, etats }`. */
-function useSemaine(hass, id, change) {
+function useSemaine(hass, id, change, poigneeId = null) {
   const [lu, setLu] = useState(null);
   const h = useRef(hass);
   h.current = hass;
@@ -54,11 +59,13 @@ function useSemaine(hass, id, change) {
     const d = new Date(jour);
     d.setDate(d.getDate() - 6);
     const debut = d.getTime();
-    new Promise((ok) => ok(h.current.callApi('GET', 'history/period/' + new Date(debut).toISOString() + '?filter_entity_id=' + encodeURIComponent(id)
+    // La poignée, quand il y en a une, se lit avec elle : une seule requête.
+    const ids = poigneeId ? [id, poigneeId] : [id];
+    new Promise((ok) => ok(h.current.callApi('GET', 'history/period/' + new Date(debut).toISOString() + '?filter_entity_id=' + ids.map(encodeURIComponent).join(',')
       + '&end_time=' + encodeURIComponent(new Date().toISOString()) + '&minimal_response&no_attributes')))
-      .then((r) => { if (vivant) setLu({ debut, etats: lireJournee(r)[id] || [] }); }, () => { if (vivant) setLu('erreur'); });
+      .then((r) => { if (vivant) { const l = lireJournee(r); setLu({ debut, etats: l[id] || [], poignee: poigneeId ? l[poigneeId] || [] : null }); } }, () => { if (vivant) setLu('erreur'); });
     return () => { vivant = false; };
-  }, [connecte, id, jour, change]);
+  }, [connecte, id, jour, change, poigneeId]);
   return lu;
 }
 
@@ -72,7 +79,15 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
   const a = (st && st.attributes) || {};
   const classe = a.device_class;
   const ouverte = !!(st && st.state === 'on');
-  const lu = useSemaine(hass, id, st ? st.last_changed : null);
+  // La poignée de l'appareil, quand il en a une : suivie à part, relue avec la semaine.
+  const index = LOGGIA_INDEX;
+  const ids = useMemo(() => (index ? entitesAppareilDe(id) : []), [id, index]);
+  const poignee0 = poigneeDe(ids, S);
+  const vivant = useHass(poignee0 ? [poignee0.id] : []);
+  const E = vivant && vivant.states ? vivant.states : S;
+  const poignee = poignee0 ? poigneeDe(ids, E) : null;
+  const stP = poignee ? E[poignee.id] : null;
+  const lu = useSemaine(hass, id, (st ? st.last_changed : '') + (stP ? '|' + stP.last_changed : ''), poignee ? poignee.id : null);
   const semaine = lu && lu !== 'erreur' ? lu : null;
   // Ouverte, « depuis 12 min 03 s » bat à la seconde ; fermée, la bande avance à la demi-minute.
   const [, setTic] = useState(0);
@@ -87,7 +102,11 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
   const depuis = etats ? depuisQuand(etats, debut, st) : null;
   const jour = etats ? journeeOuverture(etats, debut, t) : null;
   const sept = etats ? semaineOuverture(etats, t) : null;
-  const haut = vueHautOuverture({ st, jour, depuis, debut, maintenant: t });
+  // Basculée : le temps se compte depuis le geste de la POIGNÉE, lu de la même semaine.
+  const etatsP = semaine && poignee && semaine.poignee ? etatsVivants(semaine.poignee, stP, semaine.debut) : null;
+  const depuisP = etatsP ? depuisQuand(etatsP, debut, stP) : null;
+  const bascule = poignee && poignee.bascule && ouverte ? { depuis: depuisP } : null;
+  const haut = vueHautOuverture({ st, jour, depuis, debut, maintenant: t, bascule });
   const mots = motsOuverture(classe);
 
   // Le rappel : la table de la maison, un geste optimiste qui retombe si le composant refuse (`cfgSet` rend false).
@@ -100,7 +119,8 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
   };
   // Ouverte depuis la veille, l'heure vient de la semaine lue : le serveur, lui, prévient quand même.
   const depuisAlerte = depuis != null ? depuis : etats ? depuisQuand(etats, semaine.debut, st) : null;
-  const alerte = alerteOuverture({ st, depuis: depuisAlerte, delai: reglage.delai, maintenant: t });
+  const depuisAlerteP = depuisP != null ? depuisP : etatsP ? depuisQuand(etatsP, semaine.debut, stP) : null;
+  const alerte = alerteOuverture({ st, depuis: bascule ? depuisAlerteP : depuisAlerte, delai: reglage.delai, maintenant: t, bascule: !!bascule });
 
   const pile = pileDe(S, id);
   const dernier = dernierSignal(S, [id, ...soeursDe(id)]);
@@ -118,14 +138,14 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
         style={{ ...PANNEAU, padding: 18, display: 'flex', alignItems: 'center', gap: 18,
           ...(haut.ouvert ? { background: 'linear-gradient(135deg, rgba(var(--o-warn-rgb),.14), rgba(var(--o-warn-rgb),.04)), var(--o-s3)', border: LISERE_AMBRE } : null) }}>
         <span style={{ flexShrink: 0, width: 104, height: 130, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <DessinOuverture type={dessinOuverture(classe)} etat={haut.muet ? 'muette' : haut.ouvert ? 'ouverte' : 'fermee'} hauteur={130} />
+          <DessinOuverture type={dessinOuverture(classe)} etat={haut.muet ? 'muette' : haut.bascule ? 'basculee' : haut.ouvert ? 'ouverte' : 'fermee'} hauteur={130} />
         </span>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
             {haut.ouvert && <span className="o-ouv-pouls" aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, background: AMBRE }} />}
             <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.1, color: haut.ouvert ? AMBRE : haut.muet ? 'var(--o-bad)' : 'var(--o-text)', overflowWrap: 'anywhere' }}>{haut.etat}</span>
           </div>
-          {haut.depuis && <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--o-text1)', fontVariantNumeric: 'tabular-nums' }}>{haut.depuis}</div>}
+          {haut.depuis && <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--o-text1)', fontVariantNumeric: 'tabular-nums' }}>{haut.depuis}</div>}
           {haut.sous && <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{haut.sous}</div>}
         </div>
       </div>
@@ -133,7 +153,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
       {alerte && (
         <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, background: 'rgba(var(--o-warn2-rgb),.12)', border: 'var(--o-bw,1px) solid rgba(var(--o-warn2-rgb),.5)' }}>
           <Fi i="triangle-warning" size={18} color="var(--o-warn2)" />
-          <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.4, color: 'var(--o-text)' }}>{alerte}</span>
+          <span style={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4, color: 'var(--o-text)' }}>{alerte}</span>
         </div>
       )}
 
@@ -150,8 +170,8 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
         </div>
         <div style={{ padding: '16px 18px 14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
-            <span style={{ ...CAPS, letterSpacing: '.12em' }}>{tr('Aujourd’hui')}</span>
-            <span aria-hidden="true" style={{ display: 'flex', gap: 12, fontSize: 11, fontWeight: 600, color: 'var(--o-text2)' }}>
+            <span style={CAPS}>{tr('Aujourd’hui')}</span>
+            <span aria-hidden="true" style={{ display: 'flex', gap: 12, fontSize: 11, fontWeight: 500, color: 'var(--o-text2)' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: AMBRE }} />{mots.ouverte}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(var(--o-accent-rgb),.22)' }} />{mots.fermee}</span>
             </span>
@@ -163,7 +183,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
             {jour && jour.bandes.map((b) => <span key={b.l} data-episode="" style={{ position: 'absolute', top: 0, bottom: 0, left: b.l + '%', width: b.w + '%', minWidth: 3, background: AMBRE }} />)}
             {jour && <span style={{ position: 'absolute', top: 0, bottom: 0, left: jour.maintenant + '%', width: 2, background: 'var(--o-text)' }} />}
           </div>
-          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', marginTop: 8 }}>
+          <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', marginTop: 8 }}>
             {[0, 6, 12, 18, 24].map(h => <span key={h}>{tr('{n} h', { n: h })}</span>)}
           </div>
         </div>
@@ -175,8 +195,8 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
             return (
               <div key={e.a} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, borderTop: filet(i) }}>
                 <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: l.enCours ? AMBRE : 'var(--o-accent-soft)' }} />
-                <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{l.plage}</span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: l.enCours ? AMBRE : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{l.duree}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{l.plage}</span>
+                <span style={{ fontSize: 13, fontWeight: 500, color: l.enCours ? AMBRE : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{l.duree}</span>
               </div>
             );
           })}
@@ -187,8 +207,8 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
       {/* 7 DERNIERS JOURS : une barre par jour, le chiffre dessus ; aujourd'hui à l'ambre. */}
       <div style={{ ...PANNEAU, padding: '16px 18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-          <span style={{ ...CAPS, letterSpacing: '.12em' }}>{tr('7 derniers jours')}</span>
-          {sept && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text1)' }}>{totalSemaine(sept)}</span>}
+          <span style={CAPS}>{tr('7 derniers jours')}</span>
+          {sept && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text1)' }}>{totalSemaine(sept)}</span>}
         </div>
         {!sept && <div style={{ ...SOUS, marginTop: 12 }}>{chargement}</div>}
         {sept && (<>
@@ -201,7 +221,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
             ))}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8, marginTop: 6 }}>
-            {sept.map((j, i) => <span key={j.debut} style={{ textAlign: 'center', fontSize: 11, fontWeight: 600, color: i === 6 ? AMBRE : 'var(--o-text3)' }}>{i === 6 ? tr('Auj.') : lettreJour(j.debut)}</span>)}
+            {sept.map((j, i) => <span key={j.debut} style={{ textAlign: 'center', fontSize: 11, fontWeight: 500, color: i === 6 ? AMBRE : 'var(--o-text3)' }}>{i === 6 ? tr('Auj.') : lettreJour(j.debut)}</span>)}
           </div>
         </>)}
       </div>
@@ -218,7 +238,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
               const on = reglage.delai === d;
               return (
                 <button key={d} type="button" aria-pressed={on} onClick={() => { if (!on) poser({ delai: d }); }}
-                  style={{ height: 44, borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 600, padding: '0 6px', minWidth: 0,
+                  style={{ height: 44, borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 500, padding: '0 6px', minWidth: 0,
                     background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' }}>
                   {d ? tr('{n} min', { n: d }) : tr('Jamais')}
                 </button>
@@ -231,7 +251,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
               <span style={TITRE}>{tr('Prévenir dès l’ouverture la nuit')}</span>
               <span style={{ ...SOUS, marginTop: 3 }}>{tr('De {debut} à {fin}, ou quand personne n’est à la maison', { debut: heureCourte(new Date(2000, 0, 1, NUIT_OUVERTURE.debut)), fin: heureCourte(new Date(2000, 0, 1, NUIT_OUVERTURE.fin)) })}</span>
             </span>
-            <span aria-hidden="true" style={railBascule(reglage.nuit)}><span style={rondBascule(reglage.nuit)} /></span>
+            <span aria-hidden="true" style={railBascule(reglage.nuit)}><RondBascule on={reglage.nuit} /></span>
           </button>
         </div>
       )}

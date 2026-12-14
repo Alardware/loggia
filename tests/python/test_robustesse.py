@@ -287,7 +287,11 @@ def test_chaque_module_vivant_sait_s_arreter():
     # ASSERTION MODIFIÉE (07/11, étape 11) : 19 -> 20, les rappels — leurs rendez-vous.
     # ASSERTION MODIFIÉE (21/11, ADR 0387) : 20 -> 21, le planning des purificateurs - son tic de minute, son rattrapage.
     # ASSERTION MODIFIÉE (22/11, ADR 0388) : 21 -> 22, le rappel des ouvertures - ses minuteries, son ecoute.
-    assert len(noms) == 22, noms
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : 22 -> 23, les taches qui reviennent - leur ecoute des listes.
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : 23 -> 24, la simulation de presence - son ecoute, son rendez-vous, son battement.
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : 24 -> 25, l'acces a Home Assistant - son ecoute du journal de bannissement, son ecriture differee.
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : 25 -> 26, le confort par episodes - son tic de minute, son ecoute des boutons.
+    assert len(noms) == 26, noms
     for nom in noms:
         src = (dossier / (nom + ".py")).read_text(encoding="utf-8")
         assert "def async_arreter" in src or "def arreter" in src, nom

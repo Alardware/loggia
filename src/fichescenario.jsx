@@ -11,7 +11,7 @@
  * scénario de Loggia qu'on a touché, « Supprimer » pour un des siens.
  */
 import { useState, useEffect } from 'react';
-import { tr } from './i18n.js';
+import { tr, trSens } from './i18n.js';
 import { BottomSheet, TitreFeuille, ListeChoix, Fi } from './ui.jsx';
 import { estRefus, raisonEchec } from './refus.js';
 import { GESTES_SCENARIO as GESTES_SCN, FAMILLES as FAMILLES_SCN, PORTEES as PORTEES_SCN, NOMS_INTEGRES, NOMS_FAMILLES, NOMS_GESTES, NOMS_PORTEES, NOMS_CONDITIONS,
@@ -37,6 +37,15 @@ const SUPPR_ARME = { background: 'var(--o-bad)', color: '#fff' };
 const puce = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 9, cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
   border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' });
 
+/* L'échec d'un enregistrement qui n'est pas un refus du serveur (audit du 10/12, I6) : la phrase traduite que lance
+ * app/scenarios.jsx quand Home Assistant manque, sinon « Enregistrement impossible. » — le détail brut va à la console. */
+function echecLocal(e) {
+  const injoignable = tr('Home Assistant n’est pas joignable.');
+  if (e && e.message === injoignable) return injoignable;
+  if (e) console.warn('Loggia : scénario non enregistré', e);
+  return tr('Enregistrement impossible.');
+}
+
 export default function FicheScenario({ scenario = null, pieces = [], liens = [], lampes = null, onEnregistrer, onClose, briques, natureInitiale = null, capturer = null }) {
   const { ChoixIcone, FicheRangee, RmBascule, boutonEdition, BOUTON_PETIT } = briques;
   const existant = !!scenario;
@@ -46,7 +55,7 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
   const [err, setErr] = useState('');
   const [attente, setAttente] = useState(false);
   /* Supprimer un scénario partait d'un seul toucher (audit du 12/11, lot 4, I2). Deux appuis, comme la feuille d'un profil :
-   * le premier arme le bouton, rouge plein et « Confirmer ? » ; sans second appui, il se désarme seul au bout de 4 s. */
+   * le premier arme le bouton, rouge plein et « Supprimer ? » (audit du 10/12, I2) ; sans second appui, il se désarme seul au bout de 4 s. */
   const [armeSuppr, setArmeSuppr] = useState(false);
   useEffect(() => { if (!armeSuppr) return undefined; const t = setTimeout(() => setArmeSuppr(false), 4000); return () => clearTimeout(t); }, [armeSuppr]);
   /* « La maison telle qu'elle est » (06/11, étape 8 du rapport sur l'usage) : on règle lumières et volets à la main, on
@@ -79,9 +88,9 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
   // Sans `outline: none` (23/09, plan M7) : posé en style en ligne, il battait
   // la règle `:focus-visible` de la feuille et le champ focalisé ne se voyait
   // plus au clavier. L'anneau d'accent revient, ici comme ailleurs.
-  const champ = { width: '100%', boxSizing: 'border-box', padding: '10px 13px', borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 13, fontWeight: 600 };
-  const etiquette = { fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)', margin: '14px 2px 7px' };
-  const note = { fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' };
+  const champ = { width: '100%', boxSizing: 'border-box', padding: '10px 13px', borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 13, fontWeight: 500 };
+  const etiquette = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', margin: '14px 2px 7px' }; // casse de phrase (audit du 08/12, A6)
+  const note = { fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' };
   const secondaire = { padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)' };
   const majAction = (i, patch) => setS(v => ({ ...v, actions: v.actions.map((a, k) => k === i ? { ...a, ...patch } : a) }));
   const retirerAction = (i) => setS(v => ({ ...v, actions: v.actions.filter((_, k) => k !== i) }));
@@ -94,7 +103,9 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
      * sans accents, dans les sept langues (audit du 03/10). Ce qui n'est pas
      * un refus garde son texte, déjà traduit — « Home Assistant n'est pas
      * joignable ». */
-    catch (e) { setErr(estRefus(e) ? raisonEchec(e) : ((e && e.message) || tr('Enregistrement impossible.'))); setAttente(false); }
+    // Un refus du serveur se dit par sa phrase ; sinon la seule phrase traduite qu'App lance (« pas joignable »), et tout autre
+    // message brut part à la console (audit du 10/12, I6).
+    catch (e) { setErr(estRefus(e) ? raisonEchec(e) : echecLocal(e)); setAttente(false); }
   };
   const valider = (close) => {
     if (!valide || attente || lecture === 'attente') return;
@@ -105,7 +116,7 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
     if (nature === 'lie' && !doc.lien) { setErr(tr('Choisissez une scène ou un script.')); return; }
     envoyer(close, { enregistrer: doc });
   };
-  const optionsLiens = [{ id: '', label: tr('— choisir —') }, ...liens.map(l => ({ id: l.haid, label: l.nom, sub: l.haid }))];
+  const optionsLiens = [{ id: '', label: tr('Choisir…') }, ...liens.map(l => ({ id: l.haid, label: l.nom, sub: l.haid }))];
   const optionsPieces = [{ id: '', label: tr('Pièce de la TV ou de l’enceinte') }, ...pieces.map(p => ({ id: p, label: p }))];
   const famillesNoms = NOMS_FAMILLES(), gestesNoms = NOMS_GESTES(), porteesNoms = NOMS_PORTEES(), conditionsNoms = NOMS_CONDITIONS();
   const nEtats = compterEtats(s.etats);
@@ -113,12 +124,12 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
     || (nEtats.lampes || nEtats.volets ? libelleEtats(s.etats) : etendue === 'piece' && !pieceCap ? tr('Choisissez une pièce.') : tr('Rien à retenir : aucune lumière ni aucun volet joignable.'));
   const blocMaison = (
     <>
-      <div style={etiquette}>{tr('ÉTENDUE')}</div>
+      <div style={etiquette}>{tr('Étendue')}</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {['maison', 'piece'].map(e => <button key={e} aria-pressed={etendue === e} onClick={() => choisirEtendue(e)} style={puce(etendue === e)}>{porteesNoms[e]}</button>)}
-        {etendue === 'piece' && <ListeChoix value={pieceCap} options={[{ id: '', label: tr('— choisir —') }, ...pieces.map(p => ({ id: p, label: p }))]} onChange={(v) => choisirPiece(v || '')} label={tr('Pièce')} />}
+        {etendue === 'piece' && <ListeChoix value={pieceCap} options={[{ id: '', label: tr('Choisir…') }, ...pieces.map(p => ({ id: p, label: p }))]} onChange={(v) => choisirPiece(v || '')} label={tr('Pièce')} />}
       </div>
-      <div style={etiquette}>{tr('RETENIR')}</div>
+      <div style={etiquette}>{tr('Retenir')}</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {['lumieres', 'volets'].map(f => { const on = familles.includes(f); return <button key={f} aria-pressed={on} onClick={() => basculerFamille(f)} style={puce(on)}><Fi i={ICONES_FAMILLES[f]} size={12} />{famillesNoms[f]}</button>; })}
       </div>
@@ -133,10 +144,10 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ padding: '0 0 8px' }}>
-          <TitreFeuille style={{ fontSize: 15, fontWeight: 800 }}>{existant ? tr('Modifier le scénario') : natureInitiale === 'maison' ? tr('Enregistrer la maison') : tr('Ajouter un scénario')}</TitreFeuille>
+          <TitreFeuille style={{ fontSize: 15, fontWeight: 700 }}>{existant ? tr('Modifier le scénario') : natureInitiale === 'maison' ? tr('Enregistrer la maison') : tr('Ajouter un scénario')}</TitreFeuille>
           <div style={{ ...note, marginTop: 4 }}>{existant && scenario.integre ? tr('Un scénario de Loggia : modifiez-le, ou remettez-le d’origine.') : tr('Composez-le à partir de ce que la maison possède, ou liez une scène ou un script.')}</div>
 
-          <label htmlFor="o-scn-nom" style={etiquette}>{tr('NOM')}</label>
+          <label htmlFor="o-scn-nom" style={etiquette}>{tr('Nom')}</label>
           {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
           <input id="o-scn-nom" value={s.nom} onChange={(e) => maj({ nom: e.target.value })} placeholder={nomIntegre || tr('Apéro, Sieste, Devoirs…')}
             onKeyDown={(e) => { if (e.key === 'Enter') valider(close); }} style={champ} autoFocus={!existant} />
@@ -145,7 +156,7 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
             * mais la bibliotheque entiere au lieu des quarante d'avant. */}
           <ChoixIcone valeur={s.icone} onChoisir={(ic) => maj({ icone: ic })} suggerees={ICONES_SCENARIO} />
 
-          <div style={etiquette}>{tr('TEINTE')}</div>
+          <div style={etiquette}>{trSens('Teinte · carte')}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {TEINTES_SCENARIO.map(x => { const on = x.id === s.teinte; return (
               <button key={x.id} aria-pressed={on} onClick={() => maj({ teinte: x.id })} style={puce(on)}>
@@ -154,7 +165,7 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
             ); })}
           </div>
 
-          <div style={etiquette}>{tr('NATURE')}</div>
+          <div style={etiquette}>{tr('Nature')}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button aria-pressed={nature === 'compose'} onClick={() => setNature('compose')} style={puce(nature === 'compose')}>{tr('Composé par Loggia')}</button>
             <button aria-pressed={nature === 'lie'} onClick={() => setNature('lie')} style={puce(nature === 'lie')}>{tr('Lié à Home Assistant')}</button>
@@ -163,19 +174,19 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
           {nature === 'maison' ? blocMaison : nature === 'lie' ? (
             <div style={{ marginTop: 10 }}>
               <ListeChoix value={s.lien || ''} options={optionsLiens} onChange={(v) => maj({ lien: v || null })} label={tr('Scène ou script')} />
-              {existant && scenario.suggestion && !s.lien && <div style={{ marginTop: 8 }}><button onClick={() => maj({ lien: scenario.suggestion })} style={puce(false)}><Fi i="sparkles" size={12} />{tr('Suggestion : {x}', { x: scenario.suggestion })}</button></div>}
+              {existant && scenario.suggestion && !s.lien && <div style={{ marginTop: 8 }}><button onClick={() => maj({ lien: scenario.suggestion })} style={puce(false)}><Fi i="bulb" size={12} />{tr('Suggestion : {x}', { x: scenario.suggestion })}</button></div>}
               <div style={note}>{tr('Loggia lance cette scène ou ce script, et rien d’autre.')}</div>
             </div>
           ) : (
             <>
-              <div style={etiquette}>{tr('ACTIONS')}</div>
+              <div style={etiquette}>{tr('Actions')}</div>
               {s.actions.length === 0 && <div style={{ ...note, margin: '0 2px 8px' }}>{tr('Aucune action : ajoutez une famille ci-dessous.')}</div>}
               {s.actions.map((a, i) => (
                 <div key={i} style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', marginBottom: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <Fi i={ICONES_FAMILLES[a.famille] || 'bulb'} size={14} color={t.col} />
-                    <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>{famillesNoms[a.famille] || a.famille}</span>
-                    <button onClick={() => retirerAction(i)} title={tr('Retirer')} aria-label={tr('Retirer') + ' ' + (famillesNoms[a.famille] || a.famille)} style={{ ...boutonEdition(true), ...BOUTON_PETIT, width: 28, height: 28 }}><Fi i="cross-small" size={12} /></button>
+                    <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{famillesNoms[a.famille] || a.famille}</span>
+                    <button onClick={() => retirerAction(i)} title={tr('Retirer')} aria-label={tr('Retirer {x}', { x: famillesNoms[a.famille] || a.famille })} style={{ ...boutonEdition(true), ...BOUTON_PETIT, width: 28, height: 28 }}><Fi i="cross-small" size={12} /></button>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                     {(GESTES_SCN[a.famille] || []).map(g => <button key={g} aria-pressed={a.geste === g} onClick={() => majAction(i, { geste: g })} style={puce(a.geste === g)}>{(gestesNoms[a.famille] || {})[g] || g}</button>)}
@@ -240,7 +251,7 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
 
           <div style={{ display: 'flex', gap: 8, marginTop: 20, alignItems: 'center', flexWrap: 'wrap' }}>
             {existant && scenario.integre && scenario.modifie && <button onClick={() => envoyer(close, { reinitialiser: scenario.id })} style={secondaire}>{tr('Remettre d’origine')}</button>}
-            {existant && !scenario.integre && <button onClick={() => { if (armeSuppr) envoyer(close, { supprimer: scenario.id }); else setArmeSuppr(true); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.45)', color: 'var(--o-bad)', transition: 'background .2s, color .2s', ...(armeSuppr ? SUPPR_ARME : null) }}><Fi i="cross-small" size={12} />{armeSuppr ? tr('Confirmer ?') : tr('Supprimer')}</button>}
+            {existant && !scenario.integre && <button onClick={() => { if (armeSuppr) envoyer(close, { supprimer: scenario.id }); else setArmeSuppr(true); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.45)', color: 'var(--o-bad)', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(armeSuppr ? SUPPR_ARME : null) }}><Fi i="cross-small" size={12} />{armeSuppr ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>}
             <span style={{ flex: 1 }} />
             <button onClick={() => valider(close)} disabled={!valide || attente} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 16px', borderRadius: 14, border: 'none', cursor: valide && !attente ? 'pointer' : 'default', fontSize: 13, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff', opacity: valide && !attente ? 1 : .45 }}><Fi i="plus" size={12} />{tr('Enregistrer')}</button>
           </div>

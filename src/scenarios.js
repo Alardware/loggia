@@ -95,6 +95,23 @@ export function libelleAction(a) {
   return base;
 }
 
+/** Le mot qu'un scénario porte (lot F, ADR 0408, C29 et C30), un mot et pas une couleur : « En cours » (« 2 en cours »)
+ * quand le script qu'il lance tourne, « Indisponible » quand ce script ou cette scène ne répond plus, « Toujours en place » quand la
+ * maison est encore comme il l'a laissée. Rien sinon. Le serveur le dit (`scenarios/etat`) ; l'écran n'invente rien. */
+export function motScenario(s) {
+  if (!s) return null;
+  const n = Number(s.en_cours) || 0;
+  if (n > 0) return { id: 'cours', texte: n > 1 ? tr('{n} en cours', { n }) : tr('En cours') };
+  if (s.lien_indispo) return { id: 'indispo', texte: tr('Indisponible') };
+  if (s.en_place) return { id: 'place', texte: tr('Toujours en place') };
+  return null;
+}
+
+/** Un script lié qui tourne : seul cas où « Arrêter » existe. */
+export function peutArreter(s) {
+  return !!(s && s.arretable && Number(s.en_cours) > 0);
+}
+
 /** Ce qu'un scenario fait, en une ligne. `nomsLiens` : {haid: nom lisible}. */
 export function resumeScenario(s, nomsLiens = {}) {
   if (!s) return '';
@@ -219,8 +236,8 @@ const CLE_SCENARIOS = 'loggia_scenarios';
 function refusOrdre(e) {
   const inconnus = e && e.code === 'not_found' ? (String(e.message || '').split(':')[1] || '').trim() : '';
   const err = new Error(inconnus
-    ? tr('Ordre des scénarios non enregistré — scénario inconnu : {x}', { x: inconnus })
-    : texteRefus(e, CLE_SCENARIOS) || tr('Ordre des scénarios non enregistré — Home Assistant a refusé ou n’a pas répondu'));
+    ? tr('Ordre des scénarios non enregistré. Scénario inconnu : {x}', { x: inconnus })
+    : texteRefus(e, CLE_SCENARIOS) || tr('Ordre des scénarios non enregistré. Home Assistant a refusé ou n’a pas répondu.'));
   err.code = 'scenarios_ordre';
   err.cause = e;
   return err;

@@ -39,7 +39,9 @@ test('l’empreinte couvre bien sa traduction : plus de deux mille valeurs retro
   const retrouvees = Object.keys(pl).filter(k => h(k) in empreintes).length;
   // 1 950 depuis le 01/11 : les mots de l'ancien premier lancement sont partis avec lui — retirés, pas réécrits.
   // 1 900 depuis le 02/11 : les Paramètres sur la maquette v3 ont laissé 64 phrases sans lecteur — retirées, pas réécrites.
-  assert.ok(retrouvees > 1900, `seulement ${retrouvees} valeurs retrouvées`);
+  // 1 850 depuis le 09/12 : l'audit du 08/12 a laissé 42 clés sans lecteur (retirées, pas réécrites) et passé 25 clés françaises en casse de phrase ou en phrases neuves — leurs valeurs polonaises suivent sous la nouvelle clé, sans empreinte.
+  // 1 848 depuis le 11/12 (audit du 10/12) : 37 clés sans lecteur retirées (26 des siennes), pas réécrites ; 56 clés françaises renommées (casse de phrase, plus de point médian, l'unité liée à son nombre) — leurs valeurs polonaises suivent telles quelles sous la nouvelle clé, et les 26 qui étaient les siennes y gardent leur empreinte. Seuil au plus juste : 1 849 retrouvées.
+  assert.ok(retrouvees > 1848, `seulement ${retrouvees} valeurs retrouvées`);
 });
 
 test('ses deux entrées restaurées le 03/10 gardent ses mots', () => {

@@ -43,13 +43,13 @@ test('du plus bas au plus haut, jamais par ordre alphabétique', () => {
   assert.deepEqual(etagesDe(MAISON).map(e => e.nom), ['Sous-sol', 'Rez-de-chaussée', 'Étage'],
     'le sous-sol (−1) avant le rez-de-chaussée (0), avant l’étage (1)');
   assert.deepEqual(etagesDe(MAISON).map(e => e.niveau), [-1, 0, 1]);
-  // Le nom court du telephone (25/10) : le niveau, comme un bouton d'ascenseur.
-  assert.deepEqual(etagesDe(MAISON).map(e => e.court), ['−1', '0', '1']);
+  // Le nom court du telephone (audit du 08/12, A19) : le nom, abrégé s'il est long — plus « 0 » et « 1 ».
+  assert.deepEqual(etagesDe(MAISON).map(e => e.court), ['Sous-sol', 'RdC', 'Étage']);
   // Un étage sans niveau déclaré passe en dernier plutôt qu'au hasard.
   const bancal = { floors: [{ id: 'x', name: 'Combles' }, { id: 'rdc', name: 'Rez', level: 0 }] };
   assert.deepEqual(etagesDe(bancal).map(e => e.nom), ['Rez', 'Combles']);
   assert.deepEqual(etagesDe(bancal).map(e => e.niveau), [0, null]);
-  assert.deepEqual(etagesDe(bancal).map(e => e.court), ['0', 'C'], 'sans niveau, les initiales du nom');
+  assert.deepEqual(etagesDe(bancal).map(e => e.court), ['Rez', 'Combles'], 'un nom court reste entier');
   // Le niveau 0 est une VRAIE valeur : il ne doit pas passer pour « absent ».
   assert.equal(etagesDe({ floors: [{ id: 'r', name: 'Rez', level: 0 }] })[0].niveau, 0);
   assert.deepEqual(etagesDe(PLAIN_PIED), [], 'pas d’étage déclaré : rien');

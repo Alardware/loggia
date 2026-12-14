@@ -103,7 +103,7 @@ import {
   PETITES_CAPITALES, filet, BoutonConfirme, ChampHeure, EnteteFiche, FicheOnglets, PanneauOnglet, focaliser, useHistoriquePeriode,
   useHistoriqueClimat, JOURS_DERNIERS,
 } from './fichecommune.jsx';
-import { petitesCapitales } from './styles.js';
+import { etiquette } from './styles.js';
 import { tarifsMaison, connexionsHeures, enDevise } from './prisesfiche.js';
 import { coutHoraire } from './tarif.js';
 import { kwhPrise } from './prises.js';
@@ -123,7 +123,7 @@ const SECURITE_VTHERM = ['safety', 'security'];
 const DELESTAGE_VTHERM = 'power';
 // La commande de la reprise en main, et de son retour au planning.
 const TYPE_MAIN = 'loggia/chauffage/main';
-const MOT = { fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.5 };
+const MOT = { fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.5 };
 // Les hachures d'un mode « à la main » dans l'Historique : sa bande, sa part du temps, son point.
 const hachures = (c) => 'repeating-linear-gradient(135deg, ' + c + ' 0 5px, color-mix(in srgb, ' + c + ' 55%, transparent) 5px 10px)';
 
@@ -586,7 +586,7 @@ function JaugeConsigne({ valeur, min, max, caler, couleur, piece, etat, encreEta
         {lue != null && <circle cx={px} cy={py} r={11} strokeWidth={5} style={{ fill: '#fff', stroke: couleur }} />}
       </svg>
       <div style={{ position: 'absolute', left: 0, right: 0, top: '25%', textAlign: 'center', pointerEvents: 'none' }}>
-        <div data-grand="" style={{ fontSize: 13, fontWeight: 800, lineHeight: 1.2, color: encreEtat, padding: '0 56px', overflowWrap: 'anywhere' }}>{etat}</div>
+        <div data-grand="" style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.2, color: encreEtat, padding: '0 56px', overflowWrap: 'anywhere' }}>{etat}</div>
         <div data-consigne="" style={{ fontSize: 44, fontWeight: 300, lineHeight: 1.15, letterSpacing: '-.02em', color: eteint ? 'var(--o-text3)' : 'var(--o-text)',
           fontVariantNumeric: 'tabular-nums' }}>{texte}</div>
       </div>
@@ -753,7 +753,7 @@ function CommandesAppareil({ hass, ch, sonde, idBase }) {
           <button type="button" aria-expanded={infosOuvertes} aria-controls={infosOuvertes ? idBase + '-infos' : undefined}
             onClick={() => setInfosOuvertes(v => !v)} style={RANGEE_BOUTON}>
             <span style={TITRE}>{tr('Infos')}</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 800, color: 'var(--o-text2)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>
               {infosOuvertes ? null : infos.length}
               <Fi i={infosOuvertes ? 'angle-small-up' : 'angle-small-down'} size={16} color="var(--o-text3)" />
             </span>
@@ -1199,7 +1199,7 @@ function OngletAccueil({ idBase, hass, ch, etat, sonde, onFiche, onOnglet = null
     appareil && 'appareil',
   ].filter(Boolean);
   const valeurFenetre = (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, fontSize: 13, fontWeight: 800, color: ouverte ? 'var(--o-warn)' : 'var(--o-ok)' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, fontSize: 13, fontWeight: 700, color: ouverte ? 'var(--o-warn)' : 'var(--o-ok)' }}>
       {ouverte ? tr('Ouverte') : tr('Fermée')}
       {fenetreReglable && <Fi i={deplie ? 'angle-small-up' : 'angle-small-down'} size={16} color="var(--o-text3)" />}
     </span>
@@ -1237,7 +1237,7 @@ function OngletAccueil({ idBase, hass, ch, etat, sonde, onFiche, onOnglet = null
       return (
         <button key={cle} type="button" data-rangee={cle} onClick={versPlanning} style={{ ...RANGEE_BOUTON, borderTop: f }}>
           <span style={TITRE}>{tr('Prochain changement')}</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, fontSize: 13, fontWeight: 800, textAlign: 'right' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, fontSize: 13, fontWeight: 700, textAlign: 'right' }}>
             <Point mode={modeProchain} />
             <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{tr('{quand} · {mode}', { quand: capitale(quand), mode: motMode(modeProchain) || '—' })}</span>
             <Fi i="angle-small-right" size={16} color="var(--o-text3)" />
@@ -1285,7 +1285,7 @@ function OngletAccueil({ idBase, hass, ch, etat, sonde, onFiche, onOnglet = null
       return (
         <button key={cle} type="button" data-rangee={cle} onClick={versPlanning} style={{ ...RANGEE_BOUTON, borderTop: f }}>
           <span style={TITRE}>{tr('Planning')}</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 800, color: 'var(--o-text2)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>
             {valeurPlanning}
             <Fi i="angle-small-right" size={16} color="var(--o-text3)" />
           </span>
@@ -1319,7 +1319,7 @@ function OngletAccueil({ idBase, hass, ch, etat, sonde, onFiche, onOnglet = null
           <>
             {mesure != null && (
               <div data-piece="" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 6, marginBottom: 2 }}>
-                <span style={petitesCapitales(10)}>{tr('Pièce')}</span>
+                <span style={etiquette(10)}>{tr('Pièce')}</span>
                 <span style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-.01em' }}>{nombre(mesure, 1) + '°'}</span>
               </div>
             )}
@@ -1327,7 +1327,7 @@ function OngletAccueil({ idBase, hass, ch, etat, sonde, onFiche, onOnglet = null
               etat={manuel ? tr('Manuel') : grand} encreEtat={manuel ? 'var(--o-warn2)' : encre} eteint={!marche}
               peutMoins={peutBaisser} peutPlus={peutMonter} moins={() => regler(-1)} plus={() => regler(1)}
               poser={(v) => poserConsigne(Math.round((v + decPiece) * 100) / 100)} />
-            {sous && <div data-sous="" style={{ fontSize: 12.5, fontWeight: 600, color: encreSous, textAlign: 'center', marginTop: 2 }}>{sous}</div>}
+            {sous && <div data-sous="" style={{ fontSize: 12.5, fontWeight: 500, color: encreSous, textAlign: 'center', marginTop: 2 }}>{sous}</div>}
           </>
         ) : (
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
@@ -1335,14 +1335,14 @@ function OngletAccueil({ idBase, hass, ch, etat, sonde, onFiche, onOnglet = null
             {/* Un mot long passe à la ligne, plus petit — jamais tronqué (« Ochrona przed zamarzaniem »). */}
             <div data-grand="" data-mode={modeGrand || undefined}
               style={{ fontSize: grand.length > 16 ? 22 : 28, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-.01em', color: encre, overflowWrap: 'anywhere', hyphens: 'auto' }}>{grand}</div>
-            {sous && <div data-sous="" style={{ fontSize: 12.5, fontWeight: 600, color: encreSous, marginTop: 6 }}>{sous}</div>}
+            {sous && <div data-sous="" style={{ fontSize: 12.5, fontWeight: 500, color: encreSous, marginTop: 6 }}>{sous}</div>}
           </div>
           {mesure != null && (
             <div data-piece="" style={{ flexShrink: 0, textAlign: 'right' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'flex-end', fontWeight: 800, lineHeight: 1 }}>
                 <span style={{ fontSize: 25, letterSpacing: '-.02em' }}>{nombre(mesure, 1)}</span><span style={{ fontSize: 15, marginTop: 2 }}>°</span>
               </div>
-              <div style={{ ...petitesCapitales(10), marginTop: 6 }}>{tr('Pièce')}</div>
+              <div style={{ ...etiquette(10), marginTop: 6 }}>{tr('Pièce')}</div>
             </div>
           )}
         </div>
@@ -1412,7 +1412,7 @@ const RANGEE_JOUR = { display: 'flex', alignItems: 'center', gap: 10, width: '10
  * pastille bleu plein et le texte blanc (la règle des puces) ; sinon sans
  * fond, à l'accent aujourd'hui. Le même rembourrage pour tous : les noms
  * s'alignent, choisis ou non. */
-const NOM_JOUR = { padding: '2px 6px', borderRadius: 8, fontSize: 11.5, fontWeight: 800, lineHeight: 1.3, whiteSpace: 'nowrap', gridArea: '1 / 1' };
+const NOM_JOUR = { padding: '2px 6px', borderRadius: 8, fontSize: 12, fontWeight: 700, lineHeight: 1.3, whiteSpace: 'nowrap', gridArea: '1 / 1' };
 const nomDuJourStyle = (choisi, aujourdhui) => ({ ...NOM_JOUR, background: choisi ? 'var(--o-accent-fond)' : 'transparent',
   color: choisi ? '#fff' : aujourdhui ? 'var(--o-accent-soft)' : 'var(--o-text2)' });
 /* L'heure d'un changement déplié, dans son champ : l'heure de la maquette —
@@ -1427,8 +1427,9 @@ const CHAMP_HEURE_CHANGEMENT = { flex: 1, minWidth: 0, width: '100%', height: 40
 const RANGEE_CHANGEMENT = { display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 14px 12px 18px', border: 'none', background: 'none', boxSizing: 'border-box',
   color: 'var(--o-text)', fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left' };
 const RANGEE_CHANGEMENT_LUE = { display: 'flex', alignItems: 'center', gap: 12, padding: '12px 18px' };
+// Une heure est un chiffre : elle garde 800 (audit du 08/12, A7).
 const HEURE_CHANGEMENT = { flex: 1, fontSize: 17, fontWeight: 800 };
-const MODE_CHANGEMENT = { display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, fontSize: 13, fontWeight: 800, textAlign: 'right', overflowWrap: 'anywhere' };
+const MODE_CHANGEMENT = { display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, fontSize: 13, fontWeight: 700, textAlign: 'right', overflowWrap: 'anywhere' };
 // − 15 min, + 15 min : 40 px de haut ; inertes, à .4.
 const BOUTON_QUART = (peut) => ({ height: 40, padding: '0 12px', borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text1)', fontFamily: 'inherit',
   fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0, whiteSpace: 'nowrap', opacity: peut ? 1 : 0.4, cursor: peut ? 'pointer' : 'default' });
@@ -1436,10 +1437,10 @@ const BOUTON_QUART = (peut) => ({ height: 40, padding: '0 12px', borderRadius: 1
 const BOUTON_MODE_CHANGEMENT = (on) => ({ ...BOUTON_MODE(on), minHeight: 40, padding: '0 6px', fontSize: 12, gap: 6 });
 // « Supprimer ce changement » : sans fond, au rouge — une suppression.
 const BOUTON_SUPPRIMER = { alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '12px 0', margin: '-8px 0 -12px', border: 'none',
-  background: 'none', color: 'var(--o-bad)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 800, cursor: 'pointer' };
+  background: 'none', color: 'var(--o-bad)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' };
 // « Ajouter un changement » : une rangée à l'accent, son filet au-dessus.
 const BOUTON_AJOUTER = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '14px 18px', border: 'none', borderTop: FILET, background: 'none', boxSizing: 'border-box',
-  color: 'var(--o-accent-soft)', fontFamily: 'inherit', fontSize: 13, fontWeight: 800, cursor: 'pointer', textAlign: 'left' };
+  color: 'var(--o-accent-soft)', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left' };
 /* « Lun – ven », « Toute la semaine » : deux puces de 40 px — le dessin que
  * prend leur `BoutonConfirme` (il garde son fond, son encre et son rouge
  * d'armement). */
@@ -1488,7 +1489,7 @@ function Heures({ ordre }) {
   return (
     <div aria-hidden="true" data-heures="" style={{ display: 'flex', gap: 10, margin: '6px 8px 0' }}>
       <ColonneJours ordre={ordre} />
-      <div style={{ position: 'relative', flex: 1, height: 14, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)' }}>
+      <div style={{ position: 'relative', flex: 1, height: 14, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>
         {reperes.map((h, i) => (
           <span key={h} style={{ position: 'absolute', whiteSpace: 'nowrap',
             ...(i === 0 ? { left: 0 } : i === reperes.length - 1 ? { right: 0 } : { left: (h / 24 * 100) + '%', transform: 'translateX(-50%)' }) }}>{tr('{h} h', { h })}</span>
@@ -1644,7 +1645,7 @@ function SansPlanning({ idBase, hass, ch, ordinaire, comprend = true, onCreer })
       <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: 'var(--o-text2)' }}>
         <Fi i="calendar-clock" size={17} />
       </span>
-      <div style={{ fontSize: 15, fontWeight: 800 }}>{tr('Pas de planning')}</div>
+      <div style={{ fontSize: 15, fontWeight: 700 }}>{tr('Pas de planning')}</div>
       <div style={{ fontSize: 13, color: 'var(--o-text2)', lineHeight: 1.45, textWrap: 'pretty' }}>{phraseSansPlanning(ch, st)}</div>
       {!ordinaire && comprend && (
         <div style={{ marginTop: 4 }}>
@@ -1874,14 +1875,14 @@ function OngletPlanning({ idBase, hass, ch, etat, minute, ordinaire, sonde = nul
         onJour={choisirJour} attenuee={!allume} />
 
       <div data-titre-jour="" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginTop: 18 }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>{jour === minute[0] ? tr('{jour} · aujourd’hui', { jour: nomDuJour }) : nomDuJour}</div>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>{jour === minute[0] ? tr('{jour} · aujourd’hui', { jour: nomDuJour }) : nomDuJour}</div>
         {liste.length > 0 && <div style={{ fontSize: 12, color: 'var(--o-text3)' }}>{trN(liste.length, '{n} changement', '{n} changements')}</div>}
       </div>
       <div data-panneau="changements" style={{ ...PANNEAU, marginTop: 10, overflow: 'hidden' }}>
         <div data-rangee="minuit" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px' }}>
           <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Depuis minuit')}</span>
           {minuit && <Point mode={minuit} />}
-          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-text2)' }}>{motMode(minuit) || '—'}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>{motMode(minuit) || '—'}</span>
         </div>
         {liste.map((c, i) => (
           <LigneChangement key={jour + ':' + i} id={idBase + '-c-' + i} i={i} c={c} liste={liste} ouverte={ouvert === i} edite={!ordinaire} modes={ch.modes || []}
@@ -1922,7 +1923,7 @@ function OngletPlanning({ idBase, hass, ch, etat, minute, ordinaire, sonde = nul
  * l'escalier, l'échelle, les tracés, les bandes, les temps — vit dans
  * `chauffageplanning.js`. */
 
-// L'en-tête d'un panneau : son titre en petites capitales à gauche, sa valeur à droite.
+// L'en-tête d'un panneau : son titre à l'étiquette commune à gauche, sa valeur (un chiffre, 11,5 px) à droite.
 const TETE_HISTO = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 };
 const VALEUR_HISTO = { fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' };
 // Les traits du SVG : leur épaisseur ne s'étire pas avec lui.
@@ -2090,7 +2091,7 @@ function DonneesHistorique({ hass, ch, sonde = null, minute = [0, 0], periode = 
         </div>
         <div style={{ position: 'relative', marginTop: 14, paddingLeft: 34 }}>
           {c ? (<>
-            <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, height: 120, width: 28, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)' }}>
+            <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, height: 120, width: 28, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>
               <span style={{ position: 'absolute', right: 0, top: -7 }}>{nombre(c.hi, 0) + '°'}</span>
               <span style={{ position: 'absolute', right: 0, top: 53 }}>{nombre((c.lo + c.hi) / 2, 0) + '°'}</span>
               <span style={{ position: 'absolute', right: 0, top: 113 }}>{nombre(c.lo, 0) + '°'}</span>
@@ -2179,23 +2180,23 @@ function PanneauMontees({ lu, unite = 'C' }) {
           {liste.map(m => ligneMontee(m, lu.aujourdhui, unite)).map((x, i) => (
             <li key={x.cle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? '1px solid var(--o-bd3)' : 'none' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800 }}>{x.moment}</div>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{x.modes}</div>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>{x.moment}</div>
+                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{x.modes}</div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div data-gain={x.chaud ? 'chaud' : 'froid'} style={{ fontSize: 16, fontWeight: 800, color: x.chaud ? 'var(--o-warn2)' : 'var(--o-text3)' }}>{x.gain}</div>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 1 }}>{tr('{a} → {b} en {duree}', { a: x.depart, b: x.arrivee, duree: dureeLisible(x.duree) })}</div>
+                <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 1 }}>{tr('{a} → {b} en {duree}', { a: x.depart, b: x.arrivee, duree: dureeLisible(x.duree) })}</div>
               </div>
             </li>
           ))}
         </ul>
-        <div style={{ ...MOT, fontSize: 11.5, marginTop: 6, color: 'var(--o-text3)' }}>{tr('Mesuré par {sonde}, à chaque passage du planning à un mode plus chaud.', { sonde: lu.nom_sonde || lu.sonde })}</div>
+        <div style={{ ...MOT, fontSize: 12, marginTop: 6, color: 'var(--o-text3)' }}>{tr('Mesuré par {sonde}, à chaque passage du planning à un mode plus chaud.', { sonde: lu.nom_sonde || lu.sonde })}</div>
       </>)}
     </div>
   );
 }
 
-/* L'énergie (30/10 ; l'idée vient d'une intégration Adax pour Gladys) : aujourd'hui et hier, en kWh et dans la
+/* L'énergie (30/10) : aujourd'hui et hier, en kWh et dans la
  * devise de la maison au prix de chaque heure (`coutHoraire`, comme la fiche d'une prise), puis les barres de la
  * période — une par heure sur 24 h, une par jour sur 7 jours. Le compteur de l'appareil, sinon sa puissance
  * moyenne : « Estimée d'après sa puissance ». Un chauffage sans l'un ni l'autre n'a pas ce panneau (`compteurs`
@@ -2230,7 +2231,7 @@ function PanneauEnergie({ hass, compteurs, jours, t, reperesX }) {
               <div key={cle} data-energie={cle} style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)' }}>{mot}</div>
                 <div style={{ fontSize: 20, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{kwhPrise(kwh)}</div>
-                {euros && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{euros}</div>}
+                {euros && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{euros}</div>}
               </div>
             );
           })}

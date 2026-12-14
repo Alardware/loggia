@@ -19,6 +19,10 @@ ADMIN_SEULEMENT = [
     "WS_INT_AFFECTER", "WS_INT_ECOUTER", "WS_VOL_CONFIG", "WS_FEN_CONFIG", "WS_PRE_CONFIG",
     "WS_NUI_CONFIG", "WS_VEI_CONFIG", "WS_SCN_CONFIG", "WS_ROB_CONFIG", "WS_REG_DEGELER",
     "WS_PIN_DEFINIR",
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : les reglages du confort par episodes - ceux de la maison, donc de l'administrateur.
+    "WS_CONF_CONFIG",
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : les reglages de la simulation de presence — case, plage, lampes : ceux de la maison.
+    "WS_HAB_CONFIG",
     # Le planning de Loggia pour le distributeur (05/10, ADR 0155) : celui de
     # la maison, comme celui des robots.
     "WS_DIS_CONFIG",
@@ -49,11 +53,16 @@ ADMIN_SEULEMENT = [
     # ASSERTION MODIFIEE (21/11, ADR 0387) : le planning d'un purificateur d'air - la configuration de la maison,
     # comme celui des robots.
     "WS_PUR_REGLER",
+    # ASSERTION MODIFIEE (14/12, ADR 0408, C24) : le Wi-Fi des invites - son mot de passe ne se lit et ne s'ecrit que par
+    # un administrateur ; `WS_WIFI_ETAT` (sans mot de passe) est dans les ouvertes.
+    "WS_WIFI_LIRE", "WS_WIFI_REGLER",
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : l'acces a Home Assistant - lire comptes, jetons et refus ; revoquer un jeton longue duree.
+    "WS_ACCES_ETAT", "WS_ACCES_REVOQUER",
 ]
 # Ce qui se LIT, ou se fait, depuis tout compte connecte — a dessein.
 OUVERTES = [
     "WS_GET", "WS_SET", "WS_DELETE", "WS_DISCOVERY", "WS_INT_ETAT", "WS_VOL_ETAT", "WS_FEN_ETAT",
-    "WS_PRE_ETAT", "WS_NUI_ETAT", "WS_VEI_ETAT", "WS_REG_ETAT", "WS_SCN_ETAT", "WS_SCN_LANCER",
+    "WS_PRE_ETAT", "WS_NUI_ETAT", "WS_VEI_ETAT", "WS_REG_ETAT", "WS_SCN_ETAT", "WS_SCN_LANCER", "WS_SCN_ARRETER", "WS_WIFI_ETAT",
     "WS_ROB_ETAT", "WS_PIN_VERIFIER",
     # Le profil du compte connecte (ADR 0276) : chaque compte relie ou cree
     # SON profil, designe par la connexion — jamais par le message.
@@ -113,6 +122,18 @@ OUVERTES = [
     "WS_RAP_ETAT", "WS_RAP_POSER", "WS_RAP_ANNULER",
     # ASSERTION MODIFIEE (21/11, ADR 0387) : le planning des purificateurs se lit de tout compte, sous ses droits de LECTURE.
     "WS_PUR_ETAT",
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : la frequence d'une tache de la liste todo — le geste de tout compte qui pilote la liste.
+    "WS_REC_ETAT", "WS_REC_CREER", "WS_REC_RETIRER",
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : le carnet des remplacements d'une piece d'usure - se lit et se note de tout compte,
+    # sous ses droits de LECTURE ; rien n'y appuie un bouton.
+    "WS_REMP_ETAT", "WS_REMP_NOTER",
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : l'etat du confort par episodes (ce qui dure, sans rien commander) se lit de tout compte.
+    "WS_CONF_ETAT",
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : la simulation de presence — son etat se lit sous les droits du compte.
+    "WS_HAB_ETAT",
+    # ASSERTION MODIFIÉE (13/12, ADR 0405) : faire sonner le telephone d'une personne — le geste de la tablette de la maison,
+    # qui porte un compte ordinaire ; la liste ne dit que des identifiants, la sonnerie part aux seuls telephones decouverts.
+    "WS_TEL_LISTE", "WS_TEL_SONNER",
 ]
 # Ce qui s'ouvre au CODE DE LA MAISON (chantier Mode enfant, E2 B) : les gestes
 # du parent. Pas de `require_admin` - une tablette de famille porte un compte

@@ -53,7 +53,7 @@ export default function EnteteIot({ hass, titre, objets }) {
   return (
     <div className="o-iot-entete">
       <h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titre}</h2>
-      <span className="o-iot-compte" style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{compte}</span>
+      <span className="o-iot-compte" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{compte}</span>
     </div>
   );
 }

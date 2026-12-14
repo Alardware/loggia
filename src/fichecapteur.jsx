@@ -32,7 +32,7 @@
  */
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { tr, locale } from './i18n.js';
-import { Fi } from './ui.jsx';
+import { Fi, RondBascule } from './ui.jsx';
 import { enPanne } from './outils.js';
 import { relTime } from './format.js';
 import { uniteVentConnue } from './unites.js';
@@ -43,7 +43,8 @@ import { CLASSES_MOUVEMENT, couleurPile } from './attention.js';
 import { cfgSet } from './state.js';
 import { CLE_NON_JUGEES } from './horsair.js';
 import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
-import { railBascule, rondBascule } from './cartes/briques.jsx';
+import { railBascule } from './cartes/briques.jsx';
+import ReglageFroid from './surveillancefroid.jsx';
 
 const VALEUR = { fontSize: 13, fontWeight: 800, color: 'var(--o-text1)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
 const ECHELLE = { fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' };
@@ -110,7 +111,7 @@ function BarreFiche({ barre, teinte }) {
           );
         })}
       </div>
-      <div style={{ position: 'relative', height: 14, marginTop: 3, fontSize: 10.5, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ position: 'relative', height: 14, marginTop: 3, fontSize: 11, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
         {barre.reperes.map(r => {
           const demi = r.t.length * 3.2;
           return <span key={r.t} style={{ position: 'absolute', left: 'clamp(' + demi + 'px, ' + r.pos + '%, calc(100% - ' + demi + 'px))', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{r.t}</span>;
@@ -131,7 +132,7 @@ function CourbeFiche({ courbe, points, teinte }) {
   }
   return (
     <div aria-hidden="true" style={{ position: 'relative', marginTop: 14, paddingLeft: 44 }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: 38, height: 120, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: 38, height: 120, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
         {courbe.reperes.map(r => <span key={r.t} style={{ position: 'absolute', right: 0, top: r.y, marginTop: -6, lineHeight: '12px', whiteSpace: 'nowrap' }}>{r.t}</span>)}
       </div>
       <svg className="o-mesure-courbe" viewBox="0 0 400 120" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 120, overflow: 'visible' }}>
@@ -205,13 +206,13 @@ export default function FicheCapteurContent({ id, vue, piece = null, epingle = n
           </div>)
           : <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, color: vue.muette ? 'var(--o-text3)' : 'var(--o-text)', overflowWrap: 'anywhere' }}>{mot}</div>}
         {vue.barre && <BarreFiche barre={vue.barre} teinte={teinte} />}
-        {vue.phrase && vue.phrase !== mot && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 10, color: vue.muette ? 'var(--o-bad)' : teinte ? teinte.c : 'var(--o-text2)' }}>{vue.phrase}</div>}
-        {conseil && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>{conseil}</div>}
+        {vue.phrase && vue.phrase !== mot && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 10, color: vue.muette ? 'var(--o-bad)' : teinte ? teinte.c : 'var(--o-text2)' }}>{vue.phrase}</div>}
+        {conseil && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text1)', marginTop: 4, lineHeight: 1.45 }}>{conseil}</div>}
       </div>
 
       <div style={{ ...PANNEAU, padding: '16px 16px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-          <span style={PETITES_CAPITALES}>{tr('DERNIÈRES 24 H')}</span>
+          <span style={PETITES_CAPITALES}>{tr('24 dernières heures')}</span>
           {minmax && <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)', fontVariantNumeric: 'tabular-nums' }}>{minmax}</span>}
         </div>
         <CourbeFiche courbe={courbe} points={brut} teinte={teinte} />
@@ -238,9 +239,11 @@ export default function FicheCapteurContent({ id, vue, piece = null, epingle = n
         {j && j.possible && j.reglable && (
           <button type="button" role="switch" aria-checked={nonJugee} aria-label={tr('Ne pas juger cette mesure')} onClick={basculerJugement} style={{ ...RANGEE_SERREE, ...EN_BOUTON, borderTop: filet(1) }}>
             <span style={{ flex: 1, minWidth: 0 }}><span style={TITRE}>{tr('Ne pas juger cette mesure')}</span><span style={SOUS}>{tr('Un frigo, la sonde d’un appareil : le chiffre et la courbe, sans zone ni alerte.')}</span></span>
-            <span aria-hidden="true" style={railBascule(!!nonJugee)}><span style={rondBascule(!!nonJugee)} /></span>
+            <span aria-hidden="true" style={railBascule(!!nonJugee)}><RondBascule on={!!nonJugee} /></span>
           </button>
         )}
+        {/* Le froid d'un frigo (lot B, ADR 0402, M2) : une mesure de température, DÉSIGNÉE par l'utilisateur. */}
+        {(S[id] && (S[id].attributes || {}).device_class) === 'temperature' && <ReglageFroid hass={H} id={id} />}
       </div>
     </div>
   );
@@ -281,7 +284,7 @@ export function RoomBinarySheet({ id, hass, briques, piece = null, famille = nul
       <div className={mort ? 'o-panne' : undefined} style={{ ...PANNEAU, padding: 18, background: danger ? 'rgba(var(--o-bad-rgb),.08)' : 'var(--o-s3)' }}>
         {/* Le grand mot se coupe s'il le faut : « Sicherheitswarnung » débordait à 320 px. */}
         <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, color: encre, overflowWrap: 'anywhere' }}>{mot}</div>
-        {depuis != null && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 6, color: 'var(--o-text2)' }}>{tr('depuis {h}', { h: heure(depuis, locale()) })}</div>}
+        {depuis != null && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6, color: 'var(--o-text2)' }}>{tr('depuis {h}', { h: heure(depuis, locale()) })}</div>}
         {etats
           ? <BandeJour bandes={bandesDuJour(etats, lu.debut, maintenant == null ? Date.now() : maintenant)} resume={resumeJour(a.device_class, etats)} />
           : !lu && <div style={{ ...SOUS, marginTop: 10 }}>{j === 'erreur' ? tr('Historique indisponible pour le moment') : tr('Chargement…')}</div>}

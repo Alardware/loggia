@@ -134,7 +134,8 @@ test('le sien : VeSync LV-PUR131S — Auto, trois vitesses, Nuit, l’écran ; n
   assert.equal(v.ent.remiseFiltre, null);
   const html = rendre(VESYNC());
   assert.deepEqual(actions(html), ['Marche/', 'Écran', 'Minuterie']);
-  assert.ok(html.includes('QUALITÉ DE L’AIR') && html.includes('Filtre 72 %'));
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : le titre en casse de phrase.
+  assert.ok(html.includes('Qualité de l&#x27;air') && html.includes('Filtre 72 %'));
   assert.ok(!html.includes('Filtre remplacé'), 'pas de remise à zéro sans le bouton');
 });
 

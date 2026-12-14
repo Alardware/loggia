@@ -67,7 +67,7 @@ export default function PlanPieces({ hass, pieces = [], etage = null, etages = [
   const peutImporter = admin && !demo;
   const boutonImport = peutImporter
     ? <button type="button" style={btnPrimaire} onClick={() => setImporter(true)}>{tr('Importer un plan')}</button>
-    : <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)', maxWidth: 360 }}>{tr('Un administrateur peut importer le plan 3D de la maison.')}</span>;
+    : <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)', maxWidth: 360 }}>{tr('Un administrateur peut importer le plan 3D de la maison.')}</span>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -77,7 +77,7 @@ export default function PlanPieces({ hass, pieces = [], etage = null, etages = [
         onPiece={onPiece} onEntite={onEntite} onObjet={setObjet} vide={boutonImport} />
       {edition && admin && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-          <span style={{ flex: '1 1 240px', fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)' }}>
+          <span style={{ flex: '1 1 240px', fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)' }}>
             {tr('Touchez un objet du plan pour le relier à un appareil ou à une pièce.')}
           </span>
           {peutImporter && <button type="button" style={btnSecondaire} onClick={() => setImporter(true)}>{fiche ? tr('Remplacer le plan') : tr('Importer un plan')}</button>}

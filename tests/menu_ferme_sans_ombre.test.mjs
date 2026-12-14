@@ -63,7 +63,9 @@ test('fermé, le tiroir n’a plus d’ombre : rien ne bave sur la gauche de la 
 
 test('l’ombre ne part qu’une fois le tiroir sorti : la fermeture ne change pas à l’œil', () => {
   for (const b of ombres) {
-    const duree = /transform\s+([\d.]+m?s)/.exec(valeur(b.decl, 'transition') || '');
+    // ASSERTION MODIFIÉE (audit du 09/12, T3) : la durée du glissement est un jeton de la charte du mouvement
+    // (`var(--o-dur)`), plus un chiffre ; l'ombre doit toujours tomber après CETTE durée-là.
+    const duree = /transform\s+([\d.]+m?s|var\(--o-dur[\w-]*\))/.exec(valeur(b.decl, 'transition') || '');
     assert.ok(duree, b.sel + ' : le glissement du tiroir n’a plus de durée lisible');
     const prefixe = b.sel.slice(0, -'.loggia-aside'.length);
     const ferme = blocs.slice(b.i + 1).find(x => x.sel === prefixe + '.loggia-aside.is-closed');

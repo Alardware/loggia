@@ -28,7 +28,7 @@
  */
 
 import { tr, locale } from './i18n.js';
-import { nombre, fmtWatts, dureeMinutes, heureCourte } from './format.js';
+import { nombre, fmtWatts, dureeMinutes, heureCourte, partiesUnite } from './format.js';
 
 /**
  * Les appareils que Loggia sait reconnaître : la couleur qui les dit (un
@@ -527,9 +527,8 @@ export function typeEcrit(type) {
  * décimales en kilowatts, l'unité choisie APRÈS l'arrondi —, coupé en deux
  * parce que la carte écrit le nombre en 25 px et l'unité en 15. */
 export function puissancePrise(w) {
-  const t = fmtWatts(w);
-  const i = t.lastIndexOf(' ');
-  return i < 0 ? { v: t, u: '' } : { v: t.slice(0, i), u: t.slice(i + 1) };
+  // `fmtWatts` lie le chiffre et l'unité par une espace insécable (audit du 10/12, H11) : `partiesUnite` les sépare.
+  return partiesUnite(fmtWatts(w));
 }
 
 /**

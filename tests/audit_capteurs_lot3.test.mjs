@@ -302,7 +302,8 @@ test('M15 (D5) : la cour, le potager, la piscine, « Backyard », « Hof » sont
 test('M16 : la bannière et le badge lisent la table du CO₂ ; pas de « BON » sans mesure', () => {
   assert.ok(!APP.includes('function airPalier') && !APP.includes('function airLabel') && !APP.includes('function co2Style'));
   assert.ok(!APP.includes(": tr('BON')"), 'plus de « BON » au chargement');
-  assert.ok(APP.includes("const motCo2 = (co2) => { const z = zoneCo2(co2); return z ? z.t.toLocaleUpperCase(locale()) : ''; };"));
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : le mot de la table, tel qu'il s'écrit — plus mis en capitales.
+  assert.ok(APP.includes("const motCo2 = (co2) => { const z = zoneCo2(co2); return z ? z.t : ''; };"));
 });
 
 test('points bas : kelvins, nombres lus strictement, sonde d’un thermostat, MeteoAlarm verte, glyphe du CO, chiffres', () => {

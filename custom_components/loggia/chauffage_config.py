@@ -40,6 +40,9 @@ from .chauffage_familles import TEMPERATURES_DEFAUT
 from .refus import RefusNomme
 
 VERSION = 1
+# Le mode de la maison vient de changer (vacances, absence, planning) : ce que le moteur du chauffage dit aux
+# modules qui en dependent — la simulation de presence s'arrete sur-le-champ quand les vacances se coupent.
+SIGNAL_MAISON = "loggia_maison_changee"
 MAX_CHAUFFAGES = 32
 MAX_CHANGEMENTS_JOUR = 12
 TEMPERATURE_MIN = 5.0

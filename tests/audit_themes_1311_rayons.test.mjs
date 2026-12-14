@@ -92,11 +92,8 @@ test('les composants écrivent toujours leurs rayons en chiffres : Prisme et l�
 });
 
 test('les rayons fixes portés par une classe : même sélecteur que la règle d’origine, posé après elle', () => {
+  // ASSERTION MODIFIÉE (audit du 08/12, C21) : la barre de confort n'a plus de boîtes — ses quatre paires de rayons sont parties.
   const PAIRES = [
-    ['.o-confort-mesure { display: flex; align-items: center; gap: 9px; padding: 4px 12px 4px 5px; border-radius: 10px;', '.o-confort-mesure { border-radius: var(--o-r-10); }'],
-    ['.o-confort-ico { width: 27px; height: 27px; border-radius: 8px;', '.o-confort-ico { border-radius: var(--o-r-8); }'],
-    ['.o-confort-peu .o-confort-ico { width: 30px; height: 30px; border-radius: 10px; }', '.o-confort-peu .o-confort-ico { border-radius: var(--o-r-10); }'],
-    ['.o-confort-ico { width: 26px; height: 26px; border-radius: 9px; }', '.o-confort-ico { border-radius: var(--o-r-9); }'],
     ['.sys-mesure .sys-mesure-ico { width: 26px !important; height: 26px !important; border-radius: 9px !important; }', '.sys-mesure .sys-mesure-ico { border-radius: var(--o-r-9) !important; }'],
     ['border-radius: 14px !important; }', '.o-scene-room { border-radius: var(--o-r-14) !important; }'],
     ['.rb-onglets { display: flex; gap: 4px; padding: 5px; border-radius: 16px;', '.rb-onglets { border-radius: var(--o-r-16); }'],

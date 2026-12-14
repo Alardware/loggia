@@ -154,7 +154,9 @@ test('l’indice de la rangée reste sur l’appareil, et la démo le connaît d
 
 test('la ligne des avatars garde sa hauteur jusqu’à la découverte', () => {
   const ligne = morceau('<div className="o-greet-ligne"', '{avatars.map(');
-  assert.ok(ligne.includes("<div className=\"o-avatars\" style={{ display: 'flex', gap: 8, flexShrink: 0, minHeight: a && !a.index ? 34 : undefined }}>"),
+  // ASSERTION MODIFIÉE (audit du 08/12, A3) : sans données du tout (`!a`), plus d'avatars d'exemple — la hauteur
+  // est réservée aussi.
+  assert.ok(ligne.includes("<div className=\"o-avatars\" style={{ display: 'flex', gap: 8, flexShrink: 0, minHeight: !a || !a.index ? 34 : undefined }}>"),
     'les personnes viennent de la découverte : la ligne grandissait de 6 px et poussait toute la page');
 });
 

@@ -130,12 +130,13 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
 
-from . import collecte, fraicheur
+from . import collecte, compresseur, disjoncteur, fraicheur, onduleur, pompe, surveillance
 from .chauffage_familles import capteur_poele
 from .nombres import lu
-from .regles import demarrer, entites_propres, est_entite, niveau
+from .prises_calcul import watts
+from .regles import demarrer, entites_propres, est_entite, etiquette, niveau
 from .textes import langue_serveur, traduire
-from .unites import unite_co, vers_ppm_co
+from .unites import depuis_celsius, unite_co, unite_temperature, vers_celsius, vers_ppm_co
 
 if TYPE_CHECKING:  # l'annotation seule — les tests chargent ce module hors paquet
     from .store import LoggiaStore
@@ -150,7 +151,7 @@ CLE_ETAT = "loggia_veilles_etat"
 VERSION_ETAT = 1
 # Un plafond, pas un reglage : une maison n'a pas mille piles basses.
 MAX_SIGNALES = 1000
-PREFIXES_SIGNALES = ("co2:", "bat:", "conso:", "co:", "entretien:", "sauvegarde:", "fuite:")
+PREFIXES_SIGNALES = ("co2:", "bat:", "conso:", "co:", "entretien:", "sauvegarde:", "sauvegarde-lieu:", "fuite:", "chaleur:", "froid:", "coupure:", "onduleur:", "pompe:", "niveau:", "compresseur-repos:", "compresseur-marche:")
 # Le registre change par rafales (une integration qui charge cent entites) :
 # on se reabonne une fois, un peu apres la premiere (audit du 19/10, M4). Le
 # delai laisse aussi a l'entite neuve le temps d'ecrire son premier etat.
@@ -193,8 +194,45 @@ BOUTON_SORTI = "C’est sorti"
 # (`etatSauvegarde`), pour que le telephone et la vue Systeme disent pareil.
 MSG_SAUVEGARDE = "La sauvegarde de cette nuit a échoué"
 MSG_SAUVEGARDE_ANCIENNE = "La dernière sauvegarde a échoué"
+# Une copie qui n'est pas partie vers un emplacement, ou un emplacement qui ne répond plus (lot H, ADR 0410, S2) :
+# la sauvegarde existe sur la machine, mais pas partout. Aux administrateurs seuls.
+MSG_SAUVEGARDE_LIEU = "La sauvegarde n’est pas partie vers {lieu}"
 # La fuite lente de nuit (ADR 0384) : le nom est celui du compteur d'eau.
 MSG_FUITE = "{nom} : de l’eau a coulé toute la nuit, une fuite ?"
+# Une piece trop chaude, un frigo ou un congelateur trop chaud (lot B, ADR 0402 ; C4, M2). Les volets ne sont
+# conseilles que dans une piece qui en a, et dont l'un au moins est ouvert.
+MSG_CHALEUR = "{piece} : {t} °{u}. Il fait chaud."
+MSG_CHALEUR_VOLETS = "{piece} : {t} °{u}. Fermez les volets côté soleil."
+MSG_FROID = "{nom} : {t} °{u}, trop chaud. Vérifiez la porte et l’alimentation."
+# Le compresseur d'un frigo, lu a sa prise (lot B2, ADR 0403, M2) : aucun cycle depuis des heures, ou une marche sans pause.
+MSG_COMPRESSEUR_REPOS = "{nom} : aucun cycle du compresseur depuis {n} h. Vérifiez l’alimentation."
+MSG_COMPRESSEUR_MARCHE = "{nom} : le compresseur marche sans pause depuis {n} h."
+# Une piece ou un frigo ne se dit « trop chaud » qu'apres avoir DURE (minutes) ; bornes de l'ecran.
+# Un onduleur qui prend le relais (lot B, ADR 0402, M5) : la coupure se dit aux administrateurs, une fois, et se retire
+# quand le courant revient ; la batterie presque vide est ordinaire — « Critique » est une case, jamais un defaut.
+MSG_COUPURE = "Coupure de courant : l’onduleur tient encore {n} min."
+MSG_COUPURE_SANS = "Coupure de courant : l’onduleur a pris le relais."
+MSG_ONDULEUR_BAS = "L’onduleur est presque vide ({n} %)."
+MSG_ONDULEUR_BAS_SANS = "L’onduleur est presque vide."
+# Une pompe designee (lot B, ADR 0402, M11) : une marche trop longue, ou l'eau haute pendant que la pompe se tait.
+# Ordinaires — « Critique » est une case, jamais un defaut. Aucune commande n'est jamais envoyee a la pompe.
+MSG_POMPE_LONGUE = "{nom} tourne depuis {n} min."
+MSG_POMPE_NIVEAU = "{nom} : niveau haut, la pompe ne tourne pas."
+# Le disjoncteur presque au maximum (lot D, ADR 0406, C17) : aux personnes a la maison, une fois par episode, retire quand
+# la charge est redescendue. Ordinaire : il ne reveille personne, et Loggia ne coupe rien.
+MSG_DISJONCTEUR = "La maison tire {p} % de la puissance souscrite : le disjoncteur est presque au maximum."
+# Une fois dite, la charge ne se tait qu'une fois redescendue de dix points.
+HYSTERESE_DISJONCTEUR = 10
+KVA_RELU_S = 600
+MAX_POMPES = 10
+SEUIL_ONDULEUR_BORNES = (5, 90)
+DELAI_COUPURE_BORNES = (0, 600)
+
+DUREE_CHALEUR_MIN = (1, 240)
+SEUIL_CHALEUR_BORNES = (20.0, 40.0)
+SEUIL_FROID_BORNES = (-40.0, 30.0)
+MAX_MESURES_FROID = 20
+MAX_PIECES_REGLEES = 100
 
 # La sauvegarde : les cles de traduction des capteurs de la plateforme `backup`.
 PLATEFORME_SAUVEGARDE = "backup"
@@ -240,12 +278,120 @@ DEFAUT: dict[str, Any] = {
     # allumees, sans reglage a poser — le telephone n'est dit qu'une fois.
     "sauvegarde": {"actif": True},
     "fuite_nuit": {"actif": True},
+    # Une piece trop chaude (lot B, ADR 0402, C4) : allumee d'emblee — un message ordinaire, apres quinze minutes.
+    # `seuils` : le seuil propre a une piece (par zone de Home Assistant) ; `exclues` : les pieces dont on ne dit rien.
+    "chaleur": {"actif": True, "seuil": surveillance.SEUIL_CHALEUR, "duree_min": 15, "exclues": [], "seuils": {}},
+    # Le froid d'un frigo ou d'un congelateur (lot B, ADR 0402, M2) : rien tant qu'on n'a pas DESIGNE de mesure —
+    # le genre d'un appareil ne se devine jamais a son nom. `mesures` : {mesure: {genre, seuil, duree_min, porte,
+    # critique}}.
+    "froid": {"actif": True, "mesures": {}},
+    # Un onduleur (NUT, apcupsd), s'il y en a un (lot B, ADR 0402, M5) : allume d'emblee, sans effet quand la maison
+    # n'en a pas. `delai_s` : une coupure de quelques secondes ne dit rien ; `seuil` : la charge, en %, sous laquelle
+    # l'onduleur est « presque vide » sur batterie ; `critique` : la case de la batterie presque vide, decochee.
+    "onduleur": {"actif": True, "critique": False, "seuil": 20, "delai_s": 30},
+    # Les pompes DESIGNEES (jamais devinees au nom) : {interrupteur: {puissance, niveau, critique}} — la prise qui
+    # mesure, le capteur de puissance a lire, un flotteur de niveau haut facultatif (lot B, ADR 0402, M11).
+    "pompes": {"actif": True, "pompes": {}},
+    # La charge du disjoncteur (lot D, ADR 0406, C17) : allumee d'emblee, sans effet tant qu'aucune puissance souscrite
+    # n'est saisie ni decouverte. Au-dela de `seuil` % pendant `duree_min` minutes.
+    "disjoncteur": {"actif": True, "seuil": disjoncteur.SEUIL_DEFAUT, "duree_min": disjoncteur.DUREE_DEFAUT_MIN},
 }
 
 # Les listes d'entites de la configuration, relues a chaque lecture et a
 # chaque ecriture (audit du 19/10, M24).
 LISTES = (("co2", "capteurs"), ("co2", "ventilation"), ("creuses", "prises"),
           ("consommables", "capteurs"))
+
+
+def _borne(valeur: Any, bornes: tuple, defaut: float) -> float:
+    """Un nombre dans ses bornes ; ce qui n'en est pas un (ou un booleen, `nan`, `inf`) reprend le defaut."""
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or valeur != valeur or abs(valeur) == float("inf"):
+        return defaut
+    v = max(bornes[0], min(bornes[1], float(valeur)))
+    return int(v) if v.is_integer() else v
+
+
+def chaleur_propre(brut: Any) -> dict[str, Any]:
+    """La configuration de la chaleur d'une piece, relue propre a la lecture comme a l'ecriture : un vrai
+    booleen, un seuil et une duree bornes, des zones qui sont des textes courts — jamais ce qu'un fichier abime
+    y aurait mis."""
+    b = brut if isinstance(brut, dict) else {}
+    defaut = DEFAUT["chaleur"]
+
+    def zone(z: Any) -> bool:
+        return isinstance(z, str) and 0 < len(z) <= 128
+
+    exclues = [z for z in (b.get("exclues") if isinstance(b.get("exclues"), list) else []) if zone(z)]
+    seuils = b.get("seuils") if isinstance(b.get("seuils"), dict) else {}
+    return {"actif": b.get("actif") is True,
+            "seuil": _borne(b.get("seuil"), SEUIL_CHALEUR_BORNES, defaut["seuil"]),
+            "duree_min": int(_borne(b.get("duree_min"), DUREE_CHALEUR_MIN, defaut["duree_min"])),
+            "exclues": sorted(set(exclues))[:MAX_PIECES_REGLEES],
+            "seuils": {z: _borne(v, SEUIL_CHALEUR_BORNES, defaut["seuil"])
+                       for z, v in list(seuils.items())[:MAX_PIECES_REGLEES] if zone(z)
+                       and isinstance(v, (int, float)) and not isinstance(v, bool)}}
+
+
+def onduleur_propre(brut: Any) -> dict[str, Any]:
+    """Le reglage de l'onduleur, relu propre : de vrais booleens, un seuil et un delai bornes (un delai illisible
+    revient a trente secondes, jamais a « jamais »)."""
+    b = brut if isinstance(brut, dict) else {}
+    d = DEFAUT["onduleur"]
+    return {
+        "actif": b.get("actif") is True,
+        "critique": b.get("critique") is True,
+        "seuil": int(_borne(b.get("seuil"), SEUIL_ONDULEUR_BORNES, d["seuil"])),
+        "delai_s": int(_borne(b.get("delai_s"), DELAI_COUPURE_BORNES, d["delai_s"])),
+    }
+
+
+def pompes_propre(brut: Any) -> dict[str, Any]:
+    """Les pompes designees, relues propres : un interrupteur (`switch.`), le capteur de puissance a lire (`sensor.`),
+    un flotteur (`binary_sensor.`) ou rien, un vrai booleen pour « critique ». Une pompe sans capteur de puissance
+    n'a rien a mesurer : elle s'ecarte."""
+    b = brut if isinstance(brut, dict) else {}
+    pompes: dict[str, dict[str, Any]] = {}
+    for haid, m in list((b.get("pompes") if isinstance(b.get("pompes"), dict) else {}).items())[:MAX_POMPES]:
+        if not est_entite(haid) or not haid.startswith("switch.") or not isinstance(m, dict):
+            continue
+        puissance, niveau = m.get("puissance"), m.get("niveau")
+        if not est_entite(puissance) or not puissance.startswith("sensor."):
+            continue
+        pompes[haid] = {"puissance": puissance,
+                        "niveau": niveau if est_entite(niveau) and niveau.startswith("binary_sensor.") else "",
+                        "critique": m.get("critique") is True}
+    return {"actif": b.get("actif") is not False, "pompes": pompes}
+
+
+def froid_propre(brut: Any) -> dict[str, Any]:
+    """Les mesures de froid designees, relues propres : un capteur (`sensor.`), un genre connu, un seuil et une
+    duree bornes, une porte (`binary_sensor.`) ou rien, un vrai booleen pour « critique »."""
+    b = brut if isinstance(brut, dict) else {}
+    mesures: dict[str, dict[str, Any]] = {}
+    prises: set[str] = set()
+    for haid, m in list((b.get("mesures") if isinstance(b.get("mesures"), dict) else {}).items())[:MAX_MESURES_FROID]:
+        if not est_entite(haid) or not haid.startswith("sensor.") or not isinstance(m, dict):
+            continue
+        genre = m.get("genre") if m.get("genre") in surveillance.SEUILS_FROID else "frigo"
+        porte = m.get("porte")
+        mesures[haid] = {
+            "genre": genre,
+            "seuil": _borne(m.get("seuil"), SEUIL_FROID_BORNES, surveillance.SEUILS_FROID[genre]),
+            "duree_min": int(_borne(m.get("duree_min"), DUREE_CHALEUR_MIN, 15)),
+            "porte": porte if est_entite(porte) and porte.startswith("binary_sensor.") else "",
+            "critique": m.get("critique") is True}
+        # Le compresseur (lot B2, M2) : la prise qui l'alimente et le capteur de puissance a lire. Les quatre cles ne
+        # s'ecrivent QUE pour une mesure liee : sans prise, la configuration garde sa forme d'avant. Une prise ne sert
+        # qu'une mesure (un frigo, un compresseur).
+        prise, puissance = m.get("prise"), m.get("puissance")
+        if (est_entite(prise) and prise.startswith("switch.") and est_entite(puissance) and puissance.startswith("sensor.")
+                and prise not in prises):
+            prises.add(prise)
+            mesures[haid].update({
+                "prise": prise, "puissance": puissance,
+                "repos_h": int(_borne(m.get("repos_h"), compresseur.HEURES_BORNES, compresseur.REPOS_H_DEFAUT)),
+                "marche_h": int(_borne(m.get("marche_h"), compresseur.HEURES_BORNES, compresseur.MARCHE_H_DEFAUT))})
+    return {"actif": b.get("actif") is not False, "mesures": mesures}
 
 
 def nombre(etat):
@@ -410,6 +556,8 @@ class LoggiaVeilles:
     _reabonnement = None
     _horaire = None
     _arrete = False
+    # Les emplacements de sauvegarde muets au dernier passage (lot H, ADR 0410, S2) : il en faut deux de suite pour prévenir.
+    _lieux_vus: frozenset = frozenset()
     # Le rappel de collecte : son rendez-vous du soir, et l'ecoute du bouton.
     _rdv_collecte = None
     _defait_action = None
@@ -425,6 +573,29 @@ class LoggiaVeilles:
     _entretien_bas: frozenset = frozenset()
     # L'historique du compteur d'eau : dit UNE fois quand il ne se lit pas.
     _historique_dit = False
+    # Les mesures trop hautes (C4, M2) : depuis quand chaque cle depasse (en memoire : un redemarrage recompte), la
+    # derniere valeur dite et le nombre de rappels (C4), et le rendez-vous du prochain jugement.
+    _depuis_haut: dict | None = None
+    _chaleur_dite: dict | None = None
+    _chaleur_rappels: dict | None = None
+    _rdv_surveillance = None
+    _coupure_depuis = None
+    _pompes_suivi = None
+    _pompes_passages = None
+    _pompes_niveau = None
+    _pompes_a_garder = False
+    # Le compresseur d'un frigo (lot B2, M2) : le suivi en memoire, les marches des dernieres 24 h et l'instant de la
+    # premiere observation (gardes sur disque au plus une fois par heure).
+    _compresseurs_suivi = None
+    _compresseurs_passages = None
+    _compresseurs_depuis = None
+    _compresseurs_a_garder = False
+    # Les capteurs de la puissance du reseau que la veille du disjoncteur ecoute (lot D, C17) : relus a chaque jugement,
+    # gardes pour le prochain abonnement.
+    _disjoncteur_capteurs: tuple = ()
+    # Son rendez-vous (une charge stable ne renvoie rien) et la souscription decouverte, relue au plus toutes les 10 min.
+    _rdv_disjoncteur = None
+    _kva_lu: tuple | None = None
 
     def __init__(self, hass: HomeAssistant, store: "LoggiaStore", regles=None) -> None:
         self.hass = hass
@@ -508,9 +679,20 @@ class LoggiaVeilles:
             suivis.append(creuses["entite"])
         # Le monoxyde chiffre : toujours suivi (ADR 0251).
         suivis.extend(self._capteurs_co(self._tous_les_etats()))
+        # La puissance du reseau, pour la charge du disjoncteur (lot D, C17) : lue avant la liste.
+        actif = (self.cfg.get("disjoncteur") or {}).get("actif")
+        self._disjoncteur_capteurs = tuple(await self._async_capteurs_disjoncteur()) if actif else ()
+        # Les thermometres des pieces et les mesures de froid designees (lot B, C4 et M2).
+        suivis.extend(self._suivis_surveillance())
         if suivis:
             self._defait.append(
                 async_track_state_change_event(self.hass, sorted(set(suivis)), self._sur_etat)
+            )
+        # La puissance du reseau bouge toutes les quelques secondes : sa propre ecoute, qui ne juge QUE le disjoncteur —
+        # pas les pieces, les frigos et les pompes a chaque releve du compteur.
+        if self._disjoncteur_capteurs:
+            self._defait.append(
+                async_track_state_change_event(self.hass, list(self._disjoncteur_capteurs), self._sur_reseau)
             )
         # Ce que ces veilles PILOTENT — la ventilation, les prises — est declare
         # au socle : une main posee dessus les gele.
@@ -575,12 +757,19 @@ class LoggiaVeilles:
         await self._async_consommables()
         await self._async_co()
         await self._async_entretien()
+        await self._async_surveiller()
+        if self._pompes_a_garder or self._compresseurs_a_garder:
+            await self._async_garder()
         # ADR 0384 : chacune seule — une panne de lecture (registre, historique)
         # ne coupe pas la veille d'apres, et le dit.
         try:
             await self._async_sauvegarde()
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Loggia veilles : la sauvegarde ratee n'a pas pu etre jugee")
+        try:
+            await self._async_sauvegarde_lieux()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Loggia veilles : les emplacements de sauvegarde n'ont pas pu etre juges")
         try:
             await self._async_fuite(rattrapage=rattrapage)
         except Exception:  # noqa: BLE001
@@ -590,6 +779,7 @@ class LoggiaVeilles:
         await self._async_co2()
         await self._async_co()
         await self._async_creuses()
+        await self._async_surveiller()
 
     # ── L'air ──────────────────────────────────────────────────────────────
     async def _async_co2(self) -> None:
@@ -627,6 +817,641 @@ class LoggiaVeilles:
                 self.signales.discard(cle)
         if self.signales != avant:
             await self._async_garder()
+
+    # ── La chaleur d'une piece, le froid d'un frigo (lot B, ADR 0402 ; C4, M2) ──
+    def _suivis_surveillance(self) -> list:
+        """Les entites a ecouter : les thermometres des pieces (si la chaleur est allumee), les mesures de froid
+        designees et leurs portes."""
+        suivis: list = []
+        c = self.cfg.get("chaleur") or {}
+        if c.get("actif"):
+            for piece in (self._pieces() or {}).values():
+                suivis.extend(piece["capteurs"] + piece["climats"] + piece["ventilos"])
+        f = self.cfg.get("froid") or {}
+        if f.get("actif"):
+            for haid, m in (f.get("mesures") or {}).items():
+                suivis.append(haid)
+                suivis.extend(x for x in (m.get("porte"), m.get("prise"), m.get("puissance")) if x)
+        if (self.cfg.get("onduleur") or {}).get("actif"):
+            for g in (self._onduleurs() or {}).values():
+                suivis.extend(g["statut"] + g["charge"] + g["autonomie"])
+        p = self.cfg.get("pompes") or {}
+        if p.get("actif"):
+            for m in (p.get("pompes") or {}).values():
+                suivis.extend(x for x in (m.get("puissance"), m.get("niveau")) if x)
+        return suivis
+
+    def _pieces(self) -> dict | None:
+        """Les pieces de Home Assistant et ce qu'elles contiennent (`surveillance.pieces_de`) ; None si le
+        registre ne se lit pas — on ne juge rien plutot que de croire toutes les pieces disparues."""
+        try:
+            from homeassistant.helpers import area_registry as ar
+            from homeassistant.helpers import device_registry as dr
+            from homeassistant.helpers import entity_registry as er
+
+            entrees = list(er.async_get(self.hass).entities.values())
+            appareils = dr.async_get(self.hass)
+            zones = ar.async_get(self.hass)
+        except Exception:  # noqa: BLE001
+            return None
+
+        def zone_appareil(device_id):
+            fiche = appareils.async_get(device_id) if device_id else None
+            return getattr(fiche, "area_id", None)
+
+        def nom_zone(zone):
+            return getattr(zones.async_get_area(zone), "name", None)
+
+        def attributs(haid):
+            return getattr(self.hass.states.get(haid), "attributes", None) or {}
+
+        try:
+            return surveillance.pieces_de(entrees, zone_appareil, nom_zone, attributs)
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Loggia veilles : pieces illisibles, pas de veille de chaleur ce tour", exc_info=True)
+            return None
+
+    def _onduleurs(self) -> dict | None:
+        """Les onduleurs de la maison (`onduleur.onduleurs_de`) ; None si le registre ne se lit pas — on ne juge rien
+        plutot que de croire tous les onduleurs disparus."""
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            entrees = list(er.async_get(self.hass).entities.values())
+        except Exception:  # noqa: BLE001
+            return None
+
+        def lire(haid):
+            st = self.hass.states.get(haid)
+            return None if st is None else (st.state, getattr(st, "attributes", None) or {})
+
+        try:
+            return onduleur.onduleurs_de(entrees, lire)
+        except Exception:  # noqa: BLE001
+            _LOGGER.warning("Loggia veilles : onduleurs illisibles, pas de veille de coupure ce tour", exc_info=True)
+            return None
+
+    def _celsius(self, haid: str) -> float | None:
+        """La mesure d'un capteur de temperature, en °C, dans SON unite (un capteur en °F reste lu en °F)."""
+        st = self.hass.states.get(haid)
+        valeur = nombre(st)
+        if valeur is None:
+            return None
+        unite = (getattr(st, "attributes", None) or {}).get("unit_of_measurement")
+        return vers_celsius(valeur, "F" if unite in ("°F", "F") else "C")
+
+    async def _async_surveiller(self) -> None:
+        """Juge la chaleur des pieces et le froid des frigos, et pose le rendez-vous du prochain jugement : un
+        capteur stable n'envoie plus rien, et « depuis quinze minutes » ne se jugerait jamais."""
+        if self._arrete:
+            return
+        echeances = []
+        for juger in (self._async_chaleur, self._async_froid, self._async_compresseurs, self._async_onduleur,
+                      self._async_pompes):
+            try:
+                echeance = await juger()
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Loggia veilles : une surveillance n'a pas pu etre jugee")
+                continue
+            if echeance is not None:
+                echeances.append(echeance)
+        self._poser_echeance(min(echeances) if echeances else None)
+
+    def _poser_echeance(self, instant: float | None) -> None:
+        annule, self._rdv_surveillance = self._rdv_surveillance, None
+        if annule:
+            try:
+                annule()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia veilles : rendez-vous de la surveillance deja passe")
+        if instant is None or self._arrete:
+            return
+        from homeassistant.helpers.event import async_call_later
+
+        @callback
+        def echu(_now) -> None:
+            self._rdv_surveillance = None
+            if not self._arrete:
+                self.hass.async_create_task(self._async_surveiller())
+
+        self._rdv_surveillance = async_call_later(self.hass, max(1.0, instant - time.time()), echu)
+
+    def _a_ouvert(self, volets: list) -> bool:
+        """Un volet de la piece est-il ouvert ? Par l'etat, et la position quand il en a une."""
+        for haid in volets:
+            st = self.hass.states.get(haid)
+            if st is None:
+                continue
+            position = (getattr(st, "attributes", None) or {}).get("current_position")
+            if isinstance(position, (int, float)) and not isinstance(position, bool):
+                if position > 2:
+                    return True
+            elif str(getattr(st, "state", "")).lower() in ("open", "opening"):
+                return True
+        return False
+
+    def _climat(self, climats: list, action: str) -> bool:
+        return any((getattr(self.hass.states.get(h), "attributes", None) or {}).get("hvac_action") == action
+                   for h in climats)
+
+    def _traitee(self, piece: dict) -> bool:
+        """Un climatiseur qui refroidit ou un ventilateur qui tourne dans la piece : la maison la traite deja
+        (`surveillance.piece_traitee`) — par le domaine de l'appareil et sa zone, jamais par son nom."""
+        def lu(haid):
+            st = self.hass.states.get(haid)
+            return getattr(st, "state", None), (getattr(st, "attributes", None) or {})
+
+        return surveillance.piece_traitee([lu(h) for h in piece["climats"]], [lu(h)[0] for h in piece["ventilos"]])
+
+    async def _zones_dehors(self, pieces: dict) -> set:
+        """Les zones que la configuration range du dehors (`surveillance.zones_dehors`, la cle `loggia_rooms`)."""
+        try:
+            rooms = await self.store.async_get_shared("loggia_rooms", None)
+        except Exception:  # noqa: BLE001
+            return set()
+        return surveillance.zones_dehors(pieces, rooms if isinstance(rooms, list) else [])
+
+    async def _async_chaleur(self) -> float | None:
+        """Une piece trop chaude : UNE notification ordinaire apres `duree_min` au-dessus du seuil, retiree quand la
+        piece est redescendue. Rien si la maison la traite deja (un climatiseur qui refroidit, un ventilateur qui
+        tourne) ; une piece redite si elle monte encore d'un degre, deux fois au plus. Rend l'instant du prochain jugement."""
+        c = self.cfg.get("chaleur") or {}
+        if not c.get("actif"):
+            return None
+        pieces = self._pieces()
+        if pieces is None:
+            return None
+        if self._depuis_haut is None:
+            self._depuis_haut, self._chaleur_dite, self._chaleur_rappels = {}, {}, {}
+        unite = unite_temperature(self.hass)
+        maintenant = time.time()
+        duree = float(c.get("duree_min", 15)) * 60
+        # Une piece decochee, ou rangee « du dehors » dans la configuration, ne dit rien : une annexe n'est jamais
+        # reconnue a son nom.
+        exclues = set(c.get("exclues") or []) | await self._zones_dehors(pieces)
+        avant = set(self.signales)
+        self._purger("chaleur:", set(pieces))
+        for zone, piece in pieces.items():
+            cle = "chaleur:" + zone
+            if zone in exclues:
+                self._depuis_haut.pop(cle, None)
+                if cle in self.signales:
+                    # Decochee apres coup : ce qui avait ete dit n'a plus lieu d'etre.
+                    self.signales.discard(cle)
+                    self._chaleur_dite.pop(zone, None)
+                    self._chaleur_rappels.pop(zone, None)
+                    await self.regles.effacer("veilles", "surchauffe", etiquette("veilles", "chaleur", zone),
+                                              motif=piece["nom"], simuler=self._simule())
+                continue
+            t = surveillance.temperature_de_piece([self._celsius(h) for h in piece["capteurs"]])
+            if t is None:
+                # Muette : ni alerte ni rearmement, et la duree ne se prolonge pas sur du silence.
+                self._depuis_haut.pop(cle, None)
+                continue
+            seuil = (c.get("seuils") or {}).get(zone, c.get("seuil", surveillance.SEUIL_CHALEUR))
+            deja = cle in self.signales
+            depasse = (surveillance.en_cours(t, seuil, surveillance.HYSTERESE_PIECE, deja)
+                       and not self._traitee(piece))
+            if surveillance.tenu(self._depuis_haut, cle, depasse, maintenant, duree):
+                degres = round(depuis_celsius(t, unite))
+                refait = deja and surveillance.escalade(self._chaleur_dite.get(zone), t,
+                                                        self._chaleur_rappels.get(zone, 0))
+                if not deja or refait:
+                    volets = (piece["volets"] and self._a_ouvert(piece["volets"])
+                              and not self._climat(piece["climats"], "heating"))
+                    # Deux envois, une constante chacun : un texte qui part au telephone se nomme dans l'appel.
+                    # Le journal dit « surchauffe » : « chaleur » est aussi le nom d'un dessin, que le code ne doit pas citer.
+                    motif = ("{t} °{u}", {"t": degres, "u": unite})
+                    marque = etiquette("veilles", "chaleur", zone)
+                    if volets:
+                        parti = await self._async_prevenir(
+                            "surchauffe", (MSG_CHALEUR_VOLETS, {"piece": piece["nom"], "t": degres, "u": unite}),
+                            motif=motif, etiquette=marque)
+                    else:
+                        parti = await self._async_prevenir(
+                            "surchauffe", (MSG_CHALEUR, {"piece": piece["nom"], "t": degres, "u": unite}),
+                            motif=motif, etiquette=marque)
+                    if parti:
+                        self.signales.add(cle)
+                        self._chaleur_dite[zone] = t
+                        if refait:
+                            self._chaleur_rappels[zone] = self._chaleur_rappels.get(zone, 0) + 1
+            elif deja and not depasse:
+                self.signales.discard(cle)
+                self._chaleur_dite.pop(zone, None)
+                self._chaleur_rappels.pop(zone, None)
+                await self.regles.effacer("veilles", "surchauffe", etiquette("veilles", "chaleur", zone),
+                                          motif=piece["nom"], simuler=self._simule())
+        if self.signales != avant:
+            await self._async_garder()
+        deja_dites = {"chaleur:" + z for z in pieces if "chaleur:" + z in self.signales}
+        attendus = {k: v for k, v in self._depuis_haut.items() if k.startswith("chaleur:")}
+        return surveillance.prochaine_echeance(attendus, duree, deja_dites)
+
+    async def _async_froid(self) -> float | None:
+        """Un frigo ou un congelateur trop chaud : UNE notification apres `duree_min` au-dessus du seuil, ordinaire
+        — ou critique si l'utilisateur l'a coche —, retiree quand la mesure est redescendue d'un degre. La porte
+        ouverte, si elle est designee, suspend le decompte : un frigo qu'on range se rechauffe. La mesure est
+        DESIGNEE (froid.mesures), jamais devinee a son nom. Rend l'instant du prochain jugement."""
+        f = self.cfg.get("froid") or {}
+        mesures = f.get("mesures") or {}
+        if not f.get("actif") or not mesures:
+            return None
+        if self._depuis_haut is None:
+            self._depuis_haut, self._chaleur_dite, self._chaleur_rappels = {}, {}, {}
+        unite = unite_temperature(self.hass)
+        maintenant = time.time()
+        avant = set(self.signales)
+        self._purger("froid:", set(mesures))
+        attendus: list = []
+        for haid, m in mesures.items():
+            cle = "froid:" + haid
+            duree = float(m.get("duree_min", 15)) * 60
+            t = self._celsius(haid)
+            if t is None:
+                self._depuis_haut.pop(cle, None)
+                continue
+            porte = m.get("porte")
+            if porte and str(getattr(self.hass.states.get(porte), "state", "")).lower() == "on":
+                # Porte ouverte : le decompte repart quand elle se ferme ; ni alerte ni retour au calme.
+                self._depuis_haut.pop(cle, None)
+                continue
+            deja = cle in self.signales
+            depasse = surveillance.en_cours(t, m.get("seuil"), surveillance.HYSTERESE_FROID, deja)
+            if surveillance.tenu(self._depuis_haut, cle, depasse, maintenant, duree):
+                if not deja:
+                    degres = round(depuis_celsius(t, unite))
+                    if await self._async_prevenir(
+                            "froid", (MSG_FROID, {"nom": self._nom(haid, {}), "t": degres, "u": unite}),
+                            motif=("{t} °{u}", {"t": degres, "u": unite}),
+                            etiquette=etiquette("veilles", "froid", haid), critique=bool(m.get("critique"))):
+                        self.signales.add(cle)
+            elif deja and not depasse:
+                self.signales.discard(cle)
+                await self.regles.effacer("veilles", "froid", etiquette("veilles", "froid", haid),
+                                          motif=self._nom(haid, {}), simuler=self._simule())
+            if cle in self._depuis_haut and cle not in self.signales:
+                attendus.append(self._depuis_haut[cle] + duree)
+        if self.signales != avant:
+            await self._async_garder()
+        return min(attendus) if attendus else None
+
+    async def _async_onduleur(self) -> float | None:
+        """Une coupure de courant : l'onduleur est passe sur batterie. Apres `delai_s` (une coupure d'un instant ne dit
+        rien), UNE notification aux administrateurs — « il tient encore N min » quand l'onduleur le publie —, retiree
+        quand le courant revient. La batterie presque vide — l'etat « bas » du protocole, ou la charge sous le seuil —
+        se dit sans delai, ordinaire, ou critique si l'utilisateur l'a coche. Une lecture muette ne dit rien : ni
+        coupure, ni retour du courant. Aucune commande, jamais. Rend l'instant du prochain jugement."""
+        o = self.cfg.get("onduleur") or {}
+        if not o.get("actif"):
+            return None
+        if self._coupure_depuis is None:
+            self._coupure_depuis = {}
+        groupes = self._onduleurs()
+        if groupes is None:
+            return None
+        maintenant = time.time()
+        avant = set(self.signales)
+        self._purger("coupure:", set(groupes))
+        self._purger("onduleur:", set(groupes))
+        attendus: list = []
+        for appareil, g in groupes.items():
+            etat = onduleur.pire(onduleur.statut(getattr(self.hass.states.get(h), "state", None)) for h in g["statut"])
+            if etat is None:
+                continue
+            cle_coupure, cle_bas = "coupure:" + appareil, "onduleur:" + appareil
+            etiq_coupure = etiquette("veilles", "coupure", appareil)
+            etiq_bas = etiquette("veilles", "onduleur", appareil)
+            if etat == onduleur.SECTEUR:
+                self._coupure_depuis.pop(appareil, None)
+                for cle, etiq, motif in ((cle_coupure, etiq_coupure, "courant revenu"), (cle_bas, etiq_bas, "courant revenu")):
+                    if cle in self.signales:
+                        self.signales.discard(cle)
+                        await self.regles.effacer("veilles", "onduleur", etiq, motif=motif, simuler=self._simule())
+                continue
+            depuis = self._coupure_depuis.setdefault(appareil, maintenant)
+            nom = self._nom(g["statut"][0], {})
+            charge = None
+            for h in g["charge"]:
+                st = self.hass.states.get(h)
+                charge = nombre(st) if charge is None else charge
+            autonomie = None
+            for h in g["autonomie"]:
+                st = self.hass.states.get(h)
+                autonomie = onduleur.autonomie_minutes(getattr(st, "state", None),
+                                                       (getattr(st, "attributes", None) or {}).get("unit_of_measurement"))
+            if cle_coupure not in self.signales:
+                delai = float(o.get("delai_s", 30))
+                if maintenant - depuis >= delai or etat == onduleur.BAS:
+                    if autonomie is not None:
+                        dit = await self._async_prevenir("onduleur", (MSG_COUPURE, {"n": autonomie}), motif=nom,
+                                                         pour="admins", etiquette=etiq_coupure)
+                    else:
+                        dit = await self._async_prevenir("onduleur", MSG_COUPURE_SANS, motif=nom, pour="admins",
+                                                         etiquette=etiq_coupure)
+                    if dit:
+                        self.signales.add(cle_coupure)
+                else:
+                    attendus.append(depuis + delai)
+            bas = etat == onduleur.BAS or (charge is not None and charge <= float(o.get("seuil", 20)))
+            if bas and cle_bas not in self.signales:
+                critique = bool(o.get("critique"))
+                if charge is not None:
+                    dit = await self._async_prevenir("onduleur", (MSG_ONDULEUR_BAS, {"n": int(round(charge))}), motif=nom,
+                                                     pour="admins", etiquette=etiq_bas, critique=critique)
+                else:
+                    dit = await self._async_prevenir("onduleur", MSG_ONDULEUR_BAS_SANS, motif=nom, pour="admins",
+                                                     etiquette=etiq_bas, critique=critique)
+                if dit:
+                    self.signales.add(cle_bas)
+        if self.signales != avant:
+            await self._async_garder()
+        return min(attendus) if attendus else None
+
+    # ── La charge du disjoncteur (lot D, ADR 0406, C17) ──────────────────────
+    async def _async_capteurs_disjoncteur(self) -> list:
+        """Les capteurs de la puissance du reseau (`disjoncteur.puissances_reseau`) : la fiche Energie, sinon le tableau
+        Energie de Home Assistant. Illisibles : aucun — on ne juge rien."""
+        fiche = await self.store.async_get_shared("loggia_energyHaids", None)
+        if not isinstance(fiche, dict):
+            entites = await self.store.async_get_shared("loggia_entities", None)
+            fiche = entites.get("energy") if isinstance(entites, dict) else None
+        prefs: Any = None
+        if not (isinstance(fiche, dict) and any(fiche.get(k) for k in ("consoNow", "consoNowParts", "gridNow"))):
+            try:
+                from homeassistant.components.energy.data import async_get_manager
+
+                prefs = (await async_get_manager(self.hass)).data or {}
+            except Exception:  # noqa: BLE001
+                prefs = None
+        return disjoncteur.puissances_reseau(fiche, prefs)
+
+    async def _async_kva(self) -> float | None:
+        """La puissance souscrite : saisie dans les reglages de l'energie, sinon decouverte (`disjoncteur.kva_decouvert`) ;
+        None sinon — jamais un chiffre suppose."""
+        saisi = disjoncteur.kva_saisi(await self.store.async_get_shared("loggia_energie", None))
+        if saisi is not None:
+            return saisi
+        if self._kva_lu is not None and time.monotonic() - self._kva_lu[0] < KVA_RELU_S:
+            return self._kva_lu[1]
+        try:
+            from homeassistant.helpers import entity_registry as er
+
+            registre = er.async_get(self.hass)
+        except Exception:  # noqa: BLE001
+            registre = None
+        lectures = []
+        for haid in self.hass.states.async_entity_ids("sensor"):
+            st = self.hass.states.get(haid)
+            attrs = getattr(st, "attributes", None) or {}
+            unite = attrs.get("unit_of_measurement")
+            if unite not in ("kVA", "VA"):
+                continue
+            entree = registre.async_get(haid) if registre is not None else None
+            if entree is not None and (getattr(entree, "hidden_by", None) or getattr(entree, "disabled_by", None)):
+                continue
+            categorie = getattr(entree, "entity_category", None)
+            lectures.append((getattr(st, "state", None), unite, attrs.get("state_class"), getattr(categorie, "value", categorie)))
+        self._kva_lu = (time.monotonic(), disjoncteur.kva_decouvert(lectures))
+        return self._kva_lu[1]
+
+    @callback
+    def _sur_reseau(self, _event) -> None:
+        self.hass.async_create_task(self._async_juger_disjoncteur())
+
+    async def _async_juger_disjoncteur(self, relire: bool = False) -> None:
+        """Un releve du reseau, ou le rendez-vous : le disjoncteur seul est juge, et son prochain rendez-vous pose."""
+        if self._arrete:
+            return
+        try:
+            instant = await self._async_disjoncteur(relire=relire)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Loggia veilles : la charge du disjoncteur n'a pas pu etre jugee")
+            return
+        annule, self._rdv_disjoncteur = self._rdv_disjoncteur, None
+        if annule:
+            try:
+                annule()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Loggia veilles : rendez-vous du disjoncteur deja passe")
+        if instant is None or self._arrete:
+            return
+        from homeassistant.helpers.event import async_call_later
+
+        @callback
+        def echu(_now) -> None:
+            self._rdv_disjoncteur = None
+            if not self._arrete:
+                self.hass.async_create_task(self._async_juger_disjoncteur())
+
+        self._rdv_disjoncteur = async_call_later(self.hass, max(1.0, instant - time.time()), echu)
+
+    async def _async_disjoncteur(self, relire: bool = True) -> float | None:
+        """La maison tire plus de `seuil` % de la puissance souscrite pendant `duree_min` minutes : UNE notification aux
+        personnes a la maison, ordinaire, retiree quand la charge est redescendue de dix points. Sans puissance souscrite
+        (ni saisie, ni decouverte) ou sans mesure du reseau : rien. Aucune commande, jamais. Rend l'instant du prochain
+        jugement. `relire` : les capteurs du reseau se relisent ; sinon, ceux de l'abonnement (un releve du compteur)."""
+        d = self.cfg.get("disjoncteur") or {}
+        if not d.get("actif"):
+            return None
+        capteurs = await self._async_capteurs_disjoncteur() if relire else list(self._disjoncteur_capteurs)
+        avant = set(self.signales)
+        self._purger("disjoncteur:", set(capteurs[:1]))
+        if self._depuis_haut is None:
+            self._depuis_haut, self._chaleur_dite, self._chaleur_rappels = {}, {}, {}
+        attendu = None
+        if capteurs:
+            cle, etiq = "disjoncteur:" + capteurs[0], etiquette("veilles", "disjoncteur", capteurs[0])
+            duree = float(d.get("duree_min", disjoncteur.DUREE_DEFAUT_MIN)) * 60
+            pct = disjoncteur.charge([self._puissance_de(h) for h in capteurs], await self._async_kva())
+            deja = cle in self.signales
+            depasse = surveillance.en_cours(pct, d.get("seuil", disjoncteur.SEUIL_DEFAUT), HYSTERESE_DISJONCTEUR, deja)
+            if pct is None:
+                # Muet, ou plus de souscription : ni alerte ni retour au calme.
+                self._depuis_haut.pop(cle, None)
+            elif surveillance.tenu(self._depuis_haut, cle, depasse, time.time(), duree):
+                if not deja and await self._async_prevenir("disjoncteur", (MSG_DISJONCTEUR, {"p": pct}),
+                                                           motif=("{p} %", {"p": pct}), etiquette=etiq):
+                    self.signales.add(cle)
+            elif deja and not depasse:
+                self.signales.discard(cle)
+                await self.regles.effacer("veilles", "disjoncteur", etiq, motif="charge redescendue", simuler=self._simule())
+            if cle in self._depuis_haut and cle not in self.signales:
+                attendu = self._depuis_haut[cle] + duree
+        if self.signales != avant:
+            await self._async_garder()
+        return attendu
+
+    def _puissance_de(self, haid: str) -> float | None:
+        st = self.hass.states.get(haid)
+        return watts(getattr(st, "state", None), (getattr(st, "attributes", None) or {}).get("unit_of_measurement"))
+
+    async def _async_pompes(self) -> float | None:
+        """Une pompe designee. Un PASSAGE se compte de la puissance qui monte a celle qui retombe (`pompe.avancer`) ;
+        une marche plus longue que d'ordinaire — trois fois la mediane des quatorze derniers jours, dix minutes tant
+        que dix passages ne sont pas connus — se dit UNE fois, retiree quand la pompe s'arrete. Un flotteur designe, haut
+        pendant deux minutes alors que la pompe ne tourne pas, se dit de meme. Ordinaire, ou critique si la case est
+        cochee. AUCUNE commande n'est envoyee a la pompe. Rend l'instant du prochain jugement."""
+        c = self.cfg.get("pompes") or {}
+        pompes = c.get("pompes") or {}
+        if not c.get("actif") or not pompes:
+            return None
+        if self._pompes_suivi is None:
+            self._pompes_suivi = {}
+        if self._pompes_passages is None:
+            self._pompes_passages = {}
+        if self._pompes_niveau is None:
+            self._pompes_niveau = {}
+        maintenant = time.time()
+        avant = set(self.signales)
+        self._purger("pompe:", set(pompes))
+        self._purger("niveau:", set(pompes))
+        attendus: list = []
+        for haid, m in pompes.items():
+            nom = self._nom(haid, {})
+            suivi, passage = pompe.avancer(self._pompes_suivi.get(haid) or pompe.suivi_neuf(), maintenant,
+                                           self._puissance_de(m["puissance"]))
+            self._pompes_suivi[haid] = suivi
+            passages = self._pompes_passages.setdefault(haid, [])
+            if passage is not None:
+                passages.append(passage)
+                del passages[:-pompe.PASSAGES_MAX]
+                self._pompes_a_garder = True
+            cle, cle_niveau = "pompe:" + haid, "niveau:" + haid
+            en_marche = suivi["debut"] is not None
+            if en_marche:
+                limite, _ = pompe.limite(passages, maintenant)
+                echeance = suivi["debut"] + limite
+                if maintenant >= echeance and cle not in self.signales:
+                    n = max(1, int((maintenant - suivi["debut"]) // 60))
+                    if m.get("critique"):
+                        dit = await self._async_prevenir("pompe", (MSG_POMPE_LONGUE, {"nom": nom, "n": n}), motif=nom,
+                                                         etiquette=etiquette("veilles", "pompe", haid), critique=True)
+                    else:
+                        dit = await self._async_prevenir("pompe", (MSG_POMPE_LONGUE, {"nom": nom, "n": n}), motif=nom,
+                                                         etiquette=etiquette("veilles", "pompe", haid))
+                    if dit:
+                        self.signales.add(cle)
+                elif cle not in self.signales:
+                    attendus.append(echeance)
+            elif cle in self.signales:
+                self.signales.discard(cle)
+                await self.regles.effacer("veilles", "pompe", etiquette("veilles", "pompe", haid),
+                                          motif=nom, simuler=self._simule())
+            if m.get("niveau"):
+                st = self.hass.states.get(m["niveau"])
+                haut = str(getattr(st, "state", "")).lower() == "on" and not en_marche
+                if pompe.niveau_tenu(self._pompes_niveau, haid, haut, maintenant):
+                    if cle_niveau not in self.signales:
+                        if m.get("critique"):
+                            dit = await self._async_prevenir("pompe", (MSG_POMPE_NIVEAU, {"nom": nom}), motif=nom,
+                                                             etiquette=etiquette("veilles", "niveau", haid), critique=True)
+                        else:
+                            dit = await self._async_prevenir("pompe", (MSG_POMPE_NIVEAU, {"nom": nom}), motif=nom,
+                                                             etiquette=etiquette("veilles", "niveau", haid))
+                        if dit:
+                            self.signales.add(cle_niveau)
+                elif haut and cle_niveau not in self.signales:
+                    attendus.append(self._pompes_niveau[haid] + pompe.DELAI_NIVEAU_S)
+                elif not haut and cle_niveau in self.signales and str(getattr(st, "state", "")).lower() == "off":
+                    # Le flotteur est retombe : ce qui avait ete dit est regle.
+                    self.signales.discard(cle_niveau)
+                    await self.regles.effacer("veilles", "pompe", etiquette("veilles", "niveau", haid),
+                                              motif=nom, simuler=self._simule())
+        if self.signales != avant:
+            await self._async_garder()
+        return min(attendus) if attendus else None
+
+    async def _async_compresseurs(self) -> float | None:
+        """Le compresseur d'un frigo, lu a la prise qui l'alimente (lot B2, ADR 0403, M2). Une MARCHE se compte de la
+        puissance qui monte a celle qui retombe (`compresseur.avancer`) ; la prise allumee dont la puissance n'a pas
+        monte depuis `repos_h` heures (trois d'emblee) dit « aucun cycle », une marche qui dure `marche_h` heures (deux)
+        dit « sans pause » — chacune UNE fois par episode, retiree quand le compresseur reprend sa vie normale.
+        Ordinaire, ou critique si la mesure de froid l'est. Une prise ETEINTE ne dit rien et retire ce qui avait ete dit ;
+        une prise ou une puissance muette non plus. AUCUNE commande n'est envoyee. Rend l'instant du prochain jugement."""
+        f = self.cfg.get("froid") or {}
+        liees = {h: m for h, m in (f.get("mesures") or {}).items() if m.get("prise") and m.get("puissance")} if f.get("actif") else {}
+        avant = set(self.signales)
+        self._purger("compresseur-repos:", set(liees))
+        self._purger("compresseur-marche:", set(liees))
+        for table in (self._compresseurs_suivi, self._compresseurs_passages, self._compresseurs_depuis):
+            for haid in [h for h in (table or {}) if h not in liees]:
+                del table[haid]
+                if table is not self._compresseurs_suivi:
+                    self._compresseurs_a_garder = True
+        if not liees:
+            if self.signales != avant:
+                await self._async_garder()
+            return None
+        if self._compresseurs_suivi is None:
+            self._compresseurs_suivi = {}
+        if self._compresseurs_passages is None:
+            self._compresseurs_passages = {}
+        if self._compresseurs_depuis is None:
+            self._compresseurs_depuis = {}
+        maintenant = time.time()
+        attendus: list = []
+        for haid, m in liees.items():
+            nom = self._nom(haid, {})
+            repos_h = m.get("repos_h", compresseur.REPOS_H_DEFAUT)
+            marche_h = m.get("marche_h", compresseur.MARCHE_H_DEFAUT)
+            allumee = compresseur.etat_de_prise(getattr(self.hass.states.get(m["prise"]), "state", None))
+            w = self._puissance_de(m["puissance"])
+            suivi, marche = compresseur.avancer(self._compresseurs_suivi.get(haid) or compresseur.suivi_neuf(),
+                                                maintenant, w, allumee)
+            self._compresseurs_suivi[haid] = suivi
+            lisible = allumee is True and w is not None
+            if lisible and haid not in self._compresseurs_depuis:
+                self._compresseurs_depuis[haid] = maintenant
+                self._compresseurs_a_garder = True
+            passages = self._compresseurs_passages.setdefault(haid, [])
+            if marche is not None:
+                passages.append(marche)
+                self._compresseurs_a_garder = True
+            passages[:] = [p for p in passages if p["fin"] >= maintenant - compresseur.FENETRE_S][-compresseur.PASSAGES_MAX:]
+            cle_repos, cle_marche = "compresseur-repos:" + haid, "compresseur-marche:" + haid
+            if allumee is False:
+                # Coupee a la main : qui l'a coupee le sait. Ce qui avait ete dit n'a plus lieu d'etre.
+                if cle_repos in self.signales:
+                    self.signales.discard(cle_repos)
+                    await self.regles.effacer("veilles", "compresseur", etiquette("veilles", "compresseur-repos", haid),
+                                              motif=nom, simuler=self._simule())
+                if cle_marche in self.signales:
+                    self.signales.discard(cle_marche)
+                    await self.regles.effacer("veilles", "compresseur", etiquette("veilles", "compresseur-marche", haid),
+                                              motif=nom, simuler=self._simule())
+                continue
+            if not lisible:
+                continue
+            en_marche = suivi["debut"] is not None
+            verdict = compresseur.jugement(suivi, maintenant, repos_h, marche_h)
+            if verdict == "repos" and cle_repos not in self.signales:
+                n = compresseur.heures_ecoulees(suivi["repos_depuis"], maintenant, repos_h)
+                if await self._async_prevenir("compresseur", (MSG_COMPRESSEUR_REPOS, {"nom": nom, "n": n}), motif=nom,
+                                              etiquette=etiquette("veilles", "compresseur-repos", haid),
+                                              critique=bool(m.get("critique"))):
+                    self.signales.add(cle_repos)
+            elif en_marche and cle_repos in self.signales:
+                self.signales.discard(cle_repos)
+                await self.regles.effacer("veilles", "compresseur", etiquette("veilles", "compresseur-repos", haid),
+                                          motif=nom, simuler=self._simule())
+            if verdict == "marche" and cle_marche not in self.signales:
+                n = compresseur.heures_ecoulees(suivi["debut"], maintenant, marche_h)
+                if await self._async_prevenir("compresseur", (MSG_COMPRESSEUR_MARCHE, {"nom": nom, "n": n}), motif=nom,
+                                              etiquette=etiquette("veilles", "compresseur-marche", haid),
+                                              critique=bool(m.get("critique"))):
+                    self.signales.add(cle_marche)
+            elif not en_marche and cle_marche in self.signales:
+                self.signales.discard(cle_marche)
+                await self.regles.effacer("veilles", "compresseur", etiquette("veilles", "compresseur-marche", haid),
+                                          motif=nom, simuler=self._simule())
+            quand = compresseur.echeance(suivi, repos_h, marche_h)
+            deja = cle_marche in self.signales if en_marche else cle_repos in self.signales
+            if quand is not None and not deja:
+                attendus.append(quand)
+        if self.signales != avant:
+            await self._async_garder()
+        return min(attendus) if attendus else None
 
     # ── Les piles ──────────────────────────────────────────────────────────
     async def _async_batteries(self) -> None:
@@ -899,17 +1724,82 @@ class LoggiaVeilles:
         if ratee and not deja:
             simule = self._simule()
             # Deux phrases, deux constantes : la garde des textes lit chaque envoi.
+            # Une etiquette stable (lot B, ADR 0402) : la reussite qui suit retire cette notification.
+            marque = etiquette("veilles", "sauvegarde", haid)
             if tentee_de_nuit(tentee, self._maintenant()):
                 parti = await self.regles.prevenir("veilles", "sauvegarde", MSG_SAUVEGARDE, motif=haid,
-                                                   simuler=simule, pour="admins")
+                                                   simuler=simule, pour="admins", etiquette=marque)
             else:
                 parti = await self.regles.prevenir("veilles", "sauvegarde", MSG_SAUVEGARDE_ANCIENNE, motif=haid,
-                                                   simuler=simule, pour="admins")
+                                                   simuler=simule, pour="admins", etiquette=marque)
             # La cle seulement si c'est parti : un telephone pas encore pret ne fait rien perdre.
             if parti:
                 self.signales.add(cle)
         elif not ratee and deja:
             self.signales.discard(cle)
+            # Une sauvegarde reussie depuis : l'echec n'a plus lieu d'etre affiche (lot B, ADR 0402).
+            await self.regles.effacer("veilles", "sauvegarde", etiquette("veilles", "sauvegarde", haid),
+                                      motif=haid, simuler=self._simule())
+        if self.signales != avant:
+            await self._async_garder()
+
+    async def _lire_sauvegardes(self) -> dict | None:
+        """Ce que le gestionnaire de sauvegardes de Home Assistant sait, au format de `backup/info` : les
+        sauvegardes, les emplacements en erreur, leurs noms. None s'il ne se lit pas (composant absent,
+        interface changée) : on ne dit rien et on ne réarme rien. Le format n'a pas été vérifié sur une
+        installation (ADR 0410)."""
+        try:
+            from homeassistant.components.backup.const import DATA_MANAGER
+
+            gestionnaire = self.hass.data.get(DATA_MANAGER)
+            if gestionnaire is None:
+                return None
+            sauvegardes, erreurs = await gestionnaire.async_get_backups()
+            agents = getattr(gestionnaire, "backup_agents", None) or {}
+            return {
+                "agent_errors": {str(k): str(v) for k, v in (erreurs or {}).items()},
+                "backups": [
+                    {"backup_id": str(getattr(b, "backup_id", "")), "date": str(getattr(b, "date", "")),
+                     "agents": {str(k): {} for k in (getattr(b, "agents", None) or {})},
+                     "failed_agent_ids": [str(x) for x in (getattr(b, "failed_agent_ids", None) or [])]}
+                    for b in (sauvegardes or {}).values()
+                ],
+                "noms": {str(k): getattr(a, "name", None) for k, a in agents.items()},
+            }
+        except Exception:  # noqa: BLE001
+            return None
+
+    async def _async_sauvegarde_lieux(self) -> None:
+        """Une copie qui n'est pas partie, UNE fois par emplacement, aux administrateurs. La clé
+        `sauvegarde-lieu:<emplacement>` ne se pose que si l'envoi est parti, et se réarme quand l'emplacement
+        n'est plus en défaut (la sauvegarde suivante y est arrivée, il répond de nouveau). Un état illisible ne
+        réarme rien."""
+        if self._arrete or not (self.cfg.get("sauvegarde") or {}).get("actif"):
+            return
+        info = await self._lire_sauvegardes()
+        if info is None:
+            return
+        from .sauvegarde_lieux import lieux_a_signaler
+
+        a_dire, vus = lieux_a_signaler(info, self._lieux_vus)
+        self._lieux_vus = vus
+        avant = set(self.signales)
+        for agent, nom in a_dire.items():
+            cle = "sauvegarde-lieu:" + agent
+            if cle in self.signales:
+                continue
+            marque = etiquette("veilles", "sauvegarde-lieu", agent)
+            parti = await self.regles.prevenir("veilles", "sauvegarde-lieu", (MSG_SAUVEGARDE_LIEU, {"lieu": nom}),
+                                               motif=agent, simuler=self._simule(), pour="admins", etiquette=marque)
+            # La cle seulement si c'est parti : un telephone pas encore pret ne fait rien perdre.
+            if parti:
+                self.signales.add(cle)
+        for cle in [c for c in self.signales if c.startswith("sauvegarde-lieu:")]:
+            agent = cle.split(":", 1)[1]
+            if agent not in a_dire and agent not in vus:
+                self.signales.discard(cle)
+                await self.regles.effacer("veilles", "sauvegarde-lieu", etiquette("veilles", "sauvegarde-lieu", agent),
+                                          motif=agent, simuler=self._simule())
         if self.signales != avant:
             await self._async_garder()
 
@@ -1154,7 +2044,8 @@ class LoggiaVeilles:
                                 "title": traduire(BOUTON_SORTI, langue_serveur(self.hass))}]}
         simule = self._simule()
         parti = await self.regles.prevenir("veilles", "collecte", (MSG_COLLECTE, {"types": types}), motif=cle,
-                                           data=boutons, simuler=simule, pour="presents")
+                                           data=boutons, simuler=simule, pour="presents",
+                                           etiquette=etiquette("veilles", "collecte", cle))
         if parti and simule:
             # Observer sans agir : retenu en memoire seulement (relecture du
             # 30/10, point 4) — le vrai rappel reste possible ce soir.
@@ -1247,7 +2138,12 @@ class LoggiaVeilles:
         cle = collecte.date_iso(jour)
         if cle is None:
             raise ValueError("date : AAAA-MM-JJ")
-        return await self._ecrire_collecte(lambda brut: collecte.poser_sorti(brut, cle, bool(sorti)))
+        etat = await self._ecrire_collecte(lambda brut: collecte.poser_sorti(brut, cle, bool(sorti)))
+        # Les bacs sont sortis : le rappel de ce jour-la, s'il est parti, disparait des telephones (lot B,
+        # ADR 0402). Sans rappel envoye ce jour-la, il n'y a rien a retirer.
+        if sorti and isinstance(etat, dict) and etat.get("rappele") == cle:
+            await self.regles.effacer("veilles", "collecte", etiquette("veilles", "collecte", cle), motif=cle)
+        return etat
 
     async def _sur_action(self, event) -> None:
         """Le bouton de la notification : il porte le jour du ramassage."""
@@ -1262,13 +2158,25 @@ class LoggiaVeilles:
         attrs = getattr(st, "attributes", None) or {}
         return str(attrs.get("friendly_name") or haid)
 
-    async def _async_prevenir(self, regle: str, message: str, motif: str = "") -> bool:
+    async def _async_prevenir(self, regle: str, message: str, motif: str = "", *, etiquette: str | None = None,
+                              critique: bool = False, pour: str = "presents") -> bool:
         """Par le socle : les telephones des personnes a la maison (ADR 0301),
         le service de Parametres > Alertes en repli, et les heures calmes — ces
         veilles ne reveillent personne, elles attendent. En observation, le
-        telephone aussi se simule (ADR 0004)."""
+        telephone aussi se simule (ADR 0004). `etiquette` : la notification se
+        remplace et se retire quand la cause est reglee (lot B). `critique` : ce
+        que l'utilisateur a coche — jamais par defaut — passe les heures calmes."""
+        if pour == "admins" and critique:
+            return await self.regles.prevenir("veilles", regle, message, motif=motif, simuler=self._simule(),
+                                              pour="admins", etiquette=etiquette, titre=TITRE, critique=True)
+        if pour == "admins":
+            return await self.regles.prevenir("veilles", regle, message, motif=motif, simuler=self._simule(),
+                                              pour="admins", etiquette=etiquette)
+        if critique:
+            return await self.regles.prevenir("veilles", regle, message, motif=motif, simuler=self._simule(),
+                                              pour="presents", etiquette=etiquette, titre=TITRE, critique=True)
         return await self.regles.prevenir("veilles", regle, message, motif=motif, simuler=self._simule(),
-                                          pour="presents")
+                                          pour="presents", etiquette=etiquette)
 
     async def _async_service(self, domaine: str, service: str, cibles: list, *,
                              regle: str = "", quoi: str = "", motif: str = "") -> list:
@@ -1316,6 +2224,10 @@ class LoggiaVeilles:
         au reel, on doit pouvoir la dire pour de vrai."""
         # L'entretien du poele reste : il ne part nulle part, il n'a rien de simule.
         self.signales = {k for k in self.signales if k.startswith("entretien:")}
+        self._depuis_haut, self._chaleur_dite, self._chaleur_rappels = {}, {}, {}
+        self._coupure_depuis = {}
+        self._pompes_niveau = {}
+        self._compresseurs_suivi = {}
         self.creuses_en_cours = False
         self._collecte_simulee = None
         self.regles.relacher("veilles")
@@ -1342,12 +2254,40 @@ class LoggiaVeilles:
         self.signales = {s for s in liste if isinstance(s, str) and s.startswith(PREFIXES_SIGNALES)}
         if len(self.signales) > MAX_SIGNALES:
             self.signales = set(sorted(self.signales)[:MAX_SIGNALES])
+        # Les passages des pompes (lot B, M11) : ce que chaque pompe fait d'ordinaire, gardé quatorze jours.
+        passages = brut.get("pompes") if isinstance(brut, dict) else None
+        maintenant = time.time()
+        self._pompes_passages = {h: pompe.passages_propres(v, maintenant) for h, v in list(passages.items())[:MAX_POMPES]
+                                 if isinstance(h, str) and h.startswith("switch.")} if isinstance(passages, dict) else {}
+        # Le compresseur d'un frigo (lot B2, M2) : ses marches des dernieres 24 h, et depuis quand on l'observe.
+        compresseurs = brut.get("compresseurs") if isinstance(brut, dict) else None
+        self._compresseurs_passages, self._compresseurs_depuis = {}, {}
+        for h, v in list(compresseurs.items())[:MAX_MESURES_FROID] if isinstance(compresseurs, dict) else ():
+            if not (isinstance(h, str) and h.startswith("sensor.") and isinstance(v, dict)):
+                continue
+            self._compresseurs_passages[h] = pompe.passages_propres(v.get("passages"), maintenant, compresseur.FENETRE_S,
+                                                                    compresseur.PASSAGES_MAX)
+            d = v.get("depuis")
+            if isinstance(d, (int, float)) and not isinstance(d, bool) and d == d and d <= maintenant + 60:
+                self._compresseurs_depuis[h] = float(d)
 
     async def _async_garder(self) -> None:
         """Ecrit ce qui a ete signale. Il change rarement — une pile, un CO2 —,
         on l'ecrit donc tout de suite."""
         try:
-            await self._store_etat().async_save({"signales": sorted(self.signales)[:MAX_SIGNALES]})
+            ecrit: dict[str, Any] = {"signales": sorted(self.signales)[:MAX_SIGNALES]}
+            # Les passages des pompes ne s'ecrivent que s'il y en a : sans pompe designee, l'etat garde sa forme d'avant.
+            passages = {h: [[p["debut"], p["fin"]] for p in v] for h, v in (self._pompes_passages or {}).items() if v}
+            if passages:
+                ecrit["pompes"] = passages
+            # Les compresseurs de frigo, de meme : rien d'ecrit tant qu'aucune mesure n'est liee a une prise.
+            compresseurs = {h: {"depuis": d, "passages": [[p["debut"], p["fin"]] for p in (self._compresseurs_passages or {}).get(h) or []]}
+                            for h, d in (self._compresseurs_depuis or {}).items()}
+            if compresseurs:
+                ecrit["compresseurs"] = compresseurs
+            await self._store_etat().async_save(ecrit)
+            self._pompes_a_garder = False
+            self._compresseurs_a_garder = False
         except Exception:  # noqa: BLE001
             _LOGGER.exception("Loggia veilles : etat non enregistre")
 
@@ -1363,6 +2303,10 @@ class LoggiaVeilles:
         cfg["co2"]["ventilation"] = []
         cfg["creuses"]["prises"] = []
         cfg["consommables"]["capteurs"] = []
+        cfg["chaleur"]["exclues"] = []
+        cfg["chaleur"]["seuils"] = {}
+        cfg["froid"]["mesures"] = {}
+        cfg["pompes"]["pompes"] = {}
         if isinstance(brut, dict):
             for section, valeurs in brut.items():
                 if section in cfg and isinstance(valeurs, dict):
@@ -1384,6 +2328,11 @@ class LoggiaVeilles:
         # Un vrai booleen (ADR 0384) : « oui », 1 ou une liste ne l'allument pas.
         cfg["sauvegarde"] = {"actif": cfg["sauvegarde"].get("actif") is True}
         cfg["fuite_nuit"] = {"actif": cfg["fuite_nuit"].get("actif") is True}
+        cfg["chaleur"] = chaleur_propre(cfg["chaleur"])
+        cfg["froid"] = froid_propre(cfg["froid"])
+        cfg["onduleur"] = onduleur_propre(cfg["onduleur"])
+        cfg["pompes"] = pompes_propre(cfg["pompes"])
+        cfg["disjoncteur"] = disjoncteur.propre(cfg["disjoncteur"])
         c = cfg["collecte"]
         source = c.get("source")
         cfg["collecte"] = {
@@ -1405,12 +2354,83 @@ class LoggiaVeilles:
             "notification": bool(str((alertes or {}).get("service") or "").strip())
             or await self.regles.a_qui_parler("presents"),
             "signales": sorted(self.signales),
+            # Les pieces que la chaleur surveille, avec leur thermometre du moment (lot B, C4).
+            "pieces": self._pieces_pour_ecran(await self._zones_dehors(self._pieces() or {})),
+            # Les onduleurs de la maison [{id, nom}] : la case « Critique » ne se montre que s'il y en a un (lot B, M5).
+            "onduleurs": self._onduleurs_pour_ecran(),
+            # Ce que chaque pompe designee a fait aujourd'hui, et la limite au-dela de laquelle elle est dite trop longue.
+            "pompes": self._pompes_pour_ecran(),
+            # Le compresseur de chaque frigo lie a une prise : la part de marche sur 24 h, et ce qu'il fait en ce moment.
+            "compresseurs": self._compresseurs_pour_ecran(),
+            # La charge du disjoncteur (lot D, C17) : sa carte ne se montre que si la souscription ET la mesure du reseau
+            # sont connues — sans elles, la veille ne dit rien, et une case a cocher mentirait.
+            "disjoncteur": {"kva": await self._async_kva(), "mesure": bool(await self._async_capteurs_disjoncteur())},
             # Les mesures figees et l'instant de leur dernier releve (ADR 0311).
             "figees": await self._figees(),
             # Le rappel de collecte : ce qui a ete dit, ce qui est sorti.
             "collecte": collecte.etat_de(await self.store.async_get_shared(collecte.CLE_ETAT, None)),
             "journal": await self.regles.journal(limite=40, module="veilles"),
         }
+
+    def _pompes_pour_ecran(self) -> dict[str, dict[str, Any]]:
+        """{interrupteur: {passages_jour, plus_long_s, limite_s, apprentissage, depuis}} pour chaque pompe designee."""
+        from homeassistant.util import dt as dt_util
+
+        pompes = (self.cfg.get("pompes") or {}).get("pompes") or {}
+        maintenant = time.time()
+        minuit = dt_util.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        sortie = {}
+        for haid in pompes:
+            passages = (self._pompes_passages or {}).get(haid) or []
+            limite, apprentissage = pompe.limite(passages, maintenant)
+            jour = pompe.du_jour(passages, minuit)
+            depuis = ((self._pompes_suivi or {}).get(haid) or {}).get("debut")
+            sortie[haid] = {"passages_jour": jour["n"], "plus_long_s": jour["plus_long_s"], "limite_s": round(limite),
+                            "apprentissage": apprentissage, "depuis": depuis}
+        return sortie
+
+    def _compresseurs_pour_ecran(self) -> dict[str, dict[str, Any]]:
+        """{mesure: {prise, etat, depuis, part_24h, observe_s, repos_h, marche_h}} pour chaque mesure de froid liee a une
+        prise. `etat` : « marche », « repos », « coupee » (la prise est eteinte) ou « muette » (on ne sait pas) ;
+        `part_24h` : entre 0 et 1, ou None tant que l'observation tient en moins de dix minutes."""
+        maintenant = time.time()
+        sortie = {}
+        for haid, m in ((self.cfg.get("froid") or {}).get("mesures") or {}).items():
+            if not (m.get("prise") and m.get("puissance")):
+                continue
+            suivi = (self._compresseurs_suivi or {}).get(haid) or compresseur.suivi_neuf()
+            allumee = compresseur.etat_de_prise(getattr(self.hass.states.get(m["prise"]), "state", None))
+            w = self._puissance_de(m["puissance"])
+            part, observe = compresseur.part_de_marche((self._compresseurs_passages or {}).get(haid) or [], suivi,
+                                                       (self._compresseurs_depuis or {}).get(haid), maintenant)
+            if allumee is False:
+                etat, depuis = "coupee", None
+            elif allumee is None or w is None:
+                etat, depuis = "muette", None
+            elif suivi.get("debut") is not None:
+                etat, depuis = "marche", suivi["debut"]
+            else:
+                etat, depuis = "repos", suivi.get("repos_depuis")
+            sortie[haid] = {"prise": m["prise"], "etat": etat, "depuis": depuis,
+                            "part_24h": None if part is None else round(part, 3), "observe_s": round(observe),
+                            "repos_h": m.get("repos_h", compresseur.REPOS_H_DEFAUT),
+                            "marche_h": m.get("marche_h", compresseur.MARCHE_H_DEFAUT)}
+        return sortie
+
+    def _onduleurs_pour_ecran(self) -> list[dict[str, Any]]:
+        sortie = [{"id": appareil, "nom": self._nom(g["statut"][0], {})} for appareil, g in (self._onduleurs() or {}).items()]
+        return sorted(sortie, key=lambda x: (x["nom"].casefold(), x["id"]))
+
+    def _pieces_pour_ecran(self, dehors: set | frozenset = frozenset()) -> list[dict[str, Any]]:
+        """[{id, nom, t, dehors}] : les pieces qui portent un thermometre, la temperature en °C (None si muette),
+        « dehors » quand la configuration de la piece la range du dehors — l'ordre est celui des noms."""
+        pieces = self._pieces() or {}
+        sortie = []
+        for zone, piece in pieces.items():
+            t = surveillance.temperature_de_piece([self._celsius(h) for h in piece["capteurs"]])
+            sortie.append({"id": zone, "nom": piece["nom"], "t": None if t is None else round(t, 1),
+                           "dehors": zone in dehors})
+        return sorted(sortie, key=lambda x: (x["nom"].casefold(), x["id"]))
 
     async def _figees(self) -> dict[str, int]:
         """Les mesures figees (fraicheur.py), lues a chaque demande : l'instant
@@ -1505,7 +2525,7 @@ class LoggiaVeilles:
         # instance retiree se reabonnerait encore.
         self._arrete = True
         for nom in ("_au_demarrage", "_defait_registre", "_reabonnement", "_horaire", "_rdv_collecte",
-                    "_defait_action"):
+                    "_defait_action", "_rdv_surveillance", "_rdv_disjoncteur"):
             defaire = getattr(self, nom, None)
             if defaire is not None:
                 try:

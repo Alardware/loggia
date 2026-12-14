@@ -39,7 +39,8 @@ test('F7, Google — des cartes pleines, un fond neutre, la bordure et les barre
 test('F7, Google — tout ce qui est actif prend l’accent : une lampe allumée, un volet, comme un interrupteur', () => {
   for (const [seg, accent] of [[G.clair, '#1a73e8'], [G.sombre, '#8ab4f8']]) {
     assert.ok(seg.includes(`etats: { lampe: '${accent}', purple: '${accent}' }`));
-    assert.ok(seg.includes(`fine: { '--o-lampe-b': '${accent}', '--o-bascule-lampe': 'var(--o-accent-fond)' }`), 'l’interrupteur d’une lampe garderait son ambre');
+    // ASSERTION MODIFIÉE (audit du 08/12, T13) : le clair y ajoute la couleur de l'ombre de ses fiches, après.
+    assert.ok(seg.includes(`fine: { '--o-lampe-b': '${accent}', '--o-bascule-lampe': 'var(--o-accent-fond)'`), 'l’interrupteur d’une lampe garderait son ambre');
   }
   assert.ok(theme.includes("const ETATS = ['ok', 'warn', 'warn2', 'bad', 'purple', 'cyan', 'gold', 'cold', 'lampe'];"));
 });

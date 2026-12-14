@@ -106,10 +106,14 @@ function langueProbable() {
   /* Le titre de l'onglet de la démo, dans la langue de la démo (audit du
    * 03/10) : posé avant le catalogue, il restait en français pour chaque
    * visiteur. `tr` n'existe pas ici — l'amorce ne charge pas i18n.js —, le
-   * catalogue déposé juste au-dessus se lit donc directement. */
+   * catalogue déposé juste au-dessus se lit donc directement.
+   * Il redit le titre que sert la page (vite.config.js) : un moteur de
+   * recherche garde celui de la page rendue, et « Home Assistant » en
+   * disparaissait (audit du 10/12, S1 ; tests/site_lisible.test.mjs). */
   if (DEMO_SEULE) {
     const cat = window.__loggiaCatalogue && window.__loggiaCatalogue.cat;
-    document.title = (cat && cat['Loggia — démonstration']) || 'Loggia — démonstration';
+    document.title = (cat && cat['Loggia — tableau de bord pour Home Assistant (démonstration)'])
+      || 'Loggia — tableau de bord pour Home Assistant (démonstration)';
   }
   await import('./boot.jsx');
 })();

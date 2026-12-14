@@ -70,7 +70,8 @@ test('le thermomètre et l’anémomètre se disent par leur nom, pas par leur i
 });
 
 test('la protection solaire sans aucune façade le dit ; aucun jour choisi le dit', () => {
-  assert.ok(VOL.includes("{tr('Aucun volet n’a de façade : la protection solaire ne baissera rien. La façade se choisit dans la popup d’un volet.')}"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W16 : fiche, tableau de bord).
+  assert.ok(VOL.includes("{tr('Aucun volet n’a de façade : la protection solaire ne baissera rien. La façade se choisit dans la fiche d’un volet.')}"));
   assert.ok(VOL.includes('const sansFacade = !!sol.actif &&'), 'l’avertissement ne suit plus la règle allumée');
   assert.ok(VOL.includes('{joursActifs.length === 0 && (') && VOL.includes("{tr('Aucun jour choisi : le planning ne bouge les volets aucun jour.')}"));
 });

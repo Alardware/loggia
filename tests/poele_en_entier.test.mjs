@@ -1,4 +1,4 @@
-/* Le poêle en entier (01/11, ADR 0308 ; lot 4 du rapport Gladys : P2, P3, P4).
+/* Le poêle en entier (01/11, ADR 0308 ; lot 4 de la revue du 31/10 : P2, P3, P4).
  *
  * Ce qui est garanti ici :
  *  - P2 : ce que fait un poêle MCZ, envoyé en italien (« Start 1 a Freddo », « Potenza 3 »), se lit dans la langue de l'écran,

@@ -76,9 +76,18 @@ class Rendezvous:
 class FauxRegles:
     def __init__(self):
         self.envois = []
+        # Lot B (ADR 0402) : les etiquettes envoyees, les retraits demandes, et un envoi qui peut echouer.
+        self.etiquettes = []
+        self.retraits = []
+        self.part = True
 
     async def prevenir(self, module, regle, message, **k):
         self.envois.append((module, regle, message, k.get("pour"), k.get("critique", False)))
+        self.etiquettes.append(k.get("etiquette"))
+        return self.part
+
+    async def effacer(self, module, regle, etiquette, **k):
+        self.retraits.append((module, regle, etiquette, k.get("motif")))
         return True
 
 
@@ -126,6 +135,7 @@ def creer(module, store_module, rdv):
         m.regles = FauxRegles()
         m.cfg = module.config_de(table or {})
         m._minuteurs, m._depuis, m._rappels, m._delais, m._defait = {}, {}, {}, {}, []
+        m._signalees = set()  # lot B (ADR 0402)
         m._au_demarrage = None
         faits.append(m)
         return m
@@ -380,3 +390,66 @@ def test_le_rechargement_suit_la_cle():
     rechargement = charger("rechargement")
     assert rechargement.CLES_DES_MODULES["loggia_ouvertures"] == "ouvertures"
     assert rechargement.modules_a_recharger(["loggia_ouvertures"]) == ["ouvertures"]
+
+
+# ── Lot B (ADR 0402) : le rappel se retire quand la porte est refermee ──────
+
+def test_le_rappel_porte_une_etiquette_stable_par_ouverture(creer, rdv, module, monkeypatch):
+    horloge = [1_000_000.0]
+    monkeypatch.setattr(module.time, "time", lambda: horloge[0])
+    m = creer(table={PORTE: {"delai": 5}})
+    ouvrir(m)
+    executer(m)
+    echoir(m, rdv)
+    echoir(m, rdv)
+    assert m.regles.etiquettes == ["loggia-ouvertures-restee-" + PORTE] * 2, "le rappel suivant remplace le precedent"
+
+
+def test_refermee_apres_un_rappel_la_notification_est_retiree(creer, rdv, module, monkeypatch):
+    monkeypatch.setattr(module.time, "time", lambda: 1_000_000.0)
+    m = creer(table={PORTE: {"delai": 5}})
+    ouvrir(m, nom="Porte d'entrée")
+    executer(m)
+    echoir(m, rdv)
+    assert m.regles.retraits == []
+    m.hass.states.table[PORTE] = FauxEtat("off", {"friendly_name": "Porte d'entrée"})
+    m._sur_ouverture(evenement(PORTE, "on", "off"))
+    executer(m)
+    assert m.regles.retraits == [("ouvertures", "restee", "loggia-ouvertures-restee-" + PORTE, "Porte d'entrée")]
+    # Une seconde fermeture ne retire plus rien : le rappel n'est plus la.
+    m._sur_ouverture(evenement(PORTE, "on", "off"))
+    executer(m)
+    assert len(m.regles.retraits) == 1
+
+
+def test_refermee_avant_tout_rappel_rien_a_retirer(creer, rdv):
+    m = creer(table={PORTE: {"delai": 5}})
+    ouvrir(m)
+    executer(m)
+    m._sur_ouverture(evenement(PORTE, "on", "off"))
+    executer(m)
+    assert m.regles.retraits == []
+
+
+def test_un_etat_muet_ne_retire_pas_le_rappel(creer, rdv, module, monkeypatch):
+    monkeypatch.setattr(module.time, "time", lambda: 1_000_000.0)
+    m = creer(table={PORTE: {"delai": 5}})
+    ouvrir(m)
+    executer(m)
+    echoir(m, rdv)
+    m._sur_ouverture(evenement(PORTE, "on", "unavailable"))
+    executer(m)
+    assert m.regles.retraits == [], "un capteur qui s'eteint n'est pas une porte refermee"
+
+
+def test_un_rappel_qui_n_est_pas_parti_ne_se_retire_pas(creer, rdv, module, monkeypatch):
+    monkeypatch.setattr(module.time, "time", lambda: 1_000_000.0)
+    m = creer(table={PORTE: {"delai": 5}})
+    m.regles.part = False
+    ouvrir(m)
+    executer(m)
+    echoir(m, rdv)
+    m._sur_ouverture(evenement(PORTE, "on", "off"))
+    executer(m)
+    assert m.regles.retraits == []
+

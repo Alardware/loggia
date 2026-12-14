@@ -46,7 +46,8 @@ test('la presence : trois lignes dans 184 px, et le lieu qui s’efface quand la
    * le contenu est l'affaire de `carte_presence.test.mjs`. */
   assert.ok(c.includes(`style={{ ...CV_CADRE, height: '100%', minHeight: 172, overflow: 'hidden', cursor: ouvrable ? 'pointer' : 'default' }}>`));
   assert.ok(c.includes('{liste.length <= 3 && liste.map((p) => (') && c.includes('<div style={{ marginTop: 8 }}>'), 'trois personnes en lignes tiennent dans le format standard (186 px mesures avec 10 px de marge)');
-  assert.ok(c.includes(`<span className="o-presence-ou" style={{ fontWeight: 600, color: 'var(--o-text3)' }}> · {etat(p)}</span>`), 'le lieu a sa classe');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : le texte courant passe de 600 à 500.
+  assert.ok(c.includes(`<span className="o-presence-ou" style={{ fontWeight: 500, color: 'var(--o-text3)' }}> · {etat(p)}</span>`), 'le lieu a sa classe');
   // Au-dela de trois, c'est la grille qui doit tenir : huit cases au plus.
   assert.ok(c.includes('(liste.length > 8 ? liste.slice(0, 7) : liste).map('), 'jamais plus de huit cases dans les 184 px');
   assert.ok(css.includes('@container (max-width: 230px) { .o-presence-ou { display: none; } }'), 'a 176 px la pastille de couleur le dit deja');

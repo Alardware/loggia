@@ -36,13 +36,13 @@ const PLAFONDS = {
   // et la pastille Ko-fi, qui garde son dessin (sa règle).
   // 64 depuis Prisme : sa pastille d'aperçu apporte ses trois couleurs, comme celle de chaque thème.
   // 52 depuis le 19/11 : quatre thèmes retirés (Givre, Plum Wine, Lavande, The Projekt), trois couleurs chacun.
-  'views/parametres.jsx': 52,
+  'views/parametres.jsx': 49, // ASSERTION MODIFIÉE (audit du 09/12) : trois couleurs résorbées par le lot A.
   // Les dégradés de décor de l'Accueil et les teintes de la galerie, sortis d'App.jsx avec eux (ADR 0283).
   'accueil/briques.jsx': 10,
-  'cartescustom/galerie.jsx': 2,
+  // (`cartescustom/galerie.jsx` : le fond de la carte caméra lit `--o-well2` depuis l'audit du 08/12, C18 — plus de plafond.)
   // (`vues/piece.jsx` : ses quatre icônes des conseils du dehors lisent les jetons du thème depuis le 14/11 — plus de plafond.)
-  // La bibliothèque (ses aperçus) et la coche du composeur, sorties d'App.jsx avec l'édition (ADR 0283).
-  'edition/biblio.jsx': 3,
+  // (`edition/biblio.jsx` : la vignette Pièces de la Bibliothèque lit `--o-cold` depuis l'audit du 08/12, T14 —
+  //  plus de plafond.)
   // Les teintes des cartes des vues personnalisées, sorties d'App.jsx avec elles (ADR 0283).
   'cartescustom/cartes.jsx': 8,
   // L'écran d'erreur du démarrage : il s'affiche quand le thème n'a pas pu se poser.
@@ -55,7 +55,7 @@ const PLAFONDS = {
   'ui.jsx': 6,
   // Le badge « Démonstration », posé hors de React, avant le thème.
   'demo.js': 5,
-  'scenes.jsx': 3,
+  // (`scenes.jsx` : le repli des aperçus Hue lit les puits du thème depuis l'audit du 08/12, C18 — plus de plafond.)
   'plan3d.jsx': 1,
   'wxutil.jsx': 1,
 };

@@ -69,8 +69,16 @@ SECRETES: frozenset[str] = frozenset({CLE_CLAIR, CLE_HACHE})
 # `config/get`, tout compte lisait celles des autres, auteur (`par`) et
 # entites hors de ses droits compris. Le client ne les lit jamais ici. Elles
 # restent dans le magasin : les modules les lisent par `async_get_shared`, et
-# les versions precedentes les gardent comme avant.
-HORS_LECTURE: frozenset[str] = frozenset({"loggia_rappels", "loggia_minuteurs"})
+# les versions precedentes les gardent comme avant. Le dernier lancement de chaque scenario compose et ce qu'il a laisse
+# derriere lui (lot F, ADR 0408, C30) les a rejoints : les entites touchees n'ont pas a sortir, l'ecran n'apprend que
+# « toujours en place » par `scenarios/etat`, sous les droits du compte.
+# Le Wi-Fi des invites (lot F, ADR 0408, C24) y est aussi : son mot de passe ne sort que par `wifi/lire`, aux administrateurs.
+# Le compte des refus de connexion sur sept jours (lot I, ADR 0411, S7) aussi : leurs adresses ne sortent que par `acces/etat`,
+# aux administrateurs.
+# Le carnet des remplacements (lot J, ADR 0412, K18) aussi : trois cents lignes que chaque ecran n'a pas a recevoir a chaque lecture
+# de la configuration ; il sort par `remplacements/etat`, sous les droits de lecture du compte.
+HORS_LECTURE: frozenset[str] = frozenset({"loggia_rappels", "loggia_minuteurs", "loggia_scenarios_lancements", "loggia_wifi_invite",
+                                          "loggia_acces_refus", "loggia_remplacements"})
 # La configuration des alertes : « Fermer en cas de fuite » y vit, et ne
 # s'ecrit que par sa commande etroite (`_set_locked`, eau_calcul.py).
 CLE_ALERTES = "loggia_alertes"
@@ -180,6 +188,9 @@ AGENCEMENT: frozenset[str] = frozenset(
         # Les playlists Spotify qu un profil a decochees (ADR 0345) : une coche
         # se remet, rien ne s y commande.
         "loggia_spotify_cachees",
+        # La liste que les Rappels du rail montrent, quand il y en a plusieurs
+        # (ADR 0401) : un filtre d'affichage, qui se retire d'un geste.
+        "loggia_rappelfiltre",
         "loggia-hiddenviews",
         "loggia-shownviews",
         "loggia-vueordre",

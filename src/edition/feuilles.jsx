@@ -7,7 +7,7 @@ import { BottomSheet, NomFeuille, editBtn, CroixFeuille, cvId, Fi, TitreFeuille,
 import { DESSINS_CAT, FONTE_CAT } from '../dessins.js';
 import { vuePlante } from '../plantes.js';
 import { domaineEdition } from '../objets.js';
-import { LISERE } from '../styles.js';
+import { LISERE, etiquette as etiquetteCommune } from '../styles.js';
 import { Ico } from '../icones.jsx';
 import { locale, tr, comparerTextes, trN } from '../i18n.js';
 import { cvEstLumiere, iconeChoisie, lireEpingles, Segment, rmNorm, filtresEntite, distributeurConfigure, plantesDeLaMaison, climateZones, estClimate } from '../app/noyau.jsx';
@@ -78,14 +78,14 @@ function FeuilleHistorique({ entrees, onRestaurer, onOublier, onClose }) {
       {(close) => (
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-            <NomFeuille><span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>{tr('Historique des mises en page')}</span></NomFeuille>
+            <NomFeuille><span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, letterSpacing: '-.01em' }}>{tr('Historique des mises en page')}</span></NomFeuille>
             {entrees.length > 0 && (
               <button onClick={() => { onOublier(); close(); }} style={editBtn(false)}>{tr('Tout oublier')}</button>
             )}
             <CroixFeuille />
           </div>
           {entrees.length === 0
-            ? <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text1)', padding: '26px 4px', textAlign: 'center' }}>
+            ? <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text1)', padding: '26px 4px', textAlign: 'center' }}>
               {tr('Aucune version enregistrée. Une séance d’édition qui change quelque chose en dépose une.')}
             </div>
             : (
@@ -94,7 +94,7 @@ function FeuilleHistorique({ entrees, onRestaurer, onOublier, onClose }) {
                   <div key={e.ts} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 13px', borderRadius: 13, background: 'var(--o-s1)' }}>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{tr('Avant la séance')} · {quandVersion(e.ts)}</span>
-                      <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--o-text1)', marginTop: 2 }}>{resumeVersion(e.grille || {})}</span>
+                      <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text1)', marginTop: 2 }}>{resumeVersion(e.grille || {})}</span>
                     </span>
                     <button onClick={() => { onRestaurer(e); close(); }} style={editBtn(i === 0)}>{tr('Restaurer')}</button>
                   </div>
@@ -104,7 +104,7 @@ function FeuilleHistorique({ entrees, onRestaurer, onOublier, onClose }) {
           {/* Restaurer n'est pas un point de non-retour : la pile de la seance
             * en cours le rattrape comme n'importe quel autre geste. */}
           {entrees.length > 0 && (
-            <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text1)', marginTop: 12 }}>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text1)', marginTop: 12 }}>
               {tr('Une restauration se défait comme un geste ordinaire.')}
             </div>
           )}
@@ -267,8 +267,9 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
   // Sans `outline: none` (23/09, plan M7) : posé en style en ligne, il battait
   // la règle `:focus-visible` de la feuille et le champ focalisé ne se voyait
   // plus au clavier. L'anneau d'accent revient, ici comme ailleurs.
-  const champ = { width: '100%', boxSizing: 'border-box', padding: '10px 13px', borderRadius: 10, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontSize: 13, fontWeight: 600 };
-  const etiquette = { fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)', margin: '14px 2px 7px' };
+  const champ = { width: '100%', boxSizing: 'border-box', padding: '10px 13px', borderRadius: 10, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontSize: 13, fontWeight: 500 };
+  // Les étiquettes des champs, en casse de phrase à l'étiquette commune (audit du 10/12, H1) : capitales espacées de 11 px.
+  const etiquette = { ...etiquetteCommune(), margin: '14px 2px 7px' };
   /* Les puces colorées du domaine, de la pièce et de la largeur ont vécu du
    * 14/09 au 29/09 — « manque de couleurs dans l'édition ». La couleur reste,
    * mais portée par les lignes des menus et par les segments, qui n'ont plus
@@ -314,7 +315,7 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ padding: '0 0 8px' }}>
-          <TitreFeuille style={{ fontSize: 15, fontWeight: 800 }}>{estSection ? tr('Modifier le titre') : tr('Modifier l’entité')}</TitreFeuille>
+          <TitreFeuille style={{ fontSize: 15, fontWeight: 700 }}>{estSection ? tr('Modifier le titre') : tr('Modifier l’entité')}</TitreFeuille>
 
           {peutChoisirIcone && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 14, background: 'var(--o-s1)', border: LISERE }}>
@@ -323,25 +324,25 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
               </span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{val.trim() || origine || nom}</span>
-                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('L’aperçu ne commande rien : il montre le dessin en mouvement.')}</span>
+                <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('L’aperçu ne commande rien : il montre le dessin en mouvement.')}</span>
               </span>
               <RmBascule on={apercuAllume} nom={tr('Allumer l’aperçu')} onToggle={() => setApercuAllume(v => !v)} couleur="var(--o-accent)" />
             </div>
           )}
 
-          <label htmlFor={nomId} style={etiquette}>{tr('NOM')}</label>
+          <label htmlFor={nomId} style={etiquette}>{tr('Nom')}</label>
           {/* `control-has-associated-label` ne suit pas `htmlFor` : l'etiquette
             * est juste au-dessus et designe le champ par son identifiant. */}
           {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
           <input id={nomId} value={val} onChange={(e) => setVal(e.target.value)} placeholder={origine || nom}
             onKeyDown={(e) => { if (e.key === 'Enter') valider(close); }} style={champ} autoFocus />
-          {!estSection && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
+          {!estSection && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
             {tr('Vide : revient à « {n} ». Ce nom ne vaut que pour cette vue ; Home Assistant n’est pas modifié.', { n: origine || nom })}
           </div>}
 
           {estEntite && (
             <>
-              <div style={etiquette}>{tr('DOMAINE')}</div>
+              <div style={etiquette}>{tr('Domaine')}</div>
               {/* Un MENU, pas quinze puces (maquette du 29/09). Quinze domaines
                 * dont deux seulement se choisissent, c'était treize boutons
                 * éteints pour rien. Le menu ne montre que ce qui se choisit :
@@ -353,7 +354,7 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
                     <span style={{ display: 'inline-flex', flexShrink: 0 }}>{glypheDomaine(domActuel, false)}</span>
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{domActuel ? domActuel.label : ''}</span>
                   </div>}
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
                 {/* Une prise qu'un administrateur a declaree lumiere : Home
                   * Assistant la dit `switch`, la phrase mentirait. */}
                 {peutDeclarer ? tr('Une prise peut se déclarer lumière : elle prend alors la carte et le filtre des lampes.') : estPrise && lumiere ? '' : tr('Le domaine vient de Home Assistant.')}
@@ -373,7 +374,7 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
           {peutChoisirIcone && (
             <>
               <ChoixIcone valeur={monIcone} onChoisir={choisirIcone} suggerees={listeSuggerees} />
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
                 {monIcone ? tr('Seul le dessin change : la famille, le filtre et la carte restent les mêmes.') : tr('Aucune icône choisie : Loggia garde celle qu’il devine.')}
               </div>
             </>
@@ -381,16 +382,16 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
 
           {estEntite && pieces.length > 0 && (
             <>
-              <div style={etiquette}>{tr('PIÈCE')}</div>
+              <div style={etiquette}>{tr('Pièce')}</div>
               {/* Une maison de douze pièces faisait douze puces sur quatre
                 * lignes : le menu les tient sur une, avec l'icône et la teinte
                 * de chacune — celles de sa carte à l'Accueil. */}
               <ListeChoix value={choixPiece} label={tr('Pièce')} onChange={setChoixPiece} style={ligneMenu} options={optionsPiece} />
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Changer de pièce la déplace d’une grille à l’autre ; Home Assistant n’est pas modifié.')}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Changer de pièce la déplace d’une grille à l’autre ; Home Assistant n’est pas modifié.')}</div>
             </>
           )}
 
-          <label htmlFor={identId} style={etiquette}>{tr('IDENTIFIANT')}</label>
+          <label htmlFor={identId} style={etiquette}>{tr('Identifiant')}</label>
           {/* En lecture seule, mais un vrai champ : il se selectionne et se copie. */}
           {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
           <input id={identId} value={estEntite ? brut : id} readOnly spellCheck={false} onFocus={(e) => e.target.select()}
@@ -408,10 +409,10 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
 
           {!estSection && ed.estLarge && (
             <>
-              <div style={etiquette}>{tr('LARGEUR')}</div>
+              <div style={etiquette}>{tr('Largeur')}</div>
               <Segment grandir value={!!ed.estLarge(id)} onChange={() => ed.basculerLarge(id)} label={tr('Largeur')}
                 options={[{ id: false, label: tr('Simple') }, { id: true, label: tr('Double') }]} />
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Double : la carte prend deux emplacements côte à côte.')}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Double : la carte prend deux emplacements côte à côte.')}</div>
             </>
           )}
 
@@ -458,7 +459,7 @@ function LigneComposeur({ icone, rgb = 'var(--o-accent-rgb)', nom, sous, on, onT
       <span style={{ ...RM_ICO('rgba(' + rgb + ',.16)', 'rgb(' + rgb + ')'), width: 34, height: 34, borderRadius: 11 }}>{icone}</span>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div>
       </div>
       <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: 9, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', border: on ? 'none' : 'var(--o-bw,1px) solid var(--o-bd2)', color: on ? '#fff' : 'var(--o-text1)' }}><Fi i={on ? 'check' : 'plus'} size={11} /></span>
     </div>
@@ -524,7 +525,8 @@ function ComposeurCartes({ hass, dc = null, present = [], onToggle, onClose, pie
     return f ? (f.prise ? <PlugIcon size={15} /> : f.ico ? <Ico name={f.ico} size={15} /> : <Fi i={f.fi} size={15} />) : <Fi i="bolt" size={15} />;
   };
   const ligneAppareil = (a) => <LigneComposeur key={a.id} icone={iconeDe(a)} nom={a.nom} sous={[a.piece, a.id].filter(Boolean).join(' · ')} on={present.indexOf(a.id) >= 0} onToggle={() => onToggle(a.id)} />;
-  const titre = { fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)', margin: '14px 2px 8px' };
+  // Les titres de groupe, en casse de phrase à l'étiquette commune (audit du 10/12, H1) : capitales espacées de 11 px.
+  const titre = { ...etiquetteCommune(), margin: '14px 2px 8px' };
   const puce = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap', padding: '7px 11px', borderRadius: 9, cursor: 'pointer', fontSize: 12, fontWeight: 700, border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' });
   const colonne = { display: 'flex', flexDirection: 'column', gap: 8 };
 
@@ -533,15 +535,15 @@ function ComposeurCartes({ hass, dc = null, present = [], onToggle, onClose, pie
       {() => (
         <div style={{ padding: '0 0 8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <NomFeuille><div style={{ fontSize: 15, fontWeight: 800 }}>{entete || tr('Ajouter une carte')}</div></NomFeuille>
+            <NomFeuille><div style={{ fontSize: 15, fontWeight: 700 }}>{entete || tr('Ajouter une carte')}</div></NomFeuille>
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{trN(present.length, '{n} carte', '{n} cartes')}</div>
             <span style={{ flex: 1 }} />
             <CroixFeuille />
           </div>
-          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginBottom: 12 }}>{tr('Cochez pour ajouter, décochez pour retirer. Tout s’applique tout de suite.')}</div>
+          <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginBottom: 12 }}>{tr('Cochez pour ajouter, décochez pour retirer. Tout s’applique tout de suite.')}</div>
 
           <input aria-label={tr('Rechercher une carte, un appareil, une pièce…')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Rechercher une carte, un appareil, une pièce…')}
-            style={{ width: '100%', boxSizing: 'border-box', padding: '10px 13px', borderRadius: 10, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontSize: 13, fontWeight: 600 }} />
+            style={{ width: '100%', boxSizing: 'border-box', padding: '10px 13px', borderRadius: 10, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text)', fontSize: 13, fontWeight: 500 }} />
           {puces.length > 2 && (
             <div className="o-favrow" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexWrap: 'nowrap', margin: '10px 0 0' }}>
               {puces.map(f => (
@@ -554,7 +556,7 @@ function ComposeurCartes({ hass, dc = null, present = [], onToggle, onClose, pie
 
           {cartesVisibles.length > 0 && (
             <>
-              <div style={titre}>{tr('CARTES DE LOGGIA')} ({cartesVisibles.length})</div>
+              <div style={titre}>{tr('Cartes de Loggia')} ({cartesVisibles.length})</div>
               <div style={colonne}>
                 {cartesVisibles.map(c => <LigneComposeur key={c.cle} icone={<Fi i={c.fi} size={15} />} rgb={c.rgb} nom={c.nom} sous={c.sous} on={present.indexOf(c.cle) >= 0} onToggle={() => onToggle(c.cle)} />)}
               </div>
@@ -563,7 +565,7 @@ function ComposeurCartes({ hass, dc = null, present = [], onToggle, onClose, pie
 
           {terme ? (
             <>
-              <div style={titre}>{appareilsVisibles.length ? (appareilsVisibles.length > 1 ? tr('{n} APPAREILS', { n: appareilsVisibles.length }) : tr('1 APPAREIL')) : (cartesVisibles.length ? tr('AUCUN APPAREIL') : tr('AUCUN RÉSULTAT'))}</div>
+              <div style={titre}>{appareilsVisibles.length ? trN(appareilsVisibles.length, '{n} appareil', '{n} appareils') : (cartesVisibles.length ? tr('Aucun appareil') : tr('Aucun résultat'))}</div>
               <div style={colonne}>{appareilsVisibles.slice(0, 80).map(ligneAppareil)}</div>
             </>
           ) : groupes.map(g => {
@@ -571,8 +573,8 @@ function ComposeurCartes({ hass, dc = null, present = [], onToggle, onClose, pie
             return (
               <div key={g.nom || '-'}>
                 <button onClick={() => setOuverts(o => ({ ...o, [rmNorm(g.nom)]: !ouvert }))} aria-expanded={ouvert}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 2px 6px', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--o-text3)', fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textAlign: 'left' }}>
-                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('APPAREILS')} · {(g.nom || tr('SANS PIÈCE')).toUpperCase()} ({g.liste.length})</span>
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 2px 6px', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--o-text3)', fontSize: 12, fontWeight: 700, textAlign: 'left' }}>
+                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('Appareils')} · {g.nom || tr('Sans pièce')} ({g.liste.length})</span>
                   <Fi i={ouvert ? 'angle-small-down' : 'angle-small-right'} size={14} />
                 </button>
                 {ouvert && <div style={colonne}>{g.liste.slice(0, 200).map(ligneAppareil)}</div>}

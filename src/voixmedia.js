@@ -1,5 +1,5 @@
 /**
- * La voix et le clavier d'un lecteur (lot 12 du rapport Gladys, M2 et M3 ; ADR 0316).
+ * La voix et le clavier d'un lecteur (lot 12 de la revue du 31/10, M2 et M3 ; ADR 0316).
  *
  * Deux choses que Home Assistant sait faire et que la fiche d'un lecteur ne proposait pas :
  *  - M2 : dire une annonce sur une enceinte qui LIT un média (`tts.speak`), avec un moteur de synthèse

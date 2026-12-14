@@ -18,6 +18,8 @@
 import { tr, trN, locale, comparerTextes } from './i18n.js';
 import { deCelsius } from './unites.js';
 import { LOGGIA_INDEX } from './state.js';
+import { lignesCoupure } from './onduleur.js';
+import { lignesTablettes } from './tablettes.js';
 
 /* ── Les seuils ──────────────────────────────────────────────────────────────
  * [à surveiller, critique]. La mémoire et le disque reprennent les seuils des
@@ -51,6 +53,11 @@ export function nombre(n, decimales = 0) {
   return Number(n).toLocaleString(locale(), { maximumFractionDigits: decimales, minimumFractionDigits: 0 });
 }
 
+/* Le nombre et son unité ne se séparent pas en bout de ligne (audit du 10/12, H11) : l'espace qui les lie est insécable
+ * (« 1,9 Go », « 52 °C ») ; celle d'avant « % » se règle par langue, dans la valeur de la clé (« 18 % », « 18% »). */
+const INSECABLE = '\u00A0';
+const pourcent = (n) => tr('{n}\u00A0%', { n: nombre(n) });
+
 function uniteDe(octets) {
   for (const [u, k] of PALIERS) if (octets >= k) return u;
   return 'Ko';
@@ -65,7 +72,7 @@ export function tailleLisible(octets, unite = null) {
   const v = octets / palier[1];
   // Le nom de l'unité se traduit (« Go » se dit « GB ») : des littéraux, que le catalogue retrouve.
   const noms = { To: tr('To'), Go: tr('Go'), Mo: tr('Mo'), Ko: tr('Ko') };
-  return nombre(v, v < 10 ? 1 : 0) + ' ' + noms[u];
+  return nombre(v, v < 10 ? 1 : 0) + INSECABLE + noms[u];
 }
 
 /** « 2,5 Go / 8 Go » : l'utilisé se dit dans l'unité du total. */
@@ -149,18 +156,19 @@ export function tuilesMesures({ cpu = null, cpuMoyenne = null, memPct = null, me
   const pct = (v) => Math.max(0, Math.min(100, v));
   const out = [];
   // Ni cœurs ni fréquence : Home Assistant ne les publie pas. La moyenne de l'heure, si.
-  if (cpu != null) out.push({ cle: 'cpu', icone: 'microchip', titre: tr('Processeur'), court: 'CPU', valeur: nombre(cpu) + ' %', sous: cpuMoyenne != null ? tr('moy. {n} % sur 1 h', { n: nombre(cpuMoyenne) }) : null, pct: pct(cpu), rgb: 'var(--o-accent-rgb)', couleur: 'var(--o-accent-soft)', niveau: niveau(cpu, SEUILS.cpu) });
+  if (cpu != null) out.push({ cle: 'cpu', icone: 'microchip', titre: tr('Processeur'), court: 'CPU', valeur: pourcent(cpu), sous: cpuMoyenne != null ? tr('en moyenne {n}\u00A0% sur 1 h', { n: nombre(cpuMoyenne) }) : null, pct: pct(cpu), rgb: 'var(--o-accent-rgb)', couleur: 'var(--o-accent-soft)', niveau: niveau(cpu, SEUILS.cpu) });
   const mem = memPct != null ? memPct : (memUtilise != null && memTotal > 0 ? memUtilise / memTotal * 100 : null);
   // Le pourcentage en métrique, comme les autres tuiles ; les tailles dessous.
-  if (mem != null) out.push({ cle: 'memoire', icone: 'memory', titre: tr('Mémoire'), court: 'RAM', valeur: nombre(mem) + ' %', sous: paireTailles(memUtilise, memTotal), pct: pct(mem), rgb: 'var(--o-purple-rgb)', couleur: 'var(--o-purple)', niveau: niveau(mem, SEUILS.memoire) });
+  if (mem != null) out.push({ cle: 'memoire', icone: 'memory', titre: tr('Mémoire'), court: 'RAM', valeur: pourcent(mem), sous: paireTailles(memUtilise, memTotal), pct: pct(mem), rgb: 'var(--o-purple-rgb)', couleur: 'var(--o-purple)', niveau: niveau(mem, SEUILS.memoire) });
   if (temp != null) {
+    // Le titre court en entier, « Température », plus « Temp. » (audit du 10/12, I9).
     const ta = tempAffiche != null ? tempAffiche : temp;
-    out.push({ cle: 'temperature', icone: 'thermometer-half', titre: tr('Température CPU'), court: tr('Temp.'), valeur: nombre(ta) + ' °' + uniteT, sous: tr('alerte à {n} °{u}', { n: Math.round(deCelsius(SEUILS.temperature[1], uniteT)), u: uniteT }), pct: pct(temp), rgb: 'var(--o-warn2-rgb)', couleur: 'var(--o-warn2)', niveau: niveau(temp, SEUILS.temperature) });
+    out.push({ cle: 'temperature', icone: 'thermometer-half', titre: tr('Température CPU'), court: tr('Température'), valeur: nombre(ta) + INSECABLE + '°' + uniteT, sous: tr('alerte à {n}\u00A0°{u}', { n: Math.round(deCelsius(SEUILS.temperature[1], uniteT)), u: uniteT }), pct: pct(temp), rgb: 'var(--o-warn2-rgb)', couleur: 'var(--o-warn2)', niveau: niveau(temp, SEUILS.temperature) });
   }
   const disque = disquePct != null ? disquePct : (disqueUtilise != null && disqueTotal > 0 ? disqueUtilise / disqueTotal * 100 : null);
-  if (disque != null) out.push({ cle: 'disque', icone: 'hdd', titre: tr('Disque'), court: tr('Disque'), valeur: nombre(disque) + ' %', sous: paireTailles(disqueUtilise, disqueTotal), pct: pct(disque), rgb: 'var(--o-ok-rgb)', couleur: 'var(--o-ok)', niveau: niveau(disque, SEUILS.disque) });
+  if (disque != null) out.push({ cle: 'disque', icone: 'hdd', titre: tr('Disque'), court: tr('Disque'), valeur: pourcent(disque), sous: paireTailles(disqueUtilise, disqueTotal), pct: pct(disque), rgb: 'var(--o-ok-rgb)', couleur: 'var(--o-ok)', niveau: niveau(disque, SEUILS.disque) });
   const swap = swapPct != null ? swapPct : (swapUtilise != null && swapTotal > 0 ? swapUtilise / swapTotal * 100 : null);
-  if (swap != null) out.push({ cle: 'swap', icone: 'exchange', titre: 'Swap', court: 'Swap', valeur: nombre(swap) + ' %', sous: paireTailles(swapUtilise, swapTotal), pct: pct(swap), rgb: 'var(--o-cyan-rgb)', couleur: 'var(--o-cyan)', niveau: niveau(swap, SEUILS.swap) });
+  if (swap != null) out.push({ cle: 'swap', icone: 'exchange', titre: 'Swap', court: 'Swap', valeur: pourcent(swap), sous: paireTailles(swapUtilise, swapTotal), pct: pct(swap), rgb: 'var(--o-cyan-rgb)', couleur: 'var(--o-cyan)', niveau: niveau(swap, SEUILS.swap) });
   return out;
 }
 
@@ -202,7 +210,7 @@ export function resumeSerie(valeurs) {
 /* Les entités se reconnaissent à leur attribut `title`, que l'intégration pose
  * en dur et ne traduit pas — jamais à leur identifiant, qui change avec la
  * langue de l'installation (`…_mise_a_jour` chez un module français). */
-const TITRES_MAJ = { core: 'Home Assistant Core', supervisor: 'Home Assistant Supervisor', os: 'Home Assistant Operating System' };
+export const TITRES_MAJ = { core: 'Home Assistant Core', supervisor: 'Home Assistant Supervisor', os: 'Home Assistant Operating System' };
 
 function entiteMaj(S, cle) {
   if (!S) return null;
@@ -293,7 +301,7 @@ export function debitLisible(st) {
   const n = parseFloat(st.state);
   if (isNaN(n)) return null;
   const u = (st.attributes && st.attributes.unit_of_measurement) || '';
-  return (nombre(n, n < 10 ? 1 : 0) + ' ' + u).trim();
+  return u ? nombre(n, n < 10 ? 1 : 0) + INSECABLE + u : nombre(n, n < 10 ? 1 : 0);
 }
 
 const MOTEURS = { sqlite: 'SQLite', mysql: 'MySQL', postgresql: 'PostgreSQL' };
@@ -360,7 +368,7 @@ export function journalSysteme({ erreurs = null, logbook = null, maintenant, max
   return { total: lignes.length, lignes: lignes.slice(0, max) };
 }
 
-/* ── Ce que l'administrateur doit savoir (lot 10 Gladys, ADR 0314) ───────────
+/* ── Ce que l'administrateur doit savoir (lot 10 du 31/10, ADR 0314) ───────────
  * Les sauvegardes automatiques et le disque plein, lus dans les entités de Home
  * Assistant — sans le Superviseur, donc aussi hors Home Assistant OS. Elles se
  * reconnaissent à leur PLATEFORME et à leur CLÉ DE TRADUCTION (l'index), jamais
@@ -442,8 +450,10 @@ export function lignesAdmin(S, index = LOGGIA_INDEX, maintenant = Date.now()) {
   const s = etatSauvegarde(S, index, maintenant);
   if (s) ligne('admin:sauvegarde', 'cloud-disabled', s.texte, s.quand != null ? momentLisible(s.quand, maintenant) : '');
   const d = disquePlein(S, index);
-  if (d) ligne('admin:disque', 'hdd', tr('Disque plein à {n} %', { n: Math.round(d.pct) }), d.nom);
-  return out;
+  if (d) ligne('admin:disque', 'hdd', tr('Disque plein à {n}\u00A0%', { n: Math.round(d.pct) }), d.nom);
+  // Une coupure de courant (lot B, ADR 0402, M5) : la ligne vient de `onduleur.js` et passe avant le reste — rare, elle presse.
+  // Une tablette murale qui se décharge sans chargeur (lot C, ADR 0405, C20) : après la coupure, avant la machine.
+  return [...lignesCoupure(S, index), ...lignesTablettes(S, index), ...out];
 }
 
 /* ── Ce qui demande un regard ────────────────────────────────────────────────
@@ -451,13 +461,17 @@ export function lignesAdmin(S, index = LOGGIA_INDEX, maintenant = Date.now()) {
  * chauffe, la machine injoignable, un module en erreur, une sauvegarde
  * automatique qui a échoué ou pris du retard (`etatSauvegarde`). Une mise à jour
  * en attente n'en fait pas partie — elle se lit dans le panneau Versions. */
-export function alertesSysteme({ memPct = null, memTexte = null, disquePct = null, temp = null, tempAffiche = null, uniteT = 'C', enLigne = true, modules = [], sauvegarde = null } = {}) {
+export function alertesSysteme({ memPct = null, memTexte = null, disquePct = null, temp = null, tempAffiche = null, uniteT = 'C', enLigne = true, modules = [], sauvegarde = null, disquePrevision = null, sauvegardeLieux = null } = {}) {
   const out = [];
-  if (!enLigne) out.push({ cle: 'horsligne', niveau: 'bad', texte: tr('Machine hors ligne — dernier état inconnu.') });
+  if (!enLigne) out.push({ cle: 'horsligne', niveau: 'bad', texte: tr('Machine hors ligne. Dernier état inconnu.') });
   if (sauvegarde) out.push({ cle: 'sauvegarde', niveau: 'warn', texte: sauvegarde.texte });
-  if (memPct != null && memPct >= SEUILS.memoire[0]) out.push({ cle: 'memoire', niveau: niveau(memPct, SEUILS.memoire), texte: tr('Mémoire à {n} %', { n: Math.round(memPct) }) + (memTexte ? ' (' + memTexte + ')' : '') + ' ' + tr('— le cœur risque un redémarrage forcé.') });
-  if (disquePct != null && disquePct >= SEUILS.disque[0]) out.push({ cle: 'disque', niveau: niveau(disquePct, SEUILS.disque), texte: tr('Partition /data à {n} % — prévoir une purge de la base ou des sauvegardes.', { n: Math.round(disquePct) }) });
-  if (temp != null && temp >= SEUILS.temperature[0]) out.push({ cle: 'temperature', niveau: niveau(temp, SEUILS.temperature), texte: tr('Processeur à {n} °{u} — vérifier la ventilation.', { n: Math.round(tempAffiche != null ? tempAffiche : temp), u: uniteT }) });
+  // Une copie qui n'est pas partie, ou un emplacement qui ne répond plus (lot H, ADR 0410, S2) : la sauvegarde existe, mais pas partout.
+  if (sauvegardeLieux) out.push({ cle: 'sauvegarde-lieu', niveau: 'warn', texte: sauvegardeLieux.texte });
+  if (memPct != null && memPct >= SEUILS.memoire[0]) out.push({ cle: 'memoire', niveau: niveau(memPct, SEUILS.memoire), texte: tr('Mémoire à {n}\u00A0%', { n: Math.round(memPct) }) + (memTexte ? ' (' + memTexte + ')' : '') + '. ' + tr('Le cœur risque un redémarrage forcé.') });
+  if (disquePct != null && disquePct >= SEUILS.disque[0]) out.push({ cle: 'disque', niveau: niveau(disquePct, SEUILS.disque), texte: tr('Partition /data à {n}\u00A0%. Prévoir une purge de la base ou des sauvegardes.', { n: Math.round(disquePct) }) });
+  // La pente du disque (lot H, ADR 0410, S5) : seulement sous un mois — au-delà, la tuile le dit, sans alerter.
+  if (disquePrevision && disquePrevision.jours >= 1 && disquePrevision.jours < 30) out.push({ cle: 'disque-prevision', niveau: disquePrevision.niveau === 'bad' ? 'bad' : 'warn', texte: trN(disquePrevision.jours, 'Le disque sera plein dans environ {n} jour. Prévoir une purge de la base ou des sauvegardes.', 'Le disque sera plein dans environ {n} jours. Prévoir une purge de la base ou des sauvegardes.') });
+  if (temp != null && temp >= SEUILS.temperature[0]) out.push({ cle: 'temperature', niveau: niveau(temp, SEUILS.temperature), texte: tr('Processeur à {n}\u00A0°{u}. Vérifier la ventilation.', { n: Math.round(tempAffiche != null ? tempAffiche : temp), u: uniteT }) });
   (modules || []).filter(m => m && m.erreur).forEach(m => out.push({ cle: 'module:' + m.slug, niveau: 'bad', texte: tr('{nom} est en erreur.', { nom: m.nom }) }));
   return out;
 }

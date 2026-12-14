@@ -94,8 +94,9 @@ test('I2 : oublier un écran — le premier appui arme, le second oublie, 4 s et
   assert.ok(vue.includes('if (arme !== id) { setArme(id); return; }'), 'le premier appui n’oublie rien');
   assert.ok(vue.includes('const t = setTimeout(() => setArme(null), 4000);'), 'désarmé seul au bout de 4 s');
   // Les deux écritures — la ligne du téléphone, la feuille de l'ordinateur — passent par le même geste.
-  assert.ok(vue.includes("onClick={() => oublier(id)} style={{ ...btnTel, ...(arme === id ? OUBLI_ARME : null) }}>{arme === id ? tr('Confirmer ?') : tr('Oublier')}</button>"));
-  assert.ok(vue.includes("onClick={() => oublier(ouvert, () => setOuvert(null))} style={{ ...btnDanger, ...(arme === ouvert ? OUBLI_ARME : null) }}>{arme === ouvert ? tr('Confirmer ?') : tr('Oublier cet écran')}</button>"));
+  // ASSERTION MODIFIÉE (audit du 10/12, I2) : armé, le bouton dit son geste suivi de « ? », plus « Confirmer ? ».
+  assert.ok(vue.includes("onClick={() => oublier(id)} style={{ ...btnTel, ...(arme === id ? OUBLI_ARME : null) }}>{arme === id ? tr('{action} ?', { action: tr('Oublier') }) : tr('Oublier')}</button>"));
+  assert.ok(vue.includes("onClick={() => oublier(ouvert, () => setOuvert(null))} style={{ ...btnDanger, ...(arme === ouvert ? OUBLI_ARME : null) }}>{arme === ouvert ? tr('{action} ?', { action: tr('Oublier cet écran') }) : tr('Oublier cet écran')}</button>"));
   // Plus aucun bouton n'efface une fiche d'écran d'un seul appui.
   assert.equal(/onClick=\{\(\) => \{ poserFiche\([a-z]+, null\)/.test(vue), false);
 });

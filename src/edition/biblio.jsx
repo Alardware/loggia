@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Fi } from '../ui.jsx';
 import { HorlogeRail, Co2Rail } from '../widgetsrail.jsx';
-import { LISERE } from '../styles.js';
+import { LISERE, etiquette } from '../styles.js';
 import { tr } from '../i18n.js';
 import { dec } from '../app/noyau.jsx';
 import { RM_ICO, RM_NAME, RM_SUB } from '../cartes/briques.jsx';
@@ -50,7 +50,7 @@ const Titre = ({ i, c, t }) => (
  * exactement ce que les vues montreront. */
 const Item = ({ l, w = 250, h = 184, children }) => (
   <div style={{ width: w, maxWidth: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-    <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.06em', color: 'var(--o-text3)', textTransform: 'uppercase' }}>{l}</span>
+    <span style={etiquette()}>{l}</span>
     <div className="o-bibitem" style={{ minWidth: 0, height: h }}>{children}</div>
   </div>
 );
@@ -66,7 +66,7 @@ function ApplianceCard({ nom, etat, pct, restant, fin, conso, chip = false }) {
           <span className="o-cvico" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-purple-rgb),.16)', color: 'var(--o-purple)' }}><Fi i="soap" size={15} /></span>
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-purple)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etat}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-purple)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etat}</div>
           </div>
           {restant && <span style={{ fontSize: 14, fontWeight: 800, flexShrink: 0 }}>{restant}</span>}
         </div>
@@ -75,7 +75,7 @@ function ApplianceCard({ nom, etat, pct, restant, fin, conso, chip = false }) {
   }
   const tuile = (l, v) => v != null && (
     <div style={{ flex: 1, minWidth: 0, padding: '5px 9px', borderRadius: 10, background: 'var(--o-s1)' }}>
-      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--o-text3)' }}>{l}</div>
+      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
       <div style={{ fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>{v}</div>
     </div>
   );
@@ -90,7 +90,8 @@ function ApplianceCard({ nom, etat, pct, restant, fin, conso, chip = false }) {
         <div style={RM_NAME}>{nom}</div>
         <div style={{ ...RM_SUB, color: 'var(--o-purple)' }}>{etat}</div>
         <div style={{ height: 5, borderRadius: 4, background: 'var(--o-bd1)', margin: '7px 0 7px', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: Math.min(100, pct || 0) + '%', background: 'var(--o-purple)', borderRadius: 4, transition: 'width .3s' }} />
+          {/* Une barre pleine décalée de ce qui manque, plus une largeur qui s'anime (audit du 10/12, H8). */}
+          <div style={{ height: '100%', width: '100%', background: 'var(--o-purple)', borderRadius: 4, transform: `translateX(${Math.min(100, pct || 0) - 100}%)`, transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {tuile(tr('Fin prévue'), fin)}
@@ -125,18 +126,19 @@ function BiblioView() {
   const [S] = useState(biblioStates);
   const hb = useMemo(() => ({ states: S, connected: true, callService: () => {}, callApi: () => Promise.resolve([]), callWS: () => Promise.resolve(null) }), [S]);
   const dc = useDomainCards(hb);
-  // Son nom s'affiche sur la carte : traduit (relecture du 03/10).
+  // Son nom s'affiche sur la carte : traduit (relecture du 03/10). Son bleu est celui du thème (`--o-cold`, tenu par la garde
+  // de contraste) : le bleu 400 de Tailwind, écrit en dur, restait le même sous tous les thèmes (audit du 08/12, T14).
   const pieceDemo = {
-    name: tr('Séjour'), bg: 'rgba(96,165,250,.16)', tc: '#60a5fa',
-    icon: <Fi i="home" color="#60a5fa" size={17} />, box: 44, rad: 13,
+    name: tr('Séjour'), bg: 'rgba(var(--o-cold-rgb),.16)', tc: 'var(--o-cold)',
+    icon: <Fi i="home" color="var(--o-cold)" size={17} />, box: 44, rad: 13,
     live: { temp: 21.4, hum: 47 }, status: { kind: 'repos' }, badge: '612 ppm', bc: 'var(--o-ok)', bbg: 'rgba(var(--o-ok-rgb),.14)',
   };
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, padding: '26px 28px 40px', overflowX: 'hidden' }}>
       <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{tr('Bibliothèque')}</h1>
-      <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 4 }}>{tr('Toutes les cartes de Loggia, sur données fictives — rien ne pilote la maison ici.')}</div>
+      <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 4 }}>{tr('Toutes les cartes de Loggia, sur données fictives. Rien ne pilote la maison ici.')}</div>
 
-      <Titre i="door-open" c="#60a5fa" t={tr('Pièces')} />
+      <Titre i="door-open" c="var(--o-cold)" t={tr('Pièces')} />
       <Rangee>
         <Item l={tr('Compacte')} h={88}><PieceCard p={pieceDemo} chip lights={[{ on: false }]} mains={[]} onOpen={null} /></Item>
         <Item l={tr('Standard')}><PieceCard p={pieceDemo} compact lights={[{ on: true }, { on: false }]} mains={[{ on: true }]} onToggleLights={() => {}} covers={{ open: true, onToggle: () => {} }} clim={{ on: true, froid: false, onToggle: () => {} }} onOpen={null} /></Item>
@@ -205,7 +207,7 @@ function BiblioView() {
           * a l'envers : elle n'avait que la compacte. */}
         <Item l={tr('Standard (jauge)')}>{dc.card('sensor.biblio_co2')}</Item>
         <Item l={tr('Standard (température)')}>{dc.card('sensor.biblio_temp')}</Item>
-        <Item l={tr('Horloge')} h={88}><CvClock /></Item>
+        <Item l={tr('Horloge')} h={88}><CvClock compacte /></Item>
       </Rangee>
 
       {/* Les widgets du cote de l'Accueil (ADR 0041, 0044) — presents par
@@ -250,7 +252,7 @@ function BiblioView() {
         <Item l={tr('Caméra (standard 1×1)')}><CvCamera id="camera.biblio_entree" hass={hb} /></Item>
         {/* La tuile 16/9 de l'Accueil et de la vue Securite : ce n'est pas la
           * meme carte que la 1×1 du catalogue. */}
-        <Item l={tr('Caméra (tuile 16/9)')} w={300} h={169}><CameraTile c={{ label: tr('Caméra entrée'), tag: 'LIVE · ' + tr('Caméra entrée').toUpperCase(), grad: CAMERAS()[0].grad, glow: CAMERAS()[0].glow, sub: tr('Direct'), online: true }} /></Item>
+        <Item l={tr('Caméra (tuile 16/9)')} w={300} h={169}><CameraTile c={{ label: tr('Caméra entrée'), tag: tr('Direct'), grad: CAMERAS()[0].grad, glow: CAMERAS()[0].glow, sub: null, online: true }} /></Item>
         <Item l={tr('Carte personne')}><CvPerson id="person.biblio" hass={hb} /></Item>
         <Item l={tr('Alarme')}><CvAlarm id="alarm_control_panel.biblio" hass={hb} /></Item>
         {/* Arrivee le 16/09 (« je n'ai pas la carte sirene ») : beaucoup de
@@ -282,8 +284,8 @@ function BiblioView() {
         </Item>
       </Rangee>
 
-      <div style={{ marginTop: 26, fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>
-        {tr('Absentes ici : agenda et journal — elles vivent des données du vrai serveur. Graphiques, activité et widgets du rail montrent un historique factice ; la caméra 1×1 son vrai flux.')}
+      <div style={{ marginTop: 26, fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>
+        {tr('Absentes ici : agenda et journal. Elles vivent des données du vrai serveur. Graphiques, activité et widgets du rail montrent un historique factice ; la caméra 1×1 son vrai flux.')}
       </div>
       {dc.sheets}
     </main>

@@ -6,12 +6,13 @@
  * ramenerait le monolithe entier dans ce morceau et annulerait le decoupage.
  */
 import { useState, useEffect, useRef, useMemo, useId, useCallback } from 'react';
-import { puce } from '../styles.js';
+import { puce, etiquette, ICONE_VUE_PERSO } from '../styles.js';
+import { AvatarProfil, fondProfil, initialeProfil } from '../chrome/avatar.jsx';
 import { AppareilsReglages } from './appareils.jsx';
 import { appareilsConnus, ficheAppareil } from '../state.js';
 import { evenementsPorte, sonnetteEnGrand, CLE_SONNETTE_GRAND } from '../evenement.js';
 import {
-  Fi, LOOK_DEF, HIDDEN_VIEWS, readViewsCfg, writeViewsCfg, cl_hexRgb, userBg, userImg, ListeChoix, ChampSuggere, CroixFeuille, NomFeuille, alerter
+  Fi, LOOK_DEF, HIDDEN_VIEWS, readViewsCfg, writeViewsCfg, cl_hexRgb, RondBascule, ListeChoix, ChampSuggere, CroixFeuille, NomFeuille, alerter
 } from '../ui.jsx';
 import {
   cfgVal, cfgSet, getHass, loggiaEnt, LOGGIA_CFG, LOGGIA_RESOLVED, LOGGIA_INDEX, enHaids, plateformeDe, voisinsDe, medCompanion,
@@ -46,7 +47,8 @@ import { useDemandes, enVol } from '../optimiste.js';
 import { InterrupteursSection, gestesRegles, appareilsVisibles } from './interrupteurs.jsx';
 import { VoletsReglages } from './volets.jsx';
 import { FenetresReglages } from './fenetres.jsx';
-import { PresenceReglages } from './presence.jsx';
+import { ChampNombre } from './presence.jsx';
+import { PresenceEtSimulation } from './habitee.jsx';
 import { NuitReglages } from './nuit.jsx';
 import { VeillesReglages } from './veilles.jsx';
 import { JournalReglages } from './journal.jsx';
@@ -68,6 +70,7 @@ import { CarteTel, LignesTel, LigneTel, ChoixTel, BasculeTel, btnTel, lienTel, p
 import { Panneau, Ligne, Pastille, GrilleCartes, CarteGens, CAPITALES, MONO, FILET, btnPrimaire, btnSecondaire, btnDiscret, btnDanger } from './parcommun.jsx';
 import { useTailleTexte } from '../tailletexte.js';
 import { accepteSauvegarde, donneesInstall } from '../miseajour.js';
+import { planInstallation, phraseOrdre, installerEnOrdre, texteEtape } from '../ordremaj.js';
 
 /* « Verre des cartes » : l'écriture, ici et pas dans verre.js — le démarrage
  * n'a besoin que de lire (ADR 0284). La classe suit sur-le-champ. Exportée
@@ -101,7 +104,7 @@ export function descNuit(nuit, hass, date = new Date()) {
   const iso = sol && sol.attributes && Date.parse(nuitNow ? sol.attributes.next_rising : sol.attributes.next_setting);
   const c = coursSoleil(hass, date);
   const h = iso > 0 ? fmt(new Date(iso)) : c ? hm(nuitNow ? c.lever : c.coucher) : null;
-  if (h) return nuitNow ? tr('Du coucher au lever du soleil · cette nuit jusqu’à {h}', { h }) : tr('Du coucher au lever du soleil · ce soir dès {h}', { h });
+  if (h) return nuitNow ? tr('Du coucher au lever du soleil, cette nuit jusqu’à {h}', { h }) : tr('Du coucher au lever du soleil, ce soir dès {h}', { h });
   return sol ? tr('Du coucher au lever du soleil') : tr('Sans soleil connu : de {debut} à {fin}', { debut: hm(21), fin: hm(7) });
 }
 
@@ -124,8 +127,8 @@ export function descNuit(nuit, hass, date = new Date()) {
 
 const Tgl = ({ on, cb, label, off = false }) => (
   <span onClick={off ? undefined : cb} role="switch" aria-checked={!!on} aria-label={label} tabIndex={off ? -1 : 0} onKeyDown={(e) => { if (!off && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); cb(); } }}
-    style={{ width: 46, height: 26, borderRadius: 14, background: on ? 'var(--o-accent-fond)' : 'var(--o-bd1)', position: 'relative', cursor: off ? 'not-allowed' : 'pointer', opacity: off ? .45 : 1, flexShrink: 0, transition: 'background .25s', display: 'inline-block' }}>
-    <span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 20, height: 20, borderRadius: '50%', background: on ? '#fff' : 'var(--o-text3)', transition: 'left .32s cubic-bezier(.34,1.56,.64,1), background .25s', boxShadow: '0 2px 5px rgba(0,0,0,.3)' }} />
+    style={{ width: 46, height: 26, borderRadius: 14, background: on ? 'var(--o-accent-fond)' : 'var(--o-bd1)', position: 'relative', cursor: off ? 'not-allowed' : 'pointer', opacity: off ? .45 : 1, flexShrink: 0, transition: 'background var(--o-dur) var(--o-courbe)', display: 'inline-block' }}>
+    <RondBascule on={on} fond={on ? undefined : 'var(--o-text3)'} />
   </span>
 );
 
@@ -153,14 +156,14 @@ const Seg = ({ value, opts, onPick, label, disabled = false, wrap = false }) => 
   </div>
 );
 
-const stepBtn = { width: 30, height: 30, borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd1)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontWeight: 800, fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
+const stepBtn = { width: 30, height: 30, borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd1)', background: 'var(--o-s2)', color: 'var(--o-text1)', fontWeight: 700, fontSize: 15, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 };
 // Marge : un pas a pas. « auto » = valeur calculee, non figee.
 const MarginRow = ({ label, px, auto, onStep }) => (
   <Ligne retrait titre={label}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: 3, borderRadius: 10, background: 'var(--o-s2)', flexShrink: 0 }}>
-      <button onClick={() => onStep(-2)} style={stepBtn} aria-label={tr('Réduire') + ' ' + label}>−</button>
+      <button onClick={() => onStep(-2)} style={stepBtn} aria-label={tr('Réduire {x}', { x: label })}>−</button>
       <span style={{ minWidth: 70, textAlign: 'center', fontWeight: 800, fontSize: 12, fontFamily: 'ui-monospace,monospace', color: auto ? 'var(--o-text3)' : 'var(--o-text)' }}>{auto ? tr('Auto') : Math.round(px) + ' px'}</span>
-      <button onClick={() => onStep(2)} style={stepBtn} aria-label={tr('Augmenter') + ' ' + label}>+</button>
+      <button onClick={() => onStep(2)} style={stepBtn} aria-label={tr('Augmenter {x}', { x: label })}>+</button>
     </div>
   </Ligne>
 );
@@ -194,13 +197,13 @@ const Row = ({ icon, c, name, sub, on, locked, fixe = false, onT, onUp, onDown }
     <span style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)' }}><Fi i={icon} size={15} color={on ? (c || 'var(--o-text2)') : 'var(--o-text3)'} /></span>
     <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ fontSize: 13.5, fontWeight: 700, color: on ? 'var(--o-text)' : 'var(--o-text3)' }}>{name}</div>
-      <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{sub}</div>
+      <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{sub}</div>
     </div>
     {fixe
-      ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', flexShrink: 0 }}><Fi i="thumbtack" size={12} color="var(--o-text3)" />{tr('toujours visible')}</span>
+      ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', flexShrink: 0 }}><Fi i="thumbtack" size={12} color="var(--o-text3)" />{tr('toujours visible')}</span>
       : <>
-        <button onClick={onUp || undefined} disabled={!onUp} title={tr('Monter')} aria-label={tr('Monter') + ' ' + name} style={{ ...fleche, opacity: onUp ? 1 : .35, cursor: onUp ? 'pointer' : 'default' }}><Fi i="angle-up" size={12} /></button>
-        <button onClick={onDown || undefined} disabled={!onDown} title={tr('Descendre')} aria-label={tr('Descendre') + ' ' + name} style={{ ...fleche, opacity: onDown ? 1 : .35, cursor: onDown ? 'pointer' : 'default' }}><Fi i="angle-down" size={12} /></button>
+        <button onClick={onUp || undefined} disabled={!onUp} title={tr('Monter')} aria-label={tr('Monter {x}', { x: name })} style={{ ...fleche, opacity: onUp ? 1 : .35, cursor: onUp ? 'pointer' : 'default' }}><Fi i="angle-up" size={12} /></button>
+        <button onClick={onDown || undefined} disabled={!onDown} title={tr('Descendre')} aria-label={tr('Descendre {x}', { x: name })} style={{ ...fleche, opacity: onDown ? 1 : .35, cursor: onDown ? 'pointer' : 'default' }}><Fi i="angle-down" size={12} /></button>
         {locked
           ? <span style={{ width: 46, textAlign: 'center', flexShrink: 0 }}><Fi i="lock" size={13} color="var(--o-text3)" /></span>
           : <Tgl on={on} cb={onT} label={name} />}
@@ -272,6 +275,8 @@ export const PRESET_META = () => [
  * fermé, l'alerte part quand même. Ici on ne fait que régler et tester. La
  * configuration s'écrit dans la partie commune du store (clé loggia_alertes). */
 const ALERTES_DEF = () => ({ actif: false, service: '', categories: { fumee: true, gaz: true, co: true, fuite: true, alarme: true, portes: false }, cooldown_min: 5,
+  // Un danger qui dure se rappelle (lot B, ADR 0402, C2) : toutes les `min` minutes, `reprises` fois au plus ; 0 reprise = jamais.
+  repetition: { min: 5, reprises: 3 },
   // Les heures calmes : entre ces heures, rien ne sonne. Le socle des règles
   // les lit (regles.py) ; seul le danger passe quand même.
   calme: { actif: false, debut: '22:00', fin: '07:00' },
@@ -331,10 +336,10 @@ function ChoixEntite({ icone, nom, ident, label, value, onChange, options }) {
         <>
           <Fi i={icone} size={15} color="var(--o-text2)" />
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 800, color: 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nom}</span>
+            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nom}</span>
             <span style={{ display: 'block', ...MONO, fontSize: 11, color: 'var(--o-text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>{ident}</span>
           </span>
-          <span style={{ display: 'inline-flex', transition: 'transform .18s', transform: ouvert ? 'rotate(180deg)' : 'none' }}><Fi i="angle-small-down" size={14} color="var(--o-text3)" /></span>
+          <span style={{ display: 'inline-flex', transition: 'transform var(--o-dur) var(--o-courbe)', transform: ouvert ? 'rotate(180deg)' : 'none' }}><Fi i="angle-small-down" size={14} color="var(--o-text3)" /></span>
         </>
       )}
     </ListeChoix>
@@ -435,7 +440,7 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
     return (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 800 }}>{p.nom}</span>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>{p.nom}</span>
                 <Pastille capitales niveau={p.present ? 'ok' : 'neutre'}>{p.present ? tr('À la maison') : tr('Absent')}</Pastille>
                 {p.admin && <Pastille capitales niveau="accent">{tr('Administrateur')}</Pastille>}
                 <span style={{ marginLeft: 'auto' }}>
@@ -444,7 +449,7 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
                     style={{ padding: '6px 12px', borderRadius: 10, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 12, fontWeight: 700, maxWidth: 220 }} />
                 </span>
               </div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: base.length ? 'var(--o-text2)' : 'var(--o-text3)', marginTop: 3 }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: base.length ? 'var(--o-text2)' : 'var(--o-text3)', marginTop: 3 }}>
                 {base.length ? base.map(a => a.nom).join(', ') : tr('Aucun téléphone trouvé')}
               </div>
               {absent && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)', marginTop: 3 }}>{tr('Le service choisi n’existe plus : ses téléphones trouvés prennent le relais.')}</div>}
@@ -481,23 +486,23 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
 
     );
   })();
-  const repli = cfg.service ? tr('Repli : {service} — toujours pour la sûreté ; pour le reste, quand personne n’est trouvé ou qu’un envoi échoue.', { service: 'notify.' + cfg.service }) : tr('Aucun repli : sans téléphone trouvé, rien ne part.');
+  const repli = cfg.service ? tr('Repli : {service}, toujours pour la sûreté ; pour le reste, quand personne n’est trouvé ou qu’un envoi échoue.', { service: 'notify.' + cfg.service }) : tr('Aucun repli : sans téléphone trouvé, rien ne part.');
   const sheet = feuille && <BottomSheet onClose={() => setOuvert(null)} title={feuille.nom}>{detailFeuille}</BottomSheet>;
 
   if (tel) return (
     <>
-      <CarteTel titre={tr('Qui reçoit quoi')} desc={tr('Chaque personne de Home Assistant, suivie jusqu’à son téléphone — rien à régler ; ici, on corrige.')}>
+      <CarteTel titre={tr('Qui reçoit quoi')} desc={tr('Chaque personne de Home Assistant, suivie jusqu’à son téléphone. Rien à régler ; ici, on corrige.')}>
         <LignesTel>
           {etat.personnes.map((p) => {
             const { base } = fiche(p);
             return (
-              <LigneTel key={p.person} ava={(p.nom || '?').charAt(0).toUpperCase()} avaFond="linear-gradient(140deg,var(--o-accent),var(--o-purple))" titre={p.nom} desc={telsDe(p)} eteint={!base.length}>
+              <LigneTel key={p.person} ava={(p.nom || '?').charAt(0).toUpperCase()} avaFond="var(--o-s2)" titre={p.nom} desc={telsDe(p)} eteint={!base.length}>
                 {base.length > 0 && PUBLICS.map(([pub, nom]) => {
                   const k = caseDe(p, pub);
                   if (!k) return null;
                   return (
                     <button key={pub} type="button" aria-pressed={k.on} disabled={!k.go} onClick={k.go || undefined} title={k.verrou ? tr('La sûreté ne s’exclut jamais') : nom}
-                      style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 9, border: 'none', fontFamily: 'inherit', fontSize: 11.5, fontWeight: 700, whiteSpace: 'nowrap', cursor: k.go ? 'pointer' : 'default', background: k.on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: k.on ? '#fff' : 'var(--o-text1)', transition: 'background .2s' }}>
+                      style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 9, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', cursor: k.go ? 'pointer' : 'default', background: k.on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: k.on ? '#fff' : 'var(--o-text1)', transition: 'background var(--o-dur) var(--o-courbe)' }}>
                       {k.verrou && <Fi i="lock" size={10} />}{nom}
                     </button>
                   );
@@ -507,7 +512,7 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
             );
           })}
         </LignesTel>
-        <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)' }}>{repli}</div>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{repli}</div>
       </CarteTel>
       {sheet}
     </>
@@ -516,12 +521,12 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
   const grille = 'minmax(170px,1fr) repeat(3,96px)';
   return (
     <Panneau titre={tr('Qui reçoit quoi')} desc={tr('Chaque personne est suivie jusqu’à son téléphone. Une case, un public d’alertes.')}
-      pied={<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{repli}</span>}>
-      <div role="table" aria-label={tr('Qui reçoit quoi')} style={{ padding: '4px 22px 20px', overflowX: 'auto', opacity: actif ? 1 : .45, transition: 'opacity .2s' }}>
+      pied={<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{repli}</span>}>
+      <div role="table" aria-label={tr('Qui reçoit quoi')} style={{ padding: '4px 22px 20px', overflowX: 'auto', opacity: actif ? 1 : .45, transition: 'opacity var(--o-dur) var(--o-courbe)' }}>
         <div role="row" style={{ display: 'grid', gridTemplateColumns: grille, alignItems: 'end', gap: 8, paddingBottom: 6, minWidth: 460 }}>
           <span role="columnheader" aria-label={tr('Personne')} />
           {PUBLICS.map(([pub, nom, ico, teinte]) => (
-            <span key={pub} role="columnheader" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, ...CAPITALES, fontSize: 9.5, textAlign: 'center', lineHeight: 1.25 }}>
+            <span key={pub} role="columnheader" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, ...CAPITALES, textAlign: 'center', lineHeight: 1.25 }}>
               <Fi i={ico} size={13} color={'var(--o-' + teinte + ')'} />{nom}
             </span>
           ))}
@@ -533,10 +538,10 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
               {/* Le nom ouvre le détail : le service choisi, téléphone par téléphone. */}
               <button type="button" role="rowheader" onClick={() => setOuvert(p.person)} title={tr('Corriger')}
                 style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 0, background: 'none', border: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', minWidth: 0, opacity: base.length ? 1 : .5 }}>
-                <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(140deg,var(--o-accent),var(--o-purple))', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800 }}>{(p.nom || '?').charAt(0).toUpperCase()}</span>
+                <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', flexShrink: 0, background: 'var(--o-s2)', color: 'var(--o-text1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700 }}>{(p.nom || '?').charAt(0).toUpperCase()}</span>
                 <span style={{ minWidth: 0, lineHeight: 1.25 }}>
-                  <span style={{ display: 'block', fontSize: 13, fontWeight: 800 }}>{p.nom}</span>
-                  <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--o-text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{telsDe(p)}</span>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{p.nom}</span>
+                  <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{telsDe(p)}</span>
                 </span>
               </button>
               {PUBLICS.map(([pub, nom]) => {
@@ -546,7 +551,7 @@ function QuiRecoit({ hass, cfg, save, services, tel = false, actif = true }) {
                     {k && (
                       <button type="button" role="checkbox" aria-checked={k.on} aria-label={tr('{public} pour {nom}', { public: nom, nom: p.nom })} disabled={!k.go} onClick={k.go || undefined}
                         title={k.verrou ? tr('La sûreté ne s’exclut jamais') : nom}
-                        style={{ width: 48, height: 26, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: k.go ? 'pointer' : 'default', transition: 'background .2s', background: k.on ? 'var(--o-accent-fond)' : 'transparent', border: k.on ? 'none' : '1.5px solid var(--o-bd1)', color: k.on ? '#fff' : 'var(--o-text3)' }}>
+                        style={{ width: 48, height: 26, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: k.go ? 'pointer' : 'default', transition: 'background var(--o-dur) var(--o-courbe)', background: k.on ? 'var(--o-accent-fond)' : 'transparent', border: k.on ? 'none' : '1.5px solid var(--o-bd1)', color: k.on ? '#fff' : 'var(--o-text3)' }}>
                         {(k.on || k.verrou) && <Fi i={k.verrou ? 'lock' : 'check'} size={11} />}
                       </button>
                     )}
@@ -576,6 +581,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
   const complet = (c0) => {
     const d = ALERTES_DEF(); const c = c0 || {};
     return { ...d, ...c, categories: { ...d.categories, ...(c.categories || {}) }, calme: { ...d.calme, ...(c.calme || {}) },
+      repetition: { ...d.repetition, ...(c.repetition || {}) },
       actions: { ...d.actions, ...(c.actions || {}), vanne: { ...d.actions.vanne, ...((c.actions || {}).vanne || {}) } } };
   };
   useEffect(() => {
@@ -586,7 +592,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
       // touche ensuite aurait ecrase la vraie configuration de surete (audit 18/09).
       setCfg(null);
       // Au vouvoiement (audit du 12/11) : le français de Loggia vouvoie, et la phrase tutoyait.
-      setMsg(tr('Réglages de sûreté indisponibles pour le moment — rien n’a été chargé, ne modifiez rien ici avant de réessayer.'));
+      setMsg(tr('Réglages de sûreté indisponibles pour le moment. Rien n’a été chargé, ne modifiez rien ici avant de réessayer.'));
     });
     // La liste des cibles possibles : les services notify de l'installation.
     h.callWS({ type: 'get_services' }).then(r => {
@@ -622,9 +628,9 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
   const test = () => {
     if (!cfg.service) { setMsg(tr('Choisissez d’abord un téléphone.')); return; }
     if (local) { setMsg(tr('Démonstration : rien ne part vers un vrai téléphone.')); return; }
-    Promise.resolve().then(() => hass.callService('notify', cfg.service, { title: cfg.actif ? tr('Loggia — sûreté') : tr('Loggia'), message: tr('Notification de test — tout est en place.') }))
-      .then(() => setMsg(tr('Test envoyé — regardez votre téléphone.')))
-      .catch(() => setMsg(tr('Envoi impossible — Home Assistant a refusé ce service.')));
+    Promise.resolve().then(() => hass.callService('notify', cfg.service, { title: cfg.actif ? tr('Loggia — sûreté') : tr('Loggia'), message: tr('Notification de test. Tout est en place.') }))
+      .then(() => setMsg(tr('Test envoyé. Regardez votre téléphone.')))
+      .catch(() => setMsg(tr('Envoi impossible. Home Assistant a refusé ce service.')));
   };
   if (!cfg) {
     return (
@@ -678,10 +684,24 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
       <div style={{ position: 'absolute', left: 0, right: 0, top: 10, height: 4, borderRadius: 2, background: 'var(--o-s1)' }} />
       {plages.map(([x, y], i) => <div key={i} style={{ position: 'absolute', top: 10, height: 4, borderRadius: 2, left: pct(x), width: pct(y - x), background: 'rgba(var(--o-purple-rgb),.55)' }} />)}
       <div style={{ position: 'absolute', top: 2, height: 20, width: 2, borderRadius: 1, left: pct(maintenant), background: 'var(--o-accent)' }} />
-      {[0, 6, 12, 18, 24].map(x => <span key={x} style={{ position: 'absolute', top: 28, left: pct(x), transform: x === 24 ? 'translateX(-100%)' : x ? 'translateX(-50%)' : 'none', fontSize: 9.5, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('{n} h', { n: x })}</span>)}
+      {[0, 6, 12, 18, 24].map(x => <span key={x} style={{ position: 'absolute', top: 28, left: pct(x), transform: x === 24 ? 'translateX(-100%)' : x ? 'translateX(-50%)' : 'none', fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('{n} h', { n: x })}</span>)}
     </div>
   );
   const styleHeure = { ...cvInp, width: tel ? 108 : 112, padding: tel ? '8px 11px' : '9px 12px', fontSize: tel ? 12 : 13 };
+  /* Le rappel d'un danger (C2) : tant que la cause dure, toutes les `min` minutes, `reprises` fois au plus. « Je m’en occupe », sur la
+   * notification, l'arrête ; la revue du démarrage redit un danger encore là. 0 reprise : un seul envoi, comme avant. */
+  const styleNombre = { ...cvInp, width: 64, padding: tel ? '8px 11px' : '9px 12px', fontSize: tel ? 12 : 13 };
+  const champsRepetition = (
+    <>
+      <ChampNombre nom={tr('Minutes entre deux rappels d’un danger')} valeur={cfg.repetition.min} min={1} max={60}
+        onValide={n => save({ repetition: { ...cfg.repetition, min: n } })} style={styleNombre} />
+      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('min')}</span>
+      <ChampNombre nom={tr('Nombre de rappels d’un danger')} valeur={cfg.repetition.reprises} min={0} max={10}
+        onValide={n => save({ repetition: { ...cfg.repetition, reprises: n } })} style={styleNombre} />
+      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('rappels')}</span>
+    </>
+  );
+  const descRepetition = tr('Un danger qui dure se redit, jusqu’à ce que vous touchiez « Je m’en occupe » sur la notification. 0 rappel : un seul envoi.');
   const heureDebut = <input aria-label={tr('Début des heures calmes')} type="time" value={cfg.calme.debut || ''} onChange={e => save({ calme: { ...cfg.calme, debut: e.target.value } })} style={styleHeure} />;
   const heureFin = <input aria-label={tr('Fin des heures calmes')} type="time" value={cfg.calme.fin || ''} onChange={e => save({ calme: { ...cfg.calme, fin: e.target.value } })} style={styleHeure} />;
   const choixService = (
@@ -693,7 +713,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
     <ChoixEntite icone="water" label={tr('Entité de la vanne d’eau')} value={vanne} onChange={v => save({ actions: { ...cfg.actions, vanne: { ...cfg.actions.vanne, entite: v } } })}
       nom={vanne ? nomDe(vanne) : vanneAuto || tr('Aucune vanne d’eau')} ident={vanne || (vannesEau.length ? vannesEau.join(', ') + ' · ' + tr('auto') : tr('rien à couper'))}
       options={[
-        { id: '', label: tr('Automatique') + (vanneAuto ? ' — ' + vanneAuto : ''), sub: vannesEau.join(', ') || null },
+        { id: '', label: vanneAuto ? tr('{a} : {b}', { a: tr('Automatique'), b: vanneAuto }) : tr('Automatique'), sub: vannesEau.join(', ') || null },
         ...parNom(vannes).map(x => ({ id: x, label: nomDe(x), sub: x, groupe: tr('Vannes') })),
         // Tout `switch.*` : une prise, mais aussi un interrupteur — le groupe le dit.
         ...parNom(prises).map(x => ({ id: x, label: nomDe(x), sub: x, groupe: tr('Prises et interrupteurs') })),
@@ -703,7 +723,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
    * ouvertures n'ont pas de détecteur à compter. */
   const sansDetecteur = (k, d) => ['alarme', 'portes'].indexOf(k) < 0 && d === tr('Aucun détecteur pour l’instant');
   // « Fermer en cas de fuite » se règle dans la popup de la vanne (I29) : ici, sa valeur.
-  const etatVanne = <span style={{ fontSize: tel ? 12 : 13, fontWeight: 800, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{cfg.actions.vanne.actif ? tr('Activé') : tr('Désactivé')}</span>;
+  const etatVanne = <span style={{ fontSize: tel ? 12 : 13, fontWeight: 700, color: 'var(--o-text2)', whiteSpace: 'nowrap' }}>{cfg.actions.vanne.actif ? tr('Activé') : tr('Désactivé')}</span>;
 
   /* ── Le téléphone (maquette v4) ── */
   if (tel) return (
@@ -720,7 +740,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
         </LigneTel>
         <div style={{ display: 'flex', gap: 12, padding: '12px 14px', borderRadius: 14, background: 'rgba(var(--o-bad-rgb),.1)', border: '1px solid rgba(var(--o-bad-rgb),.28)' }}>
           <Fi i="shield-exclamation" size={16} color="var(--o-bad)" />
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text1)', lineHeight: 1.5 }}>{tr('{a} : {b}', { a: tr('Critique'), b: tr('fumée, gaz, monoxyde, fuite, alarme. Passe toujours, par-dessus le mode silencieux du téléphone et les heures calmes.') })}</div>
+          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text1)', lineHeight: 1.5 }}>{tr('{a} : {b}', { a: tr('Critique'), b: tr('fumée, gaz, monoxyde, fuite, alarme. Passe toujours, par-dessus le mode silencieux du téléphone et les heures calmes.') })}</div>
         </div>
       </CarteTel>
       <CarteTel titre={tr('Livraison')}>
@@ -735,6 +755,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
           <LigneTel retrait eteint={!cfg.calme.actif} titre={tr('De … à')} desc={tr('La plage peut traverser minuit.')}>
             {heureDebut}<span style={{ color: 'var(--o-text3)' }}>→</span>{heureFin}
           </LigneTel>
+          <LigneTel titre={tr('Rappeler un danger')} desc={descRepetition}>{champsRepetition}</LigneTel>
           <LigneTel titre={tr('Envoyer un essai')} desc={msg || (cfg.service ? tr('Il part sur {tel}.', { tel: nomTelephone(hass, cfg.service) }) : tr('Choisissez d’abord un téléphone.'))}>
             <button type="button" onClick={test} disabled={!cfg.service} style={{ ...btnTel, opacity: cfg.service ? 1 : .45, cursor: cfg.service ? 'pointer' : 'not-allowed' }}><Fi i="bell" size={11} />{tr('Envoyer')}</button>
           </LigneTel>
@@ -751,7 +772,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
         </div>
       )}
       <QuiRecoit hass={hass} cfg={cfg} save={save} services={services} tel actif={!!cfg.actif} />
-      <CarteTel titre={tr('Ce qui alerte')} desc={tr('Une famille de capteurs par ligne — reconnue par sa classe, rien à désigner à la main.')}>
+      <CarteTel titre={tr('Ce qui alerte')} desc={tr('Une famille de capteurs par ligne, reconnue par sa classe, rien à désigner à la main.')}>
         <LignesTel>
           {CATS.map(([k, t, icone, teinte, d]) => (
             <LigneTel key={k} ico={icone} icoCouleur={teinte ? 'var(--o-' + teinte + ')' : 'var(--o-text2)'} titre={t} desc={d} eteint={!cfg.actif || sansDetecteur(k, d)}>
@@ -760,16 +781,16 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
           ))}
         </LignesTel>
       </CarteTel>
-      <CarteTel titre={tr('La maison réagit')} desc={tr('Sur un danger, sans attendre personne — puis tout revient comme avant, sauf la vanne.')}>
+      <CarteTel titre={tr('La maison réagit')} desc={tr('Sur un danger, sans attendre personne. Puis tout revient comme avant, sauf la vanne.')}>
         <LignesTel>
           <LigneTel titre={tr('Activer')}><BasculeTel on={!!cfg.actions.actif} cb={() => save({ actions: { ...cfg.actions, actif: !cfg.actions.actif } })} nom={tr('La maison réagit')} /></LigneTel>
-          <LigneTel eteint={actOff} ico="bulb" icoCouleur="var(--o-lampe)" titre={tr('Lumières à 100 %')} desc={tr('Fumée, monoxyde, alarme — pas le gaz : un relais qui claque est une étincelle.')}>
+          <LigneTel eteint={actOff} ico="bulb" icoCouleur="var(--o-lampe)" titre={tr('Lumières à 100 %')} desc={tr('Fumée, monoxyde, alarme (pas le gaz : un relais qui claque est une étincelle).')}>
             <BasculeTel on={!!cfg.actions.lumieres} cb={() => save({ actions: { ...cfg.actions, lumieres: !cfg.actions.lumieres } })} nom={tr('Lumières à 100 %')} />
           </LigneTel>
-          <LigneTel eteint={actOff} ico="blinds-open" icoCouleur="var(--o-purple)" titre={tr('Volets remontés')} desc={tr('Fumée, monoxyde, gaz — les issues, et l’accès des secours.')}>
+          <LigneTel eteint={actOff} ico="blinds-open" icoCouleur="var(--o-purple)" titre={tr('Volets remontés')} desc={tr('Fumée, monoxyde, gaz : les issues, et l’accès des secours.')}>
             <BasculeTel on={!!cfg.actions.volets} cb={() => save({ actions: { ...cfg.actions, volets: !cfg.actions.volets } })} nom={tr('Volets remontés')} />
           </LigneTel>
-          <LigneTel eteint={actOff} ico="water" icoCouleur="var(--o-cyan)" titre={tr('Fermer en cas de fuite')} desc={tr('Se règle dans la popup de la vanne d’eau.')}>{etatVanne}</LigneTel>
+          <LigneTel eteint={actOff} ico="water" icoCouleur="var(--o-cyan)" titre={tr('Fermer en cas de fuite')} desc={tr('Se règle dans la fiche de la vanne d’eau.')}>{etatVanne}</LigneTel>
           <LigneTel retrait eteint={actOff || !cfg.actions.vanne.actif} titre={tr('Quelle vanne')} desc={tr('Vide : toutes les vannes d’eau que Home Assistant connaît. Une prise commandée vaut aussi.')}>{choixVanne}</LigneTel>
         </LignesTel>
       </CarteTel>
@@ -783,10 +804,10 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 280px', minWidth: 0 }}>
           <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: `calc(${tailleTitre}px * var(--o-texte, 1))`, fontWeight: 500 }}>{tr('Alertes')}</h1>
-          <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 4 }}>{cfg.actif ? tr('Ce que la maison vous dit, et à qui. La sûreté passe toujours.') : tr('Coupées. La maison réagit quand même aux dangers.')}</div>
+          <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 4 }}>{cfg.actif ? tr('Ce que la maison vous dit, et à qui. La sûreté passe toujours.') : tr('Coupées. La maison réagit quand même aux dangers.')}</div>
         </div>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 2 }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: cfg.actif ? 'var(--o-ok)' : 'var(--o-warn)' }}>{cfg.actif ? tr('Actives') : tr('Coupées')}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: cfg.actif ? 'var(--o-ok)' : 'var(--o-warn)' }}>{cfg.actif ? tr('Actives') : tr('Coupées')}</span>
           <Tgl on={!!cfg.actif} cb={() => save({ actif: !cfg.actif })} label={tr('Activer les alertes')} />
         </span>
       </div>
@@ -826,8 +847,8 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
       </Panneau>
 
       <Panneau titre={tr('Ce qui alerte')} desc={tr('Reconnu par sa classe dans Home Assistant : rien à désigner.')}
-        pied={<span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{tr('Anti-rafale : {n} min par capteur, sauf l’alarme.', { n: cfg.cooldown_min || 5 })}</span>}>
-        <div style={{ opacity: cfg.actif ? 1 : .5, transition: 'opacity .2s' }}>
+        pied={<span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Anti-rafale : {n} min par capteur, sauf l’alarme.', { n: cfg.cooldown_min || 5 })}</span>}>
+        <div style={{ opacity: cfg.actif ? 1 : .5, transition: 'opacity var(--o-dur) var(--o-courbe)' }}>
         {CATS.map(([k, t, icone, teinte, d]) => (
           <Ligne key={k} ico={icone} icoFond={teinte ? 'rgba(var(--o-' + teinte + '-rgb),.12)' : 'var(--o-s1)'} icoCouleur={teinte ? 'var(--o-' + teinte + ')' : 'var(--o-text2)'}
             titre={t} desc={REAGISSENT.indexOf(k) >= 0 ? d + ' · ' + tr('Décochée : ni alerte, ni réaction de la maison.') : d} eteint={sansDetecteur(k, d)}>
@@ -836,6 +857,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
           </Ligne>
         ))}
         </div>
+        <Ligne titre={tr('Rappeler un danger')} desc={descRepetition}>{champsRepetition}</Ligne>
       </Panneau>
 
       {/* La moitié « action » de §18 : sur un danger, la maison réagit
@@ -852,7 +874,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
         </Ligne>
         {/* « Fermer en cas de fuite » (chantier IoT, étape 3 ; I29) : la bascule a DÉMÉNAGÉ dans la popup de la vanne — un réglage ne se
           * double pas. Ici, la vanne choisie et la valeur de la bascule. */}
-        <Ligne eteint={actOff} ico="water" icoFond="rgba(var(--o-cyan-rgb),.16)" icoCouleur="var(--o-cyan)" titre={tr('L’eau se coupe sur une fuite')} desc={tr('Elle se rouvre à la main, jamais seule. La bascule vit dans la popup de la vanne.')}>
+        <Ligne eteint={actOff} ico="water" icoFond="rgba(var(--o-cyan-rgb),.16)" icoCouleur="var(--o-cyan)" titre={tr('L’eau se coupe sur une fuite')} desc={tr('Elle se rouvre à la main, jamais seule. La bascule vit dans la fiche de la vanne.')}>
           {choixVanne}{etatVanne}
         </Ligne>
       </Panneau>
@@ -880,7 +902,10 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
  * mangerait la moitié de l'écran en défilant. */
 /* Les couleurs d'accent et les deux collections de thèmes : une seule liste,
  * pour l'ordinateur et le téléphone. */
-const ACCENTS = [['', 'Du thème'], ['#2dd4bf', 'Cyan'], ['#a78bfa', 'Violet'], ['#f5a524', 'Ambre'], ['#f87171', 'Rouge']];
+/* Cyan, Violet et Rouge sont les jetons du thème (audit du 08/12, T14) : plus les teintes de Tailwind
+ * (#2dd4bf, #a78bfa, #f87171), les mêmes dans tous les thèmes. `applyLook` les lit dans le thème posé ; un ancien choix
+ * est repris par `readLook`. L'ambre n'a pas de jeton à lui. */
+const ACCENTS = [['', 'Du thème'], ['var(--o-cyan)', 'Cyan'], ['var(--o-purple)', 'Violet'], ['#f5a524', 'Ambre'], ['var(--o-bad)', 'Rouge']];
 /* Givre, Plum Wine, Lavande et The Projekt sont retirés depuis le 19/11 (sa demande) : voir `THEMES_RETIRES` (theme.js). */
 const NATIFS = ['', 'prisme', 'saphir', 'acier', 'atrium', 'ios', 'google', 'neumorphix'];
 const COMMU = ['frosted', 'onedark', 'dracula', 'github', 'tokyo', 'nightowl', 'material'];
@@ -894,7 +919,7 @@ function ParPreview({ themeMode, loggiaTheme = '', hass, userName = '', look = L
   const rooms = normRooms(cfgVal('loggia_rooms', null));
   const t0 = rooms[0] && rooms[0].haid && rooms[0].haid.temp ? S[rooms[0].haid.temp] : null;
   const uTPrev = uniteTemp(t0 ? t0.attributes : null, hass);
-  const temp = t0 && !isNaN(parseFloat(t0.state)) ? parseFloat(t0.state).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' °' + uTPrev : '—';
+  const temp = t0 && !isNaN(parseFloat(t0.state)) ? parseFloat(t0.state).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '\u00a0°' + uTPrev : '—';
   // Le compte d'Objets › Lumières (L11), celui de l'Accueil : la LED d'une borne Wi-Fi n'est pas une lumière de la maison.
   const lightsOn = lumieresDe(S, ctxLumieres()).filter(id => S[id] && S[id].state === 'on').length;
   const en = { ...enHaids(), ...(cfgVal('loggia_energyHaids', null) || {}) };
@@ -903,7 +928,7 @@ function ParPreview({ themeMode, loggiaTheme = '', hass, userName = '', look = L
   const cw = en.consoNow && S[en.consoNow] ? wattsDe(S[en.consoNow]) : null;
   // Arrondi AVANT l'unité (05/10), comme l'arc solaire : 994,6 W s'écrivait
   // « 995 W » quand 995 donne « 1,0 kW » — `cw` arrive brut de `wattsDe`.
-  const conso = cw != null ? (Math.round(Math.abs(cw)) >= 995 ? (Math.abs(cw) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' kW' : Math.round(Math.abs(cw)) + ' W') : '—';
+  const conso = cw != null ? (Math.round(Math.abs(cw)) >= 995 ? (Math.abs(cw) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '\u00a0kW' : Math.round(Math.abs(cw)) + '\u00a0W') : '—'; // l'unité ne part pas seule à la ligne (audit du 10/12, H11)
   const h = now.getHours();
   // Les memes mots que l'Accueil, traduits — l'apercu montrait « Bonjour,
   // Administrateur » en francais au milieu de l'italien (retour du 23/09).
@@ -914,8 +939,8 @@ function ParPreview({ themeMode, loggiaTheme = '', hass, userName = '', look = L
    * par mode, pour que chaque langue accorde son adjectif. */
   const nomTheme = (PRESET_META().find(x => x.id === (loggiaTheme || '')) || PRESET_META()[0]).name;
   const ligneTheme = themeMode === 'light'
-    ? tr('Thème « {nom} » · mode clair.', { nom: nomTheme })
-    : tr('Thème « {nom} » · mode foncé.', { nom: nomTheme });
+    ? tr('Thème « {nom} », mode clair.', { nom: nomTheme })
+    : tr('Thème « {nom} », mode foncé.', { nom: nomTheme });
   // Le lavis d'une carte allumee, a la force choisie dans « Teinte d'état ».
   const force = { sans: 0, discrete: .1, douce: .2, pleine: .32 }[look.tint || 'douce'] ?? .2;
   const lave = (rgb) => force ? 'linear-gradient(180deg,rgba(var(' + rgb + '),' + force + '),rgba(var(' + rgb + '),' + (force / 4) + ') 72%),linear-gradient(180deg,var(--o-surfA),var(--o-surfB))' : 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))';
@@ -923,8 +948,8 @@ function ParPreview({ themeMode, loggiaTheme = '', hass, userName = '', look = L
     <div key={nom} style={{ flex: '0 1 150px', minWidth: cartesSeules ? 0 : 118, padding: cartesSeules ? 12 : '11px 12px', borderRadius: cartesSeules ? 16 : RAD[1], background: allumee ? lave(rgb) : 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', border: 'var(--o-bw,1px) solid ' + (allumee && force ? 'rgba(var(' + rgb + '),.26)' : 'var(--o-bd2)'), boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', display: 'flex', flexDirection: cartesSeules ? 'row' : 'column', alignItems: cartesSeules ? 'center' : 'stretch', gap: cartesSeules ? 10 : 12, minHeight: 0 }}>
       <span style={{ width: 28, height: 28, borderRadius: 9, background: 'rgba(var(' + rgb + '),.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i={ico} size={13} color={c} /></span>
       <span style={{ lineHeight: 1.25, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</span>
-        <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etat}</span>
+        <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</span>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etat}</span>
       </span>
     </div>
   );
@@ -935,13 +960,13 @@ function ParPreview({ themeMode, loggiaTheme = '', hass, userName = '', look = L
     </div>
   );
   return (
-    <div className="o-par-preview" role="img" aria-label={tr('Aperçu') + ' · ' + ligneTheme}
+    <div className="o-par-preview" role="img" aria-label={tr('Aperçu du thème') + ' · ' + ligneTheme}
       style={{ position: collante ? 'sticky' : 'relative', top: collante ? 'calc(var(--o-safe-top,0px) + 12px)' : 'auto', zIndex: collante ? 6 : 'auto', overflow: 'hidden', borderRadius: RAD[0], background: 'var(--o-bg)', border: 'var(--o-bw,1px) solid var(--o-bd1)', boxShadow: '0 18px 40px -24px rgba(0,0,0,.6)', padding: '16px 18px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: 'var(--o-bggrad)', opacity: .55, pointerEvents: 'none' }} />
       <div style={{ position: 'relative', flex: '1 1 180px', minWidth: 0 }}>
-        <div style={{ ...CAPITALES, fontSize: 10, color: 'var(--o-text2)' }}>{tr('Aperçu')} · {nomTheme} · {themeMode === 'light' ? tr('Clair') : themeMode === 'auto' ? tr('Auto') : tr('Foncé')}</div>
+        <div style={{ ...etiquette(12), color: 'var(--o-text2)' }}>{tr('Aperçu du thème')} · {nomTheme} · {themeMode === 'light' ? tr('Clair') : themeMode === 'auto' ? tr('Auto') : tr('Foncé')}</div>
         <div style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontWeight: 500, fontSize: 23, lineHeight: 1.15, marginTop: 4 }}>{greet}{userName ? ', ' + nomProfil(userName) : ''}</div>
-        <div style={{ display: 'inline-flex', marginTop: 10, padding: '7px 12px', borderRadius: RAD[1] / 1.6, background: 'var(--o-accent-fond)', color: '#fff', fontSize: 11.5, fontWeight: 800 }}>{tr('Accent')}</div>
+        <div style={{ display: 'inline-flex', marginTop: 10, padding: '7px 12px', borderRadius: RAD[1] / 1.6, background: 'var(--o-accent-fond)', color: '#fff', fontSize: 12, fontWeight: 700 }}>{tr('Accent')}</div>
       </div>
       {carte('bulb', tr('Lumières'), trN(lightsOn, '{n} allumée', '{n} allumées'), 'var(--o-lampe)', '--o-lampe-rgb', true)}
       {carte('temperature-high', rooms[0] ? rooms[0].room : tr('Pièce'), temp, 'var(--o-orange)', '--o-orange-rgb', false)}
@@ -1013,7 +1038,7 @@ function ResetLoggiaBtn() {
     }
     window.location.reload();
   };
-  return <button disabled={enCours} onClick={() => { if (arm) doReset(); else setArm(true); }} style={{ ...btnDanger, flexShrink: 0, background: arm ? 'var(--o-bad-fond)' : 'transparent', color: arm ? '#fff' : 'var(--o-bad)', transition: 'background .2s, color .2s' }}>{etape === 'raz' ? tr('Remise à zéro…') : enCours ? tr('Sauvegarde…') : arm ? tr('Confirmer ?') : tr('Remettre à zéro…')}</button>;
+  return <button disabled={enCours} onClick={() => { if (arm) doReset(); else setArm(true); }} style={{ ...btnDanger, flexShrink: 0, background: arm ? 'var(--o-bad-fond)' : 'transparent', color: arm ? '#fff' : 'var(--o-bad)', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)' }}>{etape === 'raz' ? tr('Remise à zéro…') : enCours ? tr('Sauvegarde…') : arm ? tr('{action} ?', { action: tr('Remettre à zéro') }) : tr('Remettre à zéro…')}</button>;
 }
 
 /* Ce qu'un echec veut dire, dans la langue de l'ecran.
@@ -1106,8 +1131,11 @@ function ImportConfigBtn() {
   return (
     <>
       {r && (
+        /* Deux phrases sur deux lignes, plus de tiret long ni de points en chaîne (audit du 10/12, I12, H4) : ce que contient le
+         * fichier, puis ce qui arrive à la configuration actuelle. */
         <span role="status" style={{ flex: '1 1 100%', fontSize: 12, fontWeight: 700, color: 'var(--o-text1)' }}>
-          {date} · {tr('Pièces : {n}', { n: r.pieces })} · {tr('Profils : {n}', { n: r.profils })} — {tr('la configuration actuelle sera d’abord sauvegardée.')}
+          <span style={{ display: 'block' }}>{[date, trN(r.pieces, '{n} pièce', '{n} pièces'), trN(r.profils, '{n} profil', '{n} profils')].join(', ')}</span>
+          <span style={{ display: 'block', fontWeight: 500, color: 'var(--o-text2)' }}>{tr('La configuration actuelle sera d’abord sauvegardée.')}</span>
         </span>
       )}
       <input ref={fichier} aria-label={tr('Importer un fichier de configuration')} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={choisir} />
@@ -1122,9 +1150,9 @@ function ImportConfigBtn() {
 /* Le pas à pas d'une marge, au téléphone (maquette v4). */
 const PasTel = ({ px, auto, onStep, label }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: 10, background: 'var(--o-s1)' }}>
-    <button type="button" onClick={() => onStep(-2)} aria-label={tr('Réduire') + ' ' + label} style={{ width: 28, height: 26, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'transparent', color: 'var(--o-text1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="minus-small" size={14} /></button>
+    <button type="button" onClick={() => onStep(-2)} aria-label={tr('Réduire {x}', { x: label })} style={{ width: 28, height: 26, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'transparent', color: 'var(--o-text1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="minus-small" size={14} /></button>
     <span style={{ minWidth: 58, textAlign: 'center', fontSize: 12, fontWeight: 800, color: auto ? 'var(--o-text2)' : 'var(--o-text)' }}>{auto ? tr('Auto') : Math.round(px) + ' px'}</span>
-    <button type="button" onClick={() => onStep(2)} aria-label={tr('Augmenter') + ' ' + label} style={{ width: 28, height: 26, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'transparent', color: 'var(--o-text1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="plus-small" size={14} /></button>
+    <button type="button" onClick={() => onStep(2)} aria-label={tr('Augmenter {x}', { x: label })} style={{ width: 28, height: 26, borderRadius: 8, border: 'none', cursor: 'pointer', background: 'transparent', color: 'var(--o-text1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="plus-small" size={14} /></button>
   </div>
 );
 
@@ -1146,6 +1174,16 @@ function AjoutProfilTel({ onAjouter }) {
       </LignesTel>
     </CarteTel>
   );
+}
+
+/* Le refus d'enregistrer le code, dit dans la langue de l'écran (audit du 10/12, I6) ; le détail brut part dans la console.
+ * La même lecture qu'à l'arrivée (Onboarding.jsx) : `unauthorized`, le format refusé — le motif du composant est écrit sans
+ * accents, en français —, puis les refus que la table connaît. */
+function texteCodeRefuse(e) {
+  if (e && e.code === 'unauthorized') return tr('Réservé aux administrateurs.');
+  if (e && e.code === 'invalid_format') return tr('Le code fait de 4 à 8 chiffres.');
+  if (e) console.warn('Loggia : code administrateur non enregistré', e);
+  return texteRefus(e) || tr('Enregistrement impossible.');
 }
 
 /* Le panneau « Accès » des Profils (maquette v3, 02/11) : ce qui protège les
@@ -1173,9 +1211,10 @@ function AdminPinEditor({ hass, admin = false, users = [], tel = false }) {
     setEnCours(true);
     try {
       await h.callWS({ type: 'loggia/pin/definir', pin: np });
-      setDefini(true); setNp(''); setCf(''); setOuvert(false); setMsg({ ok: true, t: tr('Code administrateur mis à jour — le même sur tous les appareils.') });
+      setDefini(true); setNp(''); setCf(''); setOuvert(false); setMsg({ ok: true, t: tr('Code administrateur mis à jour : le même sur tous les appareils.') });
     } catch (e) {
-      setMsg({ ok: false, t: e && e.code === 'unauthorized' ? tr('Réservé aux administrateurs.') : ((e && (e.message || e.code)) || tr('Enregistrement impossible.')) });
+      // La phrase traduite d'abord, le détail brut à la console (audit du 10/12, I6) : même lecture qu'à l'arrivée.
+      setMsg({ ok: false, t: texteCodeRefuse(e) });
     } finally { setEnCours(false); }
   };
   const inp = { width: 170, maxWidth: '100%', padding: '9px 12px', borderRadius: 10, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 15, fontWeight: 700, letterSpacing: '.3em', textAlign: 'center', fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' };
@@ -1216,7 +1255,7 @@ function AdminPinEditor({ hass, admin = false, users = [], tel = false }) {
       )}
       {ouvert && (
         <BottomSheet onClose={fermer} title={defini ? tr('Changer le code') : tr('Définir le code')}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.45, marginBottom: 6 }}>{tr('De 4 à 8 chiffres. Haché par le composant, jamais affiché.')}</div>
+          <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.45, marginBottom: 6 }}>{tr('De 4 à 8 chiffres. Haché par le composant, jamais affiché.')}</div>
           <Ligne titre={tr('Le code')} style={{ padding: '14px 0', borderTop: 'none' }}>
             <input aria-label={tr('Nouveau code')} value={np} onChange={e => { setNp(dg(e.target.value)); setMsg(null); }} inputMode="numeric" placeholder="••••" type="password" autoComplete="new-password" style={inp} />
           </Ligne>
@@ -1262,7 +1301,7 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
   ];
   /* Supprimer un profil ne se rattrape pas (audit du 12/11, à sa demande) : ses favoris, son menu et son thème partent avec
    * lui, et le bouton partait d'un seul appui. Deux appuis, comme la remise à zéro de Loggia : le premier arme le bouton, qui
-   * passe au rouge plein et dit « Confirmer ? » ; sans second appui, il se désarme seul au bout de 4 s. */
+   * passe au rouge plein et dit « Supprimer ? » (audit du 10/12, I2) ; sans second appui, il se désarme seul au bout de 4 s. */
   const [armeSuppr, setArmeSuppr] = useState(false);
   useEffect(() => { if (!armeSuppr) return undefined; const t = setTimeout(() => setArmeSuppr(false), 4000); return () => clearTimeout(t); }, [armeSuppr]);
   const basculeVue = (vid) => setVues(v => v.indexOf(vid) >= 0 ? v.filter(x => x !== vid) : [...v, vid]);
@@ -1270,7 +1309,7 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
   /* Les cases cochées dont le COMPOSANT garde l'écriture (DROITS_ADMIN_HA,
    * state.js) : l'avertissement, plus bas, les nomme. */
   const sousAdminHA = DROITS.filter(([did]) => DROITS_ADMIN_HA.indexOf(did) >= 0 && droits.indexOf(did) >= 0).map(([, lb]) => tr(lb));
-  const inp = { width: '100%', padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 14, fontWeight: 600, boxSizing: 'border-box' };
+  const inp = { width: '100%', padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 14, fontWeight: 500, boxSizing: 'border-box' };
   const save = () => { const n = name.trim(); if (!n) return; onSave({ name: n, role, c, sub: role + ' · ' + n.toLowerCase().replace(/\s+/g, '.'), vues: role === 'Admin' ? [] : vues, droits: role === 'Admin' ? [] : droits }); };
   const roleBtn = (on) => ({ flex: 1, padding: 11, borderRadius: 10, border: '1px solid ' + (on ? 'transparent' : 'var(--o-bd1)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s2)', color: on ? '#fff' : 'var(--o-text1)', fontWeight: 700, fontSize: 13, cursor: 'pointer' });
   /* Le nom de chaque pastille, dans l'ordre de USER_COLORS (ui.jsx) — lot 13
@@ -1294,11 +1333,11 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
      * l'utilisateur », pas « G Modifier l'utilisateur ». */
     <BottomSheet onClose={onClose} title={(
       <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 19, color: '#fff', background: `linear-gradient(135deg,${c},rgba(${cl_hexRgb(c)},.6))` }}>{(name.trim()[0] || '?').toUpperCase()}</span>
+        <AvatarProfil u={{ ...(user || {}), c, name: name.trim() || '?' }} taille={44} />
         {user ? tr("Modifier l'utilisateur") : tr('Nouvel utilisateur')}
       </span>
     )}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 6 }}>{tr('NOM')}</div>
+      <div style={{ ...etiquette(12), marginBottom: 6 }}>{tr('Nom')}</div>
       {/* Plus d'`autoFocus` (lot 13 de l'audit du 03/10) : la feuille pose
         * d'elle-même le focus sur son premier champ, ce nom. Un `autoFocus` le
         * prenait AVANT elle ; elle retenait alors ce champ comme l'élément à
@@ -1306,18 +1345,18 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
         * le clavier repartait du haut de la page, pas du bouton qui l'avait
         * ouverte. */}
       <input aria-label={tr('Nom')} value={name} onChange={e => setName(e.target.value)} placeholder={tr('Nom')} style={{ ...inp, marginBottom: 16 }} />
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 6 }}>{tr('RÔLE')}</div>
+      <div style={{ ...etiquette(12), marginBottom: 6 }}>{tr('Rôle')}</div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         <button onClick={() => setRole('Admin')} aria-pressed={role === 'Admin'} style={roleBtn(role === 'Admin')}>{tr('Admin')}</button>
         <button onClick={() => setRole('Famille')} aria-pressed={role === 'Famille'} style={roleBtn(role === 'Famille')}>{tr('Famille')}</button>
       </div>
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 8 }}>{tr('COULEUR')}</div>
+      <div style={{ ...etiquette(12), marginBottom: 8 }}>{tr('Couleur')}</div>
       <div role="group" aria-label={tr('Couleur du profil')} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
         {USER_COLORS.map((col, k) => <button key={col} aria-label={nomsCouleurs[k]} title={nomsCouleurs[k]} aria-pressed={col === c} onClick={() => setC(col)} style={{ width: 32, height: 32, borderRadius: '50%', border: col === c ? '2px solid var(--o-text)' : '2px solid transparent', background: col, cursor: 'pointer', flexShrink: 0 }} />)}
       </div>
       {role !== 'Admin' && (<>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 4 }}>{tr('VUES AUTORISÉES')}</div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginBottom: 8 }}>{tr("Rien de coché = tout est visible. L'Accueil et les fiches restent toujours accessibles.")}</div>
+        <div style={{ ...etiquette(12), marginBottom: 4 }}>{tr('Vues autorisées')}</div>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginBottom: 8 }}>{tr("Rien de coché = tout est visible. L'Accueil et les fiches restent toujours accessibles.")}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
           {VUES_CHOIX.map(([vid, lb]) => { const on = vues.indexOf(vid) >= 0; return (
             <button key={vid} onClick={() => basculeVue(vid)} aria-pressed={on}
@@ -1326,8 +1365,8 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
         </div>
       </>)}
       {role !== 'Admin' && (<>
-        <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 4 }}>{tr('AUTORISATIONS')}</div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginBottom: 8 }}>{tr('Rien de coché = aucune. Ajouter, modifier ou supprimer un profil, et le code admin, restent réservés à un administrateur.')}</div>
+        <div style={{ ...etiquette(12), marginBottom: 4 }}>{tr('Autorisations')}</div>
+        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginBottom: 8 }}>{tr('Rien de coché = aucune. Ajouter, modifier ou supprimer un profil, et le code admin, restent réservés à un administrateur.')}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
           {DROITS.map(([did, lb]) => { const on = droits.indexOf(did) >= 0; return (
             <button key={did} onClick={() => basculeDroit(did)} aria-pressed={on}
@@ -1349,7 +1388,7 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
         )}
       </>)}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        {onDelete && <button onClick={() => { if (armeSuppr) onDelete(); else setArmeSuppr(true); }} style={{ padding: '11px 15px', borderRadius: 14, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.4)', color: 'var(--o-bad)', fontWeight: 700, fontSize: 13, cursor: 'pointer', transition: 'background .2s, color .2s', ...(armeSuppr ? SUPPR_ARME : null) }}>{armeSuppr ? tr('Confirmer ?') : tr('Supprimer')}</button>}
+        {onDelete && <button onClick={() => { if (armeSuppr) onDelete(); else setArmeSuppr(true); }} style={{ padding: '11px 15px', borderRadius: 14, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.4)', color: 'var(--o-bad)', fontWeight: 700, fontSize: 13, cursor: 'pointer', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(armeSuppr ? SUPPR_ARME : null) }}>{armeSuppr ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>}
         <div style={{ flex: 1 }} />
         <button onClick={save} style={{ padding: '11px 18px', borderRadius: 14, background: 'var(--o-accent-fond)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{tr('Enregistrer')}</button>
       </div>
@@ -1394,8 +1433,8 @@ function FondPhotoBtn({ actif, fondV, onLook }) {
       </span>
       {photo && (
         <span style={{ display: 'flex', gap: 10 }}>
-          <button onClick={() => fichierRef.current && fichierRef.current.click()} style={{ border: 'none', background: 'transparent', color: 'var(--o-text3)', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>{tr('changer')}</button>
-          <button onClick={() => { try { localStorage.removeItem(FOND_PHOTO_CLE); } catch {} prev(); retirerFond().catch(() => {}); onLook({ ...(actif ? { fond: 'aucun' } : {}), fondV: null }); }} style={{ border: 'none', background: 'transparent', color: 'var(--o-text3)', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>{tr('retirer')}</button>
+          <button onClick={() => fichierRef.current && fichierRef.current.click()} style={{ border: 'none', background: 'transparent', color: 'var(--o-text3)', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>{tr('changer')}</button>
+          <button onClick={() => { try { localStorage.removeItem(FOND_PHOTO_CLE); } catch {} prev(); retirerFond().catch(() => {}); onLook({ ...(actif ? { fond: 'aucun' } : {}), fondV: null }); }} style={{ border: 'none', background: 'transparent', color: 'var(--o-text3)', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>{tr('retirer')}</button>
         </span>
       )}
     </span>
@@ -1405,7 +1444,8 @@ function FondPhotoBtn({ actif, fondV, onLook }) {
 // Éditeur de vue custom (modal admin) : nom, icône, sélection d'entités avec recherche.
 function CvEditor({ cv, hass, onSave, onClose }) {
   const [name, setName] = useState(cv ? cv.name : '');
-  const [icon, setIcon] = useState(cv ? cv.icon : 'sparkles');
+  // Une mise en page, neutre, plus les « étincelles » (audit du 08/12, C13).
+  const [icon, setIcon] = useState(cv ? cv.icon : ICONE_VUE_PERSO);
   const [ents, setEnts] = useState(cv ? [...cv.ents] : []);
   const inp = cvInp;
   const save = () => { const n = name.trim(); if (!n) return; onSave({ id: cv ? cv.id : 'cv_' + Math.random().toString(36).slice(2, 8), name: n, icon, ents }); };
@@ -1415,9 +1455,9 @@ function CvEditor({ cv, hass, onSave, onClose }) {
      * par son titre, Échap, le fond inerte, le focus rendu au bouton qui l'a
      * ouverte, et la croix à la place d'« Annuler ». */
     <BottomSheet onClose={onClose} title={cv ? tr('Modifier la vue') : tr('Nouvelle vue')}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', letterSpacing: '.04em', marginBottom: 6 }}>{tr('NOM')}</div>
+      <div style={{ ...etiquette(12), marginBottom: 6 }}>{tr('Nom')}</div>
       <input aria-label={tr('Ma vue')} value={name} onChange={e => setName(e.target.value)} placeholder={tr('Ma vue')} style={inp} />
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', letterSpacing: '.04em', margin: '14px 0 6px' }}>{tr('ICÔNE')}</div>
+      <div style={{ ...etiquette(12), margin: '14px 0 6px' }}>{tr('Icône')}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {/* Une grille d'icônes nues : chacune dit son nom et si elle est
           * choisie, sinon c'est « bouton » vingt fois (plan M7). La choisie
@@ -1426,12 +1466,12 @@ function CvEditor({ cv, hass, onSave, onClose }) {
           * sur fond lavé était la dernière exception. */}
         {CV_ICONS.map(ic => { const on = icon === ic; return <button key={ic} aria-label={ic} aria-pressed={on} title={ic} onClick={() => setIcon(ic)} style={{ width: 40, height: 40, borderRadius: 10, border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s2)', color: on ? '#fff' : 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i={ic} size={16} /></button>; })}
       </div>
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', letterSpacing: '.04em', margin: '14px 0 6px' }}>{tr('ENTITÉS ({n})', { n: ents.length })}</div>
+      <div style={{ ...etiquette(12), margin: '14px 0 6px' }}>{tr('Entités ({n})', { n: ents.length })}</div>
       {ents.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-        {ents.map((x, i) => <span key={cvKey(x)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 8px 5px 10px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.12)', border: '1px solid rgba(var(--o-accent-rgb),.25)', fontSize: 12, fontWeight: 700, color: 'var(--o-accent-soft)', maxWidth: '100%' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cvEstTpl(x) ? '{ } ' + (x.name || tr('Template')) : cvName(hass && hass.states && hass.states[x], x)}</span><span role="button" tabIndex={0} aria-label={tr('Retirer cette entité')} onClick={() => setEnts(prev => prev.filter((_, k) => k !== i))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEnts(prev => prev.filter((_, k) => k !== i)); } }} style={{ cursor: 'pointer', fontWeight: 800, opacity: .8 }}>×</span></span>)}
+        {ents.map((x, i) => <span key={cvKey(x)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 8px 5px 10px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.12)', border: '1px solid rgba(var(--o-accent-rgb),.25)', fontSize: 12, fontWeight: 700, color: 'var(--o-accent-soft)', maxWidth: '100%' }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cvEstTpl(x) ? '{ } ' + (x.name || tr('Template')) : cvName(hass && hass.states && hass.states[x], x)}</span><span role="button" tabIndex={0} aria-label={tr('Retirer cette entité')} onClick={() => setEnts(prev => prev.filter((_, k) => k !== i))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEnts(prev => prev.filter((_, k) => k !== i)); } }} style={{ cursor: 'pointer', opacity: .8, display: 'inline-flex' }}><Fi i="cross-small" size={14} /></span></span>)}
       </div>}
       <EntPicker hass={hass} exclude={ents.filter(x => typeof x === 'string')} onPick={(id) => setEnts(prev => prev.indexOf(id) < 0 ? [...prev, id] : prev)} />
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', letterSpacing: '.04em', margin: '14px 0 6px' }}>{tr('OU UNE CARTE TEMPLATE')}</div>
+      <div style={{ ...etiquette(12), margin: '14px 0 6px' }}>{tr('Ou une carte template')}</div>
       <TplForm hass={getHass()} onAdd={(t) => setEnts(prev => [...prev, t])} />
       <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
         <button onClick={save} style={{ padding: '11px 20px', borderRadius: 10, background: 'var(--o-accent-fond)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer', opacity: name.trim() ? 1 : .5 }}>{tr('Enregistrer')}</button>
@@ -1443,7 +1483,7 @@ function CvEditor({ cv, hass, onSave, onClose }) {
 /* ── Onglet Entités : éditeur générique de listes (Paramètres, admin) ──
    cols: [{k, label, ph, domain?, flex?}] — domain propose, sous le champ, les entités de ce domaine (ChampSuggere). */
 
-const entInp = { width: '100%', padding: '9px 11px', borderRadius: 10, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 12, fontWeight: 600, boxSizing: 'border-box', fontFamily: 'inherit' };
+const entInp = { width: '100%', padding: '9px 11px', borderRadius: 10, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 12, fontWeight: 500, boxSizing: 'border-box', fontFamily: 'inherit' };
 
 function EntSection({ title, desc, cols, rows, onRows, addable = true, check = null, sugg = null }) {
   const set = (i, k, v) => onRows(rows.map((r, j) => j === i ? { ...r, [k]: v } : r));
@@ -1460,12 +1500,12 @@ function EntSection({ title, desc, cols, rows, onRows, addable = true, check = n
   return (
     <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', padding: '16px 0 4px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
-        <div style={{ fontSize: 13, fontWeight: 800 }}>{title}</div>
+        <div style={{ fontSize: 13, fontWeight: 700 }}>{title}</div>
         {addable && <button onClick={add} style={{ padding: '5px 11px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>{tr('+ Ajouter')}</button>}
       </div>
-      {desc && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 10 }}>{desc}</div>}
-      <div className="o-enthead" style={{ display: 'flex', gap: 8, padding: '0 2px 5px', fontSize: 10, fontWeight: 800, letterSpacing: '.05em', color: 'var(--o-text3)' }}>
-        {cols.map(c => <span key={c.k} style={{ flex: c.flex || 1, minWidth: 0 }}>{c.label.toUpperCase()}</span>)}
+      {desc && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 10 }}>{desc}</div>}
+      <div className="o-enthead" style={{ display: 'flex', gap: 8, padding: '0 2px 5px', ...etiquette(12) }}>
+        {cols.map(c => <span key={c.k} style={{ flex: c.flex || 1, minWidth: 0 }}>{c.label}</span>)}
         {addable && <span style={{ width: 30, flexShrink: 0 }} />}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1478,10 +1518,10 @@ function EntSection({ title, desc, cols, rows, onRows, addable = true, check = n
                 {st && <span title={st === 'ok' ? tr('Entité trouvée') : tr('Introuvable dans Home Assistant')} style={{ position: 'absolute', right: 9, top: '50%', transform: 'translateY(-50%)', width: 7, height: 7, borderRadius: '50%', background: st === 'ok' ? 'var(--o-ok)' : 'var(--o-bad)', pointerEvents: 'none' }} />}
               </span>
             ); })}
-            {addable && <button onClick={() => del(i)} title={tr('Retirer')} style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, background: 'rgba(var(--o-bad-rgb),.12)', border: 'none', color: 'var(--o-bad)', cursor: 'pointer', fontSize: 14, fontWeight: 800 }}>×</button>}
+            {addable && <button onClick={() => del(i)} title={tr('Retirer')} style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, background: 'rgba(var(--o-bad-rgb),.12)', border: 'none', color: 'var(--o-bad)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="cross-small" size={14} /></button>}
           </div>
         ))}
-        {!rows.length && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, padding: '4px 2px' }}>{tr('Vide.')}</div>}
+        {!rows.length && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, padding: '4px 2px' }}>{tr('Vide.')}</div>}
       </div>
     </div>
   );
@@ -1675,9 +1715,9 @@ function AncienneListeRepas({ hass }) {
   const poids = (r) => (r.g != null ? ' · ' + r.g.toLocaleString(locale()) + ' g' : null);
   const groupe = (titre, items, avecAuto) => (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--o-text2)' }}>{titre}</div>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{titre}</div>
       <ul style={{ margin: '4px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 3 }}>
-        {items.map((r, i) => <li key={i} style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{texte(r, avecAuto)}{poids(r) && <span>{poids(r)}</span>}</li>)}
+        {items.map((r, i) => <li key={i} style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{texte(r, avecAuto)}{poids(r) && <span>{poids(r)}</span>}</li>)}
       </ul>
     </div>
   );
@@ -1687,19 +1727,19 @@ function AncienneListeRepas({ hass }) {
         if (ok === false) { setErr(tr('Réservé aux administrateurs.')); return; }
         setErr(''); relire(n => n + 1);
       })
-      .catch(() => setErr(tr('Enregistrement impossible — la configuration n’a pas été appliquée.')));
+      .catch(() => setErr(tr('Enregistrement impossible. La configuration n’a pas été appliquée.')));
   };
   return (
     <div role="group" aria-labelledby={titreId} style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', marginTop: 16, padding: '14px 0 4px' }}>
-      <div id={titreId} style={{ fontSize: 13, fontWeight: 800, marginBottom: 3 }}>{tr('Ancienne liste de repas')}</div>
-      <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Ces repas venaient d’une liste saisie dans Loggia. Cette liste ne sert plus de planning : la fiche du distributeur lit celui de l’appareil, vos automatisations ou le planning de Loggia. Rien ne change pour vos automatisations : celles qui distribuaient distribuent toujours.')}</div>
+      <div id={titreId} style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>{tr('Ancienne liste de repas')}</div>
+      <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Ces repas venaient d’une liste saisie dans Loggia. Cette liste ne sert plus de planning : la fiche du distributeur lit celui de l’appareil, vos automatisations ou le planning de Loggia. Rien ne change pour vos automatisations : celles qui distribuaient distribuent toujours.')}</div>
       {relies.length > 0 && groupe(trN(relies.length, '{n} repas relié à une automatisation', '{n} repas reliés à une automatisation'), relies, true)}
       {autres.length > 0 && groupe(trN(autres.length, '{n} repas non relié : il ne distribuait rien par lui-même', '{n} repas non reliés : ils ne distribuaient rien par eux-mêmes'), autres, false)}
-      {reserveSansMesure && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 10 }}>{tr('Les grammes de cette liste ne servent plus : sans poids de portion en grammes, la fiche ne compte plus les jours de réserve.')}</div>}
+      {reserveSansMesure && <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>{tr('Les grammes de cette liste ne servent plus : sans poids de portion en grammes, la fiche ne compte plus les jours de réserve.')}</div>}
       {!compteOrdinaire(hass) && (
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
           <BoutonConfirme libelle={tr('Oublier l’ancienne liste')} onConfirme={oublier} />
-          {relies.length > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', flex: '1 1 200px', minWidth: 0 }}>{tr('Les automatisations reliées restent associées au distributeur.')}</span>}
+          {relies.length > 0 && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', flex: '1 1 200px', minWidth: 0 }}>{tr('Les automatisations reliées restent associées au distributeur.')}</span>}
         </div>
       )}
       {err && <div role="alert" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-bad)', marginTop: 8 }}>{err}</div>}
@@ -1727,7 +1767,7 @@ export function useEntConfig(hass) {
   // « [object Object] ».
   const texte = (v) => (typeof v === 'string' ? v : (typeof v === 'number' && Number.isFinite(v)) ? String(v) : '');
   const readEnt = () => ({
-    rooms: avecCle(normRooms(cfgVal('loggia_rooms', null)).map(r => ({ room: r.room || '', icon: r.icon || null, teinte: r.teinte || null, dehors: typeof r.dehors === 'boolean' ? r.dehors : null, temp: (r.haid && r.haid.temp) || '', humidity: (r.haid && r.haid.humidity) || '', co2: (r.haid && r.haid.co2) || '', co2seuil: (r.haid && r.haid.co2seuil) != null ? String(r.haid.co2seuil) : '',
+    rooms: avecCle(normRooms(cfgVal('loggia_rooms', null)).map(r => ({ room: r.room || '', icon: r.icon || null, teinte: r.teinte || null, dehors: typeof r.dehors === 'boolean' ? r.dehors : null, annexe: r.annexe === true, temp: (r.haid && r.haid.temp) || '', humidity: (r.haid && r.haid.humidity) || '', co2: (r.haid && r.haid.co2) || '', co2seuil: (r.haid && r.haid.co2seuil) != null ? String(r.haid.co2seuil) : '',
       lights: Array.isArray(r.haid && r.haid.lights) ? r.haid.lights.join(', ') : ((r.haid && r.haid.lights) || '') }))),
     energy: { ...enHaids(), ...(cfgVal('loggia_energyHaids', null) || {}) },
     alarm: secAlarm() || '',
@@ -1773,7 +1813,7 @@ export function useEntConfig(hass) {
         // L'icone et la teinte choisies dans la fiche de l'accueil (v3.23)
         // ne se reglent pas ici, mais ne doivent pas s'y perdre.
         // « Pièce du dehors » (décision D5, audit du 19/10) se règle dans la fiche de la pièce, et ne doit pas se perdre ici.
-        loggia_rooms: ent.rooms.filter(r => r.room).map(r => ({ room: r.room, ...(r.icon ? { icon: r.icon } : {}), ...(r.teinte ? { teinte: r.teinte } : {}), ...(typeof r.dehors === 'boolean' ? { dehors: r.dehors } : {}), haid: { temp: r.temp || null, humidity: r.humidity || null, co2: r.co2 || null, co2seuil: (Number(r.co2seuil) > 0 ? Math.round(Number(r.co2seuil)) : null),
+        loggia_rooms: ent.rooms.filter(r => r.room).map(r => ({ room: r.room, ...(r.icon ? { icon: r.icon } : {}), ...(r.teinte ? { teinte: r.teinte } : {}), ...(typeof r.dehors === 'boolean' ? { dehors: r.dehors } : {}), ...(r.annexe === true ? { annexe: true } : {}), haid: { temp: r.temp || null, humidity: r.humidity || null, co2: r.co2 || null, co2seuil: (Number(r.co2seuil) > 0 ? Math.round(Number(r.co2seuil)) : null),
           // Vide = toutes les lumieres de la piece. Une liste explicite ne
           // vaut que pour le bouton de la carte, pas pour le comptage.
           lights: String(r.lights || '').split(',').map(s => s.trim()).filter(Boolean) } })),
@@ -1801,7 +1841,7 @@ export function useEntConfig(hass) {
         // l'ancienne liste et les associées, relues ICI, voyagent avec lui.
         loggia_feeder: feederAEcrire(ent, cfgVal('loggia_feeder', null) || loggiaEnt('feeder', null)),
       });
-    } catch { alerter({ titre: tr('Enregistrer et recharger'), texte: tr('Enregistrement impossible — la configuration n’a pas été appliquée.') }); return; }
+    } catch { alerter({ titre: tr('Enregistrer et recharger'), texte: tr('Enregistrement impossible. La configuration n’a pas été appliquée.') }); return; }
     // L'écriture serveur part en arrière-plan : on lui laisse le temps d'aboutir
     // avant de recharger, sinon la page relirait l'ancienne valeur.
     setTimeout(() => window.location.reload(), 700);
@@ -1862,8 +1902,8 @@ function EntSections({ ent, setEnt, entSet, dlists, only = null, hass = null }) 
     alerter({ titre: tr('Détecter automatiquement'), texte: !r.trouves
       ? tr('Aucun capteur supplémentaire trouvé. Rangez vos capteurs dans une zone Home Assistant : la détection s’appuie dessus en premier.')
       : r.parZone
-        ? trN(r.trouves, '{n} capteur détecté ({z} par la zone Home Assistant) — vérifiez puis « Enregistrer et recharger ».', '{n} capteurs détectés ({z} par la zone Home Assistant) — vérifiez puis « Enregistrer et recharger ».', { z: r.parZone })
-        : trN(r.trouves, '{n} capteur détecté par le nom — vérifiez puis « Enregistrer et recharger ».', '{n} capteurs détectés par le nom — vérifiez puis « Enregistrer et recharger ».') });
+        ? trN(r.trouves, '{n} capteur détecté ({z} par la zone Home Assistant). Vérifiez puis « Enregistrer et recharger ».', '{n} capteurs détectés ({z} par la zone Home Assistant). Vérifiez puis « Enregistrer et recharger ».', { z: r.parZone })
+        : trN(r.trouves, '{n} capteur détecté par le nom. Vérifiez puis « Enregistrer et recharger ».', '{n} capteurs détectés par le nom. Vérifiez puis « Enregistrer et recharger ».') });
   };
   return (
     <>
@@ -1872,32 +1912,32 @@ function EntSections({ ent, setEnt, entSet, dlists, only = null, hass = null }) 
           <button onClick={detecter} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 10, background: 'rgba(var(--o-ok-rgb),.13)', border: '1px solid rgba(var(--o-ok-rgb),.3)', color: 'var(--o-ok)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}><Fi i="magic-wand" size={13} />{tr('Détecter automatiquement')}</button>
         </div>
       )}
-      {has('rooms') && <EntSection sugg={sugg} title={tr('Pièces (Accueil)')} desc={tr("Cartes pièces : capteurs température / humidité / CO2 (CO2 optionnel). « Lampes du bouton » choisit ce que l'interrupteur de la carte allume — vide, il agit sur toutes les lumières de la pièce.")} cols={[{ k: 'room', label: tr('Pièce'), ph: tr('Séjour'), flex: .8 }, { k: 'temp', label: tr('Température'), ph: 'sensor.…', domain: 'sensor' }, { k: 'humidity', label: tr('Humidité'), ph: 'sensor.…', domain: 'sensor' }, { k: 'co2', label: 'CO2', ph: facultatif('sensor.…'), domain: 'sensor' }, { k: 'co2seuil', label: tr('Seuil CO₂'), ph: tr('1400 par défaut'), flex: .55 }, { k: 'lights', label: tr('Lampes du bouton'), ph: tr('toutes (light.a, light.b)'), domain: 'light' }]} rows={ent.rooms} onRows={entSet('rooms')} check={check} />}
+      {has('rooms') && <EntSection sugg={sugg} title={tr('Pièces (Accueil)')} desc={tr("Cartes pièces : capteurs température / humidité / CO2 (CO2 optionnel). « Lampes du bouton » choisit ce que l'interrupteur de la carte allume. Vide, il agit sur toutes les lumières de la pièce.")} cols={[{ k: 'room', label: tr('Pièce'), ph: tr('Séjour'), flex: .8 }, { k: 'temp', label: tr('Température'), ph: 'sensor.…', domain: 'sensor' }, { k: 'humidity', label: tr('Humidité'), ph: 'sensor.…', domain: 'sensor' }, { k: 'co2', label: 'CO2', ph: facultatif('sensor.…'), domain: 'sensor' }, { k: 'co2seuil', label: tr('Seuil CO₂'), ph: tr('1400 par défaut'), flex: .55 }, { k: 'lights', label: tr('Lampes du bouton'), ph: tr('toutes (light.a, light.b)'), domain: 'light' }]} rows={ent.rooms} onRows={entSet('rooms')} check={check} />}
       {has('energy') && (
         <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', padding: '16px 0 4px' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 3 }}>{tr('Énergie')}</div>
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 10 }}>{tr("Capteurs de puissance (W) du flux énergétique. Les panneaux solaires, le véhicule et la batterie n'apparaissent sur le schéma que si vous les renseignez.")}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>{tr('Énergie')}</div>
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 10 }}>{tr("Capteurs de puissance (W) du flux énergétique. Les panneaux solaires, le véhicule et la batterie n'apparaissent sur le schéma que si vous les renseignez.")}</div>
           {/* Deux colonnes : a trois, le champ tronquait les noms d'entites,
               qui depassent souvent trente caracteres. */}
           <div className="grid-par-about" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 8 }}>
             {[['consoNow', tr('Consommation')], ['surplusNow', tr('Surplus')], ['solarOutput', tr('Production solaire')],
               ['evNow', tr('Véhicule · charge')], ['batNow', tr('Batterie · puissance')], ['batSoc', tr('Batterie · niveau')]].map(([k, l]) => (
-              <div key={k}><div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.05em', color: 'var(--o-text3)', marginBottom: 4 }}>{l.toUpperCase()}</div><ChampSuggere label={l} value={ent.energy[k] || ''} onChange={val => setEnt(o => ({ ...o, energy: { ...o.energy, [k]: val } }))} placeholder="sensor.…" suggestions={sugg('sensor')} style={entInp} /></div>
+              <div key={k}><div style={{ ...etiquette(12), marginBottom: 4 }}>{l}</div><ChampSuggere label={l} value={ent.energy[k] || ''} onChange={val => setEnt(o => ({ ...o, energy: { ...o.energy, [k]: val } }))} placeholder="sensor.…" suggestions={sugg('sensor')} style={entInp} /></div>
             ))}
           </div>
         </div>
       )}
       {has('alarm') && (
         <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', padding: '16px 0 4px' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 3 }}>{tr('Alarme')}</div>
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 10 }}>{tr("Panneau d'alarme (vue Sécurité, bannière, notifications).")}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>{tr('Alarme')}</div>
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 10 }}>{tr("Panneau d'alarme (vue Sécurité, bannière, notifications).")}</div>
           <ChampSuggere label={tr('Panneau d’alarme')} value={ent.alarm} onChange={val => setEnt(o => ({ ...o, alarm: val }))} placeholder="alarm_control_panel.…" suggestions={sugg('alarm_control_panel')} style={entInp} />
         </div>
       )}
       {has('weather') && (
         <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', padding: '16px 0 4px' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 3 }}>{tr('Météo')}</div>
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 10 }}>{tr("Entité météo : la carte météo sur le côté de l'Accueil, le fond de la bannière, la veille et les conseils d'extérieur.")}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>{tr('Météo')}</div>
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 10 }}>{tr("Entité météo : la carte météo sur le côté de l'Accueil, le fond de la bannière, la veille et les conseils d'extérieur.")}</div>
           <ChampSuggere label={tr('Entité météo')} value={ent.weather} onChange={val => setEnt(o => ({ ...o, weather: val }))} placeholder="weather.…" suggestions={sugg('weather')} style={entInp} />
         </div>
       )}
@@ -1906,7 +1946,7 @@ function EntSections({ ent, setEnt, entSet, dlists, only = null, hass = null }) 
       {has('cams') && <EntSection sugg={sugg} title={tr('Caméras (Accueil)')} desc={tr("Tuiles caméras de l'Accueil (flux live).")} cols={[{ k: 'name', label: tr('Nom'), ph: tr('Entrée'), flex: .7 }, { k: 'haid', label: tr('Entité camera'), ph: 'camera.…', domain: 'camera' }]} rows={ent.cams} onRows={entSet('cams')} />}
       {has('medias') && <EntSection sugg={sugg} title={tr('Lecteurs médias')} desc={tr("Vue Médias. « Compagnon MA » optionnel : entité Music Assistant qui porte titre/pochette (métadonnées + transport).")} cols={[{ k: 'name', label: tr('Nom'), ph: tr('Echo Salon'), flex: .8 }, { k: 'haid', label: tr('Entité native'), ph: 'media_player.…', domain: 'media_player' }, { k: 'ma', label: tr('Compagnon MA'), ph: facultatif('media_player.…'), domain: 'media_player' }]} rows={ent.medias} onRows={entSet('medias')} />}
       {has('climate') && <EntSection sugg={sugg} title={tr('Chauffage')}
-        desc={tr('Un thermostat (climate.…) est trouvé tout seul : rien à saisir. Cette liste sert aux radiateurs fil pilote — un interrupteur entouré de ses aides, que rien ne permet de deviner.')}
+        desc={tr('Un thermostat (climate.…) est trouvé tout seul : rien à saisir. Cette liste sert aux radiateurs fil pilote : un interrupteur entouré de ses aides, que rien ne permet de deviner.')}
         cols={[
           { k: 'name', label: tr('Nom affiché'), ph: tr('Chambre'), flex: .8 },
           { k: 'room', label: tr('Pièce'), ph: tr('Chambre'), flex: .7 },
@@ -1919,14 +1959,14 @@ function EntSections({ ent, setEnt, entSet, dlists, only = null, hass = null }) 
         rows={ent.climate} onRows={entSet('climate')} check={check} />}
       {avecDistributeur && (
         <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', padding: '16px 0 4px' }}>
-          <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 3 }}>{tr('Distributeur de croquettes')}</div>
-          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginBottom: 10 }}>{tr('Désignez l’appareil, ou le réservoir, la portion et, si besoin, le script qui distribue. Le planning se lit dans la fiche du distributeur.')}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>{tr('Distributeur de croquettes')}</div>
+          <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginBottom: 10 }}>{tr('Désignez l’appareil, ou le réservoir, la portion et, si besoin, le script qui distribue. Le planning se lit dans la fiche du distributeur.')}</div>
           <div className="grid-par-about" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(230px,1fr))', gap: 8 }}>
             {/* L'appareil (05/10, ADR 0155) : par la liste de Loggia, jamais un
               * <select> natif ; ceux qui savent distribuer en tête. Un appareil
               * qui n'est plus dans l'index reste choisi, sous son identifiant. */}
             <div>
-              <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.05em', color: 'var(--o-text3)', marginBottom: 4 }}>{tr('Appareil').toUpperCase()}</div>
+              <div style={{ ...etiquette(12), marginBottom: 4 }}>{tr('Appareil')}</div>
               <ListeChoix label={tr('Appareil')} value={ent.feeder.appareil || ''} onChange={val => majFeeder('appareil', val)}
                 options={[{ id: '', label: tr('Aucun') }, ...(ent.feeder.appareil && !appareils.some(a => a.id === ent.feeder.appareil) ? [{ id: ent.feeder.appareil, label: ent.feeder.appareil }] : []), ...appareils]}
                 style={{ ...entInp, minHeight: 37 }} />
@@ -1936,13 +1976,13 @@ function EntSections({ ent, setEnt, entSet, dlists, only = null, hass = null }) 
               ['distribuees', tr('Distribué aujourd’hui'), facultatif('sensor.…'), 'sensor'],
               ['script', tr('Script de distribution'), facultatif('script.…'), 'script']].map(([k, l, ph, d]) => (
               <div key={k}>
-                <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.05em', color: 'var(--o-text3)', marginBottom: 4 }}>{l.toUpperCase()}</div>
+                <div style={{ ...etiquette(12), marginBottom: 4 }}>{l}</div>
                 <ChampSuggere label={l} value={ent.feeder[k] || ''} onChange={val => majFeeder(k, val)} placeholder={ph} suggestions={k === 'script' ? suggestionsScript(sugg(d), candidats) : sugg(d)} style={entInp} />
               </div>
             ))}
           </div>
           {sansCommande && (
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 10 }}>
+            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>
               {candidats.length
                 ? tr('« Distribuer » demande l’appareil, ou le script qui distribue : désignez-le ci-dessus. Proposés d’après leur nom : {s}.', { s: nomsCandidats })
                 : tr('« Distribuer » demande l’appareil, ou le script qui distribue : désignez-le ci-dessus.')}
@@ -2005,7 +2045,7 @@ export function ViewEntSheet({ view, hass, onClose }) {
           <NomFeuille><span style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 700 }}>{tr('Entités de cette vue')}</span></NomFeuille>
           <CroixFeuille />
         </div>
-        <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginBottom: 14 }}>{tr('Autocomplétion en tapant. « Enregistrer » recharge le dashboard pour appliquer.')}</div>
+        <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginBottom: 14 }}>{tr('Autocomplétion en tapant. « Enregistrer » recharge le tableau de bord pour appliquer.')}</div>
         <EntSections ent={ent} setEnt={setEnt} entSet={entSet} dlists={dlists} only={VIEW_ENT_SECTIONS[view]} hass={hass} />
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
           <button onClick={saveEnt} style={{ padding: '10px 18px', borderRadius: 10, background: 'var(--o-accent-fond)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>{tr('Enregistrer et recharger')}</button>
@@ -2048,8 +2088,10 @@ export function lireObservation(h) {
     /* Les veilles (audit du 19/10, H3) : la VMC du CO₂ et la prise des heures creuses partaient même en observation. Leur drapeau
      * vit dans leur configuration, comme celui des volets. La sûreté (alertes.py), elle, n'en a pas : elle agit toujours. */
     lire('loggia/veilles/etat', c => !!(c.simulation && c.simulation.actif)),
-  ]).then(([volets, fenetres, presence, nuit, chauffage, enfant, veilles]) => {
-    const lus = { volets, fenetres, presence, nuit, chauffage, enfant, veilles };
+    // La simulation de présence (lot B3, ADR 0404) : « Observer sans agir » vaut pour elle — rien ne s'allume, le journal dit.
+    lire('loggia/habitee/etat', c => !!(c.simulation && c.simulation.actif)),
+  ]).then(([volets, fenetres, presence, nuit, chauffage, enfant, veilles, habitee]) => {
+    const lus = { volets, fenetres, presence, nuit, chauffage, enfant, veilles, habitee };
     return Object.values(lus).some(v => typeof v === 'boolean') ? lus : null;
   });
 }
@@ -2080,6 +2122,8 @@ export function ecrituresObservation(h, lus, cible) {
     enfant: ['loggia_enfant', () => h.callWS({ type: 'loggia/enfant/config', patch: { simulation: { actif: cible } } }).then((r) => { if (r && r.etat) poserEtatEnfant(r.etat); return r; })],
     // Les veilles (audit du 19/10, H3) : le patch des volets, sous leur clé.
     veilles: ['loggia_veilles', () => h.callWS({ type: 'loggia/veilles/config', patch: { simulation: { actif: cible } } })],
+    // La simulation de présence (lot B3, ADR 0404) : le même patch ; elle finit d'abord ce qu'elle avait allumé.
+    habitee: ['loggia_habitee', () => h.callWS({ type: 'loggia/habitee/config', patch: { simulation: { actif: cible } } })],
   };
   return Object.keys(ecrire).filter(k => lus.includes(k)).map(k => [ecrire[k][0], ecrire[k][1]()]);
 }
@@ -2098,7 +2142,7 @@ function LogoMaj({ pic, plateforme, icone }) {
   if (!src) return <Fi i={icone} size={14} />;
   // `onError` n'est pas une interaction : c'est le repli quand l'image ne charge pas.
   // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-  return <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={() => setKo(k => [...k, src])} />;
+  return <img src={src} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={() => setKo(k => [...k, src])} />;
 }
 
 export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode, onPickTheme, onFollowHa, navbar = true, onToggleNavbar, wxFx = true, onToggleWxFx, ambient = 0, onAmbient, ambPlage = 'toujours', onAmbPlage, retourAcc = 0, onRetourAcc, navMargin = 0, navAuto = true, onNavOffset, onNavOffsetReset, onNavSet, onTopSet, look = LOOK_DEF, onLook, topMargin = 0, topAuto = true, onTopOffset, onTopOffsetReset, hass, users = [], userIdx = 0, isAdmin: profilAdmin = false, onAddUser, onUpdateUser, onDeleteUser, customViews = [], onSaveCustomViews, onNav = null, droits = [] }) {
@@ -2300,9 +2344,9 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   const ciIci = niveauCielIci();
   const descCiel = qualiteCiel === 'leger' ? tr('30 images par seconde, nuages moins détaillés, moitié moins de pluie')
     : qualiteCiel === 'fixe' ? tr('Une image recalculée toutes les 2 minutes, sans animation')
-      : ciIci === 'plein' ? tr('Suit la fluidité de l’appareil · ici : plein')
-        : ciIci === 'leger' ? tr('Suit la fluidité de l’appareil · ici : léger')
-          : ciIci === 'fixe' ? tr('Suit la fluidité de l’appareil · ici : fixe')
+      : ciIci === 'plein' ? tr('Suit la fluidité de l’appareil (ici : plein)')
+        : ciIci === 'leger' ? tr('Suit la fluidité de l’appareil (ici : léger)')
+          : ciIci === 'fixe' ? tr('Suit la fluidité de l’appareil (ici : fixe)')
             : tr('Suit la fluidité de l’appareil');
   /* « Verre des cartes » (ADR 0284) : le même verre, au coût de CET appareil.
    * « Auto » suit la mesure du ciel — plein donne Plein, léger ou fixe donnent
@@ -2319,8 +2363,8 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   const veIci = verreMesure();
   const descVerre = verre === 'plein' ? tr('Flou calculé en direct derrière chaque carte')
     : verre === 'leger' ? tr('Fond flouté une seule fois, pour les tablettes anciennes')
-      : veIci === 'plein' ? tr('Suit la fluidité de l’appareil · ici : plein')
-        : veIci === 'leger' ? tr('Suit la fluidité de l’appareil · ici : léger')
+      : veIci === 'plein' ? tr('Suit la fluidité de l’appareil (ici : plein)')
+        : veIci === 'leger' ? tr('Suit la fluidité de l’appareil (ici : léger)')
           : tr('Suit la fluidité de l’appareil');
   /* « Nuit de l'écran » (ADR 0287) : sur CET appareil, du coucher au lever. */
   const [nuit, setNuit] = useState(lireNuit);
@@ -2345,6 +2389,36 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
    * seulement aux mises à jour qui savent le faire (`donneesInstall`, miseajour.js). */
   const [updSauver, setUpdSauver] = useState(true);
   const updInstaller = (u) => commanderService(hass, u.id, 'update', 'install', donneesInstall(u, updSauver));
+  /* « Tout installer » en ordre (lot H, ADR 0410, S3 ; ordremaj.js) : un élément après l'autre, le cœur en dernier, arrêt à la première
+   * erreur. L'appel part par `hass.callService` — son refus se lit ici —, et l'état se relit sur le `hass` du moment (une référence
+   * vivante : l'objet est remplacé à chaque changement d'état). */
+  const [suiteMaj, setSuiteMaj] = useState(null);
+  const hassMaj = useRef(hass);
+  hassMaj.current = hass;
+  const vivantMaj = useRef(true);
+  useEffect(() => { vivantMaj.current = true; return () => { vivantMaj.current = false; }; }, []);
+  const lancerTout = (plan) => {
+    if (!plan.etapes.length) return;
+    setSuiteMaj({ etat: 'cours', i: 1, total: plan.etapes.length, u: plan.etapes[0] });
+    installerEnOrdre(plan, {
+      installer: (u) => {
+        setUpdBusy(b => ({ ...b, [u.id]: Date.now() }));
+        const h = hassMaj.current;
+        return h && h.callService ? Promise.resolve(h.callService('update', 'install', donneesInstall(u, updSauver))) : Promise.reject(new Error('indisponible'));
+      },
+      etat: (u) => {
+        const st = hassMaj.current && hassMaj.current.states ? hassMaj.current.states[u.id] : null;
+        if (!st) return { enCours: false, aJour: true };
+        const prog = (st.attributes || {}).in_progress;
+        return { enCours: prog === true || typeof prog === 'number', aJour: st.state !== 'on' };
+      },
+      attendre: (ms) => new Promise(r => setTimeout(r, ms)),
+      maintenant: () => Date.now(),
+      surEtape: (info) => { if (vivantMaj.current) setSuiteMaj(info); },
+      surRefusTardif: (u) => { if (vivantMaj.current) setSuiteMaj({ etat: 'arret', i: 0, total: plan.etapes.length, u, motif: 'refus' }); },
+      vivant: () => vivantMaj.current,
+    });
+  };
   const askInstall = (u) => {
     if (updConfirm === u.id) { setUpdConfirm(null); clearTimeout(updTimer.current); setUpdBusy(b => ({ ...b, [u.id]: Date.now() })); updInstaller(u); return; }
     setUpdConfirm(u.id); clearTimeout(updTimer.current); updTimer.current = setTimeout(() => setUpdConfirm(null), 4000);
@@ -2357,7 +2431,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
     // « Home Assistant Core Update » : le mot de la fin ne dit rien de plus
     // que la section ou il s'affiche.
     const nom = String(at.friendly_name || at.title || id.replace('update.', '').replace(/_/g, ' ')).replace(/\s+(update|mise à jour)$/i, '');
-    return { id, name: nom, avail: s.state === 'on', installed: at.installed_version, latest: at.latest_version, prog, pic: at.entity_picture, plateforme: plateformeDe(id), notes: lienSur(at.release_url), sauvegarde: accepteSauvegarde(s) };
+    return { id, name: nom, avail: s.state === 'on', installed: at.installed_version, latest: at.latest_version, prog, pic: at.entity_picture, plateforme: plateformeDe(id), titre: at.title, notes: lienSur(at.release_url), sauvegarde: accepteSauvegarde(s) };
   }) : [];
   // purge l'optimiste dès que HA prend le relais (in_progress réel) ou que la MàJ est terminée (state off)
   const connecte = !!hass;
@@ -2549,35 +2623,37 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   }, [connecte, peutRegles]);
 
   // Sections du sommaire : chiffre mis en avant + accroche.
+  /* Les icônes des sections, toutes à l'encre secondaire (audit du 08/12, A8) : une couleur par section, dans
+   * un carré teinté de la même, faisait l'« arc-en-ciel en carrés » des interfaces passe-partout. */
   const SECTIONS = [
-    { id: 'users', name: tr('Profils'), ico: 'users', col: 'var(--o-accent-soft)', bg: 'rgba(var(--o-accent-rgb),.14)',
+    { id: 'users', name: tr('Profils'), ico: 'users', col: 'var(--o-text2)',
       sub: (users[userIdx] || {}).name ? nomProfil((users[userIdx] || {}).name) + ' · ' + tr(String((users[userIdx] || {}).role || '')).toLowerCase() : tr('Profils locaux et code admin'),
       big: String(users.length), unit: tr('profils du foyer'), admin: false },
-    { id: 'apparence', name: tr('Apparence'), ico: 'palette', col: 'var(--o-purple)', bg: 'rgba(var(--o-purple-rgb),.14)',
+    { id: 'apparence', name: tr('Apparence'), ico: 'palette', col: 'var(--o-text2)',
       sub: tr('Thème, mode, effets'), big: (PRESET_META().find(x => x.id === loggiaTheme) || PRESET_META()[0]).name, unit: tr('{n} thèmes', { n: PRESET_META().length }), admin: false, small: true },
-    { id: 'connexion', name: tr('Connexion HA'), long: tr('Connexion à Home Assistant'), ico: 'link', col: 'var(--o-ok)', bg: 'rgba(var(--o-ok-rgb),.14)',
+    { id: 'connexion', name: tr('Connexion HA'), long: tr('Connexion à Home Assistant'), ico: 'link', col: 'var(--o-text2)',
       sub: accessKind, pageSub: tr('Session empruntée au navigateur') + ' · ' + accessKind, big: (lat != null && lat >= 0) ? lat + ' ms' : (hass ? tr('active') : tr('hors ligne')), unit: hass ? tr('session active') : tr('session absente'), admin: false, small: true },
-    { id: 'auto', name: tr('Automatisations'), ico: 'bolt', col: 'var(--o-warn)', bg: 'rgba(var(--o-warn-rgb),.14)',
+    { id: 'auto', name: tr('Automatisations'), ico: 'bolt', col: 'var(--o-text2)',
       sub: tr('Gérées dans Home Assistant'), big: String(autos.filter(a => a.on).length), unit: tr('actives sur {n}', { n: autos.length }), admin: true },
-    { id: 'alertes', name: tr('Alertes'), ico: 'bell', col: 'var(--o-bad)', bg: 'rgba(var(--o-bad-rgb),.14)',
+    { id: 'alertes', name: tr('Alertes'), ico: 'bell', col: 'var(--o-text2)',
       sub: tr('Sûreté poussée sur téléphone'), big: tr('notify'), unit: tr('via app compagnon'), admin: true, small: true },
-    { id: 'maj', name: tr('Mises à jour'), ico: 'refresh', col: 'var(--o-warn2)', bg: 'rgba(var(--o-warn2-rgb),.14)',
+    { id: 'maj', name: tr('Mises à jour'), ico: 'refresh', col: 'var(--o-text2)',
       sub: upsAvail ? tr('Firmwares et modules') : tr('Tout est à jour'), big: String(upsAvail || 0), unit: upsAvail ? tr('en attente') : tr('à jour'), admin: true, dot: upsAvail > 0 },
-    { id: 'inter', name: tr('Interrupteurs'), ico: 'apps', col: 'var(--o-purple)', bg: 'rgba(var(--o-purple-rgb),.14)',
+    { id: 'inter', name: tr('Interrupteurs'), ico: 'apps', col: 'var(--o-text2)',
       sub: tr('Boutons sans fil Zigbee'), big: String(nbInter), unit: nbInter ? tr('réglés') : tr('à régler'), admin: true },
-    { id: 'regles', name: tr('Règles'), ico: 'bolt', col: 'var(--o-cyan)', bg: 'rgba(var(--o-cyan-rgb),.14)',
+    { id: 'regles', name: tr('Règles'), ico: 'bolt', col: 'var(--o-text2)',
       sub: tr('Ce que Loggia fait tout seul'), big: String(nbVolRegles), unit: nbVolRegles ? tr('règles actives') : tr('à régler'), admin: true },
     // « Menu » et « Écrans », les noms du rail, partout (audit du 12/11) : la carte disait « Vues » et « Appareils ».
-    { id: 'vues', name: tr('Menu'), ico: 'layout-fluid', col: 'var(--o-cyan)', bg: 'rgba(var(--o-cyan-rgb),.14)',
+    { id: 'vues', name: tr('Menu'), ico: 'layout-fluid', col: 'var(--o-text2)',
       // Compté, plus écrit en dur : « 11 + les vues perso » était juste le jour
       // où on l'a tapé, et se serait démenti à la vue suivante (plan, M4).
       sub: tr('Menu latéral et vues perso'), big: String(1 + VUES_PRINCIPALES.length + HIDDEN_VIEWS().length + customViews.length), unit: tr('vues disponibles'), admin: true },
     /* Les écrans de la maison, et la mise en page de celui-ci (ADR 0222) :
      * ouverte à tous — chacun règle SON écran. */
-    { id: 'appareils', name: tr('Écrans'), ico: 'screen', col: 'var(--o-accent-soft)', bg: 'rgba(var(--o-accent-rgb),.14)',
+    { id: 'appareils', name: tr('Écrans'), ico: 'screen', col: 'var(--o-text2)',
       sub: tr('Cet écran et sa mise en page'), big: String(Math.max(1, Object.keys(appareilsConnus()).length)), unit: tr('écrans connus'), admin: false, small: true },
-    { id: 'about', name: tr('À propos'), ico: 'info', col: 'var(--o-text2)', bg: 'var(--o-s1)',
-      sub: tr('React + Vite · servi par l’intégration'),
+    { id: 'about', name: tr('À propos'), ico: 'info', col: 'var(--o-text2)',
+      sub: tr('React + Vite, servi par l’intégration'),
       big: (LOGGIA_INDEX && LOGGIA_INDEX.componentVersion) ? 'v' + LOGGIA_INDEX.componentVersion : '—',
       unit: tr('version installée'), admin: false, small: true },
   ].filter(x => !x.admin || aD(x.id));
@@ -2596,9 +2672,9 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch { /* rien */ }
           allerAuReglage(v);
         }}
-        style={{ width: '100%', boxSizing: 'border-box', height: 38, padding: '0 12px 0 32px', borderRadius: 11, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }} />
+        style={{ width: '100%', boxSizing: 'border-box', height: 38, padding: '0 12px 0 32px', borderRadius: 11, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 13, fontWeight: 500 }} />
       {rechercheReglage.trim() && !filtrerChoix(optionsRecherche, rechercheReglage).length && (
-        <div role="status" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', marginTop: 6, padding: '0 4px' }}>{tr('Aucun résultat pour « {q} »', { q: rechercheReglage.trim() })}</div>
+        <div role="status" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 6, padding: '0 4px' }}>{tr('Aucun résultat pour « {q} »', { q: rechercheReglage.trim() })}</div>
       )}
     </div>
   );
@@ -2619,11 +2695,11 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
       const g = c ? trN(c.gestes, '{n} geste réglé', '{n} gestes réglés') : null;
       return { sous: tr('Boutons sans fil Zigbee') + (c ? ' · ' + t + ', ' + g : ''), droite: null };
     }
-    if (tab === 'alertes') return { sous: tr('Ce que le téléphone doit apprendre, même dashboard fermé'), droite: null };
+    if (tab === 'alertes') return { sous: tr('Ce que le téléphone doit apprendre, même tableau de bord fermé'), droite: null };
     if (tab === 'auto') return {
       sous: tr('Écrites et gérées dans Home Assistant') + (autos.length ? ' · ' + tr('{a} actives sur {n}', { a: autos.filter(a => a.on).length, n: autos.length }) : ''),
       // La demo n'a pas de Home Assistant derriere elle : pas de lien vers nulle part.
-      droite: window.__loggiaDemo ? null : <a href={accessOrigin + '/config/automation/dashboard'} target="_top" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 800, color: 'var(--o-accent-soft)', textDecoration: 'none' }}>{tr('Ouvrir dans Home Assistant')}<Fi i="arrow-right" size={12} color="var(--o-accent-soft)" /></a>,
+      droite: window.__loggiaDemo ? null : <a href={accessOrigin + '/config/automation/dashboard'} target="_top" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--o-accent-soft)', textDecoration: 'none' }}>{tr('Ouvrir dans Home Assistant')}<Fi i="arrow-right" size={12} color="var(--o-accent-soft)" /></a>,
     };
     if (tab === 'maj') {
       const verifier = () => {
@@ -2635,18 +2711,18 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
       const toutInstaller = () => {
         if (!updAllConfirm) { setUpdAllConfirm(true); setTimeout(() => setUpdAllConfirm(false), 4000); return; }
         setUpdAllConfirm(false);
-        ups.filter(u => u.avail && u.prog === false).forEach(u => { setUpdBusy(b => ({ ...b, [u.id]: Date.now() })); updInstaller(u); });
+        lancerTout(planInstallation(ups));
       };
       return {
         sous: (upsAvail ? tr('{n} en attente', { n: upsAvail }) : tr('Tout est à jour')) + (majVerifie ? ' · ' + tr('vérifié {quand}', { quand: depuisMin((Date.now() - majVerifie) / 60000) }) : ''),
         droite: <>
           <button onClick={verifier} style={btnSecondaire}><Fi i="refresh" size={13} />{tr('Vérifier')}</button>
-          {upsAvail > 1 && <button onClick={toutInstaller} style={{ ...btnPrimaire, background: updAllConfirm ? 'var(--o-warn2)' : btnPrimaire.background }}>{updAllConfirm ? tr('Confirmer ?') : tr('Tout installer ({n})', { n: upsAvail })}</button>}
+          {upsAvail > 1 && <button onClick={toutInstaller} disabled={!!(suiteMaj && suiteMaj.etat === 'cours')} style={{ ...btnPrimaire, background: updAllConfirm ? 'var(--o-warn2)' : btnPrimaire.background, opacity: suiteMaj && suiteMaj.etat === 'cours' ? .5 : 1 }}>{updAllConfirm ? tr('{action} ?', { action: tr('Tout installer ({n})', { n: upsAvail }) }) : tr('Tout installer ({n})', { n: upsAvail })}</button>}
         </>,
       };
     }
     if (tab === 'connexion') return {
-      sous: tr('Session empruntée au navigateur · accès local et distant'),
+      sous: tr('Session empruntée au navigateur, accès local et distant'),
       // Mesuree a l'ouverture de la section : un appel a l'API, pas une supposition.
       droite: !hass ? <Pastille niveau="danger" point>{tr('Session absente')}</Pastille>
         : lat === -1 ? <Pastille niveau="danger" point>{tr('Home Assistant ne répond pas')}</Pastille>
@@ -2756,10 +2832,10 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   ].filter(Boolean);
   const ligneSection = (sec, premier) => (
     <button key={sec.id} data-section={sec.id} onClick={() => setTab(sec.id)} style={{ display: 'flex', alignItems: 'center', gap: 16, width: '100%', padding: '14px 22px', border: 'none', borderTop: premier ? 'none' : FILET, background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-      <span style={{ width: 34, height: 34, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: sec.bg }}><Fi i={sec.ico} size={15} color={sec.col} /></span>
+      <span style={{ width: 22, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i={sec.ico} size={17} color={sec.col} /></span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{sec.long || sec.name}</span>
-        <span style={{ display: 'block', fontSize: 12, fontWeight: 600, lineHeight: 1.45, marginTop: 2, color: 'var(--o-text2)' }}>{resumeSection(sec)}</span>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 500, lineHeight: 1.45, marginTop: 2, color: 'var(--o-text2)' }}>{resumeSection(sec)}</span>
       </span>
       {sec.id === 'maj' && upsAvail > 0 && <Pastille niveau="alerte" capitales>{String(upsAvail)}</Pastille>}
       <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)' }}><Fi i="angle-small-right" size={13} color="var(--o-text1)" /></span>
@@ -2769,10 +2845,10 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
     const on = tab === id;
     const badge = id === 'maj' && upsAvail > 0 ? String(upsAvail) : '';
     return (
-      <button key={id} onClick={() => setTab(id)} aria-current={on ? 'page' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '9px 10px', borderRadius: 11, border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: on ? 800 : 600, textAlign: 'left', background: on ? 'var(--o-accent-fond)' : 'transparent', color: on ? '#fff' : 'var(--o-text1)', transition: 'background .2s, color .2s' }}>
+      <button key={id} onClick={() => setTab(id)} aria-current={on ? 'page' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 11, width: '100%', padding: '9px 10px', borderRadius: 11, border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: on ? 700 : 500, textAlign: 'left', background: on ? 'var(--o-accent-fond)' : 'transparent', color: on ? '#fff' : 'var(--o-text1)', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)' }}>
         <Fi i={ico} size={14} color={on ? '#fff' : col} />
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l}</span>
-        {badge && <span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 9, fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', background: on ? 'rgba(255,255,255,.25)' : 'rgba(var(--o-warn2-rgb),.2)', color: on ? '#fff' : 'var(--o-warn2)' }}>{badge}</span>}
+        {badge && <span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 9, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', background: on ? 'rgba(255,255,255,.25)' : 'rgba(var(--o-warn2-rgb),.2)', color: on ? '#fff' : 'var(--o-warn2)' }}>{badge}</span>}
       </button>
     );
   };
@@ -2785,12 +2861,12 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           {railItem('hub', tr('Vue d’ensemble'), 'apps', 'var(--o-text2)')}
           {GROUPES_PAR.map(g => (
             <div key={g.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <div style={{ ...CAPITALES, fontSize: 10, letterSpacing: '.1em', padding: '16px 10px 6px' }}>{g.l}</div>
+              <div style={{ ...etiquette(12), padding: '16px 10px 6px' }}>{g.l}</div>
               {g.secs.map(sec => railItem(sec.id, NOM_RAIL[sec.id] || sec.name, sec.ico, sec.col))}
             </div>
           ))}
           {!isAdmin && (
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '12px 10px 0', fontSize: 11, fontWeight: 700, lineHeight: 1.4, color: 'var(--o-text3)' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '12px 10px 0', fontSize: 12, fontWeight: 700, lineHeight: 1.4, color: 'var(--o-text3)' }}>
               <span style={{ marginTop: 2, display: 'inline-flex' }}><Fi i="lock" size={11} color="var(--o-text3)" /></span>
               <span>{tr('La maison et le système se règlent depuis un profil administrateur.')}</span>
             </div>
@@ -2802,7 +2878,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
         <>
           <div style={{ minWidth: 0, paddingBottom: 6 }}>
             <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: railEtroit ? 32 : 34, fontWeight: 500, lineHeight: 1.1, letterSpacing: '-.01em' }}>{tr('Paramètres')}</h1>
-            <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 4 }}>
+            <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 4 }}>
               {aRegarder.length
                 ? trN(aRegarder.length, 'Bonjour {nom}. Tout tourne ; une chose mérite un œil.', 'Bonjour {nom}. Tout tourne ; {n} choses méritent un œil.', { nom: prenom })
                 : tr('Bonjour {nom}. Tout tourne, rien ne demande votre attention.', { nom: prenom })}
@@ -2815,7 +2891,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
                   <span style={{ width: 34, height: 34, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-' + a.k + '-rgb),.16)' }}><Fi i={a.ico} size={15} color={'var(--o-' + a.k + ')'} /></span>
                   <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 700 }}>{a.titre}</div>
-                    <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.45, marginTop: 2, color: 'var(--o-text2)' }}>{a.desc}</div>
+                    <div style={{ fontSize: 12, fontWeight: 500, lineHeight: 1.45, marginTop: 2, color: 'var(--o-text2)' }}>{a.desc}</div>
                   </div>
                   <button onClick={() => setTab(a.vers)} style={{ ...btnDiscret, marginLeft: 'auto' }}>{a.bouton}</button>
                 </div>
@@ -2844,16 +2920,16 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             {!avecRail && (
               <div>
                 <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 30, fontWeight: 500, lineHeight: 1.1, letterSpacing: '-.01em' }}>{tr('Paramètres')}</h1>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Profil de {nom} · réglages suivis sur tous ses écrans', { nom: prenom })}</div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Profil de {nom}, réglages suivis sur tous ses écrans', { nom: prenom })}</div>
                 {champReglage({ marginTop: 14 })}
                 <nav aria-label={tr('Sections des paramètres')} style={{ display: 'flex', gap: 2, overflowX: 'auto', scrollbarWidth: 'none', marginTop: 18 }}>
                   {SECTIONS.map(sec => {
                     const on = tab === sec.id;
                     return (
                       <button key={sec.id} type="button" onClick={() => setTab(sec.id)} aria-current={on ? 'page' : undefined}
-                        style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 800 : 600, whiteSpace: 'nowrap', transition: 'background .2s, color .2s', background: on ? 'rgba(var(--o-accent-rgb),.14)' : 'transparent', color: on ? 'var(--o-text)' : 'var(--o-text1)' }}>
+                        style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: on ? 700 : 500, whiteSpace: 'nowrap', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', background: on ? 'rgba(var(--o-accent-rgb),.14)' : 'transparent', color: on ? 'var(--o-text)' : 'var(--o-text1)' }}>
                         <Fi i={sec.ico} size={14} color={on ? 'var(--o-accent)' : 'var(--o-text2)'} />{tr(sec.name)}
-                        {sec.id === 'maj' && upsAvail > 0 && <span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 9, background: 'var(--o-warn2)', color: '#fff', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{upsAvail}</span>}
+                        {sec.id === 'maj' && upsAvail > 0 && <span style={{ minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 9, background: 'var(--o-warn2)', color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{upsAvail}</span>}
                       </button>
                     );
                   })}
@@ -2865,7 +2941,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             {avecRail && tab !== 'about' && tab !== 'alertes' && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 280px', minWidth: 0 }}>
                 <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: railEtroit ? 32 : 34, fontWeight: 500 }}>{curSection ? (NOM_RAIL[curSection.id] || curSection.long || curSection.name) : tr('Paramètres')}</h1>
-                <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 600, marginTop: 4 }}>{enTete.sous}</div>
+                <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 4 }}>{enTete.sous}</div>
               </div>
               {enTete.droite && <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingBottom: 2 }}>{enTete.droite}</div>}
             </div>}
@@ -2883,7 +2959,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
         const themeList = ids.map(id => PRESET_META().find(x => x.id === id)).filter(Boolean);
         const veille = !!ambient;
         const nuitOn = nuit === 'soleil';
-        const discret = { fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' };
+        const discret = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' };
         return avecRail ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
           <ParPreview themeMode={themeMode} loggiaTheme={loggiaTheme} hass={hass} userName={(users[userIdx] || {}).name || ''} look={look} collante={avecRail && !railEtroit} />
@@ -2894,14 +2970,14 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             {/* Chaque thème se montre en petit écran : son fond, sa barre
               * latérale, deux cartes et son accent. Choisi, la carte passe en
               * bleu plein, texte blanc, comme toute puce choisie. */}
-            <div className="grid-par-pal" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10, opacity: notFollow ? 1 : .55, transition: 'opacity .25s', padding: '0 22px 20px' }}>
+            <div className="grid-par-pal" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10, opacity: notFollow ? 1 : .55, transition: 'opacity var(--o-dur) var(--o-courbe)', padding: '0 22px 20px' }}>
               {themeList.map(p => {
                 const on = notFollow && (loggiaTheme || '') === p.id;
                 const fond = cl_hexRgb(p.cols[1]).split(',').map(Number);
                 const vers = (t) => 'rgb(' + fond.map(v => Math.round(v + (255 - v) * t)).join(',') + ')';
                 return (
                   <button key={p.id || 'loggia'} className="o-theme" onClick={() => onPickTheme(p.id)} aria-pressed={on}
-                    style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '7px 7px 11px', borderRadius: 15, border: 'none', cursor: 'pointer', textAlign: 'left', minWidth: 0, fontFamily: 'inherit', transition: 'background .2s, color .2s', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text)' }}>
+                    style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '7px 7px 11px', borderRadius: 15, border: 'none', cursor: 'pointer', textAlign: 'left', minWidth: 0, fontFamily: 'inherit', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text)' }}>
                     <span className="o-theme-pts" aria-hidden="true" style={{ position: 'relative', display: 'block', height: 64, borderRadius: 10, background: p.cols[1], overflow: 'hidden', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.07)' }}>
                       <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '20%', background: vers(.05) }} />
                       <span style={{ position: 'absolute', left: '5%', top: 12, width: '10%', height: 4, borderRadius: 2, background: p.cols[0] }} />
@@ -2911,10 +2987,10 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
                       <span style={{ position: 'absolute', left: '27%', top: 39, width: '24%', height: 14, borderRadius: 5, background: p.cols[0] }} />
                     </span>
                     <span className="o-theme-tete" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 4px', minWidth: 0 }}>
-                      <span className="o-theme-nom" style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+                      <span className="o-theme-nom" style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
                       {on && <span className="o-theme-ok" style={{ flexShrink: 0, display: 'inline-flex' }}><Fi i="check" size={11} color="#fff" /></span>}
                     </span>
-                    <span className="o-theme-desc" style={{ display: 'block', padding: '0 4px', fontSize: 11, fontWeight: 600, color: on ? 'rgba(255,255,255,.82)' : 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr(p.desc)}</span>
+                    <span className="o-theme-desc" style={{ display: 'block', padding: '0 4px', fontSize: 12, fontWeight: 500, color: on ? '#fff' : 'var(--o-text2)', lineHeight: 1.3, textWrap: 'balance' }}>{tr(p.desc)}</span>
                   </button>
                 );
               })}
@@ -3091,7 +3167,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               opts={[['dark', tr('Sombre')], ['light', tr('Clair')], ['auto', tr('Auto')], ['ha', tr('Suivre Home Assistant')]]}
               onPick={(v) => { if (v === 'ha') { if (notFollow) onFollowHa(); return; } if (!notFollow) onFollowHa(); onMode(v); }} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800 }}>{tr("Couleur d'accent")}</div>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{tr("Couleur d'accent")}</div>
               <div role="group" aria-label={tr("Couleur d'accent")} style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10 }}>
                 {ACCENTS.map(([c, lb]) => {
                   const on = (look.accent || '') === c;
@@ -3099,8 +3175,8 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
                   return (
                     <button key={c || 'auto'} type="button" onClick={() => onLook({ accent: c })} aria-pressed={on}
                       style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, border: 'none', background: 'none', cursor: 'pointer', padding: 2, fontFamily: 'inherit' }}>
-                      <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: teinte, boxShadow: on ? '0 0 0 2px var(--o-bg), 0 0 0 4px ' + teinte : 'none', transition: 'box-shadow .2s' }} />
-                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)' }}>{tr(lb)}</span>
+                      <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: '50%', background: teinte, boxShadow: on ? '0 0 0 2px var(--o-bg), 0 0 0 4px ' + teinte : 'none', transition: 'box-shadow var(--o-dur) var(--o-courbe)' }} />
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{tr(lb)}</span>
                     </button>
                   );
                 })}
@@ -3135,7 +3211,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             <LignesTel>
               <LigneTel titre={tr('Suivre Home Assistant')} desc={tr('Calque le thème actif de Home Assistant.')}><BasculeTel on={haTheme === 'FOLLOW'} cb={onFollowHa} nom={tr('Suivre le thème Home Assistant')} /></LigneTel>
               <LigneTel titre={tr('Langue')} desc={tr('Les noms de pièces et d’appareils viennent de Home Assistant.')}>
-                {menuLangue({ gap: 3, minWidth: 0, maxWidth: '100%', padding: '4px 0', background: 'none', border: 'none', color: 'var(--o-accent-soft)', fontSize: 12, fontWeight: 800 })}
+                {menuLangue({ gap: 3, minWidth: 0, maxWidth: '100%', padding: '4px 0', background: 'none', border: 'none', color: 'var(--o-accent-soft)', fontSize: 12, fontWeight: 700 })}
               </LigneTel>
               <LigneTel ici titre={tr('Barre de navigation')} desc={tr('Accès rapide en bas de l’écran, sur tablette et téléphone.')}><BasculeTel on={!!navbar} cb={onToggleNavbar} nom={tr('Barre de navigation mobile')} /></LigneTel>
             </LignesTel>
@@ -3182,8 +3258,8 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           <CarteTel titre={tr('Matière & formes')} desc={tr('Aucun coût GPU.')} gap={20}>
             <ChoixTel titre={tr('Arrondi')} desc={tr('Rayon des cartes, des champs et des boutons.')} value={look.radius || 'doux'} opts={[['net', tr('Net')], ['doux', tr('Doux')], ['rond', tr('Rond')]]} onPick={v => onLook({ radius: v })} />
             <div>
-              <div style={{ fontSize: 13, fontWeight: 800 }}>{tr("Fond d'écran")}</div>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Votre photo sous les cartes.')}</div>
+              <div style={{ fontSize: 13, fontWeight: 700 }}>{tr("Fond d'écran")}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Votre photo sous les cartes.')}</div>
               <div style={{ display: 'flex', marginTop: 10 }}><FondPhotoBtn actif={(look.fond || 'aucun') === 'photo'} fondV={look.fondV} onLook={onLook} /></div>
             </div>
           </CarteTel>
@@ -3218,12 +3294,12 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
       {tab === 'connexion' && (
         <Panneau titre={tr('Adresses du serveur')} desc={tr('Loggia n’a pas de compte : il emprunte la session Home Assistant ouverte dans ce navigateur.')}
           pied={<>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', flex: '1 1 220px' }}>{tr('Enregistrer recharge Loggia avec ces réglages.')}</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', flex: '1 1 220px' }}>{tr('Enregistrer recharge Loggia avec ces réglages.')}</span>
             <button onClick={resetHaCfg} style={btnSecondaire}>{tr('Rétablir')}</button>
             <button onClick={saveHaCfg} style={btnPrimaire}>{tr('Enregistrer')}</button>
           </>}>
           {[['local', tr('URL locale'), 'http://homeassistant.local:8123'],
-            ['remote', tr('URL distante · Nabu Casa'), 'https://xxxx.ui.nabu.casa']].map(([k, lb, ph]) => (
+            ['remote', tr('URL distante (Nabu Casa)'), 'https://xxxx.ui.nabu.casa']].map(([k, lb, ph]) => (
             <div key={k} className="o-optrow" style={{ padding: '14px 22px', borderTop: FILET }}>
               <div style={{ ...CAPITALES, marginBottom: 8 }}>{lb}</div>
               <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -3261,7 +3337,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               {users.map((u, i) => {
                 const role = u.role === 'Admin' ? tr('Administrateur') : tr(u.role || 'Famille');
                 return (
-                  <LigneTel key={u._k || 'u' + i} ava={userImg(u) ? '' : (u.name || '?').charAt(0).toUpperCase()} avaFond={userImg(u) ? userBg(u) : (u.c || 'var(--o-ok)')}
+                  <LigneTel key={u._k || 'u' + i} ava={initialeProfil(u)} avaFond={fondProfil(u)}
                     titre={u.name} desc={i === userIdx ? tr('{role} · ce compte', { role }) : role}
                     onClick={isAdmin ? () => setEditing({ i, u }) : null} label={tr('Modifier ce profil') + ' · ' + u.name} />
                 );
@@ -3290,7 +3366,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             /* Le rôle est une VALEUR gardée telle quelle (« Admin », « Famille ») :
              * il se traduit à l'affichage, comme dans le menu des profils (audit du 03/10). */
             return (
-              <CarteGens key={u._k || 'u' + i} haut={avecRail ? 176 : 150} ava={userImg(u) ? '' : (u.name || '?').charAt(0).toUpperCase()} avaFond={userImg(u) ? userBg(u) : (u.c || 'var(--o-ok)')}
+              <CarteGens key={u._k || 'u' + i} haut={avecRail ? 176 : 150} ava={initialeProfil(u)} avaFond={fondProfil(u)}
                 nom={u.name} sous={u.role === 'Admin' ? tr('Administrateur') : tr(u.role || 'Famille')} vu={vu || null} actif={moi} etiquette={moi ? tr('Cet écran') : null}
                 onClick={isAdmin ? () => setEditing({ i, u }) : null} label={isAdmin ? tr('Modifier ce profil') + ' · ' + u.name : undefined} />
             );
@@ -3344,16 +3420,16 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             ); })}
           </Panneau>
           {customViews.length > 0 && (
-            <Panneau titre={tr('Mes vues')} desc={tr('Vos vues, avec vos entités — elles apparaissent dans le menu latéral.')}>
+            <Panneau titre={tr('Mes vues')} desc={tr('Vos vues, avec vos entités. Elles apparaissent dans le menu latéral.')}>
               {customViews.map(cv => (
                 <div key={cv.id} className="o-optrow" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 22px', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
                   <span style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-accent-rgb),.14)', color: 'var(--o-accent-soft)' }}><Fi i={cv.icon || 'sparkles'} size={15} /></span>
-                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13.5, fontWeight: 700 }}>{cv.name}</div><div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{trN(cv.ents.length, '{n} entité', '{n} entités')}</div></div>
+                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13.5, fontWeight: 700 }}>{cv.name}</div><div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{trN(cv.ents.length, '{n} entité', '{n} entités')}</div></div>
                   {/* `loggia_customviews` est reservee (03/10) : un compte
                     * ordinaire voit ses vues, sans les gestes qui les reecrivent. */}
                   {!ordinaire && (<>
-                    <button onClick={() => setCvEditing(cv)} title={tr('Modifier')} aria-label={tr('Modifier') + ' ' + cv.name} style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="pencil" size={13} /></button>
-                    <button onClick={() => onSaveCustomViews(customViews.filter(x => x.id !== cv.id))} title={tr('Supprimer')} aria-label={tr('Supprimer') + ' ' + cv.name} style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(var(--o-bad-rgb),.12)', border: 'none', color: 'var(--o-bad)', cursor: 'pointer', fontSize: 15, fontWeight: 800 }}>×</button>
+                    <button onClick={() => setCvEditing(cv)} title={tr('Modifier')} aria-label={tr('Modifier {x}', { x: cv.name })} style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="pencil" size={13} /></button>
+                    <button onClick={() => onSaveCustomViews(customViews.filter(x => x.id !== cv.id))} title={tr('Supprimer')} aria-label={tr('Supprimer {x}', { x: cv.name })} style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(var(--o-bad-rgb),.12)', border: 'none', color: 'var(--o-bad)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Fi i="cross-small" size={15} /></button>
                   </>)}
                 </div>
               ))}
@@ -3380,7 +3456,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           <div key={a.id} className="o-optrow" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 22px 10px 51px', borderTop: FILET }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: a.on ? 'var(--o-text)' : 'var(--o-text2)' }}>{a.name}</div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{a.on ? tr('active') : tr('inactive')}{a.last ? ' · ' + tr('dernière exécution {quand}', { quand: autoRel(a.last) }) : ''}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{a.on ? tr('active') : tr('inactive')}{a.last ? ' · ' + tr('dernière exécution {quand}', { quand: autoRel(a.last) }) : ''}</div>
             </div>
             <button onClick={() => runAuto(a)} title={tr('Exécuter maintenant')} style={btnDiscret}><Fi i="play" size={11} />{tr('Exécuter')}</button>
             <Tgl on={a.on} cb={() => toggleAuto(a)} label={a.name} />
@@ -3392,12 +3468,12 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           <div style={{ flex: '1 1 240px', position: 'relative', minWidth: 0 }}>
             <Fi i="search" size={14} color="var(--o-text3)" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             <input aria-label={tr('Filtrer par nom…')} value={autoQ} onChange={e => setAutoQ(e.target.value)} placeholder={tr('Filtrer par nom…')} spellCheck={false}
-              style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px 10px 38px', borderRadius: 12, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text)', fontSize: 13, fontWeight: 600, fontFamily: 'inherit' }} />
+              style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px 10px 38px', borderRadius: 12, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s2)', color: 'var(--o-text)', fontSize: 13, fontWeight: 500, fontFamily: 'inherit' }} />
           </div>
           <Seg label={tr('Filtrer par état')} value={autoFilter} opts={[['all', tr('Toutes')], ['on', tr('Actives')], ['off', tr('Inactives')]]} onPick={setAutoFilter} />
         </div>
         <Panneau>
-          {!groups.length && <div style={{ padding: '24px 22px', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 600 }}>{autos.length ? tr('Aucune automatisation ne correspond au filtre.') : tr('Aucune automatisation détectée.')}</div>}
+          {!groups.length && <div style={{ padding: '24px 22px', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 500 }}>{autos.length ? tr('Aucune automatisation ne correspond au filtre.') : tr('Aucune automatisation détectée.')}</div>}
           {groups.map((gr, gi) => {
             const isOpen = !!autoOpen[gr.g] || !!q;
             const nOn = gr.items.filter(a => a.on).length;
@@ -3405,10 +3481,10 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               <div key={gr.g}>
                 <button onClick={() => setAutoOpen(o => ({ ...o, [gr.g]: !o[gr.g] }))} aria-expanded={isOpen}
                   style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 14, padding: '13px 22px', background: 'none', border: 'none', borderTop: gi ? FILET : 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-                  <span style={{ display: 'inline-flex', transition: 'transform .22s', transform: isOpen ? 'rotate(90deg)' : 'rotate(0)' }}><Fi i="angle-small-right" size={15} color="var(--o-text3)" /></span>
+                  <span style={{ display: 'inline-flex', transition: 'transform var(--o-dur) var(--o-courbe)', transform: isOpen ? 'rotate(90deg)' : 'rotate(0)' }}><Fi i="angle-small-right" size={15} color="var(--o-text3)" /></span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 14, fontWeight: 800 }}>{nomFam(gr.g)}</span>
-                    <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 }}>{trN(gr.items.length, '{n} automatisation', '{n} automatisations')}</span>
+                    <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>{nomFam(gr.g)}</span>
+                    <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 }}>{trN(gr.items.length, '{n} automatisation', '{n} automatisations')}</span>
                   </span>
                   <Pastille niveau={nOn ? 'ok' : 'neutre'}>{nOn === gr.items.length ? trN(nOn, '{n} active', '{n} actives') : tr('{a} sur {n}', { a: nOn, n: gr.items.length })}</Pastille>
                 </button>
@@ -3430,7 +3506,9 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           // Le mode enfant (chantier Mode enfant, E11) : le plafond qui ramène, la coupure, la pause au coucher.
           enfant: tr('Mode enfant'),
           // Les veilles (audit du 19/10, H3) : la ventilation du CO₂, les heures creuses, et leur téléphone.
-          veilles: tr('Veilles') };
+          veilles: tr('Veilles'),
+          // La simulation de présence (lot B3, ADR 0404) : allume quelques lampes en Vacances.
+          habitee: tr('Simulation de présence') };
         // « Tous » : tous ceux qui ont répondu — un module muet ne compte pas.
         const { actifs, tous } = etatObservation(observe);
         // Des regles qui n'agissent plus : un etat d'attention (ADR 0047).
@@ -3440,7 +3518,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               : tr('En observation : {liste}', { liste: actifs.map(k => noms[k]).join(', ') });
         /* Un module = un panneau à sa teinte, ses règles en lignes (maquette v3, 03/11). La teinte passe
          * par `--o-regle-teinte`, que lit la puce de chaque `RegleEntete`. */
-        const MODULES = [['volets', 'purple', VoletsReglages], ['fenetres', 'orange', FenetresReglages], ['presence', 'ok', PresenceReglages],
+        const MODULES = [['volets', 'purple', VoletsReglages], ['fenetres', 'orange', FenetresReglages], ['presence', 'ok', PresenceEtSimulation],
           ['nuit', 'cyan', NuitReglages], ['veilles', 'warn', VeillesReglages]];
         const mod = MODULES.find(m => m[0] === ongletRegle);
         const Module = mod && mod[2];
@@ -3449,8 +3527,8 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           {!avecRail && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 12, background: 'var(--o-s1)', alignSelf: 'flex-start', maxWidth: '100%', boxSizing: 'border-box' }}>
               <span style={{ lineHeight: 1.25, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>{tr('Observer sans agir')}</span>
-                <span style={{ display: 'block', fontSize: 10.5, fontWeight: 600, color: actifs.length ? 'var(--o-warn)' : 'var(--o-text2)' }}>{texte}</span>
+                <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700 }}>{tr('Observer sans agir')}</span>
+                <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: actifs.length ? 'var(--o-warn)' : 'var(--o-text2)' }}>{texte}</span>
               </span>
               <BasculeTel on={actifs.length > 0} cb={basculerObserve} off={!observe} nom={tr('Observer sans agir')} />
             </div>
@@ -3481,7 +3559,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               const on = ongletRegle === id;
               // Choisi = bleu plein, texte blanc (sa règle des puces).
               return <button key={id} type="button" onClick={() => setOngletRegle(id)} aria-pressed={on}
-                style={{ flex: 'none', padding: '7px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', transition: 'background .2s', background: on ? 'var(--o-accent-fond)' : 'transparent', color: on ? '#fff' : 'var(--o-text2)' }}>{nom}</button>;
+                style={{ flex: 'none', padding: '7px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', transition: 'background var(--o-dur) var(--o-courbe)', background: on ? 'var(--o-accent-fond)' : 'transparent', color: on ? '#fff' : 'var(--o-text2)' }}>{nom}</button>;
             })}
           </div>
           {Module ? (
@@ -3499,9 +3577,9 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
         const groupe = (u) => {
           const meta = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta && typeof LOGGIA_INDEX.entityMeta.get === 'function' ? LOGGIA_INDEX.entityMeta.get(u.id) : null;
           const p = (meta && meta.platform) || '';
-          if (p === 'mqtt') return { g: tr('Firmwares · Zigbee2MQTT'), icone: 'terminal', rang: 0 };
-          if (p === 'zha') return { g: tr('Firmwares · ZHA'), icone: 'terminal', rang: 1 };
-          if (p === 'hacs') return { g: tr('Modules · HACS'), icone: 'apps', rang: 2 };
+          if (p === 'mqtt') return { g: tr('Firmwares (Zigbee2MQTT)'), icone: 'terminal', rang: 0 };
+          if (p === 'zha') return { g: tr('Firmwares (ZHA)'), icone: 'terminal', rang: 1 };
+          if (p === 'hacs') return { g: tr('Modules (HACS)'), icone: 'apps', rang: 2 };
           if (p === 'esphome') return { g: 'ESPHome', icone: 'microchip', rang: 3 };
           if (p === 'hassio' || /^update\.home_assistant_/.test(u.id)) return { g: 'Home Assistant', icone: 'home', rang: 4 };
           return { g: tr('Autres'), icone: 'download', rang: 5 };
@@ -3510,10 +3588,17 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
         ups.forEach(u => { const { g, icone, rang } = groupe(u); let e = groupes.find(x => x.g === g); if (!e) { e = { g, icone, rang, items: [] }; groupes.push(e); } e.items.push(u); });
         groupes.sort((a, b) => a.rang - b.rang);
         const btnIgnorer = { padding: '8px 14px', borderRadius: 11, background: 'transparent', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text2)', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' };
-        const btnInstaller = (arme) => ({ padding: '8px 15px', borderRadius: 11, cursor: 'pointer', flexShrink: 0, fontSize: 12.5, fontWeight: 800, fontFamily: 'inherit', transition: 'background .2s',
+        const btnInstaller = (arme) => ({ padding: '8px 15px', borderRadius: 11, cursor: 'pointer', flexShrink: 0, fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', transition: 'background var(--o-dur) var(--o-courbe)',
           background: arme ? 'var(--o-warn2)' : 'rgba(var(--o-accent-rgb),.14)', border: '1px solid ' + (arme ? 'var(--o-warn2)' : 'rgba(var(--o-accent-rgb),.5)'), color: arme ? '#fff' : 'var(--o-accent-soft)' });
+        // Ce que « Tout installer » fait, dit AVANT le geste (lot H, S3) ; pendant et après, où il en est.
+        const etape = texteEtape(suiteMaj);
+        const ordre = !etape && upsAvail > 1 ? phraseOrdre(planInstallation(ups)) : '';
+        const tonEtape = { cours: 'var(--o-accent-soft)', fin: 'var(--o-ok)', arret: 'var(--o-bad)' };
         return (
         <Panneau>
+          {(etape || ordre) && (
+            <div role="status" data-tout-installer={etape ? etape.ton : 'ordre'} style={{ padding: '12px 22px', fontSize: 12.5, lineHeight: 1.45, fontWeight: etape ? 700 : 500, color: etape ? tonEtape[etape.ton] : 'var(--o-text2)' }}>{etape ? etape.texte : ordre}</div>
+          )}
           {ups.some(u => u.avail && u.sauvegarde) && (
             <Ligne titre={tr('Sauvegarder avant d’installer')} desc={tr('Home Assistant fait une sauvegarde avant chaque mise à jour qui le permet.')}>
               <Tgl on={updSauver} cb={() => setUpdSauver(v => !v)} label={tr('Sauvegarder avant d’installer')} />
@@ -3523,11 +3608,11 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             ? <div style={{ padding: '28px 22px 24px', textAlign: 'center' }}>
                 <div style={{ width: 52, height: 52, borderRadius: '50%', margin: '0 auto 10px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-ok-rgb),.14)' }}><Fi i="check" size={22} color="var(--o-ok)" /></div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--o-ok)' }}>{tr('Tout est à jour')}</div>
-                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 600, marginTop: 3 }}>{trN(upsTotal, '{n} module suivi', '{n} modules suivis')}</div>
+                <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 3 }}>{trN(upsTotal, '{n} module suivi', '{n} modules suivis')}</div>
               </div>
             : groupes.map((gr, gi) => (
               <div key={gr.g}>
-                <div style={{ ...CAPITALES, padding: '16px 22px 12px', borderTop: gi ? FILET : 'none' }}>{gr.g}</div>
+                <div style={{ ...etiquette(12), padding: '16px 22px 12px', borderTop: gi ? FILET : 'none' }}>{gr.g}</div>
                 {gr.items.map(u => (
                   <div key={u.id} className="o-optrow" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 22px', borderTop: FILET }}>
                     <span style={{ width: 30, height: 30, borderRadius: 9, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', background: 'var(--o-s1)', color: 'var(--o-text2)' }}>
@@ -3537,14 +3622,14 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
                       <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</div>
                       <div style={{ ...MONO, fontSize: 11.5, color: 'var(--o-text3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {u.prog !== false
-                          ? <span style={{ color: 'var(--o-accent-soft)' }}>{tr('Installation…')}{typeof u.prog === 'number' ? ' ' + Math.round(u.prog) + ' %' : ''}</span>
+                          ? <span style={{ color: 'var(--o-accent-soft)' }}>{tr('Installation…')}{typeof u.prog === 'number' ? ' ' + Math.round(u.prog) + '\u00a0%' : ''}</span>
                           : u.avail ? (u.installed || '?') + ' → ' + (u.latest || '?') : tr('À jour') + ' · ' + (u.installed || '—')}
                       </div>
                     </div>
                     {u.avail && u.prog === false && <>
-                      {u.notes && <a href={u.notes} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--o-accent-soft)', textDecoration: 'none', padding: '0 6px', flexShrink: 0 }}>{tr('Notes')}</a>}
+                      {u.notes && <a href={u.notes} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-accent-soft)', textDecoration: 'none', padding: '0 6px', flexShrink: 0 }}>{tr('Notes')}</a>}
                       <button onClick={() => updCall('skip', u.id)} title={tr('Ignorer cette version')} style={btnIgnorer}>{tr('Ignorer')}</button>
-                      <button onClick={() => askInstall(u)} style={btnInstaller(updConfirm === u.id)}>{updConfirm === u.id ? tr('Confirmer ?') : tr('Installer')}</button>
+                      <button onClick={() => askInstall(u)} style={btnInstaller(updConfirm === u.id)}>{updConfirm === u.id ? tr('{action} ?', { action: tr('Installer') }) : tr('Installer')}</button>
                     </>}
                     {u.prog !== false && <span style={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid var(--o-bd1)', borderTopColor: 'var(--o-accent)', animation: 'spin 1s linear infinite', flexShrink: 0 }} />}
                   </div>
@@ -3583,7 +3668,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
         // Des noms propres, qui ne se traduisent pas.
         const POLICES = 'Manrope · Newsreader';
         const valeur = { ...MONO, fontSize: 13, fontWeight: 700, color: 'var(--o-text)', whiteSpace: 'nowrap' };
-        const texte = { fontSize: 13.5, fontWeight: 800, color: 'var(--o-text1)', whiteSpace: 'nowrap' };
+        const texte = { fontSize: 13.5, fontWeight: 700, color: 'var(--o-text1)', whiteSpace: 'nowrap' };
         return avecRail ? (
         <>
           {/* Maquette v3 (02/11) : le nom et la version en grand, à la place du
@@ -3597,7 +3682,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               {inst.version && <span style={{ fontSize: 14, fontWeight: 800 }}>{inst.version}</span>}
               {etatVersion}
             </div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, lineHeight: 1.5, color: 'var(--o-text2)', marginTop: 8 }}>{tr('Un tableau de bord pour Home Assistant, servi par sa propre intégration. Rien ne sort de chez vous.')}</div>
+            <div style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--o-text2)', marginTop: 8 }}>{tr('Un tableau de bord pour Home Assistant, servi par sa propre intégration. Ni télémétrie, ni police ou script venus d’ailleurs.')}</div>
           </div>
 
           {/* Le projet (08/11, son choix) : juste sous le titre, et deux boutons
@@ -3638,7 +3723,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           {/* La remise a zero vide la configuration de la MAISON — vues,
             * profils, regles, scenarios — et non ce seul appareil. */}
           {isAdmin && (
-            <Panneau niveau="danger" titre={tr('Tout remettre à zéro')} desc={tr('Pour toute la maison — une sauvegarde part d’abord. Les automatisations Home Assistant ne sont pas touchées.')}
+            <Panneau niveau="danger" titre={tr('Tout remettre à zéro')} desc={tr('Pour toute la maison : une sauvegarde part d’abord. Les automatisations Home Assistant ne sont pas touchées.')}
               droite={<ResetLoggiaBtn />} />
           )}
 
@@ -3654,8 +3739,8 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 18, borderRadius: 20, background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', border: 'var(--o-bw,1px) solid var(--o-bd2)', boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.34))' }}>
             <img src="./logo.png" alt="" width={46} height={46} style={{ width: 46, height: 46, borderRadius: 12, flexShrink: 0, display: 'block' }} />
             <div style={{ lineHeight: 1.35, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>Loggia{inst.version ? ' ' + inst.version : ''}</div>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)' }}>{(hass && hass.config && hass.config.version ? 'Home Assistant ' + hass.config.version + ' · ' : '') + tr('rien ne sort de chez vous')}</div>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>Loggia{inst.version ? ' ' + inst.version : ''}</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{(hass && hass.config && hass.config.version ? 'Home Assistant ' + hass.config.version + ' · ' : '') + tr('rien ne sort de chez vous')}</div>
               {etatVersion && <div style={{ marginTop: 6 }}>{etatVersion}</div>}
             </div>
           </div>
@@ -3702,7 +3787,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
  * chargé depuis GitHub tant qu'on ne tape pas : le logo est dessiné ici, comme
  * la tasse de Ko-fi. Le mot est dans un `span` : la recherche des réglages ne
  * lit pas les liens (`trouverRangee`). Côte à côte tant qu'il y a la place. */
-const BOUTON_PROJET = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, padding: '8px 14px', borderRadius: 12, fontSize: 13, fontWeight: 800, lineHeight: 1.25, textAlign: 'center', textDecoration: 'none' };
+const BOUTON_PROJET = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, padding: '8px 14px', borderRadius: 12, fontSize: 13, fontWeight: 700, lineHeight: 1.25, textAlign: 'center', textDecoration: 'none' };
 function BoutonsProjet() {
   return (
     <div className="o-boutons-projet" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', gap: 10 }}>
@@ -3723,7 +3808,8 @@ function BoutonsProjet() {
 
 /* La pastille Ko-fi d'« À propos », à l'ordinateur comme au téléphone. Rien
  * n'est charge depuis ko-fi.com tant qu'on ne tape pas : la tasse est dessinee
- * ici plutot que servie par leur CDN. Elle garde son dessin (sa regle). */
+ * ici plutot que servie par leur CDN. Elle garde son dessin (sa regle), graisse
+ * 800 comprise : l'échelle des graisses (audit du 09/12, A7) ne la touche pas. */
 function PastilleKofi() {
   return (
     <a href="https://ko-fi.com/alardware" target="_blank" rel="noopener noreferrer"

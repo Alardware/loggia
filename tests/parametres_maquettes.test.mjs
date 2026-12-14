@@ -93,7 +93,8 @@ test('l’installation tient en quatre lignes (Home Assistant, Socle, Typographi
 test('la remise à zéro dit ce qu’elle efface : la configuration de toute la maison', () => {
   // La maquette disait « de cet appareil ». `resetLoggiaComplet` vide la
   // partie commune du serveur — vues, profils, règles, scénarios.
-  assert.ok(APROPOS.includes('Pour toute la maison — une sauvegarde part d’abord. Les automatisations Home Assistant ne sont pas touchées.'));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(APROPOS.includes('Pour toute la maison : une sauvegarde part d’abord. Les automatisations Home Assistant ne sont pas touchées.'));
   assert.ok(!PAR.includes('les réglages de cet appareil. Les automatisations'), 'la phrase fausse de la maquette est revenue');
   const etat = lire('src', 'state.js');
   assert.ok(entre(etat, 'export async function resetLoggiaComplet()', '\n}\n').includes("type: 'loggia/config/set', config: patch"), 'la remise à zéro ne touche plus le serveur : la phrase deviendrait fausse');
@@ -169,7 +170,8 @@ test('une lecture ratée se dit, au lieu de charger pour toujours', () => {
   assert.ok(ALERTES.includes("{msg || tr('Chargement…')}"), 'l’écran resterait sur « Chargement… »');
   // Un test d'envoi refusé par Home Assistant se dit aussi : l'appel est une
   // promesse, un `try` synchrone ne voyait rien.
-  assert.ok(ALERTES.includes(".catch(() => setMsg(tr('Envoi impossible — Home Assistant a refusé ce service.')))"));
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.ok(ALERTES.includes(".catch(() => setMsg(tr('Envoi impossible. Home Assistant a refusé ce service.')))"));
   // L'anti-rafale affiché est celui réglé, pas un chiffre écrit en dur.
   assert.ok(ALERTES.includes('{ n: cfg.cooldown_min || 5 }'));
 });
@@ -177,8 +179,9 @@ test('une lecture ratée se dit, au lieu de charger pour toujours', () => {
 // ── Mises à jour, automatisations ───────────────────────────────────────────
 
 test('les mises à jour se rangent par intégration, firmwares d’abord', () => {
-  assert.ok(PAR.includes("if (p === 'mqtt') return { g: tr('Firmwares · Zigbee2MQTT'), icone: 'terminal', rang: 0 };"));
-  assert.ok(PAR.includes("if (p === 'hacs') return { g: tr('Modules · HACS'), icone: 'apps', rang: 2 };"));
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou une parenthèse au lieu du point qui collait deux idées.
+  assert.ok(PAR.includes("if (p === 'mqtt') return { g: tr('Firmwares (Zigbee2MQTT)'), icone: 'terminal', rang: 0 };"));
+  assert.ok(PAR.includes("if (p === 'hacs') return { g: tr('Modules (HACS)'), icone: 'apps', rang: 2 };"));
   assert.ok(PAR.includes('groupes.sort((a, b) => a.rang - b.rang);'));
   // « Tout installer » garde sa confirmation en deux temps.
   assert.ok(PAR.includes('if (!updAllConfirm) { setUpdAllConfirm(true); setTimeout(() => setUpdAllConfirm(false), 4000); return; }'));
@@ -220,7 +223,8 @@ test('le code reste à côté du libellé, et chaque télécommande n’apparaî
 test('le sommaire ne prétend plus que tout est propre à l’appareil', () => {
   assert.ok(!PAR.includes("tr('Réglages propres à cet appareil')"));
   // Au téléphone (maquette v4), la page dit à qui sont ces réglages, et qu'ils le suivent.
-  assert.ok(PAR.includes("{tr('Profil de {nom} · réglages suivis sur tous ses écrans', { nom: prenom })}"));
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou une parenthèse au lieu du point qui collait deux idées.
+  assert.ok(PAR.includes("{tr('Profil de {nom}, réglages suivis sur tous ses écrans', { nom: prenom })}"));
 });
 
 test('une pastille garde sa police, même posée dans un titre en italique', () => {

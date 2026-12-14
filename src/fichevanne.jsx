@@ -89,7 +89,7 @@ export function ContenuVanne({ id, hass: vue, onFiche = null, epingle = null, qu
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, color: v.fuite ? 'var(--o-bad)' : 'var(--o-text)' }}>{tete.mot}</div>
-            {tete.phrase && <div style={{ fontSize: 12.5, fontWeight: 600, color: v.mouillees.length && v.sens === 'ouverte' ? 'var(--o-bad)' : 'var(--o-text2)', marginTop: 6 }}>{tete.phrase}</div>}
+            {tete.phrase && <div style={{ fontSize: 12.5, fontWeight: 500, color: v.mouillees.length && v.sens === 'ouverte' ? 'var(--o-bad)' : 'var(--o-text2)', marginTop: 6 }}>{tete.phrase}</div>}
           </div>
           {geste && !q && (
             <button type="button" onClick={appui} aria-label={geste.mot + ' ' + v.nom} aria-disabled={inerte ? 'true' : undefined}
@@ -112,13 +112,13 @@ export function ContenuVanne({ id, hass: vue, onFiche = null, epingle = null, qu
         <div data-detecteurs="" style={PANNEAU}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '14px 16px 8px' }}>
             <div style={PETITES_CAPITALES}>{tr('Détecteurs de fuite')}</div>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>{resumeDetecteurs(rangees)}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{resumeDetecteurs(rangees)}</div>
           </div>
           {rangees.map(r => (
             <div key={r.id} style={RANGEE}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700 }}>{r.nom}</div>
-                {r.ligne.length > 0 && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>
+                {r.ligne.length > 0 && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>
                   {r.ligne.map((x, i) => <span key={i} style={x.encre ? { color: x.encre } : null}>{(i ? ' · ' : '') + x.texte}</span>)}
                 </div>}
               </div>
@@ -131,16 +131,16 @@ export function ContenuVanne({ id, hass: vue, onFiche = null, epingle = null, qu
         <div data-regle="" style={{ ...PANNEAU, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', overflow: 'visible' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{tr('Fermer en cas de fuite')}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Coupe l’arrivée dès qu’un détecteur voit de l’eau')}</div>
-            {regle && regle.toutes && regle.vannes.length > 1 && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Faute d’en avoir choisi une, la maison ferme toutes les vannes d’eau en cas de fuite')}</div>}
-            {regle && regle.entite && regle.entite !== id && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tr('En cas de fuite, la maison ferme {nom}.', { nom: nomDe(regle.entite) })}</div>}
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 2 }}>{tr('Coupe l’arrivée dès qu’un détecteur voit de l’eau')}</div>
+            {regle && regle.toutes && regle.vannes.length > 1 && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Faute d’en avoir choisi une, la maison ferme toutes les vannes d’eau en cas de fuite')}</div>}
+            {regle && regle.entite && regle.entite !== id && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{tr('En cas de fuite, la maison ferme {nom}.', { nom: nomDe(regle.entite) })}</div>}
             {regle && !regle.reagit && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)', marginTop: 4 }}>{tr('La maison ne réagit plus aux dangers : Paramètres › Alertes.')}</div>}
             {muet && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)', marginTop: 4 }}>{tr('Le carnet de l’eau ne répond pas : Home Assistant doit être redémarré après la mise à jour.')}</div>}
             {err && <div role="status" style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-warn)', marginTop: 4 }}>{err}</div>}
           </div>
-          {!regle ? <span aria-busy="true" style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-text3)' }}>…</span>
+          {!regle ? <span aria-busy="true" style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text3)' }}>…</span>
             : admin ? <span aria-busy={envoi ? 'true' : undefined}><Bascule on={!!regle.actif} nom={tr('Fermer en cas de fuite')} cb={regler} /></span>
-              : <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--o-text2)' }}>{regle.actif ? tr('Activé') : tr('Désactivé')}</span>}
+              : <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>{regle.actif ? tr('Activé') : tr('Désactivé')}</span>}
         </div>
       )}
       {journal.length > 0 && (
@@ -153,9 +153,9 @@ export function ContenuVanne({ id, hass: vue, onFiche = null, epingle = null, qu
               <span style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{l.heure}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{l.quoi}</span>
-                {l.note && <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 }}>{l.note}</span>}
+                {l.note && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 }}>{l.note}</span>}
               </span>
-              <span data-qui="" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 11.5, fontWeight: 800 }}>
+              <span data-qui="" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 12, fontWeight: 700 }}>
                 <Fi i={l.glyphe} size={11} />{l.qui}
               </span>
             </div>

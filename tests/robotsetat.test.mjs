@@ -198,7 +198,8 @@ test('un serveur d’avant ce chantier : le départ part en direct ; un refus ga
   s.appels.at(-1).ko(refus);
   await assert.rejects(p, (e) => e.code === 'deja_en_route');
   assert.equal(direct, 0, 'un refus ne part pas en direct');
-  assert.equal(texteRefus(refus), 'Départ non lancé — le robot est déjà en route', 'sa phrase est chargée avant qu’il remonte au toast');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(refus), 'Départ non lancé. Le robot est déjà en route.', 'sa phrase est chargée avant qu’il remonte au toast');
   const coupure = R.lancerRobot(s.hass, 'vacuum.robot', [], { direct: () => { direct += 1; } });
   s.appels.at(-1).ko({ error: 3 });
   await assert.rejects(coupure);
@@ -358,7 +359,8 @@ test('un script maison part par le serveur ; son nom dit le passage ; sans serve
   const q = R.lancerRobot(s.hass, 'vacuum.robot', [], { script: 'script.x' });
   s.appels.at(-1).ko(refus);
   await assert.rejects(q, (e) => e.code === 'script_inconnu');
-  assert.equal(texteRefus(refus), 'Script non lancé — ce n’est pas un script de ce robot');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(refus), 'Script non lancé. Ce n’est pas un script de ce robot.');
 });
 
 /* TEST AJOUTÉ (passe bis du 18/10, point 1) : deux appuis rapprochés sur « Pause » relançaient le robot — la puce basculait sur

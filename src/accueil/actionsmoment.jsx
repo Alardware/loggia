@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { tr } from '../i18n.js';
 import { Ico } from '../icones.jsx';
-import { commanderService } from '../actions.js';
+import { bougerVolets } from '../cartes/volet.jsx';
 import { lancerScenario, scenarios, nomsLiens } from '../app/scenarios.jsx';
 import { FeuilleDepart, restesMaintenant, AVANT_DE_LANCER } from '../app/depart.jsx';
 import { resteQuelqueChose } from '../depart.js';
@@ -26,7 +26,8 @@ export function ActionsMoment({ hass, lumieres = 0 }) {
   const executer = (a) => {
     setFaites(f => [...f, a.cle]);
     // Rattrapable cinq secondes (06/11, étape 7).
-    if (a.volets) annulable(a.service === 'open_cover' ? tr('Volets ouverts') : tr('Volets fermés'), () => a.volets.forEach(id => commanderService(hass, id, 'cover', a.service, { entity_id: id })));
+    // Chaque volet reçoit l'ordre qu'il accepte, et sa course se voit tout de suite (ADR 0398, P10b).
+    if (a.volets) annulable(a.service === 'open_cover' ? tr('Volets ouverts') : tr('Volets fermés'), () => { bougerVolets(hass, a.volets, a.service === 'open_cover'); });
     else if (a.scenario) lancerScenario(hass, a.scenario);
   };
   const faire = (a) => {
@@ -40,7 +41,7 @@ export function ActionsMoment({ hass, lumieres = 0 }) {
       style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none', marginTop: 10, maxWidth: '100%' }}>
       {liste.map(a => (
         <button key={a.cle} type="button" onClick={() => faire(a)}
-          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '7px 13px', borderRadius: 999, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 7, padding: '7px 13px', borderRadius: 999, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
           <Ico name={a.icone} size={14} />{a.libelle}
         </button>
       ))}

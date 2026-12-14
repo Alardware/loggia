@@ -134,11 +134,13 @@ test('« n autres » du rail : son nom est ce qu’elle affiche', () => {
   assert.ok(!inerte.includes('role=') && !inerte.includes('aria-label'), 'sans destination : ni rôle, ni nom (un aria-label sur un div sans rôle est interdit)');
 });
 
-const FIN_NOMS = 'Object.keys(libelles).forEach(k => { libelles[k] = nomCarte(...vus[k].map(enPhrase), libelles[k]); });';
+// ASSERTION MODIFIÉE (audit du 08/12, A6) : les libellés sont écrits en casse de phrase, plus repassés par `enPhrase`.
+const FIN_NOMS = 'Object.keys(libelles).forEach(k => { libelles[k] = nomCarte(...vus[k], libelles[k]); });';
 // ASSERTION MODIFIÉE (ADR 0261, A9) : les comptes de la bannière se tranchent par `trN` (n === 1), plus par `n > 1`.
 const nomsBanniere = (portee) => evaluer(morceau("const libelles = { al: tr('Voir la sécurité'),", FIN_NOMS),
   // ASSERTION MODIFIÉE (audit du 19/10, M16) : le mot de l'air vient de la table (`motCo2`, la zone de confort.js), plus d'`airLabel`.
-  { tr: (k) => k, trN: (n, un, plusieurs) => (n === 1 ? un : plusieurs), nomCarte, fmtWatts, motCo2: (v) => (v < 900 ? 'EXCELLENT' : v < 1150 ? 'BON' : 'MOYEN'), ...portee }, 'libelles');
+  { tr: (k) => k, trN: (n, un, plusieurs) => (n === 1 ? un : plusieurs), nomCarte, fmtWatts, INSECABLE: '\u00a0', // ASSERTION MODIFIÉE (audit du 10/12, H11) : l'insécable de format.js
+    motCo2: (v) => (v < 900 ? 'Excellent' : v < 1150 ? 'Bon' : 'Moyen'), ...portee }, 'libelles');
 
 test('une tuile de la bannière dit ce qu’elle affiche, puis où elle mène', () => {
   assert.deepEqual(nomsBanniere({
@@ -150,10 +152,13 @@ test('une tuile de la bannière dit ce qu’elle affiche, puis où elle mène', 
     // Les libellés en capitales du dessin se lisent en casse de phrase : une
     // synthèse vocale épelle un mot court en capitales (« B-O-N »).
     al: 'Désarmée, Alarme, Voir la sécurité',
+    // ASSERTION MODIFIÉE (audit du 10/12, I9) : « prés. » ne s’écrit plus. Le nom lu garde des espaces ordinaires (`nomCarte` les ramène).
     ex: '460 W, Conso maison, Voir l’énergie',
-    air: '812 ppm, Qualité air · excellent, Voir la pièce la plus chargée',
+    // ASSERTION MODIFIÉE (audit du 08/12, A6) : le mot de la table (« Excellent », confort.js) tel quel — le dessin
+    // n'écrit plus « QUALITÉ AIR », plus rien à repasser en minuscules.
+    air: '812 ppm, Qualité air · Excellent, Voir la pièce la plus chargée',
     ouv: '2 / 7, Ouvrants ouverts, Voir la sécurité',
-    lum: '3 / 12 prés., Lumières allumées, Voir les lumières',
+    lum: '3 / 12, Lumières allumées, Voir les lumières',
     med: '1 / 3, Média en lecture, Voir les médias',
     app: '4, En ce moment, Voir ce qui tourne',
   });
@@ -173,7 +178,8 @@ test('le nom d’une tuile de la bannière reprend les mots de son dessin', () =
   const mots = [...vus.matchAll(/tr\('([^']+)'\)/g)].map(m => m[1])
     .concat([...vus.matchAll(/trN\([^,]+, '([^']+)', '([^']+)'\)/g)].flatMap(m => [m[1], m[2]]));
   // ASSERTION MODIFIÉE (audit du 19/10, M16) : un libellé de moins — le « BON » du chargement, qu'aucune mesure ne disait.
-  assert.ok(mots.length >= 11, 'les libellés du nom ne se lisent plus');
+  // ASSERTION MODIFIÉE (audit du 10/12, I9) : un libellé de moins : « prés. », qui ne s’écrit plus.
+  assert.ok(mots.length >= 10, 'les libellés du nom ne se lisent plus');
   for (const m of mots) assert.ok(cases.includes("'" + m + "'"), '« ' + m + ' » est dans le nom, pas sur la tuile');
   // ASSERTION MODIFIÉE (25/10) : la consommation de la maison, sans flèche de sens.
   assert.ok(vus.includes('fmtWatts(a.metricConso.raw)') && cases.includes('<Num v={a.metricConso.raw} fmt={fmtWatts} />'), 'la puissance s’écrit comme sur la tuile');

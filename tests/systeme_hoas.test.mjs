@@ -59,15 +59,16 @@ test('les tailles passent par l’octet et se disent en Go, en Mo', () => {
   assert.equal(enOctets(3, 'GB'), 3e9);
   assert.equal(enOctets(12, '%'), null, 'un pourcentage n’est pas une taille');
   assert.equal(enOctets('unknown', 'MiB'), null);
-  assert.equal(tailleLisible(412 * MIO), '412 Mo');
-  assert.equal(tailleLisible(1945.6 * MIO), '1,9 Go', 'une decimale sous dix');
-  assert.equal(tailleLisible(58.4 * GIO), '58 Go', 'aucune au-dela');
-  assert.equal(tailleLisible(8 * GIO), '8 Go', 'pas de « ,0 »');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(tailleLisible(412 * MIO), '412\u00a0Mo');
+  assert.equal(tailleLisible(1945.6 * MIO), '1,9\u00a0Go', 'une decimale sous dix');
+  assert.equal(tailleLisible(58.4 * GIO), '58\u00a0Go', 'aucune au-dela');
+  assert.equal(tailleLisible(8 * GIO), '8\u00a0Go', 'pas de « ,0 »');
   assert.equal(tailleLisible(null), null);
   assert.equal(tailleLisible(-1), null);
-  assert.equal(paireTailles(2540 * MIO, 8192 * MIO), '2,5 Go / 8 Go');
-  assert.equal(paireTailles(82 * MIO, 2048 * MIO), '0,1 Go / 2 Go', 'l’utilise se dit dans l’unite du total');
-  assert.equal(paireTailles(58.4 * GIO, 128 * GIO), '58 Go / 128 Go');
+  assert.equal(paireTailles(2540 * MIO, 8192 * MIO), '2,5\u00a0Go / 8\u00a0Go');
+  assert.equal(paireTailles(82 * MIO, 2048 * MIO), '0,1\u00a0Go / 2\u00a0Go', 'l’utilise se dit dans l’unite du total');
+  assert.equal(paireTailles(58.4 * GIO, 128 * GIO), '58\u00a0Go / 128\u00a0Go');
   assert.equal(paireTailles(null, 8 * GIO), null);
   assert.equal(paireTailles(1, 0), null);
 });
@@ -192,17 +193,19 @@ test('une tuile par mesure CONNUE, dans l’ordre de la maquette, a ses couleurs
   const tout = tuilesMesures({ cpu: 18, cpuMoyenne: 19.4, memPct: 31, memUtilise: 2540 * MIO, memTotal: 8192 * MIO, temp: 52,
     disquePct: 45.6, disqueUtilise: 58.4 * GIO, disqueTotal: 128 * GIO, swapPct: 4, swapUtilise: 82 * MIO, swapTotal: 2048 * MIO });
   assert.deepEqual(tout.map(t => t.cle), ['cpu', 'memoire', 'temperature', 'disque', 'swap']);
-  assert.deepEqual(tout.map(t => t.valeur), ['18 %', '31 %', '52 °C', '46 %', '4 %']);
-  assert.deepEqual(tout.map(t => t.sous), ['moy. 19 % sur 1 h', '2,5 Go / 8 Go', 'alerte à 80 °C', '58 Go / 128 Go', '0,1 Go / 2 Go']);
+  // ASSERTION MODIFIÉE (audit du 10/12, H11, I9) : le nombre et son unité sont liés par une espace insécable ; « Temp. » s’écrit en entier.
+  assert.deepEqual(tout.map(t => t.valeur), ['18\u00a0%', '31\u00a0%', '52\u00a0°C', '46\u00a0%', '4\u00a0%']);
+  assert.deepEqual(tout.map(t => t.sous), ['en moyenne 19\u00a0% sur 1 h', '2,5\u00a0Go / 8\u00a0Go', 'alerte à 80\u00a0°C', '58\u00a0Go / 128\u00a0Go', '0,1\u00a0Go / 2\u00a0Go']);
   assert.deepEqual(tout.map(t => t.couleur), ['var(--o-accent-soft)', 'var(--o-purple)', 'var(--o-warn2)', 'var(--o-ok)', 'var(--o-cyan)']);
   assert.deepEqual(tout.map(t => t.rgb), ['var(--o-accent-rgb)', 'var(--o-purple-rgb)', 'var(--o-warn2-rgb)', 'var(--o-ok-rgb)', 'var(--o-cyan-rgb)']);
-  assert.deepEqual(tout.map(t => t.court), ['CPU', 'RAM', 'Temp.', 'Disque', 'Swap'], 'le titre court du telephone');
+  assert.deepEqual(tout.map(t => t.court), ['CPU', 'RAM', 'Température', 'Disque', 'Swap'], 'le titre court du telephone');
   assert.ok(tout.every(t => t.niveau === 'ok'));
   assert.deepEqual(tuilesMesures({}), [], 'sans capteur, aucune tuile — pas de tirets');
   assert.deepEqual(tuilesMesures({ cpu: 12 }).map(t => [t.cle, t.sous]), [['cpu', null]], 'ni coeurs ni frequence : Home Assistant ne les publie pas');
-  assert.equal(tuilesMesures({ memUtilise: 6 * GIO, memTotal: 8 * GIO })[0].valeur, '75 %', 'sans capteur de pourcentage, le rapport');
-  assert.equal(tuilesMesures({ disqueUtilise: 64 * GIO, disqueTotal: 128 * GIO })[0].valeur, '50 %');
-  assert.equal(tuilesMesures({ swapUtilise: 1 * GIO, swapTotal: 4 * GIO })[0].valeur, '25 %');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(tuilesMesures({ memUtilise: 6 * GIO, memTotal: 8 * GIO })[0].valeur, '75\u00a0%', 'sans capteur de pourcentage, le rapport');
+  assert.equal(tuilesMesures({ disqueUtilise: 64 * GIO, disqueTotal: 128 * GIO })[0].valeur, '50\u00a0%');
+  assert.equal(tuilesMesures({ swapUtilise: 1 * GIO, swapTotal: 4 * GIO })[0].valeur, '25\u00a0%');
   assert.deepEqual(tuilesMesures({ memPct: 93, temp: 74, swapPct: 100, cpu: 140 }).map(t => [t.cle, t.niveau, t.pct]),
     [['cpu', 'bad', 100], ['memoire', 'bad', 93], ['temperature', 'warn', 74], ['swap', 'bad', 100]], 'les niveaux, et une jauge qui ne deborde pas');
   assert.deepEqual(tuilesMesures({ cpu: 75, memPct: 75, temp: 75, disquePct: 75, swapPct: 75 }).map(t => t.niveau), ['warn', 'ok', 'warn', 'ok', 'warn'], 'a chaque mesure SES seuils : 75 % de memoire ou de disque n’alarment personne');
@@ -211,13 +214,16 @@ test('une tuile par mesure CONNUE, dans l’ordre de la maquette, a ses couleurs
 test('un capteur CPU en Fahrenheit n’alerte plus en permanence (02/10)', () => {
   // 35,6 °F = 2 °C : loin du seuil (70 °C), mais 70 °F plein la vue en Celsius.
   const froid = tuilesMesures({ temp: 2, tempAffiche: 35.6, uniteT: 'F' })[0];
-  assert.equal(froid.valeur, '36 °F');
-  assert.equal(froid.sous, 'alerte à 176 °F', 'le seuil de 80 °C se dit dans l’unite de l’utilisateur');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(froid.valeur, '36\u00a0°F');
+  assert.equal(froid.sous, 'alerte à 176\u00a0°F', 'le seuil de 80 °C se dit dans l’unite de l’utilisateur');
   assert.equal(froid.niveau, 'ok');
   assert.deepEqual(alertesSysteme({ temp: 2, tempAffiche: 35.6, uniteT: 'F' }), [], 'pas d’alerte a 2 °C reel, meme affiche en F');
   const chaud = alertesSysteme({ temp: 75, tempAffiche: 167, uniteT: 'F' });
   assert.equal(chaud.length, 1, '75 °C reel declenche, meme affiche en F');
-  assert.equal(chaud[0].texte, 'Processeur à 167 °F — vérifier la ventilation.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(chaud[0].texte, 'Processeur à 167\u00a0°F. Vérifier la ventilation.');
 });
 
 test('la charge minute par minute : une minute sans point reprend la derniere valeur connue', () => {
@@ -330,8 +336,9 @@ test('le reseau et le stockage : ce qui est su, avec son unite', () => {
   assert.deepEqual(interfaceReseau({ interfaces: [{ interface: 'wlan0', type: 'wireless', connected: true, ipv4: { address: ['198.51.100.4/24'] } }] }), { ip: '198.51.100.4', nom: 'wlan0', type: 'Wi-Fi' }, 'sans interface principale, la premiere branchee');
   assert.equal(interfaceReseau({ interfaces: [{ interface: 'eth0', primary: true, ipv4: { address: [] } }] }), null);
   assert.equal(interfaceReseau(null), null);
-  assert.equal(debitLisible(e(4.23, { unit_of_measurement: 'Mbit/s' })), '4,2 Mbit/s');
-  assert.equal(debitLisible(e(118.6, { unit_of_measurement: 'MB/s' })), '119 MB/s');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(debitLisible(e(4.23, { unit_of_measurement: 'Mbit/s' })), '4,2\u00a0Mbit/s');
+  assert.equal(debitLisible(e(118.6, { unit_of_measurement: 'MB/s' })), '119\u00a0MB/s');
   assert.equal(debitLisible(e('unavailable', { unit_of_measurement: 'MB/s' })), null);
   assert.equal(debitLisible(undefined), null);
   assert.deepEqual(baseDeDonnees({ estimated_db_size: '1433.60 MiB', database_engine: 'mysql', database_version: '11.4.2-MariaDB' }), { octets: 1433.6 * MIO, moteur: 'MariaDB' });
@@ -392,14 +399,22 @@ test('ce qui demande un regard : rare — une mise a jour en attente n’en fait
   assert.deepEqual(alertesSysteme({ memPct: 31, disquePct: 46, temp: 52, enLigne: true, modules: [{ slug: 'a', nom: 'Zigbee2MQTT', erreur: false }] }), []);
   const a = alertesSysteme({ memPct: 93.4, memTexte: '7,5 Go / 8 Go', disquePct: 86, temp: 81, enLigne: false, modules: [{ slug: 'z', nom: 'Zigbee2MQTT', erreur: true }] });
   assert.deepEqual(a.map(x => [x.cle, x.niveau]), [['horsligne', 'bad'], ['memoire', 'bad'], ['disque', 'warn'], ['temperature', 'bad'], ['module:z', 'bad']]);
-  assert.equal(a[1].texte, 'Mémoire à 93 % (7,5 Go / 8 Go) — le cœur risque un redémarrage forcé.');
-  assert.equal(a[2].texte, 'Partition /data à 86 % — prévoir une purge de la base ou des sauvegardes.');
-  assert.equal(a[3].texte, 'Processeur à 81 °C — vérifier la ventilation.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9) : le tiret long devient deux phrases.
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(a[1].texte, 'Mémoire à 93\u00a0% (7,5 Go / 8 Go). Le cœur risque un redémarrage forcé.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(a[2].texte, 'Partition /data à 86\u00a0%. Prévoir une purge de la base ou des sauvegardes.');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(a[3].texte, 'Processeur à 81\u00a0°C. Vérifier la ventilation.');
   assert.equal(a[4].texte, 'Zigbee2MQTT est en erreur.');
   assert.equal(alertesSysteme({ memPct: 85 })[0].niveau, 'warn');
   assert.deepEqual(alertesSysteme({ temp: 72 }).map(x => [x.cle, x.niveau]), [['temperature', 'warn']], 'le processeur previent des 70 °C, avant de brider');
   assert.deepEqual(alertesSysteme({ temp: 69, memPct: 84, disquePct: 84 }), []);
-  assert.equal(alertesSysteme({ memPct: 86 })[0].texte, 'Mémoire à 86 % — le cœur risque un redémarrage forcé.', 'sans tailles, pas de parenthese');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9) : le tiret long devient deux phrases.
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : le nombre et son unité sont liés par une espace insécable.
+  assert.equal(alertesSysteme({ memPct: 86 })[0].texte, 'Mémoire à 86\u00a0%. Le cœur risque un redémarrage forcé.', 'sans tailles, pas de parenthese');
   assert.deepEqual(alertesSysteme({}), [], 'sans mesure, rien a signaler');
 });
 
@@ -412,7 +427,8 @@ test('la vue : le gabarit des cartes de la maison, partage et non recopie', () =
   for (const morceau of ["display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 172, padding: 16, borderRadius: 'var(--o-radius,18px)'", "border: LISERE", "boxShadow: 'var(--o-shadow,0 6px 16px rgba(0,0,0,.26))'", "background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))'"]) {
     assert.ok(styles.includes(morceau), 'le gabarit commun a perdu : ' + morceau);
   }
-  assert.ok(app.includes('const RM_CARD = { ...CARTE_MAISON, transition:'), 'l’Accueil ne part plus du gabarit commun');
+  // ASSERTION MODIFIÉE (audit du 09/12, T3) : RM_CARD est le gabarit tel quel (sa transition, écrasée par index.css, est partie).
+  assert.ok(app.includes('const RM_CARD = CARTE_MAISON;'), 'l’Accueil ne part plus du gabarit commun');
   assert.ok(vue.includes('const SYS_CARTE = { ...CARTE_MAISON, boxSizing:'), 'la vue ne part plus du gabarit commun');
   assert.ok(styles.includes('export const ICONE_CARTE = { width: 38, height: 38, borderRadius: 14,'), 'la boite d’icone commune');
   assert.ok(vue.includes('const SYS_ICO = (rgb, col) => ({ ...ICONE_CARTE,') && app.includes('const RM_ICO = (bg, col) => ({ ...ICONE_CARTE,'), 'la meme boite d’icone');
@@ -477,7 +493,8 @@ test('les icones de la vue existent dans la police', () => {
 
 test('au telephone les mesures restent sur UNE rangee ; les panneaux se rangent en colonne', () => {
   assert.ok(css.includes('.grid-sys-mesures { display: grid; gap: 14px; grid-template-columns: repeat(var(--sys-n, 5), minmax(0, 1fr)); }'), 'autant de colonnes que de mesures connues');
-  assert.ok(vue.includes("<div className=\"grid-sys-mesures\" style={{ '--sys-n': tuiles.length }}>"));
+  // ASSERTION MODIFIÉE (14/12, ADR 0410) : la grille porte l'ancre `data-sante="mesures"` que le lien « Voir » d'un point de santé rejoint ; sa forme ne change pas.
+  assert.ok(vue.includes("<div className=\"grid-sys-mesures\" data-sante=\"mesures\" style={{ '--sys-n': tuiles.length }}>"));
   // Le bloc telephone de CETTE vue : le dernier ouvert avant ses regles — pas le
   // dernier du fichier, qu'une autre vue peut poser apres (la vue des robots, ADR 0042).
   const debutTel = css.lastIndexOf('@media (max-width: 560px) {', css.indexOf('.sys-mesure .sys-mesure-tete'));

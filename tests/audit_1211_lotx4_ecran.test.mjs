@@ -118,7 +118,8 @@ test('sa phrase : « Hors tension », jamais une panne — même injoignable', (
 test('sa carte se tait comme une lampe muette, sans le rouge ni le liseré d’une panne', () => {
   const carte = lire('src/cartes/lumiere.jsx');
   assert.ok(carte.includes('const source = coupeePar(st);') && carte.includes('const coupee = source ? { par: source, nom: cvName(S[source], source) } : null;'));
-  assert.ok(carte.includes("phrase: coupee ? { texte: tr('Hors tension · coupée par {nom}', { nom: coupee.nom }), court: tr('Hors tension'), panne: false, on: false }"), 'le mot d’abord, puis qui la coupe');
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : deux idées : un deux-points, plus un point médian.
+  assert.ok(carte.includes("phrase: coupee ? { texte: tr('Hors tension : coupée par {nom}', { nom: coupee.nom }), court: tr('Hors tension'), panne: false, on: false }"), 'le mot d’abord, puis qui la coupe');
   // La carte étroite n'a pas la place du nom : elle dit « Hors tension », la feuille ne montre qu'une des deux écritures.
   assert.ok(carte.includes('{v.phrase.court ? <><span className="o-seul-large">{v.phrase.texte}</span><span className="o-seul-etroit">{v.phrase.court}</span></> : v.phrase.texte}</div>'));
   assert.ok(carte.includes('commander: (allumer) => { if (coupee) return;') && carte.includes('regler: (pct) => { if (coupee) return;'), 'ni ordre, ni geste d’abord');
@@ -173,7 +174,8 @@ test('une lampe sans pièce : toutes les lumières de la maison, leur pièce dit
 // ── Les quatre textes neufs, dans les six catalogues ─────────────────────────
 
 test('les textes neufs existent dans les six catalogues', async () => {
-  const cles = ['Hors tension · coupée par {nom}', 'Coupée par {nom} : sans courant, elle ne reçoit plus d’ordre.', 'Alimentée par', 'Choisissez l’interrupteur qui lui coupe le courant'];
+  // ASSERTION MODIFIÉE (audit du 10/12, H4) : la clé renommée.
+  const cles = ['Hors tension : coupée par {nom}', 'Coupée par {nom} : sans courant, elle ne reçoit plus d’ordre.', 'Alimentée par', 'Choisissez l’interrupteur qui lui coupe le courant'];
   for (const lg of ['en', 'de', 'es', 'it', 'nl', 'pl']) {
     const catalogue = Object.values(await import('../src/langues/' + lg + '.js'))[0];
     for (const c of cles) assert.equal(typeof catalogue[c], 'string', lg + ' : ' + c);

@@ -1,6 +1,7 @@
 /* Les vues chargées à la demande, posées sous leur en-tête : Énergie, Sécurité, Système, Paramètres ; et la vue indisponible.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { Suspense } from 'react';
+import { SqueletteVue } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { Fi, LOOK_DEF } from '../ui.jsx';
 import { tr } from '../i18n.js';
@@ -35,7 +36,7 @@ function EnergieView({ hass, edit = false, onEnt }) {
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Header />
-      <Suspense fallback={<div className="loggia-content" style={{ padding: '26px 28px 56px' }} />}>
+      <Suspense fallback={<SqueletteVue />}>
         <EnergieContent hass={hass} edit={edit} onEnt={onEnt} />
       </Suspense>
     </main>
@@ -54,7 +55,7 @@ function ViewEmpty({ vid, reason, onNav }) {
       <div className="loggia-content" style={{ padding: '26px 28px 56px', display: 'flex', flexDirection: 'column', gap: 20 }}>
         <div>
           <h1 style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontWeight: 400, fontSize: 36, margin: 0, letterSpacing: '-.01em' }}>{VIEW_TITLES[vid] || tr('Vue')}</h1>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 4 }}>{tr('rien à afficher pour cette installation')}</div>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{tr('Rien chez vous n’alimente cette vue pour l’instant.')}</div>
         </div>
         <div style={{ background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)', borderRadius: 'var(--o-radius,18px)', padding: '26px 24px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16, boxShadow: 'var(--o-shadow)' }}>
           <span style={{ width: 44, height: 44, borderRadius: 14, background: 'var(--o-s1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -62,7 +63,7 @@ function ViewEmpty({ vid, reason, onNav }) {
           </span>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700 }}>{tr('Cette vue reste vide')}</div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', marginTop: 5, maxWidth: 520, lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', marginTop: 5, maxWidth: 520, lineHeight: 1.5 }}>
               {/* Le motif est une CLÉ du catalogue (`views.js`) : il se traduit
                 * ici, à l'affichage. Écrit tel quel, il restait en français dans
                 * les sept langues (audit du 03/10). */}
@@ -88,7 +89,7 @@ function SecuriteView({ hass, edit = false, onEnt, onNav = null }) {
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Header />
-      <Suspense fallback={<div className="loggia-content" style={{ padding: '26px 28px 56px' }} />}>
+      <Suspense fallback={<SqueletteVue />}>
         <SecuriteContent hass={hass} edit={edit} onEnt={onEnt} onNav={onNav} />
       </Suspense>
     </main>
@@ -100,12 +101,12 @@ function SecuriteView({ hass, edit = false, onEnt, onNav = null }) {
 // Inlines en data-URI : le projet interdit tout appel CDN.
 
 
-function SystemeView({ hass }) {
+function SystemeView({ hass, onNav = null }) {
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Header />
-      <Suspense fallback={<div className="loggia-content" style={{ padding: '26px 28px 56px' }} />}>
-        <SystemeContent hass={hass} />
+      <Suspense fallback={<SqueletteVue />}>
+        <SystemeContent hass={hass} onNav={onNav} />
       </Suspense>
     </main>
   );
@@ -115,7 +116,7 @@ function ParametresView({ themeMode, loggiaTheme, haTheme, onMode, onPickTheme, 
   return (
     <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <Header />
-      <Suspense fallback={<div className="loggia-content" style={{ padding: '26px 28px 56px' }} />}>
+      <Suspense fallback={<SqueletteVue forme="liste" />}>
       <ParametresContent droits={droits} onNavSet={onNavSet} onTopSet={onTopSet} look={look} onLook={onLook} wxFx={wxFx} onToggleWxFx={onToggleWxFx} ambient={ambient} onAmbient={onAmbient} ambPlage={ambPlage} onAmbPlage={onAmbPlage} retourAcc={retourAcc} onRetourAcc={onRetourAcc} themeMode={themeMode} loggiaTheme={loggiaTheme} haTheme={haTheme} onMode={onMode} onPickTheme={onPickTheme} onFollowHa={onFollowHa} navbar={navbar} onToggleNavbar={onToggleNavbar} navMargin={navMargin} navAuto={navAuto} onNavOffset={onNavOffset} onNavOffsetReset={onNavOffsetReset} topMargin={topMargin} topAuto={topAuto} onTopOffset={onTopOffset} onTopOffsetReset={onTopOffsetReset} hass={hass} users={users} userIdx={userIdx} isAdmin={isAdmin} onAddUser={onAddUser} onUpdateUser={onUpdateUser} onDeleteUser={onDeleteUser} customViews={customViews} onSaveCustomViews={onSaveCustomViews} onNav={onNav} />
       </Suspense>
     </main>

@@ -53,7 +53,8 @@ test('le CO₂ : une attention au palier « chargé », le même chiffre partout
 });
 
 test('le point qui bat est réservé à l’action', () => {
-  assert.equal(animationNiveau('danger'), 'pulse 1.2s infinite');
+  // ASSERTION MODIFIÉE (audit du 10/12, H9) : trois battements à l'apparition, puis fixe ; il battait sans fin.
+  assert.equal(animationNiveau('danger'), 'pulse 1.2s var(--o-courbe) 3');
   assert.equal(animationNiveau('alerte'), 'none');
   assert.equal(animationNiveau('info'), 'none');
   assert.equal(animationNiveau(null), 'none');
@@ -85,17 +86,23 @@ test('plus de couleur d’état en dur : les jetons du thème, lisibles en clair
   // Ce qui reste : la palette du thème « dark » (#94a3b8) et le bleu de la
   // vignette Pièces (#60a5fa) — des identités ; le flux d'énergie a ses
   // jetons depuis la v3.50.0.
-  for (const [hex, n] of [['#fbbf24', 0], ['#ef4444', 0], ['#fb923c', 0], ['#94a3b8', 1], ['#60a5fa', 1]]) {
+  // ASSERTION MODIFIÉE (audit du 08/12, T14) : la vignette Pièces de la Bibliothèque prend `--o-cold` — plus de #60a5fa.
+  for (const [hex, n] of [['#fbbf24', 0], ['#ef4444', 0], ['#fb923c', 0], ['#94a3b8', 1], ['#60a5fa', 0]]) {
     assert.equal(compter(app, "'" + hex + "'"), n, hex);
   }
   assert.equal(compter(app, "'#ffb347'"), 0, '#ffb347');
   assert.equal(compter(app, "'#34d399'"), 0, '#34d399');
-  assert.equal(compter(app, "'#f87171'"), 0, '#f87171');
+  // ASSERTION MODIFIÉE (audit du 08/12, T14) : une seule fois, la clé qui reprend un ancien accent « Rouge »
+  // vers `var(--o-bad)` (readLook, theme.js).
+  assert.equal(compter(app, "'#f87171'"), 1, '#f87171');
+  // ASSERTION MODIFIÉE (audit du 09/12, T14) : la clé vit dans la table des reprises, `REPRISE_ACCENTS` (theme.js) — une clé
+  // de configuration, jamais peinte.
+  assert.ok(app.includes("'#f87171': 'var(--o-bad)' });"), '#f87171 sert ailleurs qu’à reprendre l’ancien accent');
   assert.equal(compter(app, "248,113,113"), 0, 'rgb rouge en dur');
   // Les notifications disent leur niveau par le jeton, et l’ambiance les relit ainsi.
   assert.ok(app.includes("c: 'var(--o-bad)', t: tr('Alarme'), m: tr('Intrusion détectée')"));
   // La barre latérale : l'alarme en jetons rgb.
-  assert.ok(app.includes("{ t: tr('ALARME DÉCLENCHÉE'), c: 'var(--o-bad-rgb)' }"));
+  assert.ok(app.includes("{ t: tr('Alarme déclenchée'), c: 'var(--o-bad-rgb)' }")); // ASSERTION MODIFIÉE (audit du 08/12, A6)
   assert.ok(app.includes("{ t: tr('Alarme désarmée'), c: 'var(--o-ok-rgb)' }"));
   const ui = lire('src', 'ui.jsx');
   assert.ok(ui.includes("color: 'var(--o-bad)', marginTop: 3"));
@@ -123,7 +130,8 @@ test('les styles partagés vivent une fois, dans styles.js', () => {
   for (const [f, attendu] of [
     ['src/cartemeteo.jsx', "import { CARTE_RAIL } from './styles.js';"],
     ['src/widgetsrail.jsx', "import { CARTE_RAIL, petitesCapitales } from './styles.js';"],
-    ['src/ficherobot.jsx', "import { petitesCapitales, LISERE } from './styles.js';"],
+    // ASSERTION MODIFIÉE (audit du 08/12, A6) : la fiche du robot lit `etiquette`, le nouveau nom des petites capitales.
+    ['src/ficherobot.jsx', "import { etiquette, LISERE } from './styles.js';"],
     ['src/views/journal.jsx', "import { puce } from '../styles.js';"],
     ['src/views/veilles.jsx', "import { puce } from '../styles.js';"],
   ]) {

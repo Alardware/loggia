@@ -45,7 +45,9 @@ function bloc(nom) {
 
 const cles = (texte) => new Set([...texte.matchAll(/^\s+'?([a-zA-Z0-9_-]+)'?\s*:/gm)].map(m => m[1]));
 
-const CUSTOM = cles(bloc('CUSTOM_SVG'));
+/* MODIFIÉ (audit du 08/12, A2) : les dessins maison sont pleins (`CUSTOM_SVG`) ou au trait
+ * (`TRAIT_SVG`, le canapé) ; les deux sont des dessins maison. */
+const CUSTOM = new Set([...cles(bloc('CUSTOM_SVG')), ...cles(bloc('TRAIT_SVG'))]);
 const ALIAS = Object.fromEntries(
   [...bloc('FI_MAP').matchAll(/'?([a-zA-Z0-9_-]+)'?\s*:\s*'([a-zA-Z0-9_-]+)'/g)].map(m => [m[1], m[2]]));
 const POLICE = new Set([...css.matchAll(/\.fi-rr-([a-z0-9-]+):before/g)].map(m => m[1]));

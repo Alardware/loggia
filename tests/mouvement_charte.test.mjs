@@ -35,9 +35,11 @@ test('V6 — cinq réglages du mouvement, posés une fois sur la racine', () => 
   const jetons = Object.fromEntries([...ligne.matchAll(/(--o-[a-z-]+): ([^;]+);/g)].map((m) => [m[1], m[2]]));
   // ASSERTION MODIFIÉE (17/11 au soir, « Oui, avec le rythme ») : l'appui de TOUS les thèmes prend le rythme de Prisme,
   // 0,28 s sans rebond (il valait .16s et cubic-bezier(.34, 1.45, .56, 1)).
+  // ASSERTION MODIFIÉE (audit du 08/12, T3) : un sixième réglage, `--o-dur-vif` (0,12 s, l'appui des boutons),
+  // pour que plus aucune transition n'écrive sa durée en chiffres.
   assert.deepEqual(jetons, {
     '--o-dur-rapide': '.28s', '--o-dur': '.25s', '--o-dur-lente': '.45s',
-    '--o-courbe': 'cubic-bezier(.22, .61, .36, 1)', '--o-rebond': 'cubic-bezier(.2, .8, .2, 1)',
+    '--o-courbe': 'cubic-bezier(.22, .61, .36, 1)', '--o-rebond': 'cubic-bezier(.2, .8, .2, 1)', '--o-dur-vif': '.12s',
   });
   assert.equal(css.split('--o-dur-rapide:').length - 1, 1, 'une seule définition');
 });

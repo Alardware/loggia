@@ -61,7 +61,8 @@ test('le glisser : prise immediate a la souris, 200 ms au doigt, la carte suit p
 
 test('la fiche « Modifier l’entite » : nom, domaine, piece, identifiant, epingle — et pas d’etat de depart invente', () => {
   const f = bloc('function CardEditSheet(', NL + '}');
-  ['NOM', 'DOMAINE', 'PIÈCE', 'IDENTIFIANT'].forEach(k => assert.ok(f.includes("tr('" + k + "')"), k));
+  // ASSERTION MODIFIÉE (audit du 10/12, H1) : les étiquettes en casse de phrase.
+  ['Nom', 'Domaine', 'Pièce', 'Identifiant'].forEach(k => assert.ok(f.includes("tr('" + k + "')"), k));
   assert.ok(f.includes("tr('Modifier l’entité')") && f.includes("tr('Épinglée sur l’accueil')"));
   assert.ok(f.includes('declarerLumiere(brut, lumiere)'), 'une prise peut se declarer lumiere');
   assert.ok(f.includes('deplacerDansPiece(hass, brut, choixPiece)'), 'changer de piece deplace l’entite');
@@ -86,7 +87,8 @@ test('partout : pieces, volets et Objets ont le bandeau, la case d’ajout et la
 test('un seul type de carte, le standard : plus de CARTE dans la fiche, plus de type dans l’editeur', () => {
   const f = bloc('function CardEditSheet(', NL + '}');
   assert.ok(!f.includes("tr('CARTE')") && !f.includes('CarteApercu'), 'la partie CARTE a disparu');
-  assert.ok(f.includes("tr('LARGEUR')"), 'la largeur reste');
+  // ASSERTION MODIFIÉE (audit du 10/12, H1) : l'étiquette en casse de phrase.
+  assert.ok(f.includes("tr('Largeur')"), 'la largeur reste');
   const h = bloc('function useLayoutEditor(', NL + '}');
   assert.ok(!h.includes('typeOf') && !h.includes('setType'), 'plus de type de carte dans l’editeur');
   assert.ok(!src.includes('function BoutonCarteLibre('), 'plus de carte libre');

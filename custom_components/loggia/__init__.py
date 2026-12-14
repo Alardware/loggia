@@ -61,8 +61,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 # autres, il doit se taire avant qu'ils ne s'arretent.
 MODULES_VIVANTS = (
     "rechargement",
-    "alertes", "chauffage", "distributeurs", "eau", "enfant", "fenetres", "interrupteurs", "lumieres", "minuteurs",
-    "nuit", "ouvertures", "presence", "prises", "purificateurs", "rappels", "robots", "scenarios", "sirene", "veilles", "volets", "regles",
+    "acces_ha", "alertes", "chauffage", "confort", "distributeurs", "eau", "enfant", "fenetres", "habitee", "interrupteurs", "lumieres", "minuteurs",
+    "nuit", "ouvertures", "presence", "prises", "purificateurs", "rappels", "recurrences", "robots", "scenarios", "sirene", "veilles", "volets", "regles",
 )
 
 
@@ -110,11 +110,18 @@ MODULES = (
     Module("ouvertures", "LoggiaOuvertures", _REGLES, _REGLES, "rappel des ouvertures indisponible"),
     # Depart et retour : la maison se met en veille quand elle se vide.
     Module("presence", "LoggiaPresence", _REGLES, _REGLES, "regle de presence indisponible"),
+    # La simulation de presence (ADR 0404) : quelques lampes de vie s'allument comme si quelqu'un habitait,
+    # quand la maison est en vacances et vide. Decochee d'office. Apres la presence, dont elle lit les
+    # personnes suivies et l'invite, et qu'elle surclasse d'un cran pour rallumer ce que le depart a eteint.
+    Module("habitee", "LoggiaHabitee", _REGLES, _REGLES, "simulation de présence indisponible"),
     # La nuit : veilleuse a minuterie, et extinction des lampes oubliees.
     Module("nuit", "LoggiaNuit", _REGLES, _REGLES, "regles de nuit indisponibles"),
     # Trois veilles : l'air, les piles, le tarif. Elles parlent par le service
     # de notification deja choisi dans Alertes.
     Module("veilles", "LoggiaVeilles", _REGLES, _REGLES, "veilles indisponibles"),
+    # Le confort par episodes (lot K, ADR 0413) : le froid, l'humidite, le CO2, les particules et le bruit d'une piece, juges
+    # sur la duree et dits UNE fois, dans une seule notification groupee. Eteint d'office, il ne commande aucun appareil.
+    Module("confort", "LoggiaConfort", _REGLES, _REGLES, "confort par épisodes indisponible"),
     # Le planning des robots : l'aspirateur et la tondeuse partent a l'heure
     # dite (ADR 0043).
     Module("robots", "LoggiaRobots", _REGLES, _REGLES, "planning des robots indisponible"),
@@ -139,6 +146,10 @@ MODULES = (
     # d'un conseil de la vue Energie, tenu ICI et non dans l'onglet. Apres les
     # prises, qu'il regarde au moment de prevenir (un cycle deja lance).
     Module("rappels", "LoggiaRappels", _REGLES, _REGLES, "rappels indisponibles"),
+    # Les taches qui reviennent (ADR 0401, M15) : la frequence d'une tache de la
+    # liste todo de HA, tenue ICI ; a « fait », la meme tache recoit son
+    # echeance suivante, ecran ferme. Elle ne commande aucun appareil.
+    Module("recurrences", "LoggiaRecurrences", _REGLES, _REGLES, "taches qui reviennent indisponibles"),
     # Le carnet des lumieres (chantier Lumieres, L1) : chaque allumage,
     # extinction et reglage, avec son niveau et son contexte, note ecran
     # ferme. Il ne commande rien : le magasin lui suffit.
@@ -161,6 +172,10 @@ MODULES = (
     # ne posent aucun abonnement — seul le magasin leur est necessaire ; le
     # socle, s'il est la.
     Module("scenarios", "LoggiaScenarios", ("store",), _REGLES, "scenarios indisponibles"),
+    # L'acces a Home Assistant, pour l'administrateur (lot I, ADR 0411) : comptes, jetons longue duree, refus de connexion des
+    # sept derniers jours. Il se branche sur le journal de bannissement de Home Assistant et s'en retire au dechargement.
+    # Il ne previent personne : Home Assistant le fait deja.
+    Module("acces_ha", "LoggiaAccesHa", ("store",), ("store",), "acces a Home Assistant indisponible"),
 )
 
 

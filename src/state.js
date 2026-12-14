@@ -124,6 +124,10 @@ const PAR_PROFIL = new Set([
   'loggia_scnordre', 'loggia_epingles',
   // Les playlists Spotify qu'on a décochées en édition (ADR 0345).
   'loggia_spotify_cachees',
+  // La liste montrée par les Rappels du rail (ADR 0401).
+  'loggia_rappelfiltre',
+  // Les intégrations que l'administrateur a écartées du haut du journal Système (lot H, ADR 0410, S6) : son regard, pas celui des autres.
+  'loggia_journal_ignores',
   'loggia_roomlayout', 'loggia_objlayout', 'loggia_coverlayout',
   'loggia_enlayout', 'loggia_seclayout',
   'loggia-hiddenviews', 'loggia-shownviews', 'loggia-vueordre',
@@ -1378,6 +1382,16 @@ export function estRearmement(id) {
   return !!(m && m.rearmer);
 }
 
+/** Les images « code Wi-Fi invité » que les boxes publient (Fritz!Box, UniFi, devolo), reconnues par le composant à leur plateforme
+ *  et à leur clé stable (`qr_wifi`, ADR 0408, C24), et que Home Assistant sert encore : leurs identifiants, triés. */
+export function imagesQrWifi(S) {
+  const meta = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
+  if (!meta || typeof meta.forEach !== 'function') return [];
+  const ids = [];
+  meta.forEach((m, id) => { if (m && m.qrWifi && S && S[id]) ids.push(id); });
+  return ids.sort();
+}
+
 /** Le capteur qui dit ce que fait un poêle, que le composant a reconnu à sa clé stable (`etat_poele`, ADR 0308). */
 export function estEtatPoele(id) {
   const m = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta && typeof LOGGIA_INDEX.entityMeta.get === 'function' ? LOGGIA_INDEX.entityMeta.get(id) : null;
@@ -1591,4 +1605,4 @@ export function vacOption(opt) {
 }
 
 /* `vacRooms`, qui rattache les pièces du robot aux zones configurées, vit dans robotsfiche.js : seule la fiche du robot,
- * chargée à la demande, l'appelle (lot 13 Gladys, ADR 0318 : la place du démarrage). */
+ * chargée à la demande, l'appelle (lot 13 du 31/10, ADR 0318 : la place du démarrage). */

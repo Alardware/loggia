@@ -20,7 +20,7 @@ L'utilisateur les a validés le 21/11 (« Je valide : F1, F2, F3, F4, … »).
   1 235 m³ » pour la journée. L'électricité lit sa journée dans les
   statistiques depuis le 07/10 ; l'eau et le gaz n'étaient pas dans la liste.
   L'eau, arrondie à l'unité, écrivait en plus 0,35 m³ « 0 ». C'était le
-  point X7 de la comparaison Gladys, resté en réserve.
+  point X7 de la revue du 30/10, resté en réserve.
 - **F3, les traceurs d'objets.** Seules les deux plateformes d'Invoxia
   étaient reconnues (ADR 0318) : chez un utilisateur de Tile ou de Tractive,
   la carte et la popup du traceur n'apparaissaient pas.

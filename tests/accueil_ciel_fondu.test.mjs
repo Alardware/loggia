@@ -72,7 +72,8 @@ test('theme clair sous un ciel sombre : le texte pose sur le ciel passe au blanc
   }
   assert.ok(css.includes('html.loggia-light .o-sur-ciel > h2 { color: rgba(255, 255, 255, .92) !important;'), 'les titres de section poses sur le ciel restent fonces');
   const hote = readFileSync(join(RACINE, 'src', 'wx3d.jsx'), 'utf8');
-  assert.ok(hote.includes("l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < lim)"), 'plus rien ne mesure quels titres sont poses sur le ciel');
+  // ASSERTION MODIFIÉE (14/12) : la limite du blanc est `limSombre` (72 % sous un ciel masqué, 85 % sinon).
+  assert.ok(hote.includes("l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < limSombre)"), 'plus rien ne mesure quels titres sont poses sur le ciel');
 });
 
 test('la rangee des scenarios ne rogne plus d’ombre en rectangle, a TOUTES les largeurs', () => {

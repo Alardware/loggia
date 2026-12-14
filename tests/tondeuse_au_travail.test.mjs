@@ -1,4 +1,4 @@
-/* TEST AJOUTÉ (01/11, lot 9 Gladys, R2, R3 ; ADR 0313) — la tondeuse au travail.
+/* TEST AJOUTÉ (01/11, lot 9 du 31/10, R2, R3 ; ADR 0313) — la tondeuse au travail.
  *
  * R2 : l'avance d'une tonte, « Tond · 45 % · 20 min restantes », d'après les capteurs de progression et de temps restant de SON
  * appareil, reconnus à leur CLÉ (`progress`, `left_time`), jamais à leur nom ; sur la carte (sa phrase) et dans la popup (sa barre).

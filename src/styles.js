@@ -1,6 +1,6 @@
 /* Les styles que plusieurs modules partageaient en copie (v3.49.0).
  *
- * Une carte du rail, les petites capitales d'un repère, la puce d'un filtre :
+ * Une carte du rail, l'étiquette d'un repère, la puce d'un filtre :
  * trois formes qui étaient recopiées d'un fichier à l'autre, et qui dérivaient
  * (9,5 contre 10,5 px, `minWidth` ou pas). Ici, une seule fois — les jetons du
  * thème, jamais une couleur en dur. */
@@ -17,8 +17,17 @@ export const CARTE_RAIL = { background: 'var(--o-surfA)', border: 'var(--o-bw,1p
  * restent exacts. Même valeur que la bordure de CARTE_RAIL. */
 export const LISERE = 'var(--o-bw,1px) solid var(--o-bd2)';
 
-/** Le repère en petites capitales au-dessus d'une valeur ; sa taille suit celle du texte (tailletexte.js). */
-export const petitesCapitales = (taille = 10.5) => ({ fontSize: `calc(${taille}px * var(--o-texte, 1))`, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)' });
+/** Le repère au-dessus d'une valeur (« Batterie », « Pièce ») ; sa taille suit celle du texte (tailletexte.js).
+ *
+ * En casse de phrase depuis l'audit du 08/12 (A6, T8) : c'étaient des petites capitales de 10 px à 800 et .08em,
+ * illisibles à deux mètres d'une tablette, et la « micro-étiquette » réflexe des maquettes passe-partout. Le texte s'écrit comme
+ * il se lit ; il prend le premier cran de l'échelle (12 px) et la graisse d'un nom (700). Un appelant qui passait moins de
+ * 12 reçoit 12 : la casse de phrase est plus étroite que les capitales espacées, la ligne ne s'allonge pas. `lineHeight`
+ * tenu à 1,2 : la ligne ne gagne qu'un pixel et demi dans une carte compacte. */
+export const etiquette = (taille = 12) => ({ fontSize: `calc(${Math.max(12, taille)}px * var(--o-texte, 1))`, fontWeight: 700, lineHeight: 1.2, color: 'var(--o-text3)' });
+/** L'ancien nom, gardé pour les appelants des cartes et des fiches : il ne dit plus des capitales. À remplacer par
+ * `etiquette` au balayage. */
+export const petitesCapitales = etiquette;
 
 /* Le gabarit d'une carte de la maison — l'icône en haut à gauche, le titre
  * SOUS l'icône, le contenu ensuite ; hauteur standard, le liseré du réglage
@@ -37,7 +46,11 @@ export const ICONE_CARTE = { width: 38, height: 38, borderRadius: 14, flexShrink
 
 /** Le nom d'une carte de la maison, et sa ligne de détail. */
 export const NOM_CARTE = { fontSize: 14, fontWeight: 700, color: 'var(--o-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
-export const SOUS_CARTE = { fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+export const SOUS_CARTE = { fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+
+/** L'icône d'une vue perso qui n'en a pas choisi (audit du 08/12, C13) : une mise en page, neutre. C'étaient
+ * les « étincelles », qui ne disaient rien de la vue. */
+export const ICONE_VUE_PERSO = 'layout-fluid';
 
 /** La puce d'un filtre : pleine quand elle est choisie. */
 export const puce = (on) => ({ padding: '6px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, border: 'none', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text2)' });

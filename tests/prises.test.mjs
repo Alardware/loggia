@@ -364,9 +364,12 @@ test('F7 : dans les PHRASES, un nombre et son unité sont liés par une espace i
   // Les atomes (`kwhPrise`, `fmtWatts`, `dureePrise`) ne changent PAS : la tuile d'énergie coupe le chiffre et l'unité sur la dernière espace
   // ordinaire (`lastIndexOf(' ')`) pour écrire l'un en grand et l'autre en petit, et d'autres vues s'en servent.
   const ESPACE = ' ';
-  for (const atome of [P.kwhPrise(1.08), P.kwhPrise(212.6), fmtWatts(4), fmtWatts(1950), P.dureePrise(30), P.dureePrise(65)]) {
+  /* ASSERTION MODIFIÉE (audit du 10/12, H11) : `fmtWatts` lie désormais le nombre et son unité par l'insécable, partout ; la carte
+   * coupe la puissance par `partiesUnite` (format.js), qui lit les deux espaces. Les autres atomes de prises.js ne changent pas. */
+  for (const atome of [P.kwhPrise(1.08), P.kwhPrise(212.6), P.dureePrise(30), P.dureePrise(65)]) {
     assert.ok(atome.includes(ESPACE) && !atome.includes(NB), JSON.stringify(atome));
   }
+  for (const atome of [fmtWatts(4), fmtWatts(1950)]) assert.ok(atome.includes(NB) && !atome.includes(ESPACE), JSON.stringify(atome));
   assert.deepEqual(P.puissancePrise(146), { v: '146', u: 'W' }, 'la carte coupe encore la puissance sur son espace ordinaire');
   assert.equal(P.insecable('1,08 kWh'), '1,08' + NB + 'kWh');
   assert.equal(P.insecable('1 h 05'), '1' + NB + 'h' + NB + '05', 'toutes les espaces de l’atome');

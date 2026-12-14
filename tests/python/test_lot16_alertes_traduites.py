@@ -101,7 +101,13 @@ def gabarits_de(nom: str) -> list[str]:
 # d'énergie ; leurs gabarits sont une table `MESSAGES`, dans CLES_TELEPHONE.
 # ASSERTION MODIFIÉE (22/11, ADR 0388) : le rappel des ouvertures parle au telephone — « restée ouverte », « vient de
 # s'ouvrir » ; ses gabarits sont des constantes `MSG_*`, dans CLES_TELEPHONE.
-MODULES = ("alertes", "veilles", "prises", "enfant", "rappels", "ouvertures")
+# ASSERTION MODIFIÉE (13/12, ADR 0402) : le bilan du départ parle au telephone — « Restés ouverts : … » ; ses
+# gabarits sont des constantes `MSG_*`, dans CLES_TELEPHONE.
+# ASSERTION MODIFIÉE (13/12, ADR 0405) : « Où est mon téléphone ? » parle au telephone — la sonnerie d'une personne ;
+# son titre et son message sont des constantes `TITRE` / `MSG_*`, dans CLES_TELEPHONE.
+# ASSERTION MODIFIÉE (14/12, ADR 0413) : le confort par épisodes parle au telephone — la liste de ce qui dure, le gel ; ses
+# gabarits sont des constantes `MSG_*` / `TITRE`, dans CLES_TELEPHONE ; ses lignes et ses boutons, dans CLES_VOIX.
+MODULES = ("alertes", "veilles", "prises", "enfant", "rappels", "ouvertures", "presence", "telephone", "confort")
 
 
 def gabarits_produits() -> list[str]:

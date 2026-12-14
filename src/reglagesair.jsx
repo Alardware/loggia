@@ -16,7 +16,7 @@ import { tr } from './i18n.js';
 import { reglagesAir, etapeDe, pctDeLEtape, vitesseVoisine, humiditeVoisine, humiditeBornee } from './reglagesair.js';
 
 const TITRE = { fontSize: 13.5, fontWeight: 700, minWidth: 0 };
-const SOUS = { fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 };
+const SOUS = { fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 };
 const RANGEE = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 };
 const BOUTON = (ok) => ({ width: 44, height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', color: 'var(--o-text1)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, opacity: ok ? 1 : 0.4 });
 const nomPas = (titre, geste) => tr('{a} : {b}', { a: titre, b: geste });
@@ -96,7 +96,7 @@ function HumiditeAir({ hass, id, h }) {
     <div data-reglage="humidite" style={RANGEE}>
       <div style={{ minWidth: 0 }}>
         <div style={TITRE}>{titre}</div>
-        {h.courante != null && <div style={SOUS}>{tr('Humidité {n} %', { n: Math.round(h.courante) })}</div>}
+        {h.courante != null && <div style={SOUS}>{tr('Humidité {n}\u00A0%', { n: Math.round(h.courante) })}</div>}
       </div>
       <PasAir titre={titre} texte={courant != null ? nombre(courant, 0) + ' %' : '—'} moins={vers(-1)} plus={vers(1)} />
     </div>

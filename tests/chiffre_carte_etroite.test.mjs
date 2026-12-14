@@ -196,7 +196,8 @@ test('la phrase d’une carte étroite : la même règle pour la lumière et le 
   // ASSERTION MODIFIÉE (passe téléphone, tâche 2) : la phrase du volet est celle de la grille commune (`o-gab-phrase`) — la même règle.
   assert.deepEqual(regle.exec(GABARIT['.o-gab-phrase']).slice(1), [bas, coefficient, repli, haut], 'la grille commune : la même');
   // `!important` : la phrase écrit déjà `fontSize: 12` en ligne, que la feuille ne battrait pas sans lui.
-  assert.ok(STYLES.includes('fontSize: 12, fontWeight: 600'), 'la phrase (`SOUS_CARTE`) écrit sa taille en ligne');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : la phrase est du texte courant, en 500.
+  assert.ok(STYLES.includes('fontSize: 12, fontWeight: 500'), 'la phrase (`SOUS_CARTE`) écrit sa taille en ligne');
 });
 
 test('la phrase : 0,58 em par lettre majore toutes les phrases mesurées — jamais plus large que la carte quand elle tient à 10,5 px', () => {

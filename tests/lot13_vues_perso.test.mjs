@@ -98,7 +98,8 @@ const attribut = (tag, nom) => {
 };
 
 /* Les purs dessins : ce qu'ils rendent ne prend ni le focus ni le clic. */
-const DESSINS = new Set(['Fi', 'Ico', 'WeatherIco', 'PlugIcon', 'ArmAnneau']);
+// ASSERTION MODIFIÉE (audit du 08/12, C8) : `GabaritCv`, le gabarit des cartes refaites, ne pose que des `span` sans geste.
+const DESSINS = new Set(['Fi', 'Ico', 'WeatherIco', 'PlugIcon', 'ArmAnneau', 'GabaritCv']);
 const MARQUES = /<(button|input|select|textarea|a)[\s>/]|\b(onClick|onKeyDown|onPointerDown|onChange|href|tabIndex)=|role="(button|switch|slider|checkbox|radio|link|menuitem|tab|option)"|\.\.\.kbSlider\(/;
 const interactif = (c) => {
   const sans = c.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -147,7 +148,8 @@ test('la carte d’entité : une surface nommée de ce qu’elle affiche, sœur 
   assert.ok(c.includes('{sousTitre}'), 'le sous-titre affiché n’est plus celui qu’on nomme');
   // ASSERTION MODIFIÉE (chantier Capteurs, tâche 5) : une mesure compacte dit aussi son chiffre, affiché à la place d'une commande.
   // ASSERTION MODIFIÉE (chantier IoT, tâche 6, 18/10 ; I12) : un robot compact dit sa phrase, puis sa batterie — l'ordre de sa carte.
-  const s = c.indexOf("{ouvrable && <Surface onClick={() => onOpen(id)} label={vr ? nomCarte(name, sousTitre, vr.panne || vr.batterie == null ? null : tr('batterie {p} %', { p: vr.batterie })) : nomCarte(name, vm && vm.chiffre != null ? vm.chiffre + (vm.unite ? ' ' + vm.unite : '') : null, sousTitre)} />}");
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre par une insécable.
+  const s = c.indexOf("{ouvrable && <Surface onClick={() => onOpen(id)} label={vr ? nomCarte(name, sousTitre, vr.panne || vr.batterie == null ? null : tr('batterie {p}\\u00A0%', { p: vr.batterie })) : nomCarte(name, vm && vm.chiffre != null ? vm.chiffre + (vm.unite ? ' ' + vm.unite : '') : null, sousTitre)} />}");
   assert.ok(s > i, 'la surface manque, ou ne porte pas le nom affiché');
   assert.ok(s < c.indexOf('className="o-cvrow"'), 'la surface doit être le PREMIER enfant : les commandes passent après elle');
   assert.ok(!c.includes("tr('Ouvrir') + ' ' + name :"), 'l’ancien nom « Ouvrir … » est revenu');
@@ -247,7 +249,8 @@ test('vue personnalisée en édition : la TUILE des autres vues, pas une carte i
    * fait plus que l'ouvrir. */
   assert.ok(v.includes('<FicheCarte x={de(cvKey(fiche)) || fiche}'), 'la vue ouvre la fiche partagee');
   const fc = fonction('FicheCarte');
-  assert.ok(fc.includes("titre={tr('Carte compacte')}") && fc.includes("tr('LARGEUR')") && fc.includes("tr('Supprimer')"),
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : « Largeur » en casse de phrase.
+  assert.ok(fc.includes("titre={tr('Carte compacte')}") && fc.includes("tr('Largeur')") && fc.includes("tr('Supprimer')"),
     'la fiche regle la taille, la largeur, et retire la carte');
   // Le nom lu : jamais une clé épelée, jamais deux fois le même pour deux cartes.
   /* Relecture du lot 13 : le corps est sorti en `nomCv`, fonction de module,

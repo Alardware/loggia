@@ -363,7 +363,7 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
       <div ref={hoteRef} style={{ position: 'absolute', inset: 0, visibility: etat === 'pret' ? 'visible' : 'hidden' }} aria-label={tr('Plan de la maison')} role="img" />
       {etat === 'charge' && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Chargement du plan…')}</div>}
       {etat === 'absent' && <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center' }}>
-        <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--o-text1)' }}>{tr('Aucun plan pour cet étage.')}</span>
+        <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--o-text1)' }}>{tr('Aucun plan pour cet étage.')}</span>
         {vide}
       </div>}
       {message && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>{message}</div>}

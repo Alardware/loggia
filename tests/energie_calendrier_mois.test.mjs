@@ -70,3 +70,18 @@ test('à l’ordinateur, « Mois » d’abord ; le damier des douze mois reste �
   assert.ok(corps.includes("borderLeft: k ? 'var(--o-bw,1px) solid var(--o-bd2)'") && !corps.includes('background:'),
     'les chiffres du mois sont redevenus des cartes dans la carte');
 });
+
+test('le chiffre d’une case se lit : texte du thème s’il tient l’AA, sinon blanc ou noir, case par case (13/12)', () => {
+  const GR = readFileSync(new URL('../src/engraphes.jsx', import.meta.url), 'utf8');
+  const i = GR.indexOf('export function CalendrierMois(');
+  const corps = GR.slice(i, GR.indexOf('\n}\n', i));
+  // Aucun seuil fixe ne tenait 4,5:1 pour les trois teintes et les deux modes : le choix se calcule sur la couleur vraie de la case.
+  assert.ok(corps.includes("const fond = composer(carte, [teinteRgb[0], teinteRgb[1], teinteRgb[2], encre(v)]);"), 'la case est composée sur la carte du thème');
+  assert.ok(corps.includes('if (contraste(texteTheme, fond) >= SEUILS.wcag + 0.1) return null;'), 'le texte du thème reste quand il tient l’AA');
+  assert.ok(corps.includes("return contraste([255, 255, 255], fond) >= contraste([0, 0, 0], fond) ? '#fff' : '#000';"), 'sinon, le plus lisible du blanc et du noir');
+  assert.ok(!/encre\(v\) > 0\.7/.test(corps), 'le seuil fixe de 70 % est revenu');
+  // Hors navigateur (rendu serveur, tests), l'ancien repli : blanc au-delà de 60 %.
+  const cases = Array.from({ length: 7 }, (_, k) => ({ debut: Date.UTC(2026, 9, 5 + k), titre: 'j' + k }));
+  const html = renderToStaticMarkup(createElement(G.CalendrierMois, { cases, serie: [1, 2, 3, 4, 5, 6, 7], maintenant: Date.UTC(2026, 9, 20) }));
+  assert.ok(html.includes('color:#fff'), 'le repli hors navigateur a disparu');
+});

@@ -1,6 +1,6 @@
 # 0319 — Petits correctifs de lecture : Electricity Maps à sa clé, préréglages traduits, rien d'un téléphone dans Objets, un seuil sans plafond
 
-*1er novembre 2026 — appliqué (v3.97.0) (lot 14 du rapport « Gladys comparé au catalogue », 31/10 : D15, D16, E1, Z1, D21 ; plus une demande ajoutée)*
+*1er novembre 2026 — appliqué (v3.97.0) (lot 14 de la revue du 31/10 : D15, D16, E1, Z1, D21 ; plus une demande ajoutée)*
 
 ## Le problème
 
@@ -77,5 +77,5 @@ reste à lui.
   rend 992 octets ; le reste du lot en coûte 778, surtout la table des graphies et `motPreset`.
 - Un texte nouveau, « Intensité carbone », dans les six autres langues (pl : un ajout). Aucun
   texte au téléphone.
-- Tests : `tests/gladys_lot14_lecture.test.mjs`. Une assertion modifiée : `etats.test.mjs`.
+- Tests : `tests/revue_3110_lot14_lecture.test.mjs`. Une assertion modifiée : `etats.test.mjs`.
 - Non vérifié chez lui : rien n'a été vu dans un navigateur.

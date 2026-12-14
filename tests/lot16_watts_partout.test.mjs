@@ -105,13 +105,14 @@ test('aperçu des Paramètres : la consommation choisit son unité après l’ar
   assert.equal(par.indexOf(tete, debut + 1), -1, 'conso est défini deux fois');
   const fin = par.indexOf(';\n', debut);
   assert.notEqual(fin, -1);
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : l'unité est liée au nombre par une insécable.
   const conso = new Function('locale', 'return (cw) => ' + par.slice(debut + tete.length, fin) + ';')(locale);
-  assert.equal(conso(994.6), '1,0 kW', '« 995 W » à côté de 995 écrit « 1,0 kW »');
-  assert.equal(conso(-994.6), '1,0 kW', 'la tuile montre la valeur absolue');
-  assert.equal(conso(994.4), '994 W');
-  assert.equal(conso(995), '1,0 kW', 'au seuil exact, rien ne change');
-  assert.equal(conso(2750), '2,8 kW');
-  assert.equal(conso(460), '460 W');
-  assert.equal(conso(-0.4), '0 W', 'jamais « -0 W »');
+  assert.equal(conso(994.6), '1,0\u00a0kW', '« 995 W » à côté de 995 écrit « 1,0 kW »');
+  assert.equal(conso(-994.6), '1,0\u00a0kW', 'la tuile montre la valeur absolue');
+  assert.equal(conso(994.4), '994\u00a0W');
+  assert.equal(conso(995), '1,0\u00a0kW', 'au seuil exact, rien ne change');
+  assert.equal(conso(2750), '2,8\u00a0kW');
+  assert.equal(conso(460), '460\u00a0W');
+  assert.equal(conso(-0.4), '0\u00a0W', 'jamais « -0 W »');
   assert.equal(conso(null), '—');
 });

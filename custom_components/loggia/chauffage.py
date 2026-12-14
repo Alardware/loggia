@@ -54,7 +54,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 
 from .chauffage_calcul import (JOURS, MINUTES_JOUR, changement_en_cours, changements, ecrire_heure, lire_heure,
                                mode_voulu, prochain_changement)
-from .chauffage_config import (TEMPERATURE_MAX, TEMPERATURE_MIN, config_defaut, lire_config, lire_instant,
+from .chauffage_config import (SIGNAL_MAISON, TEMPERATURE_MAX, TEMPERATURE_MIN, config_defaut, lire_config, lire_instant,
                                lire_reprises, nouvelle_reprise, poser_maison, poser_patch)
 from .chauffage_familles import (MUETS, commande, consigne_au_repos, consigne_en_unite, deja, deja_assez_chaud, famille, interrupteurs_du_module,
                                  lire_appareil, PLATEFORME_SCHEDULER, PLATEFORME_VELAIR, PREFIXE_CONSIGNE,
@@ -1493,7 +1493,13 @@ class LoggiaChauffage:
             poser_maison(cfg, mode, fin, maintenant, par_presence)
             return cfg
 
+        avant = (self.cfg.get("maison") or {}).get("mode")
         self.cfg = await self.store.async_modifier_shared(CLE, changer)
+        if (self.cfg.get("maison") or {}).get("mode") != avant:
+            # Un module qui depend du mode (la simulation de presence) n'attend pas son prochain battement.
+            from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+            async_dispatcher_send(self.hass, SIGNAL_MAISON)
 
     # ── La reprise en main (§ 5.4) ─────────────────────────────────────────
     # Un moteur arrete (`async_arreter`) ne prend plus de demande : rien ne s'enregistre,

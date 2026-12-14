@@ -113,7 +113,15 @@ def _tables():
 
 def test_S3_les_cles_ecartees_sont_celles_des_deux_modules():
     store = charger("store")
-    assert store.HORS_LECTURE == {charger("rappels").CLE, charger("minuteurs").CLE}
+    # ASSERTION MODIFIÉE (14/12, ADR 0408) : le dernier lancement des scenarios composes, et ce qu'il a laisse derriere
+    # lui, rejoignent les deux tables - l'ecran n'en apprend que « toujours en place », par `scenarios/etat`.
+    # Le Wi-Fi des invites les a rejoints (ADR 0408, C24) : son mot de passe ne sort que par `wifi/lire`.
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : le compte des refus de connexion (leurs adresses) les a rejoints - il ne sort que
+    # par `acces/etat`, aux administrateurs.
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : le carnet des remplacements les a rejoints - il sort par `remplacements/etat`,
+    # sous les droits de lecture du compte, et non à chaque lecture de la configuration.
+    assert store.HORS_LECTURE == {charger("rappels").CLE, charger("minuteurs").CLE, charger("scenarios").CLE_LANCEMENTS,
+                                  charger("wifi_invite").CLE, charger("acces_ha").CLE, charger("remplacements").CLE}
     # L'Accueil lit le rappel de collecte dans la configuration : il reste.
     assert "loggia_collecte" not in store.HORS_LECTURE
 

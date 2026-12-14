@@ -1,8 +1,9 @@
 /* Les fiches : leur squelette, la fiche appareil universelle, les épingles, l'historique 24 h, et les coquilles des fiches chargées à la demande.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useState, Suspense, useRef, useEffect, memo } from 'react';
+import { SqueletteFiche } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
-import { LOGGIA_INDEX, nomZoneDe, compteOrdinaire, loggiaEnt, cfgVal, normRooms, estEtatPoele, estTraceur } from '../state.js';
+import { LOGGIA_INDEX, nomZoneDe, compteOrdinaire, loggiaEnt, cfgVal, normRooms, estEtatPoele, estTraceur, getHass } from '../state.js';
 import { texteEtatPoele } from '../poele.js';
 import { gestesCover, positionPubliee, enPanne } from '../outils.js';
 import { uniteTemp, versCelsius } from '../unites.js';
@@ -14,7 +15,7 @@ import { apresCommandeRobot } from '../robotsetat.js';
 import { commander, commanderService, estVanneCarte } from '../actions.js';
 import { brancherVidage } from '../config.js';
 import { useLoggia } from '../runtime.js';
-import { BottomSheet, Fi, useIdTitreFeuille, CroixFeuille, cvName, cvId, NomFeuille, TitreFeuille, ListeChoix } from '../ui.jsx';
+import { BottomSheet, Fi, useIdTitreFeuille, CroixFeuille, cvName, cvId, NomFeuille, TitreFeuille, ListeChoix, RondBascule, FicheEntite } from '../ui.jsx';
 import { appuiBascule } from '../prises.js';
 import { gardeDeSwitch, lireEtatPrises } from '../prisesetat.js';
 import { glypheLecteur } from '../lecteur.js';
@@ -23,7 +24,7 @@ import { estVigilance } from '../vigilance.js';
 import { useDerniersEvenements } from '../historique.jsx';
 import { useOptimiste } from '../optimiste.js';
 import { couleurPile } from '../attention.js';
-import { LISERE } from '../styles.js';
+import { LISERE, etiquette } from '../styles.js';
 import { relTime } from '../format.js';
 import { carteDistributeur, lireDistributeur } from '../distributeur.js';
 import { lireEtatDistributeur, useEtatDistributeur, useDistribution, lancerDistribution, poserEtatDistributeur } from '../distributeuretat.js';
@@ -36,7 +37,7 @@ import { Ico } from '../icones.jsx';
 import { reduireDerniers } from '../evenement.js';
 import { tr, locale, comparerTextes } from '../i18n.js';
 import { useHass, dec, useGardeSwitch, decMax, lireEpingles, basculerEpingle, FICHE_PILOTABLES, hx, soeursDe, ctxCapteurs, NOMS_GROUPES, cvEstLumiere, priseDe, indexLu, nomDeCle, climateZones, plantesDeLaMaison, capteursPlante, plantPiece, distributeurConfigure, croqKeys } from '../app/noyau.jsx';
-import { GlypheCarte, RmJauge, RmBascule, railBascule, rondBascule, BIN_ETATS, FAMILLES_BINAIRES, IlluOuvrant, ROOM_GENERIQUES } from '../cartes/briques.jsx';
+import { GlypheCarte, RmJauge, RmBascule, railBascule, BIN_ETATS, FAMILLES_BINAIRES, ROOM_GENERIQUES } from '../cartes/briques.jsx';
 import { modesClimat, RM_INERTE, motModeClimat, RoomPilotCard, RoomClimateCard, RoomPilotSheet } from '../cartes/chauffage.jsx';
 import { CarteVanne, RoomFeederCard, PLAQUE_DISTRIBUTEUR } from '../cartes/distributeur.jsx';
 // L'eau chaude et la borne (chantier G3, E2 et E3) : leurs coquilles, leurs cartes et popups à la demande.
@@ -54,7 +55,15 @@ import { useVueRobot, localiserRobot, plaqueRobot, RoomRobotCard } from '../cart
 import { RoomVoletCard, RoomCoverCard } from '../cartes/volet.jsx';
 import { useSeconde, armChips, texteDate, CV_CADRE, FAN_FR, CvAlarm, CvCard, cvIcoEntite, FeuilleCalendrier, CamSheet, PlugIcon, SaisieCodeAlarme, OUVRANT_DCS } from '../cartescustom/cartes.jsx';
 import { annulable } from '../annuler.js';
-import { AidePanne, FicheEntite } from '../aidepanne.jsx';
+import { lireUneFois } from '../historiquegroupe.js';
+/* L'aide d'une panne (06/11, étape 9) se charge à la demande (lot C, ADR 0405) : seulement pour une entité qui ne répond plus — la
+ * règle d'aidepanne.jsx, que rien d'autre au démarrage n'a besoin de lire. */
+const AidePanneDifferee = lazyRecharge(() => import('../aidepanne.jsx').then(m => ({ default: m.AidePanne })));
+function AidePanne({ id, hass = null }) {
+  const h = hass || getHass();
+  const st = id && h && h.states ? h.states[id] : null;
+  return st && st.state === 'unavailable' ? <Suspense fallback={null}><AidePanneDifferee id={id} hass={hass} /></Suspense> : null;
+}
 /* Les réglages de l'air (A5, 20/11) : la vitesse d'un ventilateur, l'humidité d'un humidificateur, la ventilation
  * d'une clim, le bac. Chargés à la demande (ADR 0385) : ils ne servent que dans une fiche ouverte. */
 const ReglagesAirDiffere = lazyRecharge(() => import('../reglagesair.jsx').then(m => ({ default: m.ReglagesAir })));
@@ -135,7 +144,7 @@ function FicheMeteo({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheMeteoContenu id={id} hass={H} onFiche={setFiche} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}
@@ -150,7 +159,7 @@ function FicheMedia({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheMediaContent id={id} vue={vue} briques={BRIQUES_MEDIA} onFiche={setFiche}
             glyphe={<GlypheCarte id={id} size={18}><Fi i={glypheLecteur(vue.l)} size={18} /></GlypheCarte>} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
@@ -176,7 +185,7 @@ function FicheEntete({ titre, sous, id = null, droite = null }) {
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div id={idTitre || undefined} style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 24, fontWeight: 500, lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titre}</div>
-        {sous ? <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div> : null}
+        {sous ? <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div> : null}
       </div>
       {droite}
       {id && <BoutonEpingle id={id} />}
@@ -187,9 +196,10 @@ function FicheEntete({ titre, sous, id = null, droite = null }) {
     </>
   );
 }
+// Le titre d'un bloc de fiche, en casse de phrase à l'étiquette commune (audit du 10/12, H1) : « POSITION », « TEMPÉRATURE · 24 H ».
 const FicheLibelle = ({ children, droite = null }) => (
   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '20px 0 8px' }}>
-    <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)' }}>{children}</span>
+    <span style={etiquette()}>{children}</span>
     {droite}
   </div>
 );
@@ -205,7 +215,7 @@ function FicheRangee({ titre, desc, droite, premiere = false, panne = false }) {
     <div className={panne ? 'o-panne' : undefined} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, padding: '13px 0', borderTop: premiere || panne ? 'none' : 'var(--o-bw,1px) solid var(--o-bd3)', ...(panne ? FICHE_BLOC : null) }}>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 13.5, fontWeight: 700 }}>{titre}</div>
-        {desc ? <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 }}>{desc}</div> : null}
+        {desc ? <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 }}>{desc}</div> : null}
       </div>
       <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>{droite}</div>
     </div>
@@ -259,7 +269,7 @@ const zoneDe = (id) => { const z = ((LOGGIA_INDEX && LOGGIA_INDEX.areaList) || [
 const pileDe = (S, id) => { const sid = pickSibling(LOGGIA_INDEX, S, id, { domain: 'sensor', deviceClass: 'battery' }); const n = sid && S[sid] ? parseFloat(S[sid].state) : NaN; return isNaN(n) ? null : Math.round(n); };
 const RangeeDernier = ({ st }) => <FicheRangee titre={tr('Dernier changement')} desc={tr('Depuis le journal de Home Assistant')} droite={<FicheValeur couleur="var(--o-text2)">{heureDe(st && st.last_changed)}</FicheValeur>} />;
 // La rangée Pile d'une fiche : la règle de la maison (chantier Capteurs, C32).
-const RangeePile = ({ n }) => (n == null ? null : <FicheRangee titre={tr('Pile')} desc={tr('Capteur sans fil')} droite={<FicheValeur couleur={couleurPile(n, 'var(--o-text)')}>{n} %</FicheValeur>} />);
+const RangeePile = ({ n }) => (n == null ? null : <FicheRangee titre={tr('Pile')} desc={tr('Capteur sans fil')} droite={<FicheValeur couleur={couleurPile(n, 'var(--o-text)')}>{n + '\u00a0%'}</FicheValeur>} />);
 
 // La feuille d'un ouvrant qui n'est PAS un volet (maquettes du 14/09) : sa
 // position, ses puces, Stop — ce que son `supported_features` permet. Un volet
@@ -289,7 +299,7 @@ function RoomCoverSheet({ id, hass, onClose }) {
    * son ouverture — la fiche écrivait « Fermé » et allumait la puce « Fermé ». « Ouverture… » ou « Fermeture… », comme sa carte ;
    * la puce choisie est celle où il VA, comme une vanne (cartevanne.jsx). */
   const mouvement = st && (st.state === 'opening' || st.state === 'closing') ? st.state : null;
-  const etatTxt = mouvement === 'opening' ? tr('Ouverture…') : mouvement === 'closing' ? tr('Fermeture…') : ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n} %', { n: pos });
+  const etatTxt = mouvement === 'opening' ? tr('Ouverture…') : mouvement === 'closing' ? tr('Fermeture…') : ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n}\u00A0%', { n: pos });
   /* Cette fiche n'est plus que celle des ouvrants qui ne sont PAS des volets
    * (V3) : garage, portail, velux, ouvrant sans classe. Le planning ne les
    * pilote pas (ADR 0137) : la rangée « Auto lever / coucher · Suit le
@@ -306,8 +316,8 @@ function RoomCoverSheet({ id, hass, onClose }) {
         <FicheEntete titre={nom} sous={[zone, mort ? tr('Indisponible') : etatTxt].filter(Boolean).join(' · ')} id={id} />
         {!mort && <>
         {gestes.placer && <>
-        <FicheLibelle droite={<span style={{ fontSize: 18, fontWeight: 800, color: pos ? 'var(--o-purple)' : 'var(--o-text3)' }}>{pos} %</span>}>{tr('POSITION')}</FicheLibelle>
-        <RmJauge v={pos} couleur="var(--o-purple)" grade="linear-gradient(90deg,rgba(var(--o-purple-rgb),.75),var(--o-purple))" label={tr('Position') + ' ' + nom} onCommit={poser} marge={0} />
+        <FicheLibelle droite={<span style={{ fontSize: 18, fontWeight: 800, color: pos ? 'var(--o-purple)' : 'var(--o-text3)' }}>{pos + '\u00a0%'}</span>}>{tr('Position')}</FicheLibelle>
+        <RmJauge v={pos} couleur="var(--o-purple)" grade="linear-gradient(90deg,rgba(var(--o-purple-rgb),.75),var(--o-purple))" label={tr('Position {nom}', { nom })} onCommit={poser} marge={0} />
         </>}
         {chips.length > 0 && <div style={{ marginTop: 12 }}>
           <FichePuces options={chips} valeur={chip} onChoix={(c) => { if (c === 'ferme') envoyer(gestes.descendre, 0); else if (c === 'ouvert') envoyer(gestes.monter, 100); else poser(50); }} />
@@ -381,10 +391,10 @@ function RoomClimateSheet({ id, hass, onClose }) {
             de CamSheet et la fiche du robot : un liseré, aucune autre couleur. */}
         <div className={mort ? 'o-panne' : undefined} style={{ marginTop: 16, padding: '14px 16px', borderRadius: 14, background: 'var(--o-s1)', display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)' }}>{tr('CONSIGNE')}</div>
+            <div style={etiquette()}>{tr('Consigne')}</div>
             <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.02em', color: marche && !mort ? 'var(--o-warn)' : 'var(--o-text3)', lineHeight: 1.1, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>{reglable ? fmt(target) : '—'}</div>
-            {plage && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 3 }}>{tr('Plage {bas} – {haut}, réglée dans Home Assistant', { bas: fmt(plage.bas), haut: fmt(plage.haut) })}</div>}
-            {cur != null && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 3 }}>{tr('Mesurée {t} dans la pièce', { t: fmt(cur) })}</div>}
+            {plage && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 3 }}>{tr('Plage {bas} – {haut}, réglée dans Home Assistant', { bas: fmt(plage.bas), haut: fmt(plage.haut) })}</div>}
+            {cur != null && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 3 }}>{tr('Mesurée {t} dans la pièce', { t: fmt(cur) })}</div>}
           </div>
           <button aria-label={tr('Baisser la consigne')} disabled={!reglable} onClick={() => setT(-0.5)} style={reglable ? rond : { ...rond, ...RM_INERTE }}>−</button>
           <button aria-label={tr('Monter la consigne')} disabled={!reglable} onClick={() => setT(0.5)} style={reglable ? rond : { ...rond, ...RM_INERTE }}>+</button>
@@ -403,7 +413,7 @@ function RoomClimateSheet({ id, hass, onClose }) {
           {zone && <FicheRangee titre={tr('Fenêtre ouverte')} desc={ouverts.length ? ouverts.join(', ') : tr('Rien d’ouvert dans la pièce')} droite={<FicheValeur couleur={ouverts.length ? 'var(--o-warn)' : 'var(--o-ok)'}>{ouverts.length ? tr('oui') : tr('non')}</FicheValeur>} />}
           <RangeeDernier st={st} />
         </div>
-        <FicheLibelle>{tr('TEMPÉRATURE · 24 H')}</FicheLibelle>
+        <FicheLibelle>{tr('Température sur 24 h')}</FicheLibelle>
         <Courbe24 points={ptsTemp} couleur="var(--o-orange)" unite="°" />
       </>)}
     </BottomSheet>
@@ -423,7 +433,7 @@ function FicheLumiere({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheLumiereContent id={id} vue={vue} piece={zoneDe(id)} onFiche={setFiche} bascule={RmBascule} jauge={RmJauge}
             glyphe={<GlypheCarte id={id} size={18}><Fi i="bulb" size={18} /></GlypheCarte>} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
@@ -442,7 +452,7 @@ function RoomSwitchSheet({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (
-        <Suspense fallback={<div style={{ minHeight: 180 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={180} />}>
           <FicheSwitchContent id={id} hass={hass} briques={BRIQUES_SWITCH} />
         </Suspense>
       )}
@@ -460,7 +470,7 @@ const FicheCompose = lazyRecharge(() => import('../cartes/compose.jsx').then(m =
 function RoomLockSheet({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
-      {() => <Suspense fallback={<div style={{ minHeight: 200 }} />}><FicheSerrureContent id={id} hass={hass} /></Suspense>}
+      {() => <Suspense fallback={<SqueletteFiche hauteur={200} />}><FicheSerrureContent id={id} hass={hass} /></Suspense>}
     </BottomSheet>
   );
 }
@@ -518,7 +528,7 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
       setDemande(false);
       poserOpt(on ? 'off' : 'on'); call('homeassistant', on ? 'turn_off' : 'turn_on');
     };
-    controle = <span role="switch" aria-checked={on} tabIndex={0} aria-label={enDemande ? tr('Couper') + ' ' + label : label} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } }} onClick={basculer} style={{ ...railBascule(on), cursor: 'pointer' }}><span style={rondBascule(on)} /></span>;
+    controle = <span role="switch" aria-checked={on} tabIndex={0} aria-label={enDemande ? tr('Couper {nom}', { nom: label }) : label} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } }} onClick={basculer} style={{ ...railBascule(on), cursor: 'pointer' }}><RondBascule on={on} /></span>;
   } else if (dom === 'number' || dom === 'input_number') {
     const v = opt != null ? +opt : (st ? parseFloat(st.state) : NaN);
     const pas = a.step != null ? +a.step : 1;
@@ -532,7 +542,7 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
       attenteRef.current = () => call(dom, 'set_value', { value: nv });
       commitRef.current = setTimeout(viderAttente, 450);
     };
-    const btn = { width: 30, height: 30, borderRadius: 10, border: LISERE, background: 'var(--o-s1)', color: 'var(--o-text)', fontWeight: 800, fontSize: 15, cursor: 'pointer', flexShrink: 0 };
+    const btn = { width: 30, height: 30, borderRadius: 10, border: LISERE, background: 'var(--o-s1)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer', flexShrink: 0 };
     controle = (<>
       <button style={btn} aria-label={'− ' + label} onClick={() => !isNaN(v) && poser(v - pas)}>−</button>
       <span style={{ minWidth: 44, textAlign: 'center', fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{isNaN(v) ? '—' : decMax(v, 2)}{a.unit_of_measurement ? ' ' + a.unit_of_measurement : ''}</span>
@@ -587,7 +597,7 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
   } else if (dom === 'binary_sensor') {
     const on = !!st && st.state === 'on';
     const grave = ['smoke', 'gas', 'moisture', 'problem', 'safety', 'carbon_monoxide'].indexOf(a.device_class) >= 0;
-    controle = <span style={{ fontSize: 12, fontWeight: 800, color: on ? (grave ? 'var(--o-bad)' : 'var(--o-warn)') : 'var(--o-text3)' }}>{on ? tr('Détecté') : tr('RAS')}</span>;
+    controle = <span style={{ fontSize: 12, fontWeight: 700, color: on ? (grave ? 'var(--o-bad)' : 'var(--o-warn)') : 'var(--o-text3)' }}>{on ? tr('Détecté') : tr('RAS')}</span>;
   } else {
     // sensor et le reste : la valeur, lisible. Une valeur VIDE ou inconnue ne
     // mérite pas sa ligne — le vide n'informe personne.
@@ -683,7 +693,7 @@ function CadranGradue({ pct, valeur, unite, couleur, taille = 126, traits = 60 }
           return <line key={i} x1={C + RI * Math.cos(t)} y1={C + RI * Math.sin(t)}
             x2={C + RE * Math.cos(t)} y2={C + RE * Math.sin(t)}
             stroke={on ? couleur : 'var(--o-bd1)'} strokeWidth="2.4" strokeLinecap="round"
-            style={{ transition: 'stroke .35s' }} />;
+            style={{ transition: 'stroke var(--o-dur) var(--o-courbe)' }} />;
         })}
         {/* La pastille : elle dit ou on en est sans compter les traits. */}
         {p > 0 && (() => { const t = ang(actifs - 1), r = (RE + RI) / 2;
@@ -739,7 +749,7 @@ function FicheMachineHero({ id, hass }) {
         <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
           <div aria-hidden="true" style={{ width: 140, height: 140, backgroundImage: `url("${dom === 'vacuum' ? DEVICE_ART.vacuum : DEVICE_ART.mower}")`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat', backgroundPosition: 'center', opacity: mort ? .4 : 1 }} />
           <div style={{ textAlign: 'center', minWidth: 0 }}>
-            <div style={{ fontSize: 17, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.15 }}>{mort ? tr('Indisponible') : etat}</div>
+            <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-.01em', lineHeight: 1.15 }}>{mort ? tr('Indisponible') : etat}</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text2)', marginTop: 2 }}>{relTime(st && (st.last_changed || st.last_updated)) || '—'}</div>
           </div>
         </div>
@@ -763,7 +773,7 @@ function FicheMachineHero({ id, hass }) {
         * deroulant ne montre qu'un a la fois. */}
       {vitesses.length > 1 && !mort && (
         <div style={{ marginTop: 16 }}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.06em', color: 'var(--o-text1)', opacity: .78, marginBottom: 7 }}>{tr('VITESSE')}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', opacity: .78, marginBottom: 7 }}>{tr('Vitesse')}</div>
           <div style={{ display: 'flex', gap: 7 }}>
             {vitesses.map((v, vi) => {
               const on = v === a.fan_speed;
@@ -771,14 +781,14 @@ function FicheMachineHero({ id, hass }) {
                 <button key={v} onClick={() => { commander(hass, id, 'set_fan_speed', v); }}
                   aria-pressed={on} style={{ flex: 1, minWidth: 0, padding: '9px 4px 8px', borderRadius: 14, cursor: 'pointer',
                     border: on ? 'none' : 'var(--o-bw,1px) solid var(--o-bd2)', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)',
-                    color: on ? '#fff' : 'var(--o-text1)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, transition: 'background .2s' }}>
+                    color: on ? '#fff' : 'var(--o-text1)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, transition: 'background var(--o-dur) var(--o-courbe)' }}>
                   <span aria-hidden="true" style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 15 }}>
                     {[0, 1, 2, 3].map(k => (
                       <span key={k} style={{ width: 3, borderRadius: 2, height: 5 + k * 3.2,
                         background: 'currentColor', opacity: k <= vi ? 1 : .22 }} />
                     ))}
                   </span>
-                  <span style={{ fontSize: 11, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{FAN_FR()[v] || v}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{FAN_FR()[v] || v}</span>
                 </button>
               );
             })}
@@ -816,7 +826,7 @@ function FicheRobot({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose} onglets>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheRobotContent hass={H} idRobot={id} domaine={domaine} vue={vue} plaque={plaque} sousNom={sousNom} onFiche={setFiche} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}
@@ -882,7 +892,7 @@ function FicheAppareil({ id, hass, onClose }) {
       <>
         <button onClick={() => setReplies(r => ({ ...r, [titre2]: !ouvert }))} aria-expanded={ouvert}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', background: 'none', border: 'none', padding: 0, margin: '16px 0 2px', cursor: 'pointer' }}>
-          <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)' }}>{titre2 + (ouvert ? '' : ' · ' + liste.length)}</span>
+          <span style={etiquette()}>{titre2 + (ouvert ? '' : ' · ' + liste.length)}</span>
           <Fi i={ouvert ? 'angle-up' : 'angle-down'} size={11} color="var(--o-text3)" />
         </button>
         {ouvert && liste.sort(triNom).map(x => <LigneEntite key={x.id} id={x.id} hass={H} nom={nomCourt(x)} surEpingle={basculer} epingle={estEpinglee(x.id)} />)}
@@ -895,7 +905,7 @@ function FicheAppareil({ id, hass, onClose }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <NomFeuille><div style={{ fontSize: 19, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomApp}</div></NomFeuille>
-            {dm && (dm.manufacturer || dm.model) && <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[dm.manufacturer, dm.model].filter(Boolean).join(' · ')}</div>}
+            {dm && (dm.manufacturer || dm.model) && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[dm.manufacturer, dm.model].filter(Boolean).join(' · ')}</div>}
           </div>
           {/* Épingler l'entité TAPÉE : elle vit en carte de tête, hors des
             * lignes — sans ce bouton, l'entité principale était inépinglable. */}
@@ -926,9 +936,9 @@ function FicheAppareil({ id, hass, onClose }) {
                   : <CvCard key={x.id} id={x.id} hass={H} onOpen={x.id !== id ? dc.ouvrir : null} />)}
           </div>
         )}
-        {section(tr('ÉPINGLES'), epinglees, true)}
-        {section(tr('COMMANDES'), principal)}
-        {section(tr('RÉGLAGES'), config)}
+        {section(tr('Épingles'), epinglees, true)}
+        {section(tr('Commandes'), principal)}
+        {section(tr('Réglages'), config)}
         {diag.length > 0 && (
           <>
             <button onClick={() => setDiagOuvert(o => !o)} style={{ marginTop: 16, padding: '8px 13px', borderRadius: 10, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd3)', color: 'var(--o-text2)', fontWeight: 700, fontSize: 12, cursor: 'pointer', alignSelf: 'flex-start' }}>
@@ -985,7 +995,10 @@ function useHistorique24(hass, id, attribut = null) {
     const lire = () => {
       const debut = new Date(Date.now() - 24 * 3600e3).toISOString();
       const q = 'history/period/' + debut + '?filter_entity_id=' + encodeURIComponent(id) + (attribut ? '' : '&minimal_response&no_attributes');
-      hass.callApi('GET', q)
+      /* La même courbe demandée au même moment — la carte d'un chauffage et la fiche du thermostat ouverte pendant que la
+       * carte lit — ne part qu'une fois (rapidité sur appareils lents, 10/12, ADR 0398, P3b). Le cache ci-dessus ne servait
+       * qu'une réponse VENUE ; la réponse partagée ne se modifie pas : elle se recopie en série. */
+      lireUneFois('historique24:' + id + '|' + (attribut || ''), () => hass.callApi('GET', q))
         .then(r => {
           if (mort) return;
           const brut = Array.isArray(r) && r[0] ? r[0] : [];
@@ -1041,12 +1054,12 @@ function Courbe24({ points: lus, couleur = 'var(--o-accent)', unite = '' }) {
             <path d={chemin} fill="none" stroke={couleur} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
           </svg>
         ) : (
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
             {points === null ? tr('Chargement…') : points === 'erreur' ? tr('Historique indisponible pour le moment') : tr("Pas d'historique sur 24 h")}
           </div>
         )}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 11, fontWeight: 600, color: 'var(--o-text3)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 11, fontWeight: 500, color: 'var(--o-text3)' }}>
         <span>{tr('il y a 24 h')}</span>
         {vmin != null && <span style={{ fontWeight: 700, color: 'var(--o-text2)' }}>{tr('min {a} · max {b}', { a: fmt(vmin) + unite, b: fmt(vmax) + unite })}</span>}
         <span>{tr('maintenant')}</span>
@@ -1080,7 +1093,7 @@ function FicheCapteur({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheCapteurContent id={id} vue={vue} piece={zoneDe(id)} onFiche={setFiche} briques={BRIQUES_CAPTEUR}
             glyphe={<GlypheCarte id={id} size={18}><Ico name={cvIcoEntite('sensor', id, vue.st, vue.nom)} size={18} /></GlypheCarte>} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
@@ -1100,7 +1113,7 @@ function FicheBinaire({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           {/* Une porte, une fenêtre, un garage, un ouvrant sans nom : la popup de ses maquettes (ADR 0388). Le reste, la fiche d'un binaire. */}
           {OUVRANT_DCS.indexOf(classe) >= 0
             ? <FicheOuvertureContent id={id} hass={H} briques={BRIQUES_CAPTEUR} piece={zoneDe(id)} onFiche={setFiche} glyphe={glyphe} epingle={<BoutonEpingle id={id} />} />
@@ -1114,7 +1127,8 @@ function FicheBinaire({ id, hass, onClose }) {
 /* La popup d'un groupe (C27) : une feuille sans onglets, à la hauteur de son contenu ; le contenu se charge à la demande, DANS
  * la feuille (le patron de `FicheMedia`). La coquille lui passe le `hass` vivant de ses membres et du soleil, leurs noms et
  * leurs pièces, et les briques d'ici ; une rangée ouvre la fiche de son binaire, par-dessus. */
-const BRIQUES_GROUPE = { etatsBinaires: () => BIN_ETATS(), pileDe, soeursDe, Dessin: IlluOuvrant };
+// Le dessin des rangées « Ouvertures » n'est plus passé ici (audit du 08/12, C7) : la fiche prend celui de la tuile, dessinouverture.jsx.
+const BRIQUES_GROUPE = { etatsBinaires: () => BIN_ETATS(), pileDe, soeursDe };
 function FicheGroupe({ groupe, hass, onClose }) {
   // Piles (C32) : la liste de piles.js, et une rangée ouvre la fiche de l'APPAREIL ; un groupe de binaires, la fiche de son binaire.
   const piles = groupe === 'piles';
@@ -1128,7 +1142,7 @@ function FicheGroupe({ groupe, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheGroupeContent groupe={groupe} nom={NOMS_GROUPES()[groupe]} ids={membres} hass={H} noms={nomsMembres(membres, S, ctx)} pieces={new Map(membres.map(id => [id, ctx.piece(id)]))}
             briques={BRIQUES_GROUPE} onMembre={setMembre} piles={piles ? pilesDeLaMaisonCarte(S) : null} derniers={derniers} ctx={ctx} />
         </Suspense>
@@ -1396,7 +1410,7 @@ function FichePlante({ pl, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FichePlanteContent pl={vive} hass={H} onFiche={setFiche} onEspece={() => relire(n => n + 1)} />
         </Suspense>
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}
@@ -1455,7 +1469,7 @@ function FicheDistributeur({ hass, onClose }) {
   return (
     <BottomSheet onClose={onClose} onglets>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheDistributeurContent hass={H} etat={etat} erreur={erreur} cfg={conf} onFiche={setFiche} onEtat={poserEtatDistributeur}
             epingle={ficheId ? <BoutonEpingle id={ficheId} /> : null} plaque={{ fond, encre, icone: 'paw' }} sousNom={zone ? zone + ' · ' + tr('distributeur') : tr('Distributeur')} />
         </Suspense>
@@ -1579,7 +1593,7 @@ function FicheChauffage({ entite: demandee = null, cle = null, hass, onClose }) 
     <BottomSheet onClose={onClose} onglets>
       {(fermer) => (<>
         {ch ? (
-          <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+          <Suspense fallback={<SqueletteFiche hauteur={260} />}>
             <FicheChauffageContent hass={H} ch={ch} etat={etat} sonde={sonde} sondePiece={entite ? sondePieceDuChauffage(S, entite) : null} onFiche={setFiche} motHvac={motModeClimat}
               piece={pieceDuChauffage(entite)} puissance={puissance} compteurs={entite ? compteursDuChauffage(S, entite, puissance) : null}
               glyphe={(defaut) => <GlypheCarte id={idCarte} size={18}>{defaut}</GlypheCarte>}
@@ -1588,7 +1602,7 @@ function FicheChauffage({ entite: demandee = null, cle = null, hass, onClose }) 
         ) : cle && etat ? <FermerSeule fermer={fermer} /> : (
           /* Le chauffage a quitté l'état le temps d'une réponse : la feuille
            * garde son nom et sa croix. */
-          <TitreFeuille style={{ fontSize: 17, fontWeight: 800 }}>{entite ? cvName(H && H.states ? H.states[entite] : null, entite) : tr('Chauffage')}</TitreFeuille>
+          <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }}>{entite ? cvName(H && H.states ? H.states[entite] : null, entite) : tr('Chauffage')}</TitreFeuille>
         )}
         {fiche && <FicheAppareil id={fiche} hass={H} onClose={() => setFiche(null)} />}
       </>)}
@@ -1627,7 +1641,7 @@ function FicheVolet({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose} onglets>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FicheVoletContent hass={H} id={id} etat={etat} erreur={erreur} piece={zoneDe(id)} onFiche={setFiche}
             glyphe={(defaut, vue) => <GlypheCarte id={id} size={18} selon={vue ? (n) => iconeSelonEtat(n, vue) : null}>{defaut}</GlypheCarte>} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
@@ -1653,7 +1667,7 @@ function FichePurificateur({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose} onglets>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FichePurificateurContent hass={H} id={id} piece={zoneDe(id)} appareil={appareil || null} onFiche={setFiche}
             glyphe={(defaut) => <GlypheCarte id={id} size={18}>{defaut}</GlypheCarte>} epingle={<BoutonEpingle id={id} />} />
         </Suspense>
@@ -1677,7 +1691,7 @@ function FichePrise({ id, hass, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
-        <Suspense fallback={<div style={{ minHeight: 260 }} />}>
+        <Suspense fallback={<SqueletteFiche hauteur={260} />}>
           <FichePriseContent hass={H} id={id} prise={prise} piece={zoneDe(id)} onFiche={setFiche} bascule={RmBascule}
             glyphe={(defaut) => <GlypheCarte id={id} size={18}>{defaut || <PlugIcon size={18} />}</GlypheCarte>} epingle={<BoutonEpingle id={id} />} />
         </Suspense>

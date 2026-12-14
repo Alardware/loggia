@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
 import { vuesPersoValides, vuePermise } from './views.js';
 import { lazyRecharge } from './recharge.js';
-import { NouvelleVersion } from './nouvelleversion.jsx';
+import { NouvelleVersion, BoutonRecharger } from './nouvelleversion.jsx';
 import { OUTILS_VUES } from './outilsvues.js';
 import { formatEcran } from './disposition.js';
 import { profilAppareil, retenirProfilAppareil, ficheAppareil, appareilsConnus, adopterAppareil, apparence, poserApparence } from './state.js';
@@ -34,7 +34,8 @@ import {
 
   cvId,
   onPaintReady,
-  Barriere
+  Barriere,
+  Fi
 } from './ui.jsx';
 /* Le formulaire d'un rendez-vous (« + » de la feuille du Calendrier) a suivi la feuille dans feuillecalendrier.jsx (boot, 19/10) :
  * plus rien ici ne l'ouvrait. Le rail a le sien dans feuilleagenda.jsx. */
@@ -152,7 +153,8 @@ import { useConnexionApp, useToastApp, useMeteoApp, useAccueilApp, useJournalApp
 import { priseDe } from './app/noyau.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
 import { lireNombre } from './cartes/mesure.jsx';
-import { BandeauAnnuler } from './chrome/bandeauannuler.jsx';
+import { BandeauAnnuler, BandeauRefus } from './chrome/bandeauannuler.jsx';
+import { heureCourte, fmtPourcent } from './format.js';
 /* Le groupe des reglages se reconnait a un DRAPEAU, pas a son titre.
  *
  * Il etait repere par `g.group === NAV_REGLAGES`, une comparaison de texte. Des
@@ -166,8 +168,34 @@ import { BandeauAnnuler } from './chrome/bandeauannuler.jsx';
  * thème et hors de la garde de contraste : 3,77:1, sous le seuil, pour le seul
  * message qu'il faut absolument pouvoir lire (plan M7). `--o-bad` est le rouge
  * d'alerte que `contraste.js` protège dans chaque thème, et l'opacité tombe —
- * un bandeau d'alerte n'a aucune raison de laisser voir au travers. */
-const BANDEAU_ALERTE = { position: 'fixed', top: 0, left: 0, right: 0, zIndex: 400, background: 'var(--o-bad)', color: '#fff', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: '7px 14px calc(7px + var(--o-safe-top,0px))' };
+ * un bandeau d'alerte n'a aucune raison de laisser voir au travers.
+ *
+ * La marge de l'encoche est EN HAUT (audit du 08/12, A10) : écrit `7px 14px calc(7px + safe-top)`, le
+ * raccourci à trois valeurs la posait en bas, et le texte passait sous l'encoche.
+ *
+ * Un cran d'empilement nommé (audit du 10/12, H7) : `--o-z-alerte`, la valeur après la virgule tant que la feuille de style
+ * ne le déclare pas. En rangée centrée qui passe à la ligne : la découverte interrompue y porte son bouton « Recharger » (I4). */
+/* Le bandeau du haut POUSSE la page au lieu de la couvrir : sa hauteur part dans `--o-alerte-haut`, que la racine, l'en-tête
+ * collant, la barre latérale et le rail ajoutent à leur haut. Au téléphone, il cachait « Bonjour » (planche du 11/12). */
+function BandeauAlerte({ children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current, racine = document.documentElement;
+    if (!el) return undefined;
+    const poser = () => racine.style.setProperty('--o-alerte-haut', Math.ceil(el.getBoundingClientRect().height) + 'px');
+    // Le bandeau porte déjà la zone sûre du haut : la page ne la rajoute pas (`html.loggia-alerte`, index.css).
+    racine.classList.add('loggia-alerte');
+    poser();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(poser) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', poser);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', poser); racine.style.removeProperty('--o-alerte-haut'); racine.classList.remove('loggia-alerte'); };
+  }, []);
+  return <div ref={ref} role="alert" style={BANDEAU_ALERTE}>{children}</div>;
+}
+
+const BANDEAU_ALERTE = { position: 'fixed', top: 0, left: 0, right: 0, zIndex: 'var(--o-z-alerte, 400)', background: 'var(--o-bad-fond)', color: '#fff', fontSize: 12, fontWeight: 700, textAlign: 'center', padding: 'calc(7px + var(--o-safe-top,0px)) 14px 7px',
+  display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '6px 12px' };
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * Le filet des etats optimistes, `useOptimiste`, vit dans `optimiste.js`
@@ -825,22 +853,35 @@ export default function App() {
     /* La page se remplit par morceaux (vues paresseuses, données qui
      * arrivent) : on retente jusqu'à ce qu'elle soit assez haute pour
      * accueillir la position, puis on s'arrête. Deux images ne suffisaient
-     * pas toujours. */
-    let essais = 0, tid = 0;
+     * pas toujours.
+     *
+     * Une page qui GRANDIT encore remet le compte à zéro : Objets s'affiche
+     * par tranches (ADR 0397), et sur un téléphone lent sa grille met plus
+     * d'une seconde et demie à se remplir. Quinze secondes au plus. Et un
+     * geste de l'utilisateur arrête l'attente : on ne lui reprend pas la page
+     * qu'il a commencé à faire défiler. */
+    let essais = 0, total = 0, hauteur = 0, tid = 0, lache = false;
+    const lacher = () => { lache = true; };
+    const GESTES_LACHER = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
     const restaurer = () => {
-      if (y <= 0 || essais > 24) return;
-      essais++;
+      if (y <= 0 || lache) return;
+      let h = 0;
       try {
-        if (document.documentElement.scrollHeight - window.innerHeight >= y) { window.scrollTo({ top: y, behavior: 'auto' }); return; }
+        h = document.documentElement.scrollHeight;
+        if (h - window.innerHeight >= y) { window.scrollTo({ top: y, behavior: 'auto' }); return; }
       } catch {}
+      if (h > hauteur) { hauteur = h; essais = 0; } else essais++;
+      if (essais > 24 || ++total > 250) return;
       tid = setTimeout(restaurer, 60);
     };
+    if (y > 0) GESTES_LACHER.forEach(g => window.addEventListener(g, lacher, { passive: true }));
     /* `setTimeout` et non `requestAnimationFrame` : un onglet en arrière-plan
      * ne peint pas, ses images ne viennent jamais, et la position n'était
      * alors jamais rendue (retour 01/09). */
     if (y > 0) tid = setTimeout(restaurer, 0);
     return () => {
       clearTimeout(t); clearTimeout(tid);
+      GESTES_LACHER.forEach(g => window.removeEventListener(g, lacher));
       window.removeEventListener('scroll', noter);
       window.removeEventListener('pagehide', ecrire);
       window.removeEventListener('beforeunload', ecrire);
@@ -1113,8 +1154,8 @@ export default function App() {
     ...(() => { const E = enHaids(); return [E.consoMaison, E.gridNow, E.solarNow, E.injectionNow, E.appTotal, E.consoNow, E.evNow, ...['solarNowParts', 'consoNowParts', 'batRateParts'].flatMap(k => (Array.isArray(E[k]) ? E[k] : [])), E.batRate, E.batNow]; })(),
     ...enDevices(null).map(d => d.power)].filter(Boolean);
   const hass = useHass(haKeys, noisyKeys);
-  const { seuilPile, lecturePrises, viewBlocked, wasConnectedRef, haLost, patienceHa } = useConnexionApp({ activeCv, activeRoom, hass, loggiaRuntime, view });
-  const { toast } = useToastApp();
+  const { seuilPile, lecturePrises, viewBlocked, wasConnectedRef, haLost, valeursDe, patienceHa } = useConnexionApp({ activeCv, activeRoom, hass, loggiaRuntime, view });
+  const { toast, rejouer, fermerToast } = useToastApp(hass);
   const { weatherMode, weatherRaw, weatherTemp, weatherLabel } = useMeteoApp({ hass, rooms: cfg.rooms || null });
   const { accueil, cyclesPrises, vivantes } = useAccueilApp({ activeRoom, cfg, hass, lecturePrises, loggiaRuntime, seuilPile, view });
 
@@ -1383,10 +1424,12 @@ export default function App() {
       {sonnetteEnGrand() && <Suspense fallback={null}><SonnetteGrand hass={hass} onAppui={setAppuiSonnette} /></Suspense>}
       {idle && ambient > 0 && plageOk && !appuiSonnette && <Suspense fallback={null}><AmbientOverlay rooms={cfg.rooms || []} hass={hass} wx={weatherMode || 'clouds'} wxFx={wxFx} weatherTemp={weatherTemp} weatherLabel={weatherLabel} notifs={notifs}
         ast={(() => { const S = (hass && hass.states) || {}; const rAl = (loggiaRuntime.resolved && loggiaRuntime.resolved.alarm && loggiaRuntime.resolved.alarm.available) ? loggiaRuntime.resolved.alarm.main : null; const aid = (secAlarm() && S[secAlarm()]) ? secAlarm() : rAl; return (aid && S[aid]) ? S[aid].state : null; })()} /></Suspense>}
-      {haLost && <div role="alert" style={BANDEAU_ALERTE}>{tr('Connexion Home Assistant perdue — les données affichées peuvent être obsolètes')}</div>}
+      {/* Loggia se reconnecte seul, et le dit : « peuvent être obsolètes » ne disait ni quoi faire, ni de quand (audit du 10/12, I4). */}
+      {haLost && <BandeauAlerte>{tr('Connexion Home Assistant perdue. Loggia se reconnecte seul. Les valeurs affichées datent de {heure}.', { heure: heureCourte(valeursDe || Date.now()) })}</BandeauAlerte>}
       {/* Une nouvelle version installée se dit : un écran ouvert garde l'ancienne jusqu'au rechargement (03/11). */}
       <NouvelleVersion />
-      {!haLost && discovery.echec && <div role="alert" style={BANDEAU_ALERTE}>{tr('La découverte de la maison a été interrompue — rechargez la page')}</div>}
+      {/* Le bouton de « Nouvelle version » (audit du 10/12, I4) : une tablette en kiosque n'a souvent aucun moyen de recharger. */}
+      {!haLost && discovery.echec && <BandeauAlerte><span>{tr('La découverte de la maison a été interrompue : rechargez la page')}</span><BoutonRecharger style={{ padding: '5px 12px', fontSize: 12 }} /></BandeauAlerte>}
       {/* L'échec d'une commande se DIT (audit du 03/10).
         *
         * Le toast n'était monté qu'une fois son texte connu, en `status` : une
@@ -1394,12 +1437,13 @@ export default function App() {
         * refus se voyait, il ne s'entendait pas — et celui qui attendait
         * l'effet de son geste croyait la commande partie. La région est donc
         * TOUJOURS montée, vide et hors de vue tant qu'il n'y a rien ; c'est
-        * son texte qui change. Le toast reste pour l'œil, 5 s comme avant,
-        * caché aux lecteurs d'écran : le message ne se dit qu'une fois.
+        * son texte qui change. Le toast reste pour l'œil, son texte caché aux
+        * lecteurs d'écran : le message ne se dit qu'une fois. Il reste jusqu'à
+        * un appui, avec sa croix et « Réessayer » (audit du 10/12, H7).
         *
         * `alert` et non `status` : c'est la réponse NÉGATIVE à un geste qu'on
         * vient de faire. Poli, le message attendrait la fin de la phrase en
-        * cours — et il ne vit que 5 s : il pouvait s'effacer avant d'être dit.
+        * cours — et il ne vivait que 5 s : il pouvait s'effacer avant d'être dit.
         * Les deux bandeaux au-dessus restent montés avec leur texte : une
         * alerte, elle, se dit à sa CRÉATION (WAI-ARIA 1.2) ; un `status`, non.
         *
@@ -1411,7 +1455,7 @@ export default function App() {
       <div className="o-vh" role="alert" data-annonce="">{toast || ''}</div>
       {/* « Annuler » cinq secondes après un geste groupé (06/11, étape 7 ; annuler.js). */}
       <BandeauAnnuler />
-      {toast && <div aria-hidden="true" style={{ position: 'fixed', left: '50%', bottom: 'calc(24px + var(--o-safe-bottom,0px))', transform: 'translateX(-50%)', zIndex: 400, background: 'var(--o-surfA)', color: 'var(--o-bad)', border: '1px solid rgba(var(--o-bad-rgb),.4)', borderRadius: 14, padding: '10px 16px', fontSize: 12, fontWeight: 700, boxShadow: 'var(--o-shadow,0 10px 30px rgba(0,0,0,.4))' }}>{toast}</div>}
+      {toast && <BandeauRefus texte={toast} rejouer={rejouer} onFermer={fermerToast} croix={<Fi i="cross" size={12} />} />}
       <Sidebar view={view} vuesAutorisees={vuesAutorisees} editMode={editMode} onToggleEdit={peutEditer ? () => setEditMode(e => !e) : null} tactile={tactile} users={users} userIdx={userIdx} onSwitchUser={switchUser} notifs={notifs} onLireNotifs={lireNotifs} onNav={(v) => { setView(v); try { if ((window.innerWidth || 0) <= 820) setNavOpen(false); } catch {} }} open={navOpen} customViews={customViews} ha={!wasConnectedRef.current && patienceHa ? null : (() => {
         const ok = !!(hass && hass.states && (hass.connected === undefined || hass.connected));
         const devCount = nbAppareils;
@@ -1420,7 +1464,7 @@ export default function App() {
         const ast = (ok && aid && hass.states[aid]) ? hass.states[aid].state : null;
         const al = ast == null ? { t: tr('Alarme · état inconnu'), c: 'var(--o-text3-rgb)' }
           : ast === 'disarmed' ? { t: tr('Alarme désarmée'), c: 'var(--o-ok-rgb)' }
-            : ast === 'triggered' ? { t: tr('ALARME DÉCLENCHÉE'), c: 'var(--o-bad-rgb)' }
+            : ast === 'triggered' ? { t: tr('Alarme déclenchée'), c: 'var(--o-bad-rgb)' }
               : (ast === 'arming' || ast === 'pending') ? { t: tr('Alarme · activation…'), c: 'var(--o-warn-rgb)' }
                 : { t: ast === 'armed_away' || ast === 'armed_vacation' ? tr('Alarme armée · Absent') : tr('Alarme armée · Présent'), c: 'var(--o-warn-rgb)' };
         return { online: ok, devCount, alarmTxt: al.t, alarmRgb: al.c };
@@ -1441,7 +1485,7 @@ export default function App() {
           l'on verrait la page changer deux fois sous ses yeux. */}
       {(!loggiaRuntime.ready && view !== 'accueil') ? <main className="loggia-main" style={{ flex: 1, minWidth: 0 }} />
         : viewBlocked ? <ViewEmpty vid={view} reason={viewBlocked} onNav={setView} />
-        : view === 'lumieres' ? <ObjetsView hass={hass} onNav={setView} filtre="lumieres" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'scenes' ? <ScenariosView hass={hass} edit={editMode && peutEditer} /> : view === 'climat' ? <ObjetsView hass={hass} onNav={setView} filtre="chauffage" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'volets' ? <ObjetsView hass={hass} onNav={setView} filtre="volets" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'voletsplan' ? <VoletsView hass={hass} edit={editMode && peutEditer} /> : view === 'energie' ? <EnergieView hass={hass} edit={editMode && peutEditer} onEnt={() => setEntSheet(true)} /> : view === 'medias' ? <ObjetsView hass={hass} onNav={setView} filtre="multimedia" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'objets' ? <ObjetsView hass={hass} onNav={setView} edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'securite' ? <SecuriteView hass={hass} edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} onNav={setView} /> : view === 'systeme' ? <SystemeView hass={hass} /> : view === 'biblio' ? <BiblioView /> : view === 'nuancier' ? <NuancierView loggiaTheme={loggiaTheme} themeMode={themeMode} onPickTheme={onPickTheme} onMode={onMode} /> : view === 'parametres' ? <ParametresView droits={droits} onNav={setView} themeMode={themeMode} loggiaTheme={loggiaTheme} haTheme={haTheme} onMode={onMode} onPickTheme={onPickTheme} onFollowHa={onFollowHa} navbar={navbar} onToggleNavbar={onToggleNavbar} wxFx={wxFx} onToggleWxFx={onToggleWxFx} ambient={ambient} onAmbient={onAmbient} ambPlage={ambPlage} onAmbPlage={onAmbPlage} retourAcc={retourAcc} onRetourAcc={onRetourAcc} navMargin={safeEff} navAuto={navOffset == null} onNavOffset={onNavOffset} onNavOffsetReset={onNavOffsetReset} onNavSet={onNavSet} onTopSet={onTopSet} look={look} onLook={onLook} topMargin={safeTopEff} topAuto={topOffset == null} onTopOffset={onTopOffset} onTopOffsetReset={onTopOffsetReset} hass={hass} users={users} userIdx={userIdx} isAdmin={isAdmin} onAddUser={addUser} onUpdateUser={updateUser} onDeleteUser={deleteUser} customViews={customViews} onSaveCustomViews={saveCustomViews} /> : activeCv ? <CustomView cv={activeCv} hass={hass} edit={editMode && peutEditer && !compteOrdinaire(hass)} onSave={(cv2) => saveCustomViews(customViews.map(x => x.id === cv2.id ? cv2 : x))} /> : activeRoom ? <RoomView room={activeRoom} rooms={(cfg.rooms || []).map(r => r.room).filter(r => !estDehors(r))} piece={(() => { const lv = accueil && accueil.rooms ? accueil.rooms.find(r => r.name === activeRoom) : null; const base = habillagePiece(activeRoom, lv && lv.icon); /* Une mesure absente reste null (audit du 03/10) : `base` porte les valeurs de vitrine du modèle (PIECES, l'écran d'avant la connexion), et la fiche de confort les affichait pour une vraie pièce — « Humidité 60 % » dans une chambre sans hygromètre. */ return { ...base, name: activeRoom, live: lv, temp: lv && lv.temp != null ? dec(lv.temp, 1) + '°' : null, hum: lv && lv.hum != null ? Math.round(lv.hum) + '%' : null, badge: lv && lv.co2 != null ? Math.round(lv.co2) + ' ppm' : null }; })()} hass={hass} onNav={setView} edit={editMode && peutEditer} /> : <Dashboard editMode={editMode} sante={santeAccueil} onEnt={peutEditer ? () => setEntSheet(true) : null} weatherMode={weatherMode} weatherRaw={weatherRaw} wxFx={wxFx} weatherTemp={weatherTemp} weatherLabel={weatherLabel} accueil={accueil} userName={(users[userIdx] || {}).name || ''} onOpenRoom={(name) => setView('room:' + name)} onNav={setView} planActif={look.plan !== false} cyclesPrises={cyclesPrises} />}
+        : view === 'lumieres' ? <ObjetsView hass={hass} onNav={setView} filtre="lumieres" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'scenes' ? <ScenariosView hass={hass} edit={editMode && peutEditer} /> : view === 'climat' ? <ObjetsView hass={hass} onNav={setView} filtre="chauffage" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'volets' ? <ObjetsView hass={hass} onNav={setView} filtre="volets" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'voletsplan' ? <VoletsView hass={hass} edit={editMode && peutEditer} /> : view === 'energie' ? <EnergieView hass={hass} edit={editMode && peutEditer} onEnt={() => setEntSheet(true)} /> : view === 'medias' ? <ObjetsView hass={hass} onNav={setView} filtre="multimedia" edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'objets' ? <ObjetsView hass={hass} onNav={setView} edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} /> : view === 'securite' ? <SecuriteView hass={hass} edit={editMode && peutEditer} onEnt={editMode && peutEditer ? () => setEntSheet(true) : null} onNav={setView} /> : view === 'systeme' ? <SystemeView hass={hass} onNav={setView} /> : view === 'biblio' ? <BiblioView /> : view === 'nuancier' ? <NuancierView loggiaTheme={loggiaTheme} themeMode={themeMode} onPickTheme={onPickTheme} onMode={onMode} /> : view === 'parametres' ? <ParametresView droits={droits} onNav={setView} themeMode={themeMode} loggiaTheme={loggiaTheme} haTheme={haTheme} onMode={onMode} onPickTheme={onPickTheme} onFollowHa={onFollowHa} navbar={navbar} onToggleNavbar={onToggleNavbar} wxFx={wxFx} onToggleWxFx={onToggleWxFx} ambient={ambient} onAmbient={onAmbient} ambPlage={ambPlage} onAmbPlage={onAmbPlage} retourAcc={retourAcc} onRetourAcc={onRetourAcc} navMargin={safeEff} navAuto={navOffset == null} onNavOffset={onNavOffset} onNavOffsetReset={onNavOffsetReset} onNavSet={onNavSet} onTopSet={onTopSet} look={look} onLook={onLook} topMargin={safeTopEff} topAuto={topOffset == null} onTopOffset={onTopOffset} onTopOffsetReset={onTopOffsetReset} hass={hass} users={users} userIdx={userIdx} isAdmin={isAdmin} onAddUser={addUser} onUpdateUser={updateUser} onDeleteUser={deleteUser} customViews={customViews} onSaveCustomViews={saveCustomViews} /> : activeCv ? <CustomView cv={activeCv} hass={hass} edit={editMode && peutEditer && !compteOrdinaire(hass)} onSave={(cv2) => saveCustomViews(customViews.map(x => x.id === cv2.id ? cv2 : x))} /> : activeRoom ? <RoomView room={activeRoom} rooms={(cfg.rooms || []).map(r => r.room).filter(r => !estDehors(r))} piece={(() => { const lv = accueil && accueil.rooms ? accueil.rooms.find(r => r.name === activeRoom) : null; const base = habillagePiece(activeRoom, lv && lv.icon); /* Une mesure absente reste null (audit du 03/10) : `base` porte les valeurs de vitrine du modèle (PIECES, l'écran d'avant la connexion), et la fiche de confort les affichait pour une vraie pièce — « Humidité 60 % » dans une chambre sans hygromètre. */ return { ...base, name: activeRoom, live: lv, temp: lv && lv.temp != null ? dec(lv.temp, 1) + '°' : null, hum: lv && lv.hum != null ? fmtPourcent(lv.hum) : null, badge: lv && lv.co2 != null ? Math.round(lv.co2) + ' ppm' : null }; })()} hass={hass} onNav={setView} edit={editMode && peutEditer} /> : <Dashboard editMode={editMode} sante={santeAccueil} onEnt={peutEditer ? () => setEntSheet(true) : null} weatherMode={weatherMode} weatherRaw={weatherRaw} wxFx={wxFx} weatherTemp={weatherTemp} weatherLabel={weatherLabel} accueil={accueil} userName={(users[userIdx] || {}).name || ''} onOpenRoom={(name) => setView('room:' + name)} onNav={setView} planActif={look.plan !== false} cyclesPrises={cyclesPrises} />}
       </Barriere>
       </div>
       {navbar && <MobileNav vuesAutorisees={vuesAutorisees} view={view} onNav={(v) => { setView(v); try { if ((window.innerWidth || 0) <= 820) setNavOpen(false); } catch {} }} onMenu={() => setNavOpen(o => !o)} menuOuvert={navOpen} assistantAttendu={assistantAttendu} onAssistant={assistantNs ? () => setAssistantOuvert(true) : null} onDictee={assistantNs ? poserQuestion : null} hass={hass} />}

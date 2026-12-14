@@ -1,4 +1,4 @@
-// Les caméras qui disent quoi (lot 8 Gladys, ADR 0312) : D19, C1, C2.
+// Les caméras qui disent quoi (lot 8 du 31/10, ADR 0312) : D19, C1, C2.
 //
 //   - ce que la caméra a VU se trouve par la clé de traduction de l'intégration,
 //     le nom n'étant qu'un repli pour une entité sans clé : l'alarme de voiture
@@ -230,6 +230,7 @@ test('démo : un appui de sonnette et un colis sur la caméra de l’entrée', a
   const demo = lire('src/demo.js');
   assert.ok(demo.includes("'event.camera_entree_sonnette': s(PORTE_DEMO.sonnette(), { friendly_name: 'Caméra entrée Sonnette', device_class: 'doorbell'"));
   assert.ok(demo.includes("'event.camera_entree_colis': s(PORTE_DEMO.colis()"));
-  assert.ok(demo.includes("id === 'event.camera_entree_colis' ? { key: 'package' }"));
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : les clés des capteurs de la caméra de l'entrée (colis, pleurs, position) tiennent dans une table.
+  assert.ok(demo.includes("'event.camera_entree_colis': 'package'"));
   assert.ok(demo.includes('event\\.camera_entree_)/.test(id) ? \'cam_entree\''));
 });

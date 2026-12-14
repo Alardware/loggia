@@ -19,6 +19,7 @@
 
 import { useState, useEffect } from 'react';
 import { tr, trN } from './i18n.js';
+import { texteRefus } from './refus.js';
 // Fi vient de ui.jsx (lot 15 de l'audit du 03/10). La copie d'ici craignait un
 // cycle avec App.jsx : Fi n'y vit plus, et ui.jsx n'importe rien d'ici.
 import { Fi } from './ui.jsx';
@@ -35,16 +36,26 @@ const titreVue = (v) => ({
 })[v] || null;
 
 const h1 = { margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontWeight: 500, lineHeight: 1.1, letterSpacing: '-.01em' };
-const lead = { margin: '6px 0 0', fontSize: 13.5, fontWeight: 600, color: 'var(--o-text2)', lineHeight: 1.55, textWrap: 'pretty' };
-const entree = 'o-viewIn .35s ease-out';
+const lead = { margin: '6px 0 0', fontSize: 13.5, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.55, textWrap: 'pretty' };
+const entree = 'o-viewIn var(--o-dur-lente) var(--o-courbe)'; // la courbe de la charte, jamais `ease` (audit du 10/12)
+
+/* Le refus d'enregistrer le code, dit dans la langue de l'écran (audit du 10/12, I6) ; le détail brut part dans la console.
+ * Même lecture que Paramètres › Accès : `unauthorized`, le format refusé, puis les refus que la table connaît. */
+function texteCodeRefuse(e) {
+  if (e && e.code === 'unauthorized') return tr('Réservé aux administrateurs.');
+  if (e && e.code === 'invalid_format') return tr('Le code fait de 4 à 8 chiffres.');
+  if (e) console.warn('Loggia : code administrateur non enregistré', e);
+  return texteRefus(e) || tr('Enregistrement impossible.');
+}
+
 /* Blanc sur le fond d'accent, comme partout (lot 15 de l’audit du 03/10) :
  * ce fond est calculé pour le blanc. */
 const primary = {
   padding: '12px 22px', borderRadius: 13, border: 'none', cursor: 'pointer',
-  fontSize: 13, fontWeight: 800, background: 'var(--o-accent-fond)', color: '#fff',
+  fontSize: 13, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff',
 };
 const ghost = {
-  padding: '12px 18px', borderRadius: 13, cursor: 'pointer', fontSize: 13, fontWeight: 800,
+  padding: '12px 18px', borderRadius: 13, cursor: 'pointer', fontSize: 13, fontWeight: 700,
   background: 'transparent', border: 'var(--o-bw,1px) solid var(--o-bd1)', color: 'var(--o-text1)',
 };
 
@@ -69,7 +80,7 @@ export function trouvailles(runtime) {
   const energie = resolved.energy || {};
   if (energie.available) {
     const source = energie.source === 'utilisateur' ? tr('Suivie via les capteurs désignés dans Loggia') : tr('Suivie via le tableau de bord Énergie de Home Assistant');
-    out.push({ cle: 'energie', icone: 'bolt', ton: 'gold', titre: tr('Énergie'), detail: source + ((energie.devices || []).length ? ' · ' + tr('{n} appareils mesurés', { n: energie.devices.length }) : '') });
+    out.push({ cle: 'energie', icone: 'bolt', ton: 'gold', titre: tr('Énergie'), detail: source + ((energie.devices || []).length ? ' · ' + trN(energie.devices.length, '{n} appareil mesuré', '{n} appareils mesurés') : '') });
   }
   const alarme = resolved.alarm || {};
   if (alarme.available) out.push({ cle: 'alarme', icone: 'shield-check', ton: 'ok', titre: tr('Alarme'), detail: alarme.name || '' });
@@ -121,7 +132,11 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
   };
 
   /* Le code administrateur : haché par le composant, jamais renvoyé à un
-   * écran — la même commande que Paramètres, réservée aux administrateurs. */
+   * écran — la même commande que Paramètres, réservée aux administrateurs.
+   * Un refus se dit dans la langue de l'écran (audit du 10/12, I6) : le motif
+   * brut du composant (« le code fait de quatre a huit chiffres », sans
+   * accents) ou un code interne s'affichaient tels quels. Le détail va à la
+   * console. */
   const enregistrerCode = async () => {
     const h = getHass();
     if (!h || typeof h.callWS !== 'function') { setPinErreur(tr('Home Assistant n’est pas joignable.')); return false; }
@@ -130,7 +145,7 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
       await h.callWS({ type: 'loggia/pin/definir', pin });
       return true;
     } catch (e) {
-      setPinErreur(e && e.code === 'unauthorized' ? tr('Réservé aux administrateurs.') : ((e && (e.message || e.code)) || tr('Enregistrement impossible.')));
+      setPinErreur(texteCodeRefuse(e));
       return false;
     } finally { setEnCours(false); }
   };
@@ -162,7 +177,7 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
   const texteSuivant = etape === 'bienvenue' ? tr('Commencer') : etape === 'pret' ? tr('Ouvrir l’Accueil') : etape === 'code' && !pin ? tr('Plus tard') : tr('Continuer');
   const messagePin = pinErreur || (pin.length === 0 ? tr('De 4 à 8 chiffres. Il protège le profil administrateur et le mode enfant.')
     : pin.length < 4 ? trN(4 - pin.length, 'Encore {n} chiffre au moins', 'Encore {n} chiffres au moins')
-      : tr('Code prêt · {n} chiffres', { n: pin.length }));
+      : tr('Code prêt : {n} chiffres', { n: pin.length })); // deux-points, pas un point qui colle (audit du 10/12, H4)
   const couleurPin = pinErreur ? 'var(--o-bad)' : pin.length >= 4 ? 'var(--o-ok)' : 'var(--o-text2)';
   const ECRANS = [
     ['pc', tr('Ordinateur'), 'computer', tr('La barre latérale, tout l’écran')],
@@ -171,44 +186,49 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
   ];
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 500, overflowY: 'auto', background: 'var(--o-bggrad, var(--o-bg))', color: 'var(--o-text)', fontFamily: 'var(--o-font)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', padding: telephone ? 'calc(70px + var(--o-safe-top,0px)) 22px calc(30px + var(--o-safe-bottom,0px))' : 40, animation: 'o-fadeIn .3s ease-out' }}>
+    <div style={{ position: 'fixed', inset: 0, zIndex: 500, overflowY: 'auto', background: 'var(--o-bggrad, var(--o-bg))', color: 'var(--o-text)', fontFamily: 'var(--o-font)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', padding: telephone ? 'calc(70px + var(--o-safe-top,0px)) 22px calc(30px + var(--o-safe-bottom,0px))' : 40, animation: 'o-fadeIn var(--o-dur) var(--o-courbe)' }}>
       {/* Le ciel de la maquette : un lavis d'accent qui descend du haut et s'éteint. */}
       <div aria-hidden="true" style={{ position: 'fixed', left: 0, right: 0, top: 0, height: '60%', background: 'linear-gradient(180deg, rgba(var(--o-accent-rgb),.16), transparent)', pointerEvents: 'none' }} />
       <button onClick={onSkip} style={{ position: 'fixed', top: 'calc(18px + var(--o-safe-top,0px))', right: 18, zIndex: 2, padding: '7px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--o-s1)', fontSize: 12, fontWeight: 700, color: 'var(--o-text1)' }}>{tr('Passer')}</button>
       <div style={{ position: 'relative', width: telephone ? '100%' : 560, maxWidth: '100%', margin: 'auto 0', display: 'flex', flexDirection: 'column', gap: 22 }}>
         <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
           {etapes.map((e, i) => (
-            <span key={e} style={{ height: 7, width: i === step ? 22 : 7, borderRadius: 4, background: i <= step ? 'var(--o-accent)' : 'var(--o-bd1)', transition: 'width .3s, background .3s' }} />
+            <span key={e} style={{ height: 7, width: i === step ? 22 : 7, borderRadius: 4, background: i <= step ? 'var(--o-accent)' : 'var(--o-bd1)', transition: 'background var(--o-dur) var(--o-courbe)' /* la largeur ne s'anime plus (audit du 10/12, H8) */ }} />
           ))}
         </div>
-        <span className="o-vh">{tr('ÉTAPE {a} SUR {b}', { a: step + 1, b: etapes.length })}</span>
+        <span className="o-vh">{tr('Étape {a} sur {b}', { a: step + 1, b: etapes.length })}</span>
 
         {etape === 'bienvenue' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16, animation: entree }}>
             <img src="./logo.png" alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 17, display: 'block' }} />
-            <h1 style={{ ...h1, fontSize: telephone ? 36 : 42, lineHeight: 1.05 }}>{tr('Bienvenue dans Loggia')}</h1>
+            <h1 style={{ ...h1, fontSize: telephone ? 36 : 42, lineHeight: 1.05 }}>{tr('Première ouverture')}</h1>
             <p style={{ ...lead, margin: 0, fontSize: 15, color: 'var(--o-text1)', lineHeight: 1.6 }}>
-              {tr('Loggia lit ce que Home Assistant sait déjà de votre maison — zones, appareils, entités — et compose le tableau de bord. Rien à écrire. Ce qui n’existe pas chez vous n’apparaît pas ; ce que vous ajouterez plus tard apparaîtra seul.')}
+              {tr('Loggia lit ce que Home Assistant sait déjà de votre maison (zones, appareils, entités) et en tire le tableau de bord. Vous n’avez rien à écrire. Ce qui n’existe pas chez vous n’apparaît pas ; ce que vous ajouterez plus tard apparaîtra seul.')}
             </p>
           </div>
         )}
 
         {etape === 'trouve' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, animation: entree }}>
             <div>
               <h1 style={{ ...h1, fontSize: 34 }}>{tr('Ce que Loggia a trouvé')}</h1>
               <p style={lead}>{tr('Lu dans vos registres, sans un seul identifiant d’entité.')}</p>
             </div>
             {trouve.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {trouve.map((d, n) => (
-                  <div key={d.cle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 13px', borderRadius: 14, background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)', opacity: 0, animation: 'o-viewIn .4s ease-out forwards', animationDelay: (n * 0.28 + 0.15).toFixed(2) + 's' }}>
-                    <span style={{ width: 34, height: 34, flex: 'none', borderRadius: 11, background: `rgba(var(--o-${d.ton}-rgb),.16)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Fi i={d.icone} size={15} color={`var(--o-${d.ton})`} />
+                {/* La liste arrive d'un bloc, avec l'entrée des autres étapes (audit du 08/12, A1). Chaque ligne entrait à son tour,
+                  * depuis `opacity: 0` : la dernière cascade, partie partout le 21/08, et une liste vide quand les animations sont
+                  * réduites (`animation: none`, index.css). */}
+                {trouve.map((d) => (
+                  <div key={d.cle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 13px', borderRadius: 14, background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)' }}>
+                    {/* L'icône seule, neutre (audit du 08/12, A8) : chaque famille avait sa couleur, dans un carré
+                      * teinté de la même — l'« arc-en-ciel en carrés » des interfaces passe-partout. */}
+                    <span style={{ width: 22, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Fi i={d.icone} size={17} color="var(--o-text2)" />
                     </span>
                     <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 800 }}>{d.titre}</div>
-                      {d.detail && <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.detail}</div>}
+                      <div style={{ fontSize: 13.5, fontWeight: 700 }}>{d.titre}</div>
+                      {d.detail && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.detail}</div>}
                     </div>
                     <Fi i="check" size={13} color="var(--o-ok)" />
                   </div>
@@ -219,8 +239,9 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
             )}
             <p style={{ ...lead, margin: 0, fontSize: 12 }}>{tr('Tout se change plus tard en mode édition, bouton « Entités de la vue ».')}</p>
             {missing.map(v => (
-              <div key={v} style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>
-                {tr('Masquée pour l’instant : {v}', { v: titreVue(v) })} — {tr(views[v].reason)}
+              <div key={v} style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>
+                {/* La raison entre parenthèses, plus de tiret long collé dans le JSX (audit du 10/12, I12). */}
+                {tr('{a} ({b})', { a: tr('Masquée pour l’instant : {v}', { v: titreVue(v) }), b: tr(views[v].reason) })}
               </div>
             ))}
           </div>
@@ -234,18 +255,18 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
             </div>
             <div aria-hidden="true" style={{ display: 'flex', gap: 10, height: 16, alignItems: 'center' }}>
               {Array.from({ length: Math.max(6, pin.length) }, (_, i) => (
-                <span key={i} style={{ width: 14, height: 14, borderRadius: '50%', boxSizing: 'border-box', background: i < pin.length ? 'var(--o-accent)' : 'transparent', border: '2px solid ' + (i < pin.length ? 'var(--o-accent)' : 'var(--o-bd1)'), transition: 'background .15s' }} />
+                <span key={i} style={{ width: 14, height: 14, borderRadius: '50%', boxSizing: 'border-box', background: i < pin.length ? 'var(--o-accent)' : 'transparent', border: '2px solid ' + (i < pin.length ? 'var(--o-accent)' : 'var(--o-bd1)'), transition: 'background var(--o-dur-vif) var(--o-courbe)' }} />
               ))}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 72px)', gap: 10 }}>
               {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) => (k === ''
                 ? <span key={i} />
                 : <button key={i} onClick={() => touche(k)} aria-label={k === 'del' ? tr('Effacer') : k}
-                  style={{ height: 56, borderRadius: 16, border: 'var(--o-bw,1px) solid var(--o-bd2)', cursor: 'pointer', background: 'var(--o-surfA)', color: 'var(--o-text)', fontSize: 20, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  style={{ height: 56, borderRadius: 16, border: 'var(--o-bw,1px) solid var(--o-bd2)', cursor: 'pointer', background: 'var(--o-surfA)', color: 'var(--o-text)', fontSize: 20, fontWeight: 500, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {k === 'del' ? <Fi i="delete" size={18} color="var(--o-text2)" /> : k}
                 </button>))}
             </div>
-            <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', maxWidth: 360 }}>{tr('Haché par l’intégration, jamais renvoyé à un écran. Les essais ratés sont limités.')}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', maxWidth: 360 }}>{tr('Haché par l’intégration, jamais renvoyé à un écran. Les essais ratés sont limités.')}</div>
           </div>
         )}
 
@@ -255,23 +276,17 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
               <h1 style={{ ...h1, fontSize: 34 }}>{tr('Cet écran est…')}</h1>
               <p style={lead}>{tr('Loggia l’a reconnu tout seul, au toucher et à la taille de l’écran. Chaque type garde son rangement ; le contenu, lui, se synchronise.')}</p>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {ECRANS.map(([id, nom, icone, detail]) => {
-                const on = id === format;
-                return (
-                  <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 14, borderRadius: 16, background: on ? 'rgba(var(--o-accent-rgb),.14)' : 'var(--o-s1)', border: '1.5px solid ' + (on ? 'var(--o-accent)' : 'var(--o-bd2)') }}>
-                    <span style={{ width: 42, height: 42, flex: 'none', borderRadius: 13, background: 'var(--o-s1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Fi i={icone} size={18} color={on ? 'var(--o-accent)' : 'var(--o-text2)'} />
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-                      <span style={{ display: 'block', fontSize: 14, fontWeight: 800 }}>{nom}</span>
-                      <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--o-text2)' }}>{detail}</span>
-                    </span>
-                    {on && <Fi i="check" size={14} color="var(--o-accent)" />}
-                  </div>
-                );
-              })}
-            </div>
+            {/* UNE ligne, plus trois cartes (audit du 08/12, A4) : elles ressemblaient à un choix, mais le doigt qui
+              * voulait corriger n'obtenait rien — le format se reconnaît au toucher et à la taille, il ne se choisit pas ici. */}
+            {ECRANS.filter(([id]) => id === format).map(([id, nom, icone, detail]) => (
+              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Fi i={icone} size={20} color="var(--o-text2)" />
+                <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>{tr('Reconnu : {ecran}', { ecran: nom })}</span>
+                  <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{detail}</span>
+                </span>
+              </div>
+            ))}
           </div>
         )}
 

@@ -8,7 +8,7 @@ import { evenementsPorte, lignesPorte, textePorte } from '../evenement.js';
 import { dureePrise } from '../prises.js';
 import { lumieresDe } from '../lumieres.js';
 import { motsSurete, fuiteCalculee, pluieDeRobot, entendueParCamera, niveauPile, estMeteoAlarm, lireVigilance, cameraEnLigne } from '../attention.js';
-import { fmtWatts, minutesDepuisHeure } from '../format.js';
+import { fmtWatts, fmtPourcent, minutesDepuisHeure } from '../format.js';
 import { notifIds, plantsCfg } from '../lectures.js';
 import { locale, tr, trN } from '../i18n.js';
 import { estDehors, plantCapteur } from './noyau.jsx';
@@ -103,7 +103,7 @@ function deriveAccueil(hass, cfg, resolved) {
   let sunsetHM = null; if (ssA) { const d = new Date(ssA); if (!isNaN(d.getTime())) sunsetHM = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }); }
   // ── Machines À venir ──
   const machines = {};
-  /* Ni l'aspirateur (lot 15 Gladys, ADR 0320) ni la tondeuse (lot 14, ADR 0319) n'ont plus d'entrée ici : aucun écran ne lisait
+  /* Ni l'aspirateur (lot 15 du 31/10, ADR 0320) ni la tondeuse (lot 14, ADR 0319) n'ont plus d'entrée ici : aucun écran ne lisait
    * la leur — l'Accueil ne lit que `machines.lv`. Leurs cartes (cartes/robot.jsx) lisent tout à la clé, et s'abonnent elles-mêmes. */
   // Les seuils de phase (100, 200, 500, 1500) sont des watts : la prise du
   // lave-vaisselle se lit par `numW`, comme les flux (audit du 03/10).
@@ -143,7 +143,8 @@ function deriveAccueil(hass, cfg, resolved) {
       else if (demain) { phase = tr('Demain soir'); color = 'var(--o-warn2)'; }
       else if (jours <= 3) { phase = tr('Dans {j}j', { j: jours }); color = 'var(--o-warn)'; }
       else { phase = tr('Dans {j}j', { j: jours }); color = 'var(--o-ok)'; }
-      const dateDisp = at.decale_samedi ? (tr('Sam.') + ' ' + (at.date_formatee || '')) : (((at.jour_semaine || '') + ' ' + (at.date_formatee || '')).trim());
+      // Une clé entière, le jour en toutes lettres (audit du 10/12, I9 et I10) : « Samedi 14/12 », plus « Sam. » collé à la date.
+      const dateDisp = at.decale_samedi ? tr('Samedi {date}', { date: at.date_formatee || '' }).trim() : (((at.jour_semaine || '') + ' ' + (at.date_formatee || '')).trim());
       const mainText = today ? tr('Sortir les poubelles !') : demain ? tr('Préparer ce soir') : (dateDisp || tr('Prochain ramassage'));
       machines.poubelles = { label: tr('Poubelles'), iconKey: today ? 'trash-full' : 'trash', phase, color, active: today || demain, anim: today ? 'shake' : (jours <= 3 ? 'bounce' : null), valueText: mainText, dotsFilled: Math.max(0, 14 - jours), dotsTotal: 14 };
     }
@@ -224,7 +225,7 @@ function deriveNotifs(hass, cycles = null) {
     surete.push({ k: 'surete:' + id, c: 'var(--o-bad)', t: tr(duo[0]), m: tr(duo[1]) + ' · ' + nom });
   }
   out.unshift(...surete.slice(0, 4)); // les dangers d'abord, avant même l'alarme
-  /* LA PORTE (lot 8 Gladys, ADR 0312) : un appui sur la sonnette, un colis déposé — des entités `event`, dont l'état est
+  /* LA PORTE (lot 8 du 31/10, ADR 0312) : un appui sur la sonnette, un colis déposé — des entités `event`, dont l'état est
    * l'instant. Une entrée par événement (sa clé porte l'instant), au journal de l'écran seulement : rien au téléphone.
    * « Vu » ne la retire pas d'ici : le journal a son « lu ». */
   lignesPorte(evenementsPorte(LOGGIA_INDEX), S).forEach(l => out.push({ k: l.cle, c: 'var(--o-accent)',
@@ -244,7 +245,7 @@ function deriveNotifs(hass, cycles = null) {
   const EH = enHaids();
   const net = sommeLue(idsDe(ficheEnergie(), 'consoNow'), wattsOf);
   const sur = net != null ? Math.max(0, -net) : wattsOf(EH.injectionNow || EH.surplusNow);
-  if (sur != null && sur > 100) out.push({ k: 'energie:surplus', c: 'var(--o-accent-soft)', t: tr('Énergie'), m: tr('Surplus solaire — export réseau') });
+  if (sur != null && sur > 100) out.push({ k: 'energie:surplus', c: 'var(--o-accent-soft)', t: tr('Énergie'), m: tr('Surplus solaire, vendu au réseau') }); // une phrase, plus deux mots collés par un point (audit du 10/12, H4)
   const lv = wattsOf(notifIds().dishwasher);
   // Un cycle par entrée, et par départ : le suivant entre à neuf dans le journal des notifications.
   if (cycles) cycles.forEach(c => out.push({ k: 'cycle:' + c.id + ':' + c.debut, c: 'var(--o-accent)', t: nomDuCycle(c, cycles, S), m: tr('Cycle en cours') }));
@@ -256,7 +257,7 @@ function deriveNotifs(hass, cycles = null) {
    * la moindre configuration, et personne ne les disait : cinq mises à jour en
    * attente et une pile à plat sur l'installation d'essai.
    *
-   * LES MISES À JOUR (lot 10 Gladys, ADR 0314) : aux ADMINISTRATEURS seuls — eux
+   * LES MISES À JOUR (lot 10 du 31/10, ADR 0314) : aux ADMINISTRATEURS seuls — eux
    * seuls les installent —, et en UNE ligne, « 12 mises à jour ». Une par entité
    * en faisait cent dix-neuf, micrologiciels compris, chez tout le monde. La clé
    * suit la plus récente (`last_changed`) : une mise à jour neuve rentre au
@@ -281,7 +282,7 @@ function deriveNotifs(hass, cycles = null) {
     const n = parseFloat(e.state);
     // Le seuil de la maison (attention.js) : celui de la veille des piles (chantier Capteurs, C32, § 19.8).
     if (isNaN(n) || !niveauPile(n)) continue;
-    out.push({ k: 'pile:' + id, c: 'var(--o-warn)', t: tr('Pile faible'), m: (a.friendly_name || id) + ' · ' + Math.round(n) + ' %' });
+    out.push({ k: 'pile:' + id, c: 'var(--o-warn)', t: tr('Pile faible'), m: (a.friendly_name || id) + ' · ' + fmtPourcent(Math.round(n)) });
   }
   return out;
 }

@@ -144,7 +144,7 @@ export function commandesEnVol(domaine, phase, bits, geste, opts) {
 /** « 2 h 15 », « 48 min » : `dureeMinutes` (format.js, lot 5b de l'audit du 12/11), sous le nom que ses appelants importent. */
 export function dureeLisible(min) { return dureeMinutes(min); }
 
-/** L'avance d'une tonte (lot 9 Gladys, ADR 0313) : « 45 % · 20 min restantes », d'après les ÉTATS des capteurs de progression et de
+/** L'avance d'une tonte (lot 9 du 31/10, ADR 0313) : « 45 % · 20 min restantes », d'après les ÉTATS des capteurs de progression et de
  *  temps restant de son appareil (clés `progress` et `left_time`) ; le second en minutes, ou converti depuis l'heure ou la seconde
  *  que l'on a choisie dans Home Assistant. Ce qui ne se lit pas part ; rien de lisible : null. */
 export function avanceTonte(p, r) {

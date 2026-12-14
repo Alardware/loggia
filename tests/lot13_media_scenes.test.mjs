@@ -148,10 +148,12 @@ test('les commandes de la carte lecteur passent au-dessus de la surface et nomme
   // commandes — positionné comme la puce (RM_MEDIA_PUCE), nommé de l'appareil, explicite (`turn_on`, jamais une bascule à l'aveugle).
   const autres = [...MEDIA.matchAll(/<button\b/g)].map(m => balise(MEDIA, m.index).texte);
   assert.equal(autres.length, 1, 'la carte ne dessine qu’un autre bouton : précédent et suivant sont dans la popup');
-  assert.ok(autres[0].includes("aria-label={tr('Allumer') + ' ' + v.nom}") && autres[0].includes('v.marche(true)') && autres[0].includes('e.stopPropagation()') && autres[0].includes('style={{ ...RM_MEDIA_PUCE,'),
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par une clé avec `{nom}`.
+  assert.ok(autres[0].includes("aria-label={tr('Allumer {nom}', { nom: v.nom })}") && autres[0].includes('v.marche(true)') && autres[0].includes('e.stopPropagation()') && autres[0].includes('style={{ ...RM_MEDIA_PUCE,'),
     '« Allumer » : nommé de l’appareil, explicite, au-dessus de la surface');
   for (const b of boutons) {
-    assert.match(b, /aria-label=\{[^}]*\+ ' ' \+ v\.nom\}/, 'un bouton de lecture ne dit pas quel lecteur il commande : ' + b.slice(0, 80));
+    // ASSERTION MODIFIÉE (audit du 10/12, I10) : le geste et le lecteur passent par une clé avec `{nom}`.
+    assert.match(b, /aria-label=\{[^}]*tr\('[^']* \{nom\}', \{ nom: v\.nom \}\)[^}]*\}/, 'un bouton de lecture ne dit pas quel lecteur il commande : ' + b.slice(0, 80));
     assert.ok(b.includes('e.stopPropagation()'), 'le clic d’un bouton remonte à la carte');
   }
   // « Lecture » est l'état écrit sur la carte (« Playing ») : le geste est « Lire ». Et le service est explicite (M13) : jamais `media_play_pause`.
@@ -165,7 +167,8 @@ test('les commandes de la carte lecteur passent au-dessus de la surface et nomme
   const cv = fonction('CvCard');
   const minis = [...cv.matchAll(/<button\b/g)].map(m => balise(cv, m.index).texte).filter(b => b.includes('vd.lecture()') && b.includes('miniAccent'));
   assert.equal(minis.length, 1, 'le mini lecture / pause de la compacte a disparu');
-  assert.ok(minis[0].includes("tr('Lire')") && !minis[0].includes("tr('Lecture')"), '« Playing Enceinte salon » : le mini de la compacte porte le nom d’un état');
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le verbe et le nom forment une seule clé, `tr('Lire {nom}', { nom: name })`.
+  assert.ok(minis[0].includes("tr('Lire {nom}', { nom: name })") && !minis[0].includes("tr('Lecture')"), '« Playing Enceinte salon » : le mini de la compacte porte le nom d’un état');
   assert.ok(!cv.includes("'play_pause'"), 'la compacte bascule à l’aveugle');
   // La puce SEULE est positionnée (`RM_MEDIA_PUCE` hérite de RM_BTN), pas le pied : positionné, il couvrirait la surface, et un appui
   // à côté de la puce ne ferait plus rien (relecture du lot 13).
@@ -177,7 +180,8 @@ test('les commandes de la carte lecteur passent au-dessus de la surface et nomme
   assert.ok(APP.includes('const RM_MEDIA_PUCE = { ...RM_BTN,') && boutons[0].includes('style={RM_MEDIA_PUCE}'), 'la puce ne tient plus sa position de RM_BTN : elle passerait sous la surface');
   // La bascule et la jauge le sont d'elles-mêmes, et nomment l'appareil aussi.
   assert.ok(MEDIA.includes('<RmBascule className="o-seul-large" on={v.on} nom={v.nom} onToggle={() => v.marche(!v.on)} />'));
-  assert.ok(MEDIA.includes("label={tr('Volume') + ' ' + v.nom}"));
+  // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par une clé avec `{nom}`.
+  assert.ok(MEDIA.includes("label={tr('Volume {nom}', { nom: v.nom })}"));
   for (const f of ['RmBascule', 'RmJauge']) {
     // Le premier élément rendu, commentaires de bloc retirés.
     const corps = fonction(f).replace(/\/\*[\s\S]*?\*\//g, '');
@@ -200,7 +204,8 @@ test('Scènes : le curseur de luminosité ne contient plus ses boutons', () => {
   // La valeur elle-même, `span` enfant direct de la rangée : `.o-qb-lumi > div
   // > span` (index.css) la tient au téléphone.
   assert.equal(balise(scenes, d).nom, 'span', 'le rôle curseur est porté par autre chose que la valeur');
-  assert.equal(dedans, '{bri} %', 'la valeur affichée est ce que le curseur porte');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » reste collé au nombre (espace insécable).
+  assert.equal(dedans, "{bri + '\\u00a0%'}", 'la valeur affichée est ce que le curseur porte');
   // − et + restent frères de la valeur, dans la même rangée, et disent ce qu'ils règlent.
   const q = scenes.indexOf('<QuickBox label={tr(\'Luminosité\')} className="o-qb-lumi">');
   const groupe = contenu(scenes, q);

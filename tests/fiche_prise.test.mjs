@@ -82,7 +82,8 @@ test('allumée : le grand chiffre, la phrase longue, la courbe, l’énergie du 
   assert.ok(!html.includes('aria-label="Protégée"') && html.includes('role="switch" aria-checked="true" aria-label="Prise PC Bureau (Atlas)"'), 'pas de cadenas ; la bascule de la maison');
   assert.ok(html.includes('class="o-prise-journee"') && html.includes('>200 W<') && html.includes('>24 h<'), 'la courbe des 24 heures, son plafond rond, son échelle');
   assert.ok(html.includes('stroke-dasharray:3 3'), 'le trait de l’heure');
-  assert.ok(html.includes('>Aujourd’hui<') && html.includes('>0,42<span style="font-size:12px;font-weight:700;color:var(--o-text2)"> kWh</span>') && /0,11\s€/.test(html), 'aujourd’hui : les kWh de la carte, au prix du tarif');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : l'unité se sépare par `partiesUnite` et reste liée au chiffre (espace insécable).
+  assert.ok(html.includes('>Aujourd’hui<') && html.includes('>0,42<span style="font-size:12px;font-weight:700;color:var(--o-text2)">\u00a0kWh</span>') && /0,11\s€/.test(html), 'aujourd’hui : les kWh de la carte, au prix du tarif');
   assert.ok(html.includes('>Ce mois-ci<'), 'le mois, à lire');
   assert.ok(html.includes('Compteur total : 846,1\u00A0kWh · tarif 0,2516\u00A0€/kWh (vue Énergie)'), 'le nombre et son unité ne se séparent pas en bout de ligne (F7)');
   assert.ok(!html.includes('Prévenir à la fin du cycle'), 'un ordinateur n’a pas de cycle');

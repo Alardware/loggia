@@ -300,18 +300,18 @@ function OngletAccueil({ hass, id, st, v, etat, vue, course, onOnglet, onFiche, 
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, fontWeight: 800, lineHeight: 1 }}>
           <span style={{ fontSize: 48, letterSpacing: '-.03em' }}>{pos == null ? '—' : pos}</span>{pos != null && <span style={{ fontSize: 22 }}>%</span>}
         </div>
-        <div data-ligne="" style={{ fontSize: 12.5, fontWeight: 600, color: encre, marginTop: 8 }}>{ligne}</div>
+        <div data-ligne="" style={{ fontSize: 12.5, fontWeight: 500, color: encre, marginTop: 8 }}>{ligne}</div>
         <div style={{ display: 'flex', gap: 10, marginTop: 26 }}>
           {/* La colonne se règle sur son mot le plus long (mesuré le 13/10 : « Geschlossen »
             * sortait de 13 px de ses 64 px fixes). Les repères sont posés en absolu et ne
             * comptent pas dans sa largeur : une cale invisible, dans le flux, la porte. */}
           <div style={{ position: 'relative', minWidth: 64, height: 176, flexShrink: 0 }}>
-            <span aria-hidden="true" data-cale-reperes="" style={{ display: 'flex', gap: 6, paddingLeft: 6, height: 0, overflow: 'hidden', visibility: 'hidden', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>{reperes.reduce((long, [, mot]) => (mot.length > long.length ? mot : long), '')}<span style={{ width: 8, flexShrink: 0 }} /></span>
+            <span aria-hidden="true" data-cale-reperes="" style={{ display: 'flex', gap: 6, paddingLeft: 6, height: 0, overflow: 'hidden', visibility: 'hidden', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{reperes.reduce((long, [, mot]) => (mot.length > long.length ? mot : long), '')}<span style={{ width: 8, flexShrink: 0 }} /></span>
             {reperes.map(([val, mot]) => (
               <button key={val} type="button" aria-disabled={vise(val) ? undefined : true} onClick={() => { if (vise(val)) envoyer(val); }}
                 aria-label={val === 100 || val === 0 ? mot : tr('Ouvrir à {n} %', { n: val })}
                 style={{ position: 'absolute', right: 0, top: (100 - val) + '%', height: 44, marginTop: -22, display: 'flex', alignItems: 'center', gap: 6, padding: '0 0 0 6px',
-                  border: 'none', background: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap', cursor: vise(val) ? 'pointer' : 'default',
+                  border: 'none', background: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', cursor: vise(val) ? 'pointer' : 'default',
                   color: ici(val) ? 'var(--o-text)' : 'var(--o-text3)' }}>
                 {mot}<span aria-hidden="true" style={{ width: 8, height: 2, borderRadius: 1, background: 'currentColor' }} />
               </button>
@@ -322,11 +322,11 @@ function OngletAccueil({ hass, id, st, v, etat, vue, course, onOnglet, onFiche, 
             * l'appui ignoré — `disabled` faisait tomber le focus sur la page (relecture des tâches 6 à 12, point 5).
             * Stop de même, muet ou sans le bit STOP (19/10). */}
           <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', width: 64, flexShrink: 0 }}>
-            <button type="button" aria-label={tr('Ouvrir') + ' ' + (nomDe(hass, id) || '')} title={tr('Ouvrir')} aria-disabled={vue.peutMonter ? undefined : true}
+            <button type="button" aria-label={tr('Ouvrir {nom}', { nom: nomDe(hass, id) || '' })} title={tr('Ouvrir')} aria-disabled={vue.peutMonter ? undefined : true}
               onClick={() => { if (vue.peutMonter) envoyer(100); }} style={CARRE(64, 48, 14, vue.peutMonter)}><Fi i="angle-small-up" size={18} /></button>
-            <button type="button" aria-label={tr('Stop') + ' ' + (nomDe(hass, id) || '')} title={tr('Stop')} aria-disabled={vue.peutArreter ? undefined : true} onClick={arreter}
+            <button type="button" aria-label={tr('Stop {nom}', { nom: nomDe(hass, id) || '' })} title={tr('Stop')} aria-disabled={vue.peutArreter ? undefined : true} onClick={arreter}
               style={{ ...CARRE(64, 48, 14, vue.peutArreter), ...(enCourse && vue.peutArreter ? ALLUME : null) }}><Fi i="square" size={13} /></button>
-            <button type="button" aria-label={tr('Fermer') + ' ' + (nomDe(hass, id) || '')} title={tr('Fermer')} aria-disabled={vue.peutDescendre ? undefined : true}
+            <button type="button" aria-label={tr('Fermer {nom}', { nom: nomDe(hass, id) || '' })} title={tr('Fermer')} aria-disabled={vue.peutDescendre ? undefined : true}
               onClick={() => { if (vue.peutDescendre) envoyer(0); }} style={CARRE(64, 48, 14, vue.peutDescendre)}><Fi i="angle-small-down" size={18} /></button>
           </div>
         </div>
@@ -482,7 +482,7 @@ function OngletPlanning({ hass, id, etat, erreur = false, ordinaire, file }) {
             onChoisir={(x) => ecrire('regle', (c) => patchRegle(c.planning, id, x))} />
         </div>
         {alerte('regle')}
-        <div data-note="" style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-text3)', marginTop: 10, lineHeight: 1.45 }}>{notePlanning(plan, regle)}</div>
+        <div data-note="" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 10, lineHeight: 1.45 }}>{notePlanning(plan, regle)}</div>
       </div>
 
       {/* La colonne des heures prend sa place — « Zostaje zamknięta » ne s'y coupe plus — ; chaque heure
@@ -492,7 +492,7 @@ function OngletPlanning({ hass, id, etat, erreur = false, ordinaire, file }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(30px, max-content) minmax(0, 1fr) minmax(92px, max-content)', alignItems: 'center', columnGap: 10, rowGap: 14, padding: '7px 8px' }}>
           {jours.map((j, i) => (
             <div key={j.date} data-jour={i} style={{ display: 'contents' }}>
-              <span style={{ fontSize: 11.5, fontWeight: 800, color: j.date === aujourdhui ? 'var(--o-accent-soft)' : 'var(--o-text2)' }}>{nomJour(i, locale(), 'short')}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: j.date === aujourdhui ? 'var(--o-accent-soft)' : 'var(--o-text2)' }}>{nomJour(i, locale(), 'short')}</span>
               <span aria-hidden="true" style={{ position: 'relative', height: 8, borderRadius: 3, background: 'var(--o-s1)' }}>
                 {j.gauche != null && <span style={{ position: 'absolute', top: 0, bottom: 0, left: j.gauche + '%', width: j.largeur + '%', borderRadius: 3, background: 'rgba(var(--o-purple-rgb),.8)' }} />}
                 {j.date === aujourdhui && minuteNow != null && (
@@ -504,7 +504,7 @@ function OngletPlanning({ hass, id, etat, erreur = false, ordinaire, file }) {
             </div>
           ))}
           <span />
-          <span aria-hidden="true" className="o-volet-echelle" data-long={echelleLongue || undefined} style={{ position: 'relative', height: 14, fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)' }}>
+          <span aria-hidden="true" className="o-volet-echelle" data-long={echelleLongue || undefined} style={{ position: 'relative', height: 14, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>
             {[0, 6, 12, 18, 24].map((h, i) => (
               <span key={h} data-repere={i === 2 ? 'milieu' : i % 2 ? 'quart' : 'bout'} style={{ position: 'absolute', left: (h / 24 * 100) + '%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{tr('{h} h', { h })}</span>
             ))}
@@ -588,12 +588,12 @@ function jourSemaine(t, fuseau) {
 function LigneManoeuvre({ m, t, fuseau }) {
   return (
     <div className="o-volet-manoeuvre" data-manoeuvre="" style={{ padding: '11px 18px', borderTop: filet(1) }}>
-      <span style={{ fontSize: 13, fontWeight: 800 }}>{heureManoeuvre(m.t, t, fuseau)}</span>
+      <span style={{ fontSize: 13, fontWeight: 700 }}>{heureManoeuvre(m.t, t, fuseau)}</span>
       <span style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{m.quoi}</span>
-        {m.motif && <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: 'var(--o-text3)', marginTop: 2 }}>{m.motif}</span>}</span>
+        {m.motif && <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 2 }}>{m.motif}</span>}</span>
       {m.qui && (
         <span data-qui={m.qui.glyphe} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 9, background: 'var(--o-s1)', color: 'var(--o-text1)',
-          fontSize: 11.5, fontWeight: 800 }}><Fi i={m.qui.glyphe} size={11} />{m.qui.mot}</span>
+          fontSize: 12, fontWeight: 700 }}><Fi i={m.qui.glyphe} size={11} />{m.qui.mot}</span>
       )}
     </div>
   );
@@ -622,7 +622,7 @@ function OngletHistorique({ hass, id, periode, onPeriode, t }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(38px, max-content) minmax(0, 1fr)', columnGap: 6, marginTop: 14 }}>
           {c ? (<>
             <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', alignItems: 'flex-end', height: 114, margin: '-7px 0',
-              fontSize: 10.5, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>
+              fontSize: 11, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>
               <span>{tr('Ouvert')}</span><span>50 %</span><span>{tr('Fermé')}</span>
             </div>
             <svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 100, overflow: 'visible' }}>
@@ -633,15 +633,15 @@ function OngletHistorique({ hass, id, periode, onPeriode, t }) {
             <div style={{ gridColumn: 2, display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>
               {reperes.map((x, i) => <span key={i}>{x}</span>)}
             </div>
-          </>) : <div data-vide="" style={{ gridColumn: 2, height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 600, color: 'var(--o-text2)' }}>{vide}</div>}
+          </>) : <div data-vide="" style={{ gridColumn: 2, height: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{vide}</div>}
         </div>
       </div>
       <div data-panneau="manoeuvres" style={LISTE}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, padding: '14px 18px 8px' }}>
           <div style={PETITES_CAPITALES}>{tr('Manœuvres')}</div>
-          <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>{compteManoeuvres(liste.length, p)}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>{compteManoeuvres(liste.length, p)}</div>
         </div>
-        {liste.length === 0 && Array.isArray(lu) && <div style={{ padding: '11px 18px', borderTop: filet(1), fontSize: 12.5, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Aucune manœuvre')}</div>}
+        {liste.length === 0 && Array.isArray(lu) && <div style={{ padding: '11px 18px', borderTop: filet(1), fontSize: 12.5, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucune manœuvre')}</div>}
         {liste.slice(0, 8).map((m) => <LigneManoeuvre key={m.t} m={m} t={t} fuseau={fuseau} />)}
       </div>
     </div>

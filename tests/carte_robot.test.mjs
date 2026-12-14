@@ -92,7 +92,8 @@ async function dans(fn) {
 }
 const attendre = () => new Promise(r => setImmediate(r));
 // Ce qui prend plusieurs tours — un module chargé à la demande, une chaîne de promesses : on attend que ce soit fait, borné.
-const jusqua = async (f, n = 500) => { for (let i = 0; i < n && !f(); i++) await attendre(); };
+// Borne en temps réel (performance.now n'est pas truqué par l'horloge fausse) : sur la CI, 500 tours ne suffisent pas toujours.
+const jusqua = async (f, ms = 5000) => { const fin = performance.now() + ms; while (!f() && performance.now() < fin) await attendre(); };
 const de = (m, nom) => m.trouver(e => e.type && e.type.name === nom)[0];
 const classe = (m, c) => m.trouver(e => e.props && typeof e.props.className === 'string' && e.props.className.split(' ').indexOf(c) >= 0)[0];
 const phrase = (m) => classe(m, 'o-gab-phrase');
@@ -264,7 +265,8 @@ test('un départ refusé : l’avance retombe, et le refus remonte au toast avec
   m.rendre();
   assert.equal(phrase(m).props.children, 'Passage lundi 09:30', 'l’avance retombe : le robot n’est pas parti');
   assert.deepEqual(rejets.map(r => r && r.code), ['deja_en_route'], 'le refus remonte au toast, son code avec');
-  assert.equal(texteRefus(rejets[0]), 'Départ non lancé — le robot est déjà en route', 'et sa phrase est là pour lui');
+  // ASSERTION MODIFIÉE (audit du 09/12, W9 : plus de tiret long).
+  assert.equal(texteRefus(rejets[0]), 'Départ non lancé. Le robot est déjà en route.', 'et sa phrase est là pour lui');
   assert.deepEqual(w.appels, [], 'rien n’est parti en direct');
 }));
 
@@ -436,7 +438,8 @@ test('point 16 : la colonne du chiffre nommé de la carte étroite tient dans le
   const haut = de(m, 'ChiffreNommeHaut');
   const mh = monter(haut.type, haut.props);
   const chiffre = mh.trouver(e => e.type && e.type.name === 'ChiffreHaut')[0];
-  const nom = mh.trouver(e => e.type === 'span' && e.props.style && e.props.style.fontSize === 9.5)[0];
+  // ASSERTION MODIFIÉE (audit du 10/12, H3) : le nom passe à 11 px ; son interligne (11 px) ne change pas, la colonne tient toujours.
+  const nom = mh.trouver(e => e.type === 'span' && e.props.style && e.props.style.fontSize === 11)[0];
   const colonne = (chiffre.props.haut ?? 4) + 22 + Number(nom.props.style.marginTop || 0) + parseFloat(nom.props.style.lineHeight);
   assert.ok(colonne <= 38, colonne + ' px pour 38');
   // Le chiffre de la grille, ailleurs, garde sa marge de 4 px (sa règle, T6).

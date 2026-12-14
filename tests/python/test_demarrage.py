@@ -55,6 +55,7 @@ class FauxHass:
         self.data = {}
         self.commandes = {}
         self.taches = []
+        self.taches_de_fond = []
         self.services = FauxServices()
         self.bus = types.SimpleNamespace(async_listen=lambda *a, **k: (lambda: None),
                                          async_listen_once=lambda *a, **k: (lambda: None),
@@ -86,6 +87,13 @@ class FauxHass:
     def async_create_task(self, coro, *args, **kwargs):
         self.taches.append(coro)
         return coro
+
+    def async_create_background_task(self, coro, name, eager_start=True):
+        # La compression du frontend (ADR 0395) ecrirait dans le paquet du depot :
+        # elle n'est pas lancee ici, seulement notee. test_rapidite_1012.py la teste
+        # sur un dossier a part.
+        self.taches_de_fond.append(name)
+        coro.close()
 
     async def async_add_executor_job(self, fonction, *args):
         return fonction(*args)
@@ -145,9 +153,18 @@ def test_le_demarrage_cree_les_quinze_modules_le_service_et_le_panneau(composant
     # ASSERTION MODIFIÉE (11/11, ADR 0344) : 64 -> 65, Spotify.
     # ASSERTION MODIFIÉE (11/11, ADR 0346) : 65 -> 66, les playlists Spotify.
     # ASSERTION MODIFIÉE (21/11, ADR 0387) : 66 -> 68, le planning des purificateurs (etat, regler).
-    assert data.get("ws") is True and len(hass.commandes) == 68
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : 68 -> 71, les taches qui reviennent (etat, creer, retirer).
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : 71 -> 73, la simulation de presence (etat, config).
+    # ASSERTION MODIFIÉE (13/12, ADR 0405) : 73 -> 75, faire sonner un telephone (liste, sonner).
+    # ASSERTION MODIFIÉE (14/12, ADR 0408) : 75 -> 79, arreter un script de scenario et le Wi-Fi des invites (etat, lire, regler).
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : 79 -> 81, l'acces a Home Assistant (etat, revoquer).
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : 81 -> 83, le carnet des remplacements (etat, noter).
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : 83 -> 85, le confort par épisodes (etat, config).
+    assert data.get("ws") is True and len(hass.commandes) == 85
     assert hass.services.has_service(composant.DOMAIN, "scenario")
     assert "loggia" in hass.data.get("frontend_panels", {}), "le panneau n'est pas dans le menu"
+    # La compression du frontend part en tache de fond, sans retenir le demarrage (ADR 0395).
+    assert hass.taches_de_fond == ["loggia_compresser_frontend"]
     hass.executer()
 
 
@@ -203,7 +220,14 @@ def test_un_rechargement_rebatit_les_modules_sans_rien_reenregistrer(composant, 
     # ASSERTION MODIFIÉE (11/11, ADR 0344) : 64 -> 65, Spotify.
     # ASSERTION MODIFIÉE (11/11, ADR 0346) : 65 -> 66, les playlists Spotify.
     # ASSERTION MODIFIÉE (21/11, ADR 0387) : 66 -> 68, le planning des purificateurs.
-    assert len(hass.commandes) == 68
+    # ASSERTION MODIFIÉE (13/12, ADR 0401, M15) : 68 -> 71, les taches qui reviennent.
+    # ASSERTION MODIFIÉE (13/12, ADR 0404) : 71 -> 73, la simulation de presence.
+    # ASSERTION MODIFIÉE (13/12, ADR 0405) : 73 -> 75, faire sonner un telephone.
+    # ASSERTION MODIFIÉE (14/12, ADR 0408) : 75 -> 79, arreter un script de scenario et le Wi-Fi des invites.
+    # ASSERTION MODIFIÉE (14/12, ADR 0411) : 79 -> 81, l'acces a Home Assistant (etat, revoquer).
+    # ASSERTION MODIFIÉE (14/12, ADR 0412) : 81 -> 83, le carnet des remplacements (etat, noter).
+    # ASSERTION MODIFIÉE (14/12, ADR 0413) : 83 -> 85, le confort par épisodes (etat, config).
+    assert len(hass.commandes) == 85
     assert "loggia" in hass.data.get("frontend_panels", {})
     # La vue du plan 3D vit jusqu'a l'arret du process : une seule fois.
     # ASSERTION MODIFIEE (ADR 0289, 30/10) : et celle de la photo de fond, au meme regime.

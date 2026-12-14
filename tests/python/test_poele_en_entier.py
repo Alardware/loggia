@@ -1,4 +1,4 @@
-"""Le poele en entier (01/11, ADR 0308 ; lot 4 du rapport Gladys : P2, P3, P4).
+"""Le poele en entier (01/11, ADR 0308 ; lot 4 de la revue du 31/10 : P2, P3, P4).
 
 - Un poele se reconnait a la PLATEFORME de son integration (`maestro_mcz`,
   `palazzetti`) ; ses capteurs, a la fin de leur identifiant stable : l'integration

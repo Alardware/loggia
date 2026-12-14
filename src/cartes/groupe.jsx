@@ -13,7 +13,7 @@ import { useDerniersEvenements } from '../historique.jsx';
 import { seuilsPile, reglerSeuilPile } from '../attention.js';
 import { retenirFigees } from '../fraicheur.js';
 import { useJournee, depuisQuand } from '../journeelue.js';
-import { LISERE, petitesCapitales } from '../styles.js';
+import { LISERE, etiquette } from '../styles.js';
 import { reduireDerniers } from '../evenement.js';
 import { tr } from '../i18n.js';
 import { ctxCapteurs, lavisCarte, SURF_CARTE, useHass, NOMS_GROUPES } from '../app/noyau.jsx';
@@ -111,13 +111,13 @@ function CarteGroupe({ v, nom, groupe, onOpen = null, chip = false }) {
     return (
       /* La rangée de la compacte, comme celle d'une plante : les classes de la rangée, de la pastille et du texte de CvCard
        * lui restent réservées (tests/lot16_boutons_compacts, tests/cartes_compactes_gabarit). */
-      <div className={'o-piece o-cvdense' + (v.muette ? ' o-panne' : '')} data-groupe={groupe} style={{ position: 'relative', background: lavis || SURF_CARTE, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: '12px 14px', boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', cursor: onOpen ? 'pointer' : 'default', transition: 'all .25s', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+      <div className={'o-piece o-cvdense' + (v.muette ? ' o-panne' : '')} data-groupe={groupe} style={{ position: 'relative', background: lavis || SURF_CARTE, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: '12px 14px', boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', cursor: onOpen ? 'pointer' : 'default', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         {surface}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: plaque[0], color: plaque[1] }}><Fi i={v.glyphe} size={15} /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase}</div>
           </div>
           {v.chiffre && <span style={{ fontSize: 13, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', color: encre }}>{v.chiffre}</span>}
         </div>
@@ -144,7 +144,7 @@ function CarteGroupe({ v, nom, groupe, onOpen = null, chip = false }) {
         {v.chiffre && (
           <span aria-hidden="true" className="o-seul-large" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1, flexShrink: 0 }}>
             <span style={{ fontSize: 25, fontWeight: 800, color: encre, fontVariantNumeric: 'tabular-nums' }}>{v.chiffre}</span>
-            {v.legende && <span style={{ ...petitesCapitales(10), marginTop: 5, whiteSpace: 'nowrap' }}>{v.legende}</span>}
+            {v.legende && <span style={{ ...etiquette(10), marginTop: 5, whiteSpace: 'nowrap' }}>{v.legende}</span>}
           </span>
         )}
       </div>

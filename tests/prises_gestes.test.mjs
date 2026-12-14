@@ -642,7 +642,8 @@ test('A2 : la compacte d’une prise vit de même ; celle d’un appareil qui n�
   const stale = w.hass();
   w.change(PC_W, '230');
   const prise = monter(F.CvCard, { id: PC, hass: stale, dense: true, onOpen: () => {} });
-  assert.match(prise.texte(), /230 W/, 'la compacte lit le hass vivant');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : `fmtWatts` lie le nombre et son unité.
+  assert.match(prise.texte(), /230\u00a0W/, 'la compacte lit le hass vivant');
   assert.equal(h.intervalles().filter(i => i.ms === 2000).length, 1, 'une prise : son intervalle de 2 s');
   const autre = monter(F.CvCard, { id: RAD, hass: stale, dense: true, onOpen: () => {} });
   assert.equal(h.intervalles().filter(i => i.ms === 2000).length, 1, 'un switch qui ne mesure pas : toujours un seul — le sien n’en pose pas');

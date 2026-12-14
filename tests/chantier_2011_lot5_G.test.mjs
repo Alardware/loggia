@@ -6,7 +6,7 @@
 //    fait : « Nettoie · Cuisine · 60 % ». Tout se lit dans les entités sœurs, à leur CLÉ DE TRADUCTION — lue dans le code public de
 //    Roborock, d'Ecovacs et de Dreame —, jamais à un nom.
 //  — A9 : deux positions favorites dans la fiche d'un volet (« Aérer 30 % », « Ombre 60 % »), et la confirmation en deux temps avant
-//    d'OUVRIR un portail ou un garage (Gladys X6) : « Confirmer ? » 4 s.
+//    d'OUVRIR un portail ou un garage (revue du 30/10, X6) : « Confirmer ? » 4 s.
 // ─────────────────────────────────────────────────────────────────────────────
 process.env.TZ = 'Europe/Paris';
 import { test, mock } from 'node:test';
@@ -387,7 +387,8 @@ test('A9 — la carte du garage et la compacte : la phrase dit « Confirmer ? »
   const v = lire('src/cartes/volet.jsx');
   assert.ok(v.includes("import { useConfirmerOuverture } from '../confirmerouvrant.js';"));
   assert.ok(v.includes('const conf = useConfirmerOuverture(st);'));
-  assert.ok(v.includes("const sub = mort ? phraseMuette(st) : arme ? tr('Confirmer ?') :"), 'la phrase');
+  // ASSERTION MODIFIÉE (audit du 10/12, I2) : armée, la phrase garde le verbe : « Ouvrir ? ».
+  assert.ok(v.includes("const sub = mort ? phraseMuette(st) : arme ? tr('{action} ?', { action: tr('Ouvrir') }) :"), 'la phrase');
   assert.ok(v.includes('conf.demander(g, pos, () => envoyer(g, avance))'));
   assert.ok(v.includes('if (arme) conf.confirmer(); else demander(gestes.monter, 100);'), 'le second toucher sur « Ouvrir »');
   assert.ok(v.includes('envoyer(gestes.descendre, 0)') && v.includes('envoyer(gestes.stop, null)'), 'fermer et arrêter partent seuls…');
@@ -400,7 +401,8 @@ test('A9 — la carte du garage et la compacte : la phrase dit « Confirmer ? »
   const c = lire('src/cartescustom/cartes.jsx');
   assert.ok(c.includes("const conf = useConfirmerOuverture(dom === 'cover' ? st : null);"));
   assert.ok(c.includes("const armeCv = dom === 'cover' && conf.armee && !dead;"));
-  assert.ok(c.includes("else if (armeCv) stateTxt = tr('Confirmer ?');"));
+  // ASSERTION MODIFIÉE (audit du 10/12, I2) : armée, la phrase de la carte garde le verbe : « Ouvrir ? ».
+  assert.ok(c.includes("else if (armeCv) stateTxt = tr('{action} ?', { action: tr('Ouvrir') });"));
   assert.ok(c.includes('conf.demander(g, posCv, () => {'));
   assert.equal((c.match(/if \(armeCv\) conf\.confirmer\(\); else bougerCover\(gestesCv\.monter, 100\);/g) || []).length, 1, 'la mini ▲');
   assert.ok(c.includes("(cle === 'monter' && armeCv) ? conf.confirmer()") || c.includes("if (cle === 'monter' && armeCv) conf.confirmer(); else bougerCover(gestesCv[cle], cible);"), 'les trois boutons');

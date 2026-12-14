@@ -45,6 +45,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
+import re
 import secrets
 import time
 from typing import Any
@@ -172,6 +173,34 @@ CRITIQUE: dict[str, Any] = {
 }
 # Et ce qui la rend silencieuse : elle arrive, elle ne sonne pas.
 SILENCIEUSE: dict[str, Any] = {"importance": "low", "push": {"sound": "none"}}
+
+# « Où est mon telephone ? » (lot C, ADR 0405, C22 ; telephone.py) : une
+# sonnerie par personne toutes les trente secondes - deux touchers de trop ne
+# font pas sonner deux fois.
+SONNER_INTERVALLE_S = 30
+
+# ── Une notification qu'on peut retirer, et des boutons qu'on sait lire (lot B, ADR 0402) ──
+# L'application compagnon remplace une notification qui porte le MEME `tag`, et
+# l'efface sur un message `clear_notification` qui le cite : une porte refermee,
+# un danger passe ou une panne rentree n'ont plus a rester affiches. Le `tag`
+# est donc STABLE — module, cause, entite —, et jamais celui, au hasard, qui ne
+# servait qu'a fondre les doublons.
+PREFIXE_ETIQUETTE = "loggia-"
+EFFACER = "clear_notification"
+ETIQUETTES_MAX = 200
+NON_ETIQUETTE = re.compile(r"[^a-z0-9_.-]+")
+# Un identifiant de bouton ne porte que ce que Loggia ecrit : des lettres, des
+# chiffres, le point, le trait bas et le tiret. Rien d'autre n'est jamais lu.
+BOUTON_SUR = re.compile(r"[A-Za-z0-9_.-]{1,200}")
+EVENEMENT_BOUTON = "mobile_app_notification_action"
+
+
+def etiquette(module: str, cause: str, entite: str = "") -> str:
+    """L'etiquette stable d'une notification : `loggia-<module>-<cause>-<entite>`,
+    reduite a des minuscules, des chiffres et `_ . -` (le `tag` d'une application
+    compagnon est un mot, pas un texte)."""
+    brut = "-".join(p for p in (module, cause, entite) if p)
+    return PREFIXE_ETIQUETTE + NON_ETIQUETTE.sub("-", brut.lower()).strip("-")
 
 
 # ── La maison ne rouvre jamais l'eau seule (passe bis 2 de l'etape 3 IoT, 25/10 ; ADR 0217) ──
@@ -311,6 +340,12 @@ class Regles:
         # geste pendant le decompte de depart dit que quelqu'un est la (§10).
         self._sur_main: list = []
         self.derniere_main: float = 0.0
+        # Les telephones qui ont recu chaque etiquette : `effacer` les rejoint
+        # tout droit. En memoire seulement — au redemarrage, il ecrit a tous
+        # les telephones decouverts, ce qui n'efface que ce qu'ils portent.
+        self._etiquettes: dict[str, list[str]] = {}
+        # La derniere sonnerie demandee, par personne (`sonner`) : en memoire.
+        self._sonneries: dict[str, float] = {}
         self._ecriture = None
         # L'ecriture EN VOL : l'echeance a sonne, la tache est partie. Un
         # arret qui arrive la la depose pour l'instance suivante (`arreter`).
@@ -778,6 +813,41 @@ class Regles:
         return {"personnes": gens, "repli": str(cfg.get("service") or "").strip(),
                 "routes": {p: destinataires.choisir(gens, p) for p in destinataires.POUR}}
 
+    # ── Faire sonner le telephone d'une personne (lot C, ADR 0405, C22) ────
+    async def _telephones_de(self) -> dict[str, list[str]]:
+        """{person: [services mobile_app_* decouverts]} : la decouverte seule,
+        sans les corrections de Parametres > Alertes - un service choisi a la
+        main (un courriel, Telegram) ne sait pas sonner."""
+        try:
+            gens = await destinataires.decouvrir(self.hass)
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Loggia regles : telephones illisibles", exc_info=True)
+            return {}
+        out: dict[str, list[str]] = {}
+        for p in gens:
+            services = [str(a.get("service") or "") for a in p.get("appareils") or [] if isinstance(a, dict)]
+            services = [s for s in services if s.startswith(destinataires.PREFIXE_APP)]
+            if services:
+                out[str(p.get("person"))] = services
+        return out
+
+    async def telephones(self) -> list[str]:
+        """Les personnes dont on peut faire sonner le telephone (`loggia/telephones`) :
+        leurs identifiants seulement, jamais le nom d'un service."""
+        return sorted(await self._telephones_de())
+
+    def sonnerie_attente(self, person: str) -> int:
+        """Les secondes avant qu'une nouvelle sonnerie de `person` soit permise ; 0 : elle l'est."""
+        avant = self._sonneries.get(person)
+        if avant is None:
+            return 0
+        reste = SONNER_INTERVALLE_S - (time.monotonic() - avant)
+        return max(1, round(reste)) if reste > 0 else 0
+
+    def sonnerie_notee(self, person: str) -> None:
+        """Une sonnerie de `person` vient de partir : la suivante attendra."""
+        self._sonneries[person] = time.monotonic()
+
     async def a_qui_parler(self, pour: str = "tous") -> bool:
         """Quelqu'un recevrait-il une notification de ce public ? Un telephone
         decouvert, ou le service choisi dans Parametres > Alertes. Ce que lisent
@@ -830,7 +900,8 @@ class Regles:
                        titre: str = "Loggia", critique: bool = False,
                        motif: str = "", simuler: bool = False,
                        data: dict | None = None, pour: str = "tous",
-                       compte: str | None = None) -> bool:
+                       compte: str | None = None, etiquette: str | None = None,
+                       personne: str | None = None) -> bool:
         """Previent les bonnes personnes, sur leur telephone (ADR 0301).
 
         `pour` : `tous` (la surete), `admins` (le mode enfant), `presents` (la
@@ -869,6 +940,16 @@ class Regles:
         un groupe de telephones. Un service choisi a la main pour une personne
         (Telegram, un courriel) recoit le texte seul.
 
+        `personne` (lot C, ADR 0405, C22) : les telephones DECOUVERTS de cette
+        `person` seuls (`mobile_app_*`), jamais le repli ni un service choisi a
+        la main - « faire sonner son telephone » ne sonne pas chez les autres.
+
+        `etiquette` (lot B, ADR 0402) : le `tag` STABLE de la notification
+        (`etiquette(module, cause, entite)`). Une seconde notification de meme
+        etiquette remplace la premiere, et `effacer` la retire quand la cause
+        est reglee. Il ne part qu'aux telephones `mobile_app_*` et au repli,
+        comme les boutons ; il tient la place du tag au hasard des doublons.
+
         Chaque envoi laisse une ligne au journal, avec son regime et le nombre
         de telephones atteints : quand rien n'a sonne cette nuit, on sait si
         c'etait voulu. Rend vrai si quelque chose est parti.
@@ -883,14 +964,18 @@ class Regles:
         # garde le francais rendu et les parties que l'ecran traduit.
         langue = langue_serveur(self.hass)
         texte = traduire(message, langue)
-        cibles = await self._cibles(pour, cfg) if compte is None else await self.services_du_compte(compte, cfg)
+        if personne is not None:
+            cibles = (await self._telephones_de()).get(personne) or []
+        else:
+            cibles = await self._cibles(pour, cfg) if compte is None else await self.services_du_compte(compte, cfg)
+        seuls = compte is not None or personne is not None
         doublons = False
-        if (compte is None and pour == "tous" and cibles and repli and repli not in cibles
+        if (not seuls and pour == "tous" and cibles and repli and repli not in cibles
                 and self.hass.services.has_service("notify", repli)):
             cibles = [*cibles, repli]
             doublons = True
         if not cibles:
-            if not repli or compte is not None:
+            if not repli or seuls:
                 await self.noter(module, regle, quoi, n=0, motif=motif,
                                  detail=("personne a qui parler · {message}", {"message": texte}))
                 return False
@@ -911,7 +996,10 @@ class Regles:
             regime = "silencieuse, heures calmes"
         if data:
             extra = {**extra, **copy.deepcopy(data)}
-        if doublons:
+        if etiquette:
+            # Stable : il fond aussi les doublons, et on peut le retirer (`effacer`).
+            extra["tag"] = etiquette
+        elif doublons:
             # Le meme telephone peut l'avoir deux fois (par lui-meme, et par un
             # groupe de repli) : un tag commun, et l'application n'en garde qu'une.
             extra["tag"] = "loggia-" + secrets.token_hex(6)
@@ -924,24 +1012,106 @@ class Regles:
 
         partis = len(cibles)
         if not simuler:
-            partis, essaye = 0, set(cibles)
+            partis, essaye, atteints = 0, set(cibles), []
             for service in cibles:
                 if await self._pousser(service, charge(service)):
                     partis += 1
+                    atteints.append(service)
                     continue
                 # Un envoi refuse : le repli, une fois, s'il n'est pas deja servi.
-                if repli and repli not in essaye and self.hass.services.has_service("notify", repli):
+                if personne is None and repli and repli not in essaye and self.hass.services.has_service("notify", repli):
                     essaye.add(repli)
                     _LOGGER.debug("Loggia regles : notify.%s refuse, repli sur notify.%s", service, repli)
                     if await self._pousser(repli, charge(repli)):
                         partis += 1
+                        atteints.append(repli)
             if not partis:
                 await self.noter(module, regle, quoi, n=0, motif=motif,
                                  detail=("envoi impossible · {message}", {"message": texte}))
                 return False
+            if etiquette:
+                self._retenir_etiquette(etiquette, atteints)
         await self.noter(module, regle, quoi, n=partis, motif=motif,
                          detail=joindre(regime, message), simule=simuler)
         return True
+
+    # ── Retirer une notification, lire un bouton (lot B, ADR 0402) ─────────
+    def _retenir_etiquette(self, etiquette: str, services: list[str]) -> None:
+        """Les telephones qui portent cette etiquette ; les plus anciennes s'oublient."""
+        self._etiquettes.pop(etiquette, None)
+        self._etiquettes[etiquette] = [s for s in services if s.startswith(destinataires.PREFIXE_APP)]
+        while len(self._etiquettes) > ETIQUETTES_MAX:
+            del self._etiquettes[next(iter(self._etiquettes))]
+
+    def _telephones(self) -> list[str]:
+        """Les services `notify.mobile_app_*` que Home Assistant connait."""
+        try:
+            tous = self.hass.services.async_services().get("notify", {})
+        except Exception:  # noqa: BLE001
+            return []
+        return sorted(s for s in tous if str(s).startswith(destinataires.PREFIXE_APP))
+
+    async def effacer(self, module: str, regle: str, etiquette: str, *,
+                      motif: str = "", simuler: bool = False) -> bool:
+        """Retire du telephone la notification d'une cause reglee (une porte
+        refermee, un danger passe, une panne rentree).
+
+        Le message `clear_notification` et l'etiquette ne partent qu'aux
+        telephones `mobile_app_*` : un Telegram ou un courriel en lirait le
+        texte. Ceux qui ont recu l'etiquette sont connus ; apres un redemarrage
+        de Home Assistant, on ecrit a tous les telephones decouverts, qui
+        n'effacent que ce qu'ils portent. L'envoi ne bloque pas.
+
+        Mode a blanc : rien ne part, le journal dit ce qui aurait ete retire.
+        Rend vrai si une demande est partie (ou l'aurait ete)."""
+        if not isinstance(etiquette, str) or not etiquette.startswith(PREFIXE_ETIQUETTE):
+            return False
+        connus = self._etiquettes.pop(etiquette, None)
+        services = connus if connus is not None else self._telephones()
+        if not services:
+            return False
+        partis = len(services)
+        if not simuler:
+            partis = 0
+            for service in services:
+                if await self._pousser(service, {"message": EFFACER, "data": {"tag": etiquette}}):
+                    partis += 1
+        if not partis:
+            return False
+        await self.noter(module, regle, "retirer", n=partis, motif=motif,
+                         detail="notification retirée (cause réglée)", simule=simuler)
+        return True
+
+    async def est_admin(self, user_id: Any) -> bool:
+        """Ce compte est-il administrateur ? Un compte inconnu ne l'est pas."""
+        return await destinataires.est_admin(self.hass, user_id)
+
+    def ecouter_boutons(self, prefixe: str, rappel) -> Any:
+        """Lit les boutons d'une notification, pour un module (lot B, ADR 0402).
+
+        `prefixe` : ce que Loggia a mis devant l'identifiant du bouton qu'il a
+        emis (`LOGGIA_DANGER_`...). Un appui qui ne porte pas ce prefixe, ou
+        dont le reste n'a pas la forme que Loggia ecrit, n'est JAMAIS lu : un
+        telephone, une automatisation ou un autre module ne peuvent pas fabriquer un
+        ordre. `rappel(reste, user_id)` est une coroutine : `reste` est ce qui suit le
+        prefixe, `user_id` le compte qui a appuye — lu dans le contexte de l'evenement,
+        jamais dans ses donnees. Rend l'ecoute, a retirer a l'arret du module."""
+        bus = getattr(self.hass, "bus", None)
+        if bus is None or not isinstance(prefixe, str) or not prefixe:
+            return lambda: None
+
+        @callback
+        def sur_bouton(event) -> None:
+            ident = str((getattr(event, "data", None) or {}).get("action") or "")
+            if not ident.startswith(prefixe):
+                return
+            reste = ident[len(prefixe):]
+            if BOUTON_SUR.fullmatch(reste) is None:
+                return
+            user_id = getattr(getattr(event, "context", None), "user_id", None)
+            self.hass.async_create_task(rappel(reste, user_id if isinstance(user_id, str) else None))
+
+        return bus.async_listen(EVENEMENT_BOUTON, sur_bouton)
 
     # ── L'entonnoir ────────────────────────────────────────────────────────
     async def agir(self, module: str, regle: str, domaine: str, service: str,

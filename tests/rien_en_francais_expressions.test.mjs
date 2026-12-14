@@ -158,7 +158,8 @@ test('les mots d’une table, montrés par tr(variable) : chacun a sa clé, et l
   /* Le titre d'une famille d'automatisations. L'en-tête des MISES À JOUR
    * affiche aussi `{gr.g}`, mais ses groupes sont déjà traduits ou des noms
    * propres (ESPHome, Home Assistant) : on vise le seul titre des familles. */
-  assert.ok(PAR.includes('fontWeight: 800 }}>{nomFam(gr.g)}</span>') && !PAR.includes('fontWeight: 800 }}>{gr.g}</span>'), 'la famille d’automatisations s’affiche sans tr()');
+  // ASSERTION MODIFIÉE (audit du 09/12, A7) : un titre, un bouton, un nom : 800 devient 700.
+  assert.ok(PAR.includes('fontWeight: 700 }}>{nomFam(gr.g)}</span>') && !PAR.includes('fontWeight: 700 }}>{gr.g}</span>'), 'la famille d’automatisations s’affiche sans tr()');
 });
 
 test('les mots en clair rangés dans une variable, puis montrés', () => {
@@ -182,5 +183,6 @@ test('les mots en clair rangés dans une variable, puis montrés', () => {
   // La source de l'énergie, au premier lancement : un mot français DANS une phrase traduite.
   assert.ok(!lire('Onboarding.jsx').includes('src: energy.source'), 'la source d’énergie se glisse en français dans la phrase');
   // Le titre de l'onglet de la démonstration, posé avant que `tr` n'existe.
-  assert.ok(lire('main.jsx').includes("cat['Loggia — démonstration']") && connue('Loggia — démonstration'), 'le titre de la démo reste en français');
+  // ASSERTION MODIFIÉE (audit du 10/12, S1)
+  assert.ok(lire('main.jsx').includes("cat['Loggia — tableau de bord pour Home Assistant (démonstration)']") && connue('Loggia — tableau de bord pour Home Assistant (démonstration)'), 'le titre de la démo reste en français');
 });

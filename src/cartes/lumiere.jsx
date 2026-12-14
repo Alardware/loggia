@@ -12,6 +12,7 @@ import { useOptimistePartage, brutPartage, oublierPartage, poserPartage } from '
 import { coupeePar } from '../alimentation.js';
 import { LISERE } from '../styles.js';
 import { tr } from '../i18n.js';
+import { fmtPourcent } from '../format.js';
 import { useHass, estClair, useFlash, lavisCarte, SURF_CARTE } from '../app/noyau.jsx';
 import { RM_CARD, RM_ICO, GlypheCarte, RmBascule, RM_AMBRE, RM_MILIEU, RM_NAME, RM_SUB, RmJauge } from './briques.jsx';
 import { hassQuiConnait } from './mesure.jsx';
@@ -106,7 +107,7 @@ function useVueLumiere(hass, id, label = null, actif = true) {
   /* La phrase de la carte étroite (ADR 0380) : allumée, le pourcentage l'ouvre (`court`, phraseLumiere) ; éteinte sous le doigt, le
    * chiffre seul, le temps du glisser — la lampe reste dite éteinte partout ailleurs. */
   const dite = coupee ? null : phraseLumiere({ st: vu, fin: finMinuteur(minuteurs, id), maintenant, bri: on ? bri : null });
-  const phrase = dite && !on && doigt != null && bri != null ? { ...dite, court: bri + ' %' } : dite;
+  const phrase = dite && !on && doigt != null && bri != null ? { ...dite, court: fmtPourcent(bri) } : dite;
   /* L'encre de la plaque et du repère, et le dégradé de la barre (lumieres.js) : la teinte vraie rendue lisible sur le
    * fond VRAI de la glyphe — la plaque (0,22) posée sur le lavis de la carte, au plus 0,22 en haut, fois le réglage « Teinte »
    * du thème (`lav`) —, tirée du blanc de 4 000 K au plus froid ; en thème clair, la barre se peint de cette encre. */
@@ -114,9 +115,9 @@ function useVueLumiere(hass, id, label = null, actif = true) {
   return {
     // `dernierMode` : le mode que le carnet garde (`color_temp`, `xy`…) — la fiche d'une lampe éteinte s'ouvre dessus (B13).
     nom, muette, coupee, on, variable: cap.variable, bri, dernier: dernier ? dernier.bri : null, dernierMode: dernier ? dernier.mode : null, couleurs, encre, degrade,
-    // Sans courant : « Hors tension · coupée par Plafonnier Salon ». `court` : la carte étroite n'a pas la place du nom — elle
+    // Sans courant : « Hors tension : coupée par Plafonnier Salon » (deux idées : un deux-points, plus un point médian ; audit du 10/12, H4). `court` : la carte étroite n'a pas la place du nom — elle
     // écrirait « coupée par … » —, elle dit « Hors tension » ; la fiche, elle, dit qui.
-    phrase: coupee ? { texte: tr('Hors tension · coupée par {nom}', { nom: coupee.nom }), court: tr('Hors tension'), panne: false, on: false }
+    phrase: coupee ? { texte: tr('Hors tension : coupée par {nom}', { nom: coupee.nom }), court: tr('Hors tension'), panne: false, on: false }
       : phrase,
     // Sans courant, rien ne part et aucun geste d'abord ne se pose : la carte ne s'allume pas à l'écran pour s'éteindre six secondes plus tard.
     commander: (allumer) => { if (coupee) return; poser(allumer); commanderService(H, id, id.indexOf('light.') === 0 ? 'light' : 'homeassistant', allumer ? 'turn_on' : 'turn_off', { entity_id: id }); },
@@ -177,7 +178,7 @@ function RoomLightCard({ id, hass, onOpen, label = null }) {
         // Le lavis est une COUCHE posée sur la surface (retour user 29/08) ; il monte avec la luminosité (L6).
         background: v.on && LAVIS ? lavisCarte(c.rgb, lavis.haut, lavis.bas) : SURF_CARTE,
         border: LISERE }}>
-      {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, chiffre ? v.bri + ' %' : null, v.phrase.texte)} />}
+      {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, chiffre ? fmtPourcent(v.bri) : null, v.phrase.texte)} />}
       {/* La ligne du haut, la même sur toutes les cartes : la plaque à gauche, un dessin — un appui y ouvre la fiche, comme partout sur la
         * carte —, la bascule à droite, rien d'autre. Le pourcentage a sa place plus bas : à côté du nom sur une carte large (retour du
         * 15/10), en tête de la phrase sur une carte étroite (sa décision du 20/11, ADR 0380 : « la personne voulait le toggle »). */}
@@ -205,7 +206,7 @@ function RoomLightCard({ id, hass, onOpen, label = null }) {
       {v.variable && (
         <div style={{ marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)' }}>
           <RmJauge v={v.on ? v.bri : v.dernier} couleur={v.encre} grade={v.degrade} actif={!inerte} min={1} eteinte={!v.on} zone={44} marge={0}
-            label={tr('Luminosité') + ' ' + v.nom} onCommit={v.regler} onGlisse={v.suivre} rafale />
+            label={tr('Luminosité {nom}', { nom: v.nom })} onCommit={v.regler} onGlisse={v.suivre} rafale />
         </div>
       )}
     </div>

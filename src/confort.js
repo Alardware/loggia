@@ -341,7 +341,9 @@ export function barreMesure(cle, v, unite = 'C', dehors = false) {
     zones: paliersDe(cle, dehors)().map(([, t, c], k) => ({ t, c, rgb: c.replace(/\)$/, '-rgb)'), bon: bonne(cle, c, dehors), part: Math.round((e.bandes[k].a - e.bandes[k].de) * 10) / 10 })),
     i: z.i,
     pos: Math.max(1, Math.min(99, position(echelleDe(cle, dehors), Number(v)))),
-    reperes: e.reperes.map(r => ({ t: nombre(r.t, 0), pos: r.pos })),
+    /* L'espace fine des milliers du français (U+202F) ne fait que 1 px en Manrope 11 px : « 10310 » se lisait d'un bloc
+     * sous la barre d'un monoxyde (planche du 11/12). L'insécable ordinaire la remplace, 2 px. */
+    reperes: e.reperes.map(r => ({ t: nombre(r.t, 0).replace(/\u202F/g, '\u00A0'), pos: r.pos })),
   };
 }
 

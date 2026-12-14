@@ -1,4 +1,4 @@
-/* TEST AJOUTÉ (01/11, lot 10 Gladys, D17, D18, K2, K3, K4 ; ADR 0314) — ce que l'administrateur doit savoir.
+/* TEST AJOUTÉ (01/11, lot 10 du 31/10, D17, D18, K2, K3, K4 ; ADR 0314) — ce que l'administrateur doit savoir.
  *
  * K2 / D17 : la sauvegarde automatique qui a ÉCHOUÉ (la dernière tentative est plus récente que la dernière réussite) ou qui a
  * pris du RETARD (la prochaine programmée est passée), lue dans les entités de l'intégration `backup`, reconnues à leur
@@ -144,7 +144,7 @@ test('K3 : le disque au-dessus du seuil CRITIQUE de la vue, une seule ligne pour
   } });
   assert.deepEqual(Sy.disquePlein(m.states, m.index), { id: 'sensor.sm_disque_media', pct: 95.4, nom: 'Disque media' });
   const lignes = Sy.lignesAdmin(m.states, m.index, MAINTENANT);
-  assert.deepEqual(lignes, [{ cle: 'admin:disque', icone: 'hdd', rgb: 'var(--o-warn2-rgb)', nom: 'Disque plein à 95 %', sous: 'Disque media' }]);
+  assert.deepEqual(lignes, [{ cle: 'admin:disque', icone: 'hdd', rgb: 'var(--o-warn2-rgb)', nom: 'Disque plein à 95\u00a0%', sous: 'Disque media' }]); // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre.
   const sous = maison({ disques: { 'sensor.sm_disque_config': [91.9, 'disk_use_percent'], 'sensor.glances_disque': [91, 'disk_usage'] } });
   assert.equal(Sy.disquePlein(sous.states, sous.index), null, 'sous 92 % : rien');
   const glances = maison({ disques: { 'sensor.glances_disque': [97, 'disk_usage'], 'sensor.nas_volume': [96, 'volume_percentage_used'] } });
@@ -164,7 +164,8 @@ test('K2 : la vue Système — l’alerte qui passe la pastille à l’ambre, l�
   assert.deepEqual(Sy.alertesSysteme({}), []);
   const vue = lire('src/views/systeme.jsx');
   assert.ok(vue.includes('const defautSauvegarde = etatSauvegarde(S, LOGGIA_INDEX, maintenant);'));
-  assert.ok(vue.includes('modules: modules.liste, sauvegarde: defautSauvegarde });'), 'l’alerte compte dans la pastille');
+  // ASSERTION MODIFIÉE (14/12, ADR 0410) : l'appel porte deux paramètres de plus (la pente du disque, la copie manquante) ; l'alerte de la sauvegarde y est toujours.
+  assert.ok(vue.includes('modules: modules.liste, sauvegarde: defautSauvegarde,'), 'l’alerte compte dans la pastille');
   assert.ok(vue.includes("<Fi i={enDefaut ? 'cloud-disabled' : 'cloud-check'} size={16} color={enDefaut ? 'var(--o-warn2)' : 'var(--o-ok)'} />"));
   assert.ok(vue.includes('enDefaut={!!defautSauvegarde}'));
   assert.ok(!vue.includes('<Fi i="cloud-check" size={16} color="var(--o-ok)" />'), 'plus de vert en dur');
@@ -224,7 +225,13 @@ test('Démo : la sauvegarde de cette nuit a échoué, et l’administrateur le l
   const r = Sy.entitesAdmin(index).sauvegarde;
   assert.ok(r.reussie && r.tentee && r.prochaine && r.etat, 'les quatre entités, à leur clé');
   const l = Sy.lignesAdmin(m.states, index, Date.now());
-  assert.equal(l.length, 1);
-  assert.equal(l[0].nom, 'La sauvegarde de cette nuit a échoué');
+  // ASSERTION MODIFIÉE (13/12, ADR 0402) : la démo porte un onduleur passé sur batterie (M5), dont la ligne « Coupure de courant »
+  // passe avant le reste ; la sauvegarde ratée est la ligne qui suit, et la seule qui ne soit pas la coupure.
+  // ASSERTION MODIFIÉE (13/12, ADR 0405) : la tablette murale de la démo se décharge (C20) ; sa ligne suit la coupure, la sauvegarde
+  // ratée vient ensuite.
+  assert.equal(l.length, 3);
+  assert.equal(l[0].cle, 'admin:coupure:onduleur_secours');
+  assert.equal(l[1].cle, 'admin:tablette:tablette_murale');
+  assert.equal(l[2].nom, 'La sauvegarde de cette nuit a échoué');
   assert.equal(Sy.disquePlein(m.states, index), null, 'le disque de la démo est à 46 %');
 });

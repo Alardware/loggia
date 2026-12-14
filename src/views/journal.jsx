@@ -37,6 +37,10 @@ const NOM_MODULE = () => ({
   prises: tr('Prises'), minuteurs: tr('Minuteurs'),
   // « Me prévenir » d'un conseil d'énergie (usage étape 11).
   rappels: tr('Rappels'),
+  // La simulation de présence (lot B3, ADR 0404) : le plan du jour, les lampes allumées et éteintes.
+  habitee: tr('Simulation de présence'),
+  // « Faire sonner » le téléphone d'une personne (lot C, C22 ; ADR 0405).
+  telephone: tr('Faire sonner'),
 });
 
 export function JournalReglages({ hass, tel = false }) {
@@ -48,7 +52,7 @@ export function JournalReglages({ hass, tel = false }) {
    * montrer un bouton qui ne peut qu'échouer. */
   const admin = !!(hass && hass.user && hass.user.is_admin);
   const nom = (id) => (hass && hass.states && hass.states[id]) ? cvName(hass.states[id], id) : id;
-  const badge = (couleur) => ({ marginRight: 6, padding: '1px 6px', borderRadius: 6, fontSize: 10.5, fontWeight: 800, background: 'var(--o-s2)', color: couleur });
+  const badge = (couleur) => ({ marginRight: 6, padding: '1px 6px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: 'var(--o-s2)', color: couleur });
   const Carte = tel ? CarteTel : Panneau;
   const pad = tel ? '10px 0' : '14px 22px';
 
@@ -68,7 +72,7 @@ export function JournalReglages({ hass, tel = false }) {
   const noms = NOM_MODULE();
   // Plus de puces de filtre (maquette du 18/09) : le journal se lit d'un bloc.
   const lignes = journal;
-  const calme = etat.calme ? <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: 'var(--o-s2)', color: 'var(--o-text2)', whiteSpace: 'nowrap', alignSelf: 'flex-start' }}>{tr('Heures calmes')}</span> : null;
+  const calme = etat.calme ? <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: 'var(--o-s2)', color: 'var(--o-text2)', whiteSpace: 'nowrap', alignSelf: 'flex-start' }}>{tr('Heures calmes')}</span> : null;
 
   const rendre = async (id) => {
     if (!h) return;
@@ -93,8 +97,8 @@ export function JournalReglages({ hass, tel = false }) {
         <Fi i={ico} size={tel ? 13 : 15} color={'var(--o-' + teinte + ')'} />
       </span>
       <span style={{ flex: '1 1 160px', minWidth: 0, lineHeight: 1.3 }}>
-        <span style={{ display: 'block', fontSize: tel ? 12.5 : 13.5, fontWeight: tel ? 800 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titre}</span>
-        <span style={{ display: 'block', fontSize: tel ? 11.5 : 12, fontWeight: 600, color: tel ? 'var(--o-text3)' : 'var(--o-text2)', marginTop: 2 }}>{desc}</span>
+        <span style={{ display: 'block', fontSize: tel ? 12.5 : 13.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{titre}</span>
+        <span style={{ display: 'block', fontSize: tel ? 11.5 : 12, fontWeight: 500, color: tel ? 'var(--o-text3)' : 'var(--o-text2)', marginTop: 2 }}>{desc}</span>
       </span>
       {geste}
     </div>
@@ -112,13 +116,13 @@ export function JournalReglages({ hass, tel = false }) {
         {tel && calme}
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {retenu === 0 && (
-            <div style={{ padding: pad, borderTop: FILET, fontSize: 13, fontWeight: 800, color: 'var(--o-ok)' }}>{tr('Rien ne retient quoi que ce soit.')}</div>
+            <div style={{ padding: pad, borderTop: FILET, fontSize: 13, fontWeight: 700, color: 'var(--o-ok)' }}>{tr('Rien ne retient quoi que ce soit.')}</div>
           )}
           {Object.keys(gels).sort().map(id => retient('gel-' + id, 'hand', 'accent', nom(id),
             tr('sous la main de quelqu’un') + ' · ' + tr('{n} min', { n: Math.max(1, Math.round(gels[id] / 60)) }),
             admin && (
               <button type="button" onClick={() => rendre(id)} style={tel
-                ? { padding: '7px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)', fontSize: 11.5, fontWeight: 800 }
+                ? { padding: '7px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', fontFamily: 'inherit', background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)', fontSize: 12, fontWeight: 700 }
                 : { ...puce(false), flexShrink: 0 }}>{tel ? tr('Rendre la main aux règles') : tr('Rendre la main')}</button>
             )))}
           {/* La règle, un mot du serveur : traduite comme les autres mots du journal (`mot`), jamais brute. */}
@@ -131,26 +135,26 @@ export function JournalReglages({ hass, tel = false }) {
       {/* ── Le journal ── */}
       <Carte titre={tr('Journal')} desc={tr('Toutes les règles, la plus récente en premier.')}>
         {lignes.length === 0 && (
-          <div style={{ padding: pad, borderTop: FILET, fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{tr('Aucune manœuvre.')}</div>
+          <div style={{ padding: pad, borderTop: FILET, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucune manœuvre.')}</div>
         )}
         <div style={{ margin: tel ? '0 -18px -18px' : 0, display: 'flex', flexDirection: 'column' }}>
           {lignes.map((j, i) => tel ? (
             // Au téléphone (maquette v4) : pourquoi, et l'heure. La ligne rouge : un ordre qui n'a pas abouti (ADR 0007).
-            <div key={j.ts + '' + i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px', borderTop: FILET, fontSize: 12.5, fontWeight: 600 }}>
+            <div key={j.ts + '' + i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 18px', borderTop: FILET, fontSize: 12.5, fontWeight: 500 }}>
               <span style={{ flex: 1, minWidth: 0, color: j.echec ? 'var(--o-bad)' : 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{j.simule && <span style={badge('var(--o-warn)')}>{tr('simulé')}</span>}{pourquoi(j) || mot(j, 'quoi')}</span>
               <span style={{ ...MONO, fontSize: 11.5, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{quandCourt(j.ts)}</span>
             </div>
           ) : (
             // Sur écran large (maquette v3) : l'heure en tête, ce que la règle a fait et pourquoi, son module en capitales.
             <div key={j.ts + '' + i} style={{ display: 'flex', alignItems: 'center', gap: '6px 16px', padding: '11px 22px', borderTop: FILET }}>
-              <span style={{ ...CAPITALES, ...MONO, fontSize: 10, flex: '0 0 78px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{quandCourt(j.ts)}</span>
+              <span style={{ ...CAPITALES, ...MONO, fontSize: 11, flex: '0 0 78px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{quandCourt(j.ts)}</span>
               <span style={{ flex: '1 1 160px', minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 800, color: j.echec ? 'var(--o-bad)' : 'var(--o-text)' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: j.echec ? 'var(--o-bad)' : 'var(--o-text)' }}>
                   {mot(j, 'quoi')}{j.n > 1 ? ' ' + j.n : ''}
                   {pourquoi(j) && <span style={{ fontWeight: 700, color: j.echec ? 'var(--o-bad)' : 'var(--o-text2)' }}> · {pourquoi(j)}</span>}
                 </span>
                 {j.simule ? <span style={badge('var(--o-warn)')}>{tr('simulé')}</span>
-                  : <span style={{ ...CAPITALES, fontSize: 10, padding: '2px 6px', borderRadius: 6, background: 'var(--o-s1)' }}>{noms[j.module] || j.module}</span>}
+                  : <span style={{ ...CAPITALES, fontSize: 11, padding: '2px 6px', borderRadius: 6, background: 'var(--o-s1)' }}>{noms[j.module] || j.module}</span>}
               </span>
             </div>
           ))}

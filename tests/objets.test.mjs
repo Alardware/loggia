@@ -39,7 +39,10 @@ test('chaque domaine trouve son filtre ; une prise declaree lumiere est une lumi
   assert.deepEqual(f({ domaine: 'plant', type: 'plant' }), ['capteurs'], 'une plante est un bouquet de capteurs');
   // ASSERTION MODIFIÉE (30/10, G3-E3) : la borne de recharge trouvée par la découverte (`obj:borne`) est un appareil — pas une prise.
   // ASSERTION MODIFIÉE (21/11, ADR 0386) : la voiture, la litière et la fontaine sont des appareils, sous IoT (A11, A12).
-  assert.deepEqual(DOMAINES_IOT, ['vacuum', 'lawn_mower', 'feeder', 'fan', 'humidifier', 'valve', 'borne', 'voiture', 'litiere', 'fontaine'], 'aucune prise parmi les appareils');
+  // ASSERTION MODIFIÉE (13/12, ADR 0405) : l'imprimante est un appareil, sous IoT (M13) ; la cuve est un capteur (M4).
+  // ASSERTION MODIFIÉE (14/12, ADR 0409) : l'électroménager connecté est un appareil, sous IoT (M1).
+  assert.deepEqual(DOMAINES_IOT, ['vacuum', 'lawn_mower', 'feeder', 'fan', 'humidifier', 'valve', 'borne', 'voiture', 'litiere', 'fontaine', 'imprimante', 'electromenager'], 'aucune prise parmi les appareils');
+  assert.deepEqual(f({ domaine: 'cuve', type: 'app' }), ['capteurs'], 'la cuve est une jauge');
   assert.deepEqual(f({ domaine: 'borne', type: 'borne' }), ['iot'], 'la borne est sous IoT');
   assert.deepEqual(f({ domaine: 'script' }), [], 'un domaine inconnu ne vit que sous Tous');
 });
@@ -398,33 +401,17 @@ test('relecture du 13/10, point 6 — un volet qui bute à 1 % n’est pas actif
   assert.equal(a('closing', { current_position: 1 }), false);
 });
 
-/* ── Passe de finition 11 bis (chantier Lumières), R9 : les tuiles du haut d'Objets à 320 px ──────────────────
+/* ── TEST REMPLACÉ (audit du 08/12, C1) : les tuiles du haut d'Objets sont RETIRÉES ──────────────────
  *
- * Trois tuiles — « 50 appareils reliés », « 4 scènes », « 1 entités absentes » — sur UNE rangée : à 320 px, 88 px chacune, rembourrées de 20 px, il reste 46 px
- * de texte. Un mot de plus de 46 px — « verbundene » (71,6 px à 12,5 px), « urządzenia », « dispositivos », « ontbrekende » (76,7) — débordait dans le rembourrage,
- * et au-delà de la tuile : de 4,6 px en allemand. Une tuile ÉTROITE — la grille de moins de 330 px, un téléphone de moins de 358 px — resserre son rembourrage
- * (12 px) et prend une police un cran plus petite (11,5 px) : le mot le plus long des sept langues finit à 4 px de sa tuile au lieu de la dépasser. */
-test('11 bis, R9 : à 320 px, les libellés des tuiles du haut d’Objets tiennent dans leur tuile — rembourrage de 12 px, police de 11,5 px sous 330 px de grille ; au-delà, rien ne change', () => {
-  const css = readFileSync(join(RACINE, 'src', 'index.css'), 'utf8').replace(/\r\n/g, '\n');
-  assert.ok(css.includes('.grid-objstats { container-type: inline-size; }'), 'la grille des tuiles est le conteneur de ses requêtes');
-  const m = /@container \(width < (\d+)px\) \{\n  \.grid-objstats > div \{ padding-left: (\d+)px !important; padding-right: (\d+)px !important; \}\n  \.grid-objstats > div > :last-child \{ font-size: ([\d.]+)px !important; \}\n\}/.exec(css);
-  assert.ok(m, 'la règle des tuiles étroites');
-  const [seuil, gauche, droite, police] = m.slice(1).map(Number);
-  assert.deepEqual([seuil, gauche, droite, police], [330, 12, 12, 11.5]);
-  // Les mots les plus longs des trois libellés, dans les sept langues — largeur à 12,5 px / 600 (Manrope), mesurée dans la démo.
-  const MOTS = { fr: 55.4, en: 64.4, de: 71.6, nl: 76.7, it: 61.3, es: 72, pl: 65.4 };   // « absentes », « connected », « verbundene », « ontbrekende », « dispositivi », « dispositivos », « urządzenia »
-  // La tuile : la grille de la page (320 px de téléphone − 2 × 14 px de marge) moins deux écarts de 14 px, en trois ; son liseré d'un pixel.
-  const tuile = (grille) => (grille - 2 * 14) / 3;
-  const src12 = MONOLITHE;
-  assert.ok(src12.includes("<div className=\"grid-objstats\" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 14 }}>") && src12.includes("padding: '18px 20px'"), 'les tuiles : 3 colonnes, 14 px d’écart, 18 × 20 px de rembourrage large');
-  for (const [lang, large] of Object.entries(MOTS)) {
-    // Étroite (320 px : une grille de 292 px, des tuiles de 88 px) : le mot commence à gauche + 1 px, et finit dans sa tuile.
-    const fin = gauche + 1 + large * police / 12.5;
-    assert.ok(fin <= tuile(292) - 3, lang + ' : à 320 px le mot finit à ' + fin.toFixed(1) + ' px d’une tuile de ' + tuile(292) + ' px');
-    // Large (la grille ne descend pas sous 330 px sans que la règle ne joue) : 20 px + le mot, dans une tuile d'au moins 100,7 px.
-    const finLarge = 20 + 1 + large;
-    assert.ok(finLarge <= tuile(seuil) - 2.5, lang + ' : sans la règle, à ' + seuil + ' px de grille le mot finit à ' + finLarge.toFixed(1) + ' px d’une tuile de ' + tuile(seuil).toFixed(1) + ' px');
-  }
-  // Le défaut : à 320 px, sans la règle, l'allemand et l'espagnol dépassaient leur tuile.
-  assert.ok(20 + 1 + MOTS.de > tuile(292), 'sans la règle, « verbundene » dépasserait de ' + (20 + 1 + MOTS.de - tuile(292)).toFixed(1) + ' px (mesuré : 4,6)');
+ * Il tenait, depuis la passe 11 bis (R9), les libellés de trois tuiles — « 50 appareils reliés », « 4 scènes », « 1 entités
+ * absentes » — dans leur largeur à 320 px. Ces tuiles redisaient le sous-titre, ne menaient nulle part et n'avaient la taille
+ * d'aucune carte : elles partent, avec leur règle `.grid-objstats`. Les entités absentes, seules à dire quelque chose de neuf,
+ * passent au sous-titre, et seulement quand il y en a. */
+test('C1 : Objets n’a plus de rangée de chiffres ; les entités absentes sont au sous-titre, seulement quand il y en a', () => {
+  const css = readFileSync(join(RACINE, 'src', 'index.css'), 'utf8');
+  assert.ok(!css.includes('grid-objstats'), 'la règle des tuiles du haut d’Objets est revenue');
+  const vue = readFileSync(join(RACINE, 'src', 'vues', 'objets.jsx'), 'utf8');
+  assert.ok(!vue.includes('grid-objstats') && !vue.includes("tr('appareils reliés')") && !vue.includes("tr('scènes')"), 'la rangée de trois tuiles est revenue');
+  assert.ok(vue.includes("{stats.absentes > 0 && <> · <span style={{ color: 'var(--o-bad)', whiteSpace: 'nowrap' }}>{trN(stats.absentes, '{n} entité absente', '{n} entités absentes')}</span></>}"),
+    'les entités absentes ne sont plus au sous-titre, ou s’y écrivent même à zéro');
 });

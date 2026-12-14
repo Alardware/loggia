@@ -8,24 +8,27 @@
  * Le contenu est repris a l'identique : ce module deplace du code, il n'en
  * change pas le comportement.
  */
-import { Component, useState, useEffect, useRef, useMemo, useId, Fragment, createContext, useContext, cloneElement, Children } from 'react';
+import { Component, memo, useState, useEffect, useRef, useMemo, useId, Fragment, createContext, useContext, cloneElement, Children } from 'react';
+import { memesProps } from './memes.js';
 import { createPortal } from 'react-dom';
 import { getHass, cfgVal, cfgSet } from './state.js';
 import { rendreFocus } from './focus.js';
 import { filtrerChoix, blocsChoix, placerMenu, SEUIL_RECHERCHE } from './choix.js';
 import { tr, comparerTextes } from './i18n.js';
 import { nombre } from './format.js';
-import { CARTE_MAISON, ICONE_CARTE, NOM_CARTE, SOUS_CARTE } from './styles.js';
+import { CARTE_MAISON, ICONE_CARTE, NOM_CARTE, SOUS_CARTE, etiquette } from './styles.js';
 
 // Suit un min-width en live (layout PC : rail Accueil ≥ 1180 px)
 // ── Animations lot 1 : count-up, stagger d'entrée, jauges qui se remplissent ──
 export const REDUCE_MOTION = (() => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
 
 // Icône Flaticon UICons (police web chargée dans index.html). i = nom sans préfixe (ex 'home' → fi-rr-home).
-export function Fi({ i, size = 18, color, style }) {
+// `memo` (ADR 0397, memes.js) : le glyphe ne se redessine que si ses props changent.
+export const Fi = memo(function Fi({ i, size = 18, color, style }) {
   // aria-hidden : les glyphes UICons sont en zone privée Unicode → les lecteurs d'écran liraient des caractères aléatoires
   return <i aria-hidden="true" className={'fi fi-rr-' + i} style={{ fontSize: size, color, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...style }} />;
-}
+}, memesProps);
+Fi.displayName = 'Fi'; // esbuild renomme la fonction gardée (« Fi2 ») : le nom reste lisible.
 
 // Tilt : inclinaison ±4° vers le curseur + reflet qui suit. Peinture DOM directe (pas de re-render), commit via
 // transition au leave. Désactivé sur tactile et en reduced-motion.
@@ -36,13 +39,13 @@ export function useTilt(max = 4) {
     const el = ref.current; if (!el || !on) return;
     const r = el.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width - 0.5, py = (e.clientY - r.top) / r.height - 0.5;
-    el.style.transition = 'transform .08s ease-out';
+    el.style.transition = 'transform var(--o-dur-vif) var(--o-courbe)';
     el.style.transform = `perspective(900px) rotateX(${(-py * max * 2).toFixed(2)}deg) rotateY(${(px * max * 2).toFixed(2)}deg) translateZ(0)`;
     el.classList.add('o-tilting');
   };
   const onLeave = () => {
     const el = ref.current; if (!el) return;
-    el.style.transition = 'transform .45s cubic-bezier(.22,.61,.36,1)';
+    el.style.transition = 'transform var(--o-dur-lente) var(--o-courbe)';
     el.style.transform = '';
     el.classList.remove('o-tilting');
   };
@@ -296,14 +299,14 @@ export function TplForm({ onAdd, hass = null, initial = null }) {
         style={{ ...cvInp, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 13, resize: 'vertical', minHeight: 88 }} />
       {ok && conn && (
         <div style={{ padding: '9px 13px', borderRadius: 10, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-          <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.08em', color: 'var(--o-text3)' }}>{tr('APERÇU')}</div>
+          <div style={etiquette()}>{tr('Aperçu')}</div>
           {apErr
-            ? <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--o-bad)', marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 72, overflow: 'auto' }}>{apErr}</div>
+            ? <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-bad)', marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 72, overflow: 'auto' }}>{apErr}</div>
             : <div style={{ fontSize: 13, fontWeight: 700, marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 72, overflowY: 'auto', opacity: apOut == null ? .45 : 1 }}>{apOut == null ? '…' : (apOut === '' ? '—' : apOut)}</div>}
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ flex: 1, fontSize: 12, color: 'var(--o-text3)', fontWeight: 600 }}>{tr('Jinja, évalué par Home Assistant. La carte se met à jour en direct.')}</span>
+        <span style={{ flex: 1, fontSize: 12, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Jinja, évalué par Home Assistant. La carte se met à jour en direct.')}</span>
         <button disabled={!ok} onClick={() => { if (!ok) return; onAdd({ t: 'tpl', id: initial ? initial.id : 'tpl_' + Math.random().toString(36).slice(2, 8), name: nom.trim(), src: src.trim() }); if (!initial) { setNom(''); setSrc(''); } }}
           style={{ padding: '10px 18px', borderRadius: 10, background: 'var(--o-accent-fond)', border: 'none', color: '#fff', fontWeight: 700, fontSize: 13, cursor: ok ? 'pointer' : 'default', opacity: ok ? 1 : .5, flexShrink: 0 }}>{initial ? tr('Enregistrer') : tr('Ajouter')}</button>
       </div>
@@ -314,7 +317,7 @@ export function TplForm({ onAdd, hass = null, initial = null }) {
 // Carte générique : affichage + action adaptés au domaine de l'entité.
 
 // Recherche + sélection d'entités (réutilisé par l'éditeur de vue et l'ajout de carte en place).
-export const cvInp = { width: '100%', padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 14, fontWeight: 600, boxSizing: 'border-box', fontFamily: 'inherit' };
+export const cvInp = { width: '100%', padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontSize: 14, fontWeight: 500, boxSizing: 'border-box', fontFamily: 'inherit' };
 
 export const CV_ICONS = ['home', 'bulb', 'sparkles', 'thermometer-half', 'blinds', 'bolt', 'tv-music', 'shield-check', 'leaf', 'sun', 'wind', 'users', 'briefcase', 'paw', 'video-camera', 'settings-sliders'];
 
@@ -336,12 +339,14 @@ export function Gauge({ pct, color, h = 4, track = 'var(--o-bd1)', style, liquid
   useEffect(() => { let alive = true, id = 0; onPaintReady(() => { if (alive) id = requestAnimationFrame(() => setW(pct)); }); return () => { alive = false; cancelAnimationFrame(id); }; }, [pct]);
   return (
     <div style={{ height: h, borderRadius: h, background: track, overflow: 'hidden', ...style }}>
-      <div className={liquid && !REDUCE_MOTION ? 'o-liquid' : undefined} style={{ height: '100%', width: Math.max(0, Math.min(100, w || 0)) + '%', background: color, borderRadius: h, transition: REDUCE_MOTION ? 'none' : 'width .7s cubic-bezier(.22,.61,.36,1)' }} />
+      {/* Une barre pleine décalée de ce qui manque, dans une piste qui coupe (`overflow: hidden`) : la jauge se remplit par
+        * `transform`, plus par une largeur qui recalcule la page à chaque image (audit du 10/12, H8). */}
+      <div className={liquid && !REDUCE_MOTION ? 'o-liquid' : undefined} style={{ height: '100%', width: '100%', background: color, borderRadius: h, transform: `translateX(${Math.max(0, Math.min(100, w || 0)) - 100}%)`, transition: REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)' }} />
     </div>
   );
 }
 /**
- * La TUILE DE MESURE : un petit titre en capitales, un grand nombre, parfois
+ * La TUILE DE MESURE : un petit titre, un grand nombre, parfois
  * une barre.
  *
  * Reprise du système de dessin (`MetricTile`), où elle sert les grilles de la
@@ -358,8 +363,9 @@ export function MetricTile({ caption, value, unit, icon, tone = 'var(--o-text)',
     <div style={{ padding: serre ? 12 : 16, borderRadius: 'var(--o-radius,18px)', background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', border: 'var(--o-bw,1px) solid var(--o-bd2)', boxShadow: 'var(--o-shadow)', display: 'flex', flexDirection: 'column', minWidth: 0, ...style }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {icon && !serre && <Fi i={icon} size={13} color="var(--o-text3)" />}
-        <span style={serre ? { fontSize: 10.5, fontWeight: 700, color: 'var(--o-text3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-          : { fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{caption}</span>
+        {/* Le libellé en casse de phrase, à l'étiquette commune, serrée ou non (audit du 10/12, H1 et H3) : il était en capitales
+          * espacées de 10 px, et à 10,5 px serré. */}
+        <span style={{ ...etiquette(), minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{caption}</span>
       </div>
       {/* Serrée, une unité longue (« gCO₂eq/kWh ») passe sous le chiffre plutôt que de sortir de la tuile. */}
       <div style={{ marginTop: 8, fontSize: serre ? 18 : 20, fontWeight: 800, color: tone, display: 'flex', flexWrap: serre ? 'wrap' : undefined, alignItems: 'baseline', columnGap: 5, fontVariantNumeric: 'tabular-nums' }}>
@@ -375,7 +381,8 @@ export function MetricTile({ caption, value, unit, icon, tone = 'var(--o-text)',
 // ── Animations lot 2 : tilt 3D au survol (pointeur fin) + FlipText (états qui basculent) ──
 
 // FlipText : quand le texte change, l'ancien glisse vers le haut et le nouveau monte du bas (slot machine).
-export function FlipText({ text, style, live = false }) {
+// `memo` (ADR 0397, memes.js) : sans changement de texte ni de style, rien à redessiner.
+export const FlipText = memo(function FlipText({ text, style, live = false }) {
   const [cur, setCur] = useState(text);
   const [prev, setPrev] = useState(null);
   const [k, setK] = useState(0);
@@ -398,7 +405,8 @@ export function FlipText({ text, style, live = false }) {
       {prev != null && <span key={'p' + k} className="o-flip-out" aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, whiteSpace: 'nowrap' }}>{prev}</span>}
     </span>
   );
-}
+}, memesProps);
+FlipText.displayName = 'FlipText'; // esbuild renomme la fonction gardée (« FlipText2 ») : le nom reste lisible.
 // Props a11y d'un slider custom : role/aria + pilotage clavier (flèches ±step, PageUp/Down ±2·step, Home/End).
 // À étaler sur l'élément qui porte le onPointerDown du drag.
 
@@ -456,6 +464,9 @@ export function inerterAutour(noeud) {
 }
 
 const FermerCtx = createContext(null);
+/** L'entité de la fiche ouverte : `{ id, hass, prise }`, ou null — l'aide d'une panne la lit sous l'en-tête commun (aidepanne.jsx,
+ * chargée à la demande ; le contexte reste ici, au démarrage, avec ceux qui le posent : appareils/fiches.jsx, chrome/entete.jsx). */
+export const FicheEntite = createContext(null);
 /* Le nom de la feuille vient de sa ligne de titre (audit du 27/09).
  *
  * `role="dialog"` sans nom fait annoncer « dialogue », et rien d'autre, à
@@ -602,7 +613,7 @@ export class Barriere extends Component {
     if (!vue) {
       return (
         <>
-          {!titree && <TitreFeuille style={{ fontSize: 17, fontWeight: 800 }} marge={12}>{titre}</TitreFeuille>}
+          {!titree && <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }} marge={12}>{titre}</TitreFeuille>}
           {panne}
         </>
       );
@@ -637,6 +648,10 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
   // Le filet (si l'animation ne se declenche pas) est ANNULE quand elle se
   // termine : sinon `onClose` partait deux fois a chaque fermeture (audit 18/09).
   const filet = useRef(null);
+  /* L'entrée et la sortie suivent la charte du mouvement (audit du 10/12, H2) : la feuille montait sur une courbe à 1,28,
+   * qui la faisait passer au-dessus de sa place avant de revenir, le ressort que T4 avait retiré ailleurs. Elle monte en
+   * `--o-dur-lente` sur `--o-courbe`, qui décélère sans dépasser, et redescend en `--o-dur`, plus court ; le voile suit
+   * en `--o-dur`. Aucun chiffre de courbe ici. Le filet de 420 ms reste au-dessus de la sortie (250 ms). */
   /* En mouvement réduit, l'animation de sortie est coupée (index.css, `* { animation: none }`) : son `animationend`
    * n'arrive jamais, et la feuille restait figée 0,42 s, le temps du filet, avant de disparaître (audit des thèmes du
    * 13/11, V7). Elle se ferme tout de suite. */
@@ -707,8 +722,8 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
     h.onpointermove = (ev) => { dy = Math.max(0, ev.clientY - y0); el.style.transform = `translate(-50%, ${dy}px)`; };
     const up = () => {
       h.onpointermove = null; h.onpointerup = null; h.onpointercancel = null;
-      if (dy > 120) { el.style.transition = 'transform .26s cubic-bezier(.32,.72,.25,1)'; el.style.transform = 'translate(-50%, 108%)'; setTimeout(onClose, 250); }
-      else { el.style.transition = REDUCE_MOTION ? 'none' : 'transform .45s cubic-bezier(.22,1.28,.36,1)'; el.style.transform = 'translate(-50%, 0)'; }
+      if (dy > 120) { el.style.transition = 'transform var(--o-dur-rapide) var(--o-courbe)'; el.style.transform = 'translate(-50%, 108%)'; setTimeout(onClose, 250); }
+      else { el.style.transition = REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)'; el.style.transform = 'translate(-50%, 0)'; }
     };
     h.onpointerup = up; h.onpointercancel = up;
   };
@@ -740,7 +755,7 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
       onPointerMove={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
       onClick={(e) => { if (e.target === e.currentTarget && partiDuVoile.current) close(); }}
-      style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.32)', backdropFilter: 'blur(4px)', WebkitBackdropFilter: 'blur(4px)', animation: closing ? 'o-fadeOut .3s ease forwards' : 'o-fadeIn .25s ease' }}>
+      style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.32)', backdropFilter: 'blur(calc(var(--o-flou-puce) / 3))', WebkitBackdropFilter: 'blur(calc(var(--o-flou-puce) / 3))', animation: closing ? 'o-fadeOut var(--o-dur) var(--o-courbe) forwards' : 'o-fadeIn var(--o-dur) var(--o-courbe)' }}>
       {/* Une boite de dialogue qui ecoute le clavier n'est pas une anomalie :
         * Echap la ferme et Tab y boucle, ce que la regle nomme justement
         * comme le motif attendu ailleurs. Elle voit ici un role passif a qui
@@ -772,7 +787,7 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
           }
         }}
         onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) { clearTimeout(filet.current); onClose(); } }}
-        style={{ position: 'fixed', left: '50%', bottom: 0, transform: 'translate(-50%,0)', width: large ? 'min(1180px,96vw)' : 'min(480px,100%)', maxHeight: '88vh', overflowY: 'auto', background: opaque ? 'linear-gradient(var(--o-surfA), var(--o-surfA)), var(--o-bg)' : 'var(--o-surfA)', borderTop: 'var(--o-bw,1px) solid var(--o-bd1)', borderLeft: 'var(--o-bw,1px) solid var(--o-bd1)', borderRight: 'var(--o-bw,1px) solid var(--o-bd1)', borderRadius: '26px 26px 0 0', padding: '10px 22px calc(16px + var(--o-safe-bottom,0px))', boxShadow: '0 -10px 50px rgba(0,0,0,.35)', animation: closing ? 'o-sheetOut .3s cubic-bezier(.32,.72,.25,1) forwards' : 'o-sheetIn .46s cubic-bezier(.22,1.28,.36,1)' }}>
+        style={{ position: 'fixed', left: '50%', bottom: 0, transform: 'translate(-50%,0)', width: large ? 'min(1180px,96vw)' : 'min(480px,100%)', maxHeight: '88vh', overflowY: 'auto', background: opaque ? 'linear-gradient(var(--o-surfA), var(--o-surfA)), var(--o-bg)' : 'var(--o-surfA)', borderTop: 'var(--o-bw,1px) solid var(--o-bd1)', borderLeft: 'var(--o-bw,1px) solid var(--o-bd1)', borderRight: 'var(--o-bw,1px) solid var(--o-bd1)', borderRadius: '26px 26px 0 0', padding: '10px 22px calc(16px + var(--o-safe-bottom,0px))', boxShadow: '0 -10px 50px rgba(0,0,0,.35)', animation: closing ? 'o-sheetOut var(--o-dur) var(--o-courbe) forwards' : 'o-sheetIn var(--o-dur-lente) var(--o-courbe)' }}>
         {/* `relative` et un plan au-dessus : une feuille dont l'en-tête monte
           * jusqu'au bord (la fiche d'un lecteur, dont la pochette déborde)
           * passerait sinon par-dessus la poignée, qui disparaîtrait. */}
@@ -784,7 +799,7 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
           * feuille qui ne passe qu'un `title` reçoit la ligne toute faite. */}
         <TitreCtx.Provider value={ctxTitre}>
           <FermerCtx.Provider value={close}>
-            {title ? <TitreFeuille style={{ fontSize: 17, fontWeight: 800 }} marge={12}>{title}</TitreFeuille> : null}
+            {title ? <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }} marge={12}>{title}</TitreFeuille> : null}
             {/* Une barrière par feuille (audit du 03/10) : une fiche qui casse au
               * rendu ne prend plus la vue qui l'a ouverte, ni l'écran. La poignée,
               * Échap et le voile la referment comme avant ; `titree` évite une
@@ -830,11 +845,11 @@ export function FeuilleAlerte({ titre, texte, action, onClose }) {
     <BottomSheet onClose={onClose}>
       {(close) => (
         <div>
-          <TitreFeuille style={{ fontSize: 17, fontWeight: 800 }}>{titre}</TitreFeuille>
-          <div role="alert" style={{ marginTop: 8, fontSize: 13.5, fontWeight: 600, lineHeight: 1.5, color: 'var(--o-text1)', overflowWrap: 'anywhere' }}>{texte}</div>
+          <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }}>{titre}</TitreFeuille>
+          <div role="alert" style={{ marginTop: 8, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--o-text1)', overflowWrap: 'anywhere' }}>{texte}</div>
           {action && (
             <button type="button" onClick={() => { close(); action.faire(); }}
-              style={{ width: '100%', minHeight: 44, marginTop: 16, padding: '0 16px', borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 800, background: 'var(--o-accent-fond)', color: '#fff' }}>{action.libelle}</button>
+              style={{ width: '100%', minHeight: 44, marginTop: 16, padding: '0 16px', borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' }}>{action.libelle}</button>
           )}
         </div>
       )}
@@ -910,7 +925,7 @@ function usePanneau(ouvert, ancreRef, panneauRef) {
 }
 
 // Le cadre : partout la même taille, au-dessus des feuilles (z-index 200).
-const cadrePanneau = (pos) => ({ position: 'fixed', left: pos.left, top: pos.dessous ? pos.top : undefined, bottom: pos.dessous ? undefined : pos.bottom, zIndex: 9000, width: pos.w, height: pos.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: 6, borderRadius: 14, background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', border: 'var(--o-bw,1px) solid var(--o-bd1)', boxShadow: '0 18px 44px rgba(0,0,0,.4)' });
+const cadrePanneau = (pos) => ({ position: 'fixed', left: pos.left, top: pos.dessous ? pos.top : undefined, bottom: pos.dessous ? undefined : pos.bottom, zIndex: 9000, width: pos.w, height: pos.h, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: 6, borderRadius: 14, background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', backdropFilter: 'blur(var(--o-flou-fiche))', WebkitBackdropFilter: 'blur(var(--o-flou-fiche))', border: 'var(--o-bw,1px) solid var(--o-bd1)', boxShadow: '0 18px 44px rgba(0,0,0,.4)' });
 
 // La zone qui défile : toute la hauteur que le filtre laisse.
 /* `outline: none` assumé, et le seul qui reste (plan M7) : cette zone ne reçoit
@@ -920,7 +935,7 @@ const cadrePanneau = (pos) => ({ position: 'fixed', left: pos.left, top: pos.des
  * désignerait la mauvaise chose. */
 const ZONE_LISTE = { flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', outline: 'none' };
 
-/* Les options : groupes en capitales, coche du choix, identifiant en petit
+/* Les options : groupes en casse de phrase (audit du 10/12, H1), coche du choix, identifiant en petit
  * dessous. `onPointe` suit la souris ; le liseré de l'option visée ne sert
  * qu'au clavier — à la souris, le survol suffit.
  *
@@ -933,7 +948,7 @@ function OptionsPanneau({ base, options, value, actif, auClavier, onPointe, onCh
     return (
       <button key={'o:' + o.id} id={base + '-o' + i} type="button" role="option" aria-selected={on} tabIndex={-1}
         onMouseMove={() => onPointe(i)} onClick={() => onChoisir(o)} title={o.sub ? o.label + ' — ' + o.sub : undefined}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: o.sub ? '6px 10px' : '8px 10px', borderRadius: 10, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12, fontWeight: on ? 700 : 600,
+        style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: o.sub ? '6px 10px' : '8px 10px', borderRadius: 10, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12, fontWeight: on ? 700 : 500,
           background: on ? 'var(--o-accent-fond)' : survol ? 'var(--o-s2)' : 'transparent', color: on ? '#fff' : 'var(--o-text1)',
           boxShadow: on && survol && auClavier ? 'inset 0 0 0 2px rgba(255,255,255,.45)' : 'none' }}>
         <span style={{ width: 13, display: 'inline-flex', flexShrink: 0 }}>{on ? <Fi i="check" size={12} color="#fff" /> : null}</span>
@@ -944,18 +959,19 @@ function OptionsPanneau({ base, options, value, actif, auClavier, onPointe, onCh
             * l'audit du 03/10) : à 78 %, l'identifiant en petit tombait à
             * 3,54:1 — axe l'a relevé quand le menu de l'assistant est passé
             * par cette liste. Blanc : 4,7:1, la règle des puces choisies. */}
-          {o.sub ? <span style={{ display: 'block', marginTop: 1, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace', fontSize: 10.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? '#fff' : 'var(--o-text3)' }}>{o.sub}</span> : null}
+          {o.sub ? <span style={{ display: 'block', marginTop: 1, fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace', fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: on ? '#fff' : 'var(--o-text3)' }}>{o.sub}</span> : null}
         </span>
       </button>
     );
   };
   return (
     <>
-      {options.length === 0 && vide && <div style={{ padding: '10px 12px', fontSize: 12, fontWeight: 600, color: 'var(--o-text3)' }}>{vide}</div>}
+      {options.length === 0 && vide && <div style={{ padding: '10px 12px', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{vide}</div>}
       {blocsChoix(options).map((b, k) => (b.groupe
         ? (
           <div key={'g' + k} role="group" aria-labelledby={base + '-g' + k}>
-            <div id={base + '-g' + k} style={{ padding: '8px 10px 4px', fontSize: 10, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-text3)' }}>{b.groupe}</div>
+            {/* L'en-tête d'un groupe, en casse de phrase à l'étiquette commune (audit du 10/12, H1) : capitales espacées de 10 px. */}
+            <div id={base + '-g' + k} style={{ padding: '8px 10px 4px', ...etiquette() }}>{b.groupe}</div>
             {b.items.map(ligne)}
           </div>
         )
@@ -1084,7 +1100,7 @@ export function ListeChoix({ value, options, onChange, label, style = null, chil
         {children ? children(cur, open) : (
           <>
             <span style={{ flex: style ? 1 : 'none', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cur ? cur.label : vide}</span>
-            <span style={{ display: 'inline-flex', flexShrink: 0, transition: 'transform .18s', transform: open ? 'rotate(180deg)' : 'none' }}><Fi i="angle-small-down" size={13} color={style ? 'var(--o-text3)' : '#fff'} /></span>
+            <span style={{ display: 'inline-flex', flexShrink: 0, transition: 'transform var(--o-dur) var(--o-courbe)', transform: open ? 'rotate(180deg)' : 'none' }}><Fi i="angle-small-down" size={13} color={style ? 'var(--o-text3)' : '#fff'} /></span>
           </>
         )}
       </button>
@@ -1096,7 +1112,7 @@ export function ListeChoix({ value, options, onChange, label, style = null, chil
               <input ref={champRef} type="text" value={filtre} onChange={(e) => { setFiltre(e.target.value); setActif(0); }} onKeyDown={surTouche}
                 role="combobox" aria-expanded="true" aria-controls={base + '-l'} aria-autocomplete="list" aria-activedescendant={vise}
                 aria-label={tr('Rechercher…')} placeholder={tr('Rechercher…')} autoComplete="off" spellCheck={false}
-                style={{ flex: 1, minWidth: 0, padding: 0, border: 'none', background: 'transparent', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600 }} />
+                style={{ flex: 1, minWidth: 0, padding: 0, border: 'none', background: 'transparent', color: 'var(--o-text)', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 500 }} />
             </span>
           )}
           <div ref={listeRef} id={base + '-l'} role="listbox" tabIndex={-1} aria-label={label} aria-activedescendant={vise} onKeyDown={surTouche} style={ZONE_LISTE}>
@@ -1210,8 +1226,8 @@ export function EntPicker({ hass, exclude = [], onPick, autoFocus = false, domai
             <button type="button" key={e.id} onClick={() => onPick(e.id)}
               style={{ width: '100%', textAlign: 'left', font: 'inherit', color: 'inherit', background: 'none', border: 0, borderBottom: 'var(--o-bw,1px) solid var(--o-bd3)', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 11px', cursor: 'pointer' }}>
               <span style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: 'var(--o-text2)' }}><Fi i={CV_DOM_ICON[e.dom] || 'bolt'} size={13} /></span>
-              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</span><span style={{ display: 'block', fontSize: 11, color: 'var(--o-text3)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.id}</span></span>
-              <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--o-accent-soft)' }}>+</span>
+              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</span><span style={{ display: 'block', fontSize: 11, color: 'var(--o-text3)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.id}</span></span>
+              <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--o-accent-soft)' }}>+</span>
             </button>
           ))}
         </div>
@@ -1360,8 +1376,9 @@ export function RegleEntete({ nom, desc, on, cb, plie = false, onPlier = null, z
         )}
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700 }}>{nom}</span>
-          <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text2)', fontWeight: 600, marginTop: 2, lineHeight: 1.45 }}>{desc}</span>
-          {note && <span style={{ display: 'block', fontSize: 10.5, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--o-warn)', marginTop: 7 }}>{note}</span>}
+          <span style={{ display: 'block', fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, marginTop: 2, lineHeight: 1.45 }}>{desc}</span>
+          {/* La note, en casse de phrase à l'étiquette commune (audit du 10/12, H1) ; elle garde l'ambre qui la distingue. */}
+          {note && <span style={{ display: 'block', ...etiquette(), color: 'var(--o-warn)', marginTop: 7 }}>{note}</span>}
         </span>
         {pliable && (
           <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)' }}>
@@ -1381,16 +1398,28 @@ export function RegleEntete({ nom, desc, on, cb, plie = false, onPlier = null, z
  * n'est pas une extraction, c'est une refonte — et personne ne l'a demandee.
  * `id`, facultatif : le focus peut y revenir (« Suivre le planning » de la
  * fiche d'un chauffage, apres « Creer un planning ») ; sans lui, rien ne change.
+ * Sa pastille est celle de tous les interrupteurs, `RondBascule` (audit du 08/12, T4) : mêmes 20 px, même gris
+ * quand elle est éteinte ; elle glisse au lieu de sauter d'un bord à l'autre, et porte l'ombre courte des autres pastilles.
  */
 export function Bascule({ on, cb, nom = null, id = undefined }) {
   return (
     <button type="button" id={id} onClick={cb} role="switch" aria-checked={!!on} aria-label={nom || undefined}
-      style={{ width: 46, height: 26, borderRadius: 999, border: 'none', cursor: 'pointer', flexShrink: 0, padding: 3,
-        background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', display: 'flex', justifyContent: on ? 'flex-end' : 'flex-start' }}>
-      <span style={{ width: 20, height: 20, borderRadius: '50%', background: on ? '#fff' : 'var(--o-text3)' }} />
+      style={{ position: 'relative', width: 46, height: 26, borderRadius: 999, border: 'none', cursor: 'pointer', flexShrink: 0, padding: 0,
+        background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)' }}>
+      <RondBascule on={on} fond={on ? undefined : 'var(--o-text3)'} />
     </button>
   );
 }
+
+/** La pastille d'un interrupteur — UNE pour tout Loggia (audit du 08/12, T4). Elle glisse par `transform`, sur la
+ *  courbe commune, sans dépasser sa place : c'est la règle `.o-bascule-rond` d'index.css qui la dessine et l'anime. Le rail reste
+ *  au composant (ses dimensions, son fond) ; il doit être `position: relative`.
+ *  `taille` : rien pour un rail de 46 × 26, `'m'` pour 44 × 25, `'s'` pour 34 × 20.
+ *  `fond` : la pastille est blanche (le blanc sur l'accent) ; un interrupteur qui la veut grise quand il est éteint le dit ici. */
+export const RondBascule = memo(function RondBascule({ on, taille = undefined, fond = undefined }) {
+  return <span aria-hidden="true" className="o-bascule-rond" data-taille={taille} data-on={on ? '' : undefined} style={fond ? { background: fond } : undefined} />;
+}, memesProps);
+RondBascule.displayName = 'RondBascule'; // esbuild renomme la fonction gardée (« RondBascule2 ») : le nom reste lisible.
 
 /** Le bouton de SURFACE d'une carte (ADR 0074 ; lot 13 de l'audit du 03/10).
  *

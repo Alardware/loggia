@@ -48,13 +48,13 @@ export function CarteAnimal({ c, hass, nom = null, chip = false, onOpen = null, 
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (v.mort ? ' o-panne' : '')}
-        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', transition: 'all .25s' }}>
+        style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         {onOpen && <Surface onClick={onOpen} label={label} />}
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
           {plaque({ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: fond, color: encre }, 15)}
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.nom}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
+            <div style={{ fontSize: 12, fontWeight: 500, color: v.phrase.encre, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.phrase.texte}</div>
           </div>
           {ch && <span className="o-cvmesure" style={{ fontSize: 13, fontWeight: 800, flexShrink: 0, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: 'var(--o-text)' }}>{ch.v}{ch.u ? ' ' + ch.u : ''}</span>}
         </div>
@@ -131,7 +131,7 @@ export function FicheAnimal({ c, hass, nom = null, onFiche = null, Glyphe = null
         sousNom={zone ? zone + ' · ' + genre : genre} />
       <div data-tete="" style={{ marginTop: 18, padding: 18, borderRadius: 18, background: fond, border: LISERE }}>
         <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, color: v.mort ? 'var(--o-text3)' : v.phrase.encre === 'var(--o-text2)' ? 'var(--o-text)' : v.phrase.encre }}>{v.phrase.texte || '—'}</div>
-        {v.chiffre && <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--o-text2)', marginTop: 6 }}>{tr('{a} : {b}', { a: v.chiffre.nom, b: v.chiffre.v + (v.chiffre.u ? ' ' + v.chiffre.u : '') })}</div>}
+        {v.chiffre && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginTop: 6 }}>{tr('{a} : {b}', { a: v.chiffre.nom, b: v.chiffre.v + (v.chiffre.u ? ' ' + v.chiffre.u : '') })}</div>}
       </div>
       {lignes.length > 0 && (
         <div data-lignes="" style={PANNEAU}>
@@ -140,7 +140,7 @@ export function FicheAnimal({ c, hass, nom = null, onFiche = null, Glyphe = null
               <Rangee i={i} libelle={l.libelle} data-rangee={l.cle}>{l.contenu}</Rangee>
               {l.cle === 'passages' && detail.map(d => (
                 <div key={d.id} data-chat="" style={{ ...RANGEE, padding: '6px 16px 6px 28px', borderTop: filet(0) }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--o-text2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.nom}</span>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--o-text2)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.nom}</span>
                   <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--o-text2)' }}>{d.n}</span>
                 </div>
               ))}

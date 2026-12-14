@@ -24,13 +24,14 @@ test('la barre de confort : un bouton nomme, l’indice sur 100, une pastille pa
   assert.ok(html.includes('role="button"') && html.includes('tabindex="0"'), 'un bouton, au clavier aussi');
   // Son nom est ce qu'elle affiche ; ce qu'elle ouvre passe en infobulle (lot
   // 13 de l'audit du 03/10).
-  assert.ok(html.includes('aria-label="Indice de confort, 72 / 100, Confortable"'), 'son nom');
+  // ASSERTIONS MODIFIÉES (audit du 08/12, C21) : la barre dit son mot, plus « 72 / 100 ».
+  assert.ok(html.includes('aria-label="Confort, Confortable"'), 'son nom');
   assert.ok(html.includes('title="Historique du confort"') && html.includes('aria-haspopup="dialog"'), 'ce qu’elle ouvre');
-  assert.ok(html.includes('<span class="n">72</span>') && html.includes('/ 100') && html.includes('Confortable'), 'l’indice et son mot');
+  assert.ok(!html.includes('<span class="n">72</span>') && !html.includes('/ 100') && html.includes('Confortable'), 'le mot, sans l’indice');
   assert.equal((html.match(/class="o-confort-mesure"/g) || []).length, 2, 'une pastille par mesure');
   assert.ok(html.includes('--conf-n:2') || html.includes('--conf-n: 2'), 'la rangee sait combien elle porte');
   assert.ok(html.includes('1 480 ppm') && html.includes('Élevé'), 'la valeur et le verdict de chaque mesure');
-  assert.ok(html.includes('aria-hidden="true"'), 'l’anneau et le point ne se lisent pas');
+  assert.ok(html.includes('aria-hidden="true"'), 'le filet et les icônes ne se lisent pas');
 });
 
 test('la barre de confort sans confort : rien', async () => {
@@ -79,11 +80,14 @@ test('le premier lancement : ses textes passent tous par la traduction', async (
     },
   };
   const html = rendre(Onboarding, { runtime, onDone: () => {}, onSkip: () => {} });
-  assert.ok(html.includes('Bienvenue dans Loggia') && html.includes('Commencer') && html.includes('Passer'),
+  // ASSERTION MODIFIÉE (audit du 09/12, W8).
+  assert.ok(html.includes('Première ouverture') && html.includes('Commencer') && html.includes('Passer'),
     'les boutons et le titre de la premiere etape');
   // Maquette du 01/11 : des points pour les etapes, le compte reste dit au lecteur d'ecran. Le code n'est pas defini : cinq etapes.
-  assert.ok(html.includes('ÉTAPE 1 SUR 5'), 'le compteur d’etapes est rempli, pas laisse en gabarit');
-  assert.ok(html.includes('Rien à écrire.'), 'la phrase de bienvenue');
+  // ASSERTION MODIFIÉE (audit du 08/12, A6) : en casse de phrase.
+  assert.ok(html.includes('Étape 1 sur 5'), 'le compteur d’etapes est rempli, pas laisse en gabarit');
+  // ASSERTION MODIFIÉE (audit du 09/12, W8 : la première ouverture).
+  assert.ok(html.includes('Vous n’avez rien à écrire.'), 'la phrase de bienvenue');
   assert.ok(!html.includes('{n}') && !html.includes('{a}') && !html.includes('{b}'),
     'aucun repere de gabarit ne reste a l’ecran');
 });

@@ -40,9 +40,13 @@ test('une personne sans photo a ses initiales, deux lettres au plus', () => {
 test('l’avatar sans photo montre ses initiales sur une teinte du thème, et se nomme', () => {
   const d = DASHBOARD;
   assert.ok(d.includes('initiales: p.img ? null : initialesPersonne(p.name)'), 'une personne sans photo redevient un anneau vide');
-  assert.ok(d.includes('teinte: TEINTES_AVATAR[i % TEINTES_AVATAR.length]'), 'les avatars sans photo ont tous la même teinte');
-  assert.ok(d.includes("color-mix(in srgb, var(${a}) 42%, var(--o-bg2))") && d.includes("teinteAvatar('--o-rose', '--o-purple'), teinteAvatar('--o-accent', '--o-ok'), teinteAvatar('--o-lampe-b', '--o-bad')"), 'le fond des initiales a quitté le thème ou ses trois teintes de repli');
-  assert.ok(d.includes("background: u.img ? `url(${u.img}) center/cover` : u.initiales ? u.teinte : u.grad, color: 'var(--o-text1)'"), 'les initiales ne s’écrivent plus en couleur du thème');
+  // ASSERTION MODIFIÉE (audit du 08/12, A14) : un aplat neutre du thème, plus trois dégradés de repli ; la
+  // présence se dit par l'anneau seul.
+  assert.ok(!/TEINTES_AVATAR|teinteAvatar/.test(d), 'les dégradés des avatars sont revenus');
+  // ASSERTION MODIFIÉE (audit du 09/12, A14) : un aplat OPAQUE mêlé au fond du thème ; le voile `--o-s2` laissait
+  // l'initiale disparaître sur le ciel de nuit en thème clair.
+  assert.ok(d.includes("const FOND_AVATAR = 'color-mix(in srgb, var(--o-text3) 22%, var(--o-bg2))';"), 'le fond des initiales a quitté le thème');
+  assert.ok(d.includes("background: u.img ? `url(${u.img}) center/cover` : FOND_AVATAR, color: 'var(--o-text1)'"), 'les initiales ne s’écrivent plus en couleur du thème');
   assert.ok(d.includes("role={u.title ? 'img' : undefined} aria-label={u.title || undefined}"), 'le nom et l’état ne vivent plus que dans `title`, muets au lecteur d’écran');
   assert.ok(!d.includes("import { initiales } from '../cartegeo.js'"), 'cartegeo.js (et traceur.js) entrent dans le démarrage pour une ligne');
 });
@@ -51,7 +55,8 @@ test('l’avatar sans photo montre ses initiales sur une teinte du thème, et se
 
 test('une caméra hors ligne n’est plus marquée « LIVE » sur l’Accueil', () => {
   const c = lire('src/cartescustom/cartes.jsx');
-  assert.ok(c.includes("tag: cam.online === false ? tr('HORS LIGNE') : 'LIVE · ' + (cam.name || '').toUpperCase()"), 'la tuile de l’Accueil écrit « LIVE » sur une caméra hors ligne');
+  // ASSERTION MODIFIÉE (audit du 08/12, C9) : « Direct » traduit, sans le nom (il est déjà en bas de la tuile).
+  assert.ok(c.includes("tag: cam.online === false ? tr('Hors ligne') : tr('Direct')"), 'la tuile de l’Accueil écrit « Direct » sur une caméra hors ligne');
 });
 
 // ── E4 : une liste et une règle pour les caméras ─────────────────────────────
@@ -104,7 +109,8 @@ test('la pastille ne dit « Tout est calme » que lorsque rien ne bouge ni n’e
 // ── E9 : l'unité ne part plus seule ──────────────────────────────────────────
 
 test('le nombre et son unité restent sur la même ligne', () => {
-  assert.ok(DASHBOARD.includes('${dec(a.inTemp, 1)}\\u00a0°${a.inTempUnite}'), '« °C » peut repartir seul à la ligne dans le bandeau');
+  // ASSERTION MODIFIÉE (audit du 10/12, H11) : la température passe par `fmtDegres`, qui lie le nombre et « °C » (épinglé dans tests/audit_1012.test.mjs).
+  assert.ok(DASHBOARD.includes('a && a.inTemp != null ? fmtDegres(a.inTemp, a.inTempUnite) : null'), '« °C » peut repartir seul à la ligne dans le bandeau');
   assert.ok(lire('src/fichetraceur.jsx').includes("v.pile + '\u00a0%'"), '« % » peut partir seul à la ligne dans la fiche du traceur');
 });
 

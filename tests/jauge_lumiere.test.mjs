@@ -32,34 +32,37 @@ const { RmJauge } = await import(new URL('../src/App.jsx?jauge_lumiere', import.
 const APP = MONOLITHE.replace(/\r\n/g, '\n');
 
 const rendre = (props) => renderToStaticMarkup(createElement(RmJauge, { label: 'Luminosité Lampe', onCommit: () => {}, couleur: 'rgb(255,169,87)', ...props }));
-const largeur = (html) => (html.match(/data-fill="true" style="[^"]*width:([^;"]*)/) || [])[1];
-const repere = (html) => (html.match(/data-knob="true" style="([^"]*)"/) || [])[1] || '';
+/* ASSERTION MODIFIÉE (audit du 10/12, H8) : le remplissage et le repère glissent par `transform`, plus par `width` et `left`. Le remplissage est
+ * décalé de ce qui manque (`translateX(-55%)` à 45 %) ; le repère est un rail décalé de la valeur, son trait dessiné dedans. */
+const largeur = (html) => (html.match(/data-fill="true" style="[^"]*transform:([^;"]*)/) || [])[1];
+const repere = (html) => { const m = html.match(/data-knob="true" style="([^"]*)"><span style="([^"]*)"/); return m ? m[1] + ';' + m[2] : ''; };
 const point = (html) => /border-radius:50%;background:var\(--o-text3\)/.test(html);
 
 test('ses autres emplois ne changent pas : la jauge d’un volet, à 0 % comme à 100 %', () => {
   const volet = rendre({ v: 100, couleur: 'var(--o-purple)', grade: 'linear-gradient(90deg,rgba(var(--o-purple-rgb),.75),var(--o-purple))', label: 'Position Volet' });
-  assert.equal(largeur(volet), 'calc((100% - 26px) * 1)');
+  assert.equal(largeur(volet), 'translateX(0%)'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   assert.ok(point(volet), 'à 100 %, le point de la fin reste : ce n’est pas une lampe');
   assert.ok(volet.includes('aria-valuemin="0"') && volet.includes('height:24px;border-radius:12px') && !volet.includes('height:44px'), 'ni zone ni minimum');
-  assert.equal(largeur(rendre({ v: 0 })), 'calc((100% - 26px) * 0)');
+  assert.equal(largeur(rendre({ v: 0 })), 'translateX(-100%)'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
 });
 
 test('L7 : allumée, le dégradé de sa teinte et le repère à la valeur ; le point de la fin sous 95 % seulement', () => {
   const allumee = rendre({ v: 45, min: 1, eteinte: false, zone: 44, grade: 'linear-gradient(90deg,rgb(255,208,163),rgb(255,169,87))' });
-  assert.equal(largeur(allumee), 'calc((100% - 26px) * 0.45)');
+  assert.equal(largeur(allumee), 'translateX(-55%)'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   assert.ok(allumee.includes('background:linear-gradient(90deg,rgb(255,208,163),rgb(255,169,87))'), 'le remplissage est le dégradé de la teinte');
-  assert.ok(repere(allumee).includes('background:rgb(255,169,87)') && repere(allumee).includes('left:calc((100% - 26px) * 0.45 + 6px)'), 'le repère, dans la teinte, à la valeur');
+  assert.ok(repere(allumee).includes('background:rgb(255,169,87)') && repere(allumee).includes('transform:translateX(45%)'), 'le repère, dans la teinte, à la valeur'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   assert.ok(point(allumee), 'sous 95 %, le point de la fin');
   assert.ok(!point(rendre({ v: 97, min: 1, eteinte: false })), 'à 95 % et plus, il s’efface');
   assert.ok(allumee.includes('role="slider"') && allumee.includes('aria-valuemin="1"') && allumee.includes('aria-valuemax="100"') && allumee.includes('aria-label="Luminosité Lampe"'));
   assert.ok(allumee.includes('display:flex;align-items:center;height:44px') && allumee.includes('height:24px;border-radius:12px'), 'une zone de 44 px, la piste de 24 au milieu');
-  assert.equal(largeur(rendre({ v: 0, min: 1, eteinte: false })), 'calc((100% - 26px) * 0.01)', 'jamais sous 1 % : on éteint par la bascule');
+  assert.equal(largeur(rendre({ v: 0, min: 1, eteinte: false })), 'translateX(-99%)', 'jamais sous 1 % : on éteint par la bascule'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
 });
 
 test('L7 : éteinte, pas de remplissage, le repère gris au dernier niveau ; sans niveau connu, pas de repère', () => {
   const memoire = rendre({ v: 80, min: 1, eteinte: true });
-  assert.equal(largeur(memoire), '0');
-  assert.ok(repere(memoire).includes('background:var(--o-text3)') && repere(memoire).includes('left:calc((100% - 26px) * 0.8 + 6px)'));
+  // ASSERTION MODIFIÉE (audit du 10/12, H8)
+  assert.equal(largeur(memoire), 'translateX(-100%)');
+  assert.ok(repere(memoire).includes('background:var(--o-text3)') && repere(memoire).includes('transform:translateX(80%)'));
   assert.ok(memoire.includes('aria-valuenow="80"'));
   const sans = rendre({ v: null, min: 1, eteinte: true });
   assert.ok(repere(sans).includes('opacity:0'), 'aucun niveau connu : le repère ne se montre pas');
@@ -127,7 +130,7 @@ test('L7 : glisser sur une lampe éteinte l’allume au niveau visé — au rel�
   const m = monter(RmJauge, { v: 80, min: 1, eteinte: true, zone: 44, couleur: 'var(--o-lampe)', label: 'Luminosité Lampe', onCommit: (n) => envoyes.push(n) });
   const el = cible();
   m.arbre.props.onPointerDown(evt(el, 100 + 60));
-  assert.equal(el.fill.style.width, 'calc((100% - 26px) * 0.3)', 'le remplissage paraît sous le doigt');
+  assert.equal(el.fill.style.transform, 'translateX(-70%)', 'le remplissage paraît sous le doigt'); // ASSERTION MODIFIÉE (audit du 10/12, H8)
   assert.equal(el.knob.style.opacity, '1');
   el.onpointermove(evt(el, 100 + 120));
   assert.deepEqual(envoyes, [], 'rien ne part pendant le geste');
@@ -144,7 +147,7 @@ test('le doigt qui s’en va (`pointercancel`) rend la jauge telle qu’elle ét
   const el = cible();
   m.arbre.props.onPointerDown(evt(el, 150));
   el.onpointercancel();
-  assert.deepEqual([el.fill.style.width, el.knob.style.opacity, envoyes], ['0px', '0', []]);
+  assert.deepEqual([el.fill.style.transform, el.knob.style.opacity, envoyes], ['translateX(-100%)', '0', []]); // ASSERTION MODIFIÉE (audit du 10/12, H8)
 });
 
 test('la jauge garde sa hauteur d’avant et son dessin ; sa raison est écrite', () => {
@@ -189,11 +192,12 @@ test('11 bis, R1 : la barre laisse la page défiler — `touch-action: pan-y` po
 
 test('11 bis, R1 : un geste vertical annulé (`pointercancel`) n’envoie AUCUN ordre — une lampe allumée comme éteinte, un volet — et la barre se rend telle qu’elle était', () => {
   const envoyes = [];
+  // ASSERTION MODIFIÉE (audit du 10/12, H8) : le niveau d'avant se lit dans le décalage du remplissage.
   const cas = [
-    ['allumée à 45 %', { v: 45, min: 1, eteinte: false, zone: 44 }, 'calc((100% - 26px) * 0.45)', '1'],
-    ['éteinte, repère gris à 80 %', { v: 80, min: 1, eteinte: true, zone: 44 }, '0px', '1'],
-    ['éteinte, niveau inconnu', { v: null, min: 1, eteinte: true, zone: 44 }, '0px', '0'],
-    ['un volet à 100 %', { v: 100, couleur: 'var(--o-purple)' }, 'calc((100% - 26px) * 1)', '1'],
+    ['allumée à 45 %', { v: 45, min: 1, eteinte: false, zone: 44 }, 'translateX(-55%)', '1'],
+    ['éteinte, repère gris à 80 %', { v: 80, min: 1, eteinte: true, zone: 44 }, 'translateX(-100%)', '1'],
+    ['éteinte, niveau inconnu', { v: null, min: 1, eteinte: true, zone: 44 }, 'translateX(-100%)', '0'],
+    ['un volet à 100 %', { v: 100, couleur: 'var(--o-purple)' }, 'translateX(0%)', '1'],
   ];
   for (const [nom, props, largeurAvant, opaciteAvant] of cas) {
     const m = monter(RmJauge, { couleur: 'var(--o-lampe)', label: 'Luminosité Lampe', onCommit: (n) => envoyes.push(n), ...props });
@@ -202,7 +206,7 @@ test('11 bis, R1 : un geste vertical annulé (`pointercancel`) n’envoie AUCUN 
     el.onpointermove(evt(el, 100 + 21));                       // …et la page commence à défiler : un souffle de côté
     el.onpointercancel();                                      // le navigateur reprend le geste : `pointercancel`
     assert.deepEqual(envoyes, [], nom + ' : rien ne part');
-    assert.equal(el.fill.style.width, largeurAvant, nom + ' : le remplissage retrouve son niveau d’avant');
+    assert.equal(el.fill.style.transform, largeurAvant, nom + ' : le remplissage retrouve son niveau d’avant');
     assert.equal(el.knob.style.opacity, opaciteAvant, nom + ' : et le repère sa visibilité');
     assert.deepEqual([el.onpointerup, el.onpointermove, el.onpointercancel], [null, null, null], nom + ' : plus aucun écouteur — un `pointerup` qui arriverait après ne commanderait rien');
     assert.ok(!el.classes.has('o-sliding'), nom + ' : la barre ne reste pas « en train de glisser »');

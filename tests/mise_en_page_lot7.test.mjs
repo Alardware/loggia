@@ -25,7 +25,8 @@ test('pastille de pièce (maquette 1b) : le nom a toute la largeur, sous l’ic�
   assert.ok(chip.includes("display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 4, padding: '11px 14px'"), 'une colonne : haut, puis bas');
   const haut = chip.indexOf("justifyContent: 'space-between', gap: 8, minHeight: 25 }}>");
   const inter = chip.indexOf('role="switch"');
-  const nom = chip.indexOf("fontSize: 14, fontWeight: 800, whiteSpace: 'nowrap'");
+  // ASSERTION MODIFIÉE (audit du 08/12, A7) : un nom prend 700, les chiffres gardent 800.
+  const nom = chip.indexOf("fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap'");
   assert.ok(haut > 0 && inter > haut && nom > inter, 'l’interrupteur dans la ligne du haut, le nom en dessous');
   assert.ok(chip.includes("{temp && <><span style={{ color: p.tc, fontWeight: 800 }}>{temp}</span> · </>}"), 'la température ouvre la ligne d’état');
   assert.ok(!css.includes('o-chip-temp-d'), 'plus de bascule par container query');
@@ -33,7 +34,9 @@ test('pastille de pièce (maquette 1b) : le nom a toute la largeur, sous l’ic�
 
 test('FlipText au repos est du texte : l’ellipse du parent le coupe au lieu de le cacher', () => {
   const ui = lire('src', 'ui.jsx');
-  const f = ui.slice(ui.indexOf('export function FlipText('), ui.indexOf('\n}\n', ui.indexOf('export function FlipText(')));
+  // ASSERTION MODIFIÉE (rapidité sur appareils lents, 10/12, ADR 0397) : FlipText est un `memo`, son corps finit par `}, memesProps);`.
+  const f = ui.slice(ui.indexOf('export const FlipText = memo(function FlipText('), ui.indexOf('\n}, memesProps);\n', ui.indexOf('export const FlipText = memo(function FlipText(')));
+  assert.ok(f.length > 200, 'FlipText introuvable');
   assert.ok(f.includes("if (prev == null) return <span aria-live={live ? 'polite' : undefined} style={style}>{cur}</span>;"));
   assert.ok(f.indexOf('if (prev == null) return') < f.indexOf("display: 'inline-block', overflow: 'hidden'"), 'le bloc atomique ne sert qu’à la bascule');
 });
@@ -67,7 +70,8 @@ test('le badge de la démo s’efface pendant qu’une fenêtre est ouverte', ()
   const demo = lire('src', 'demo.js');
   assert.ok(demo.includes("badge.setAttribute('data-demo-badge', '');"));
   // ASSERTION MODIFIÉE (06/11, étape 7) : le badge s'efface aussi pendant le bandeau « Annuler », posé au même endroit.
-  assert.ok(demo.includes(`effacement.textContent = 'html:has([role="dialog"]) [data-demo-badge],html:has(.o-annuler) [data-demo-badge]{display:none!important}';`));
+  // ASSERTION MODIFIÉE (audit du 10/12, H7) : et pendant le bandeau d'échec, qui reste jusqu'à un appui au même endroit.
+  assert.ok(demo.includes(`effacement.textContent = 'html:has([role="dialog"]) [data-demo-badge],html:has(.o-annuler) [data-demo-badge],html:has(.o-refus) [data-demo-badge]{display:none!important}';`));
   // Les deux fenêtres qui le portent : les feuilles, et le code administrateur.
   assert.ok(lire('src', 'ui.jsx').includes(`className={'o-sheet' + (opaque ? ' o-sheet-opaque' : '') + (onglets ? ' o-sheet-onglets' : '')} role="dialog"`));
   assert.ok(lire('src', 'pinmodal.jsx').includes('<div ref={boiteRef} role="dialog"'));
