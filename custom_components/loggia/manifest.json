@@ -3,6 +3,7 @@
   "name": "Loggia Dashboard",
   "after_dependencies": [
     "automation",
+    "backup",
     "energy",
     "mqtt",
     "recorder",
