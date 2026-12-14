@@ -81,7 +81,8 @@ async function dans(fn) {
   try { return await fn({ h, d }); } finally { Date.now = vraiNow; h.restaurer(); d.restaurer(); setLoggiaState({ index: null, ent: {}, cfg: {}, resolved: null }); }
 }
 const attendre = () => new Promise(r => setImmediate(r));
-const jusqua = async (f, n = 500) => { for (let i = 0; i < n && !f(); i++) await attendre(); };
+// Borne en temps réel (performance.now n'est pas truqué par l'horloge fausse) : sur la CI, 500 tours ne suffisent pas toujours.
+const jusqua = async (f, ms = 5000) => { const fin = performance.now() + ms; while (!f() && performance.now() < fin) await attendre(); };
 const puces = (m) => m.trouver(e => e.type === 'button' && /^(Démarrer|Localiser|Pause|Reprendre|Base) /.test(e.props['aria-label'] || ''));
 const puce = (m, mot) => puces(m).find(b => b.props['aria-label'].startsWith(mot + ' '));
 const etat = (m) => puces(m).map(b => b.props.title + (b.props['aria-disabled'] ? '·en vol' : ''));

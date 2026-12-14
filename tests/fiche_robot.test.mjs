@@ -118,7 +118,8 @@ async function dans(fn) {
   try { return await fn({ h, d }); } finally { Date.now = vraiNow; h.restaurer(); d.restaurer(); setLoggiaState({ index: null, ent: {}, cfg: {}, resolved: null }); }
 }
 const attendre = () => new Promise(r => setImmediate(r));
-const jusqua = async (f, n = 500) => { for (let i = 0; i < n && !f(); i++) await attendre(); };
+// Borne en temps réel (performance.now n'est pas truqué par l'horloge fausse) : sur la CI, 500 tours ne suffisent pas toujours.
+const jusqua = async (f, ms = 5000) => { const fin = performance.now() + ms; while (!f() && performance.now() < fin) await attendre(); };
 const de = (m, nom) => m.trouver(e => e.type && e.type.name === nom)[0];
 /* La fiche, sur la vue de sa carte : la vue est montée d'abord (sa valeur est ce que rend le crochet), puis la fiche la reçoit — et
  * on la redonne à chaque rendu, comme le fait la coquille. */

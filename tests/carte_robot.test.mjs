@@ -92,7 +92,8 @@ async function dans(fn) {
 }
 const attendre = () => new Promise(r => setImmediate(r));
 // Ce qui prend plusieurs tours — un module chargé à la demande, une chaîne de promesses : on attend que ce soit fait, borné.
-const jusqua = async (f, n = 500) => { for (let i = 0; i < n && !f(); i++) await attendre(); };
+// Borne en temps réel (performance.now n'est pas truqué par l'horloge fausse) : sur la CI, 500 tours ne suffisent pas toujours.
+const jusqua = async (f, ms = 5000) => { const fin = performance.now() + ms; while (!f() && performance.now() < fin) await attendre(); };
 const de = (m, nom) => m.trouver(e => e.type && e.type.name === nom)[0];
 const classe = (m, c) => m.trouver(e => e.props && typeof e.props.className === 'string' && e.props.className.split(' ').indexOf(c) >= 0)[0];
 const phrase = (m) => classe(m, 'o-gab-phrase');
