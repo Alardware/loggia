@@ -39,9 +39,18 @@ test('P1a : le squelette de la page suit #root, qui reste le repère intact du s
 });
 
 test('P1a : aucun texte ni chiffre dans le squelette de la page', () => {
-  // Retirer jusqu'à ce que rien ne bouge : un seul passage laisserait des balises recollées.
-  let texte = page, avant;
-  do { avant = texte; texte = texte.replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<[^>]*>/g, ''); } while (texte !== avant);
+  // Le texte hors balises et hors scripts, lu caractère par caractère (pas d'expression qui filtre du HTML).
+  const bas = page.toLowerCase();
+  let texte = '', i = 0;
+  while (i < page.length) {
+    if (bas.startsWith('<script', i)) {
+      const fin = bas.indexOf('</script', i);
+      i = fin < 0 ? page.length : bas.indexOf('>', fin) + 1 || page.length;
+    } else if (page[i] === '<') {
+      const fin = page.indexOf('>', i);
+      i = fin < 0 ? page.length : fin + 1;
+    } else { texte += page[i]; i++; }
+  }
   texte = texte.trim();
   assert.equal(texte, '', 'le squelette ne montre que des formes');
 });
