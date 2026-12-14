@@ -66,15 +66,18 @@ test('lireUneFois : la même lecture en vol, ou répondue depuis moins de 5 s, s
   assert.equal(n, 1);
   lireUneFois('h24:sensor.b|', lire, { maintenant: 1100 });
   assert.equal(n, 2, 'une autre courbe part de son côté');
-  reponses[0]([[1]]);
-  reponses[1]([[2]]);
-  await b;
-  const fin = Date.now();
-  assert.equal(lireUneFois('h24:sensor.a|', lire, { maintenant: fin + GARDE_LECTURE_MS - 1 }), a, 'répondue à l’instant : encore partagée');
-  assert.equal(n, 2);
-  lireUneFois('h24:sensor.a|', lire, { maintenant: fin + GARDE_LECTURE_MS });
-  assert.equal(n, 3, 'cinq secondes passées : on relit');
-  oublierLectures();
+  // L'heure de la réponse est figée : sans cela, une milliseconde entre le code et le test suffit à sortir de la garde (CI).
+  const fin = Date.now(), vraiNow = Date.now;
+  Date.now = () => fin;
+  try {
+    reponses[0]([[1]]);
+    reponses[1]([[2]]);
+    await b;
+    assert.equal(lireUneFois('h24:sensor.a|', lire, { maintenant: fin + GARDE_LECTURE_MS - 1 }), a, 'répondue à l’instant : encore partagée');
+    assert.equal(n, 2);
+    lireUneFois('h24:sensor.a|', lire, { maintenant: fin + GARDE_LECTURE_MS });
+    assert.equal(n, 3, 'cinq secondes passées : on relit');
+  } finally { Date.now = vraiNow; oublierLectures(); }
 });
 
 test('lireUneFois : un échec ne se garde pas, une lecture sans réponse ne retient pas les suivantes', async () => {
