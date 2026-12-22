@@ -65,7 +65,8 @@ def test_seules_les_personnes_qui_ont_un_telephone_de_l_application_se_font_sonn
 
 
 def test_sonner_part_au_seul_telephone_de_la_personne_en_son_critique(regles, telephone, regles_module):
-    r = lancer(telephone.sonner(regles, "person.sam"))
+    # ASSERTION MODIFIÉE (15/12, ADR 0414) : « chacun le sien » - la sonnerie d'une autre personne demande un administrateur.
+    r = lancer(telephone.sonner(regles, "person.sam", admin=True))
     assert r == {"envoye": True, "attendre": 0}
     appels = regles.hass.services.appels
     assert [(d, s) for d, s, _ in appels] == [("notify", "mobile_app_iphone")], "ni le repli, ni Telegram, ni le telephone d'Alex"
@@ -76,18 +77,19 @@ def test_sonner_part_au_seul_telephone_de_la_personne_en_son_critique(regles, te
 
 
 def test_une_deuxieme_sonnerie_dans_les_30_s_attend(regles, telephone):
-    assert lancer(telephone.sonner(regles, "person.alex"))["envoye"] is True
-    deuxieme = lancer(telephone.sonner(regles, "person.alex"))
+    # ASSERTION MODIFIÉE (15/12, ADR 0414) : un administrateur, pour que les deux personnes soient permises.
+    assert lancer(telephone.sonner(regles, "person.alex", admin=True))["envoye"] is True
+    deuxieme = lancer(telephone.sonner(regles, "person.alex", admin=True))
     assert deuxieme["envoye"] is False and 1 <= deuxieme["attendre"] <= 30
     assert len(regles.hass.services.appels) == 1
     # L'attente est PAR personne : Sam peut sonner tout de suite.
-    assert lancer(telephone.sonner(regles, "person.sam"))["envoye"] is True
+    assert lancer(telephone.sonner(regles, "person.sam", admin=True))["envoye"] is True
 
 
 def test_une_personne_sans_telephone_est_refusee_sans_envoi(regles, telephone):
     for qui in ("person.lou", "person.inconnu", "sensor.pas_une_personne"):
         with pytest.raises(ValueError):
-            lancer(telephone.sonner(regles, qui))
+            lancer(telephone.sonner(regles, qui, admin=True))
     assert regles.hass.services.appels == []
 
 

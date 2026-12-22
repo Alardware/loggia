@@ -20,6 +20,8 @@
 import { tr } from './i18n.js';
 import { PLATEFORMES_ANIMAUX } from './composesboot.js';
 import { electromenagerDe, electroActif, alertesElectro } from './electromenager.js';
+import { cfgVal } from './state.js';
+import { CLE_CUVES, reglageCuve, pourcentDeDistance } from './cuves.js';
 
 const MUETS = ['unavailable', 'unknown'];
 const vivant = (st) => !!st && st.state != null && MUETS.indexOf(String(st.state)) < 0;
@@ -195,14 +197,23 @@ function animalDe(ids, m) {
  * classe, hors diagnostic. Ni le ballon d'un chauffe-eau, ni un thermostat, ni un robot : leurs réservoirs ne se commandent pas. */
 const UNITES_CUVE = ['L', 'l', 'm³', 'gal', 'ft³'];
 const PAS_UNE_CUVE = ['water_heater', 'climate', 'vacuum', 'lawn_mower', 'humidifier', 'fan'];
-function cuveDe(ids, S, m) {
+function cuveDe(ids, S, m, declaree = null) {
   const attrs = (id) => (S[id] && S[id].attributes) || {};
   const cls = (id) => attrs(id).device_class || m(id).deviceClass || '';
   if (ids.some(id => PAS_UNE_CUVE.indexOf(domaine(id)) >= 0)) return null;
   const capteurs = ids.filter(id => domaine(id) === 'sensor');
   const volume = capteurs.find(id => cls(id) === 'volume_storage' && UNITES_CUVE.indexOf(attrs(id).unit_of_measurement) >= 0);
-  if (!volume) return null;
+  if (!volume) return cuveDesignee(capteurs, declaree);
   return { genre: 'cuve', volume, niveau: capteurs.find(id => !cls(id) && attrs(id).unit_of_measurement === '%' && !m(id).category) || null };
+}
+/* La cuve que l'on a DÉSIGNÉE (lot C2, ADR 0414) : un capteur de distance (mm, cm), ou un pourcentage sans classe, qu'un administrateur a dit
+ * être la jauge de cette cuve (`cuves.js`). Sans volume : la carte dit le pourcentage. Pour une distance, `distance` porte la hauteur de la
+ * cuve pleine et son unité ; le pourcentage se calcule alors à la lecture (`niveauCuve`). Un capteur qui n'est plus de l'appareil, ou une
+ * distance sans hauteur, ne désigne rien : la cuve ne se montre pas à moitié. */
+function cuveDesignee(capteurs, declaree) {
+  if (!declaree || !declaree.mesure || capteurs.indexOf(declaree.mesure) < 0) return null;
+  if (!declaree.unite) return { genre: 'cuve', volume: null, niveau: declaree.mesure, distance: null, declaree: true };
+  return declaree.hauteur > 0 ? { genre: 'cuve', volume: null, niveau: declaree.mesure, distance: { hauteur: declaree.hauteur, unite: declaree.unite }, declaree: true } : null;
 }
 
 /* L'IMPRIMANTE (lot C, M13 ; ADR 0405) : un appareil des intégrations IPP ou Brother, reconnu à SES capteurs — jamais au nom.
@@ -230,7 +241,7 @@ function imprimanteDe(ids, S, m) {
 /** L'ordre des couleurs d'encre, et le nom de chacune. */
 const COULEURS_ENCRE = ['black', 'cyan', 'magenta', 'yellow'];
 
-let CACHE = { index: null, plein: false, liste: [] };
+let CACHE = { index: null, plein: false, cuves: null, liste: [] };
 /**
  * Les appareils composés de la maison : `[{ appareil, nom, genre, …rôles }]`, rangés par appareil — vide sans index. Les rôles
  * sont des `entity_id` (ou des listes d'`entity_id`). Gardée tant que l'index ne change pas — une fois les états arrivés : la
@@ -239,7 +250,9 @@ let CACHE = { index: null, plein: false, liste: [] };
 export function composesDe(index, S = {}) {
   let plein = false;
   for (const k in S || {}) { if (k) { plein = true; break; } }
-  if (CACHE.index === index && CACHE.plein === plein) return CACHE.liste;
+  // Les cuves désignées (lot C2) : leur clé change, la liste se refait.
+  const cuves = cfgVal(CLE_CUVES, null);
+  if (CACHE.index === index && CACHE.plein === plein && CACHE.cuves === cuves) return CACHE.liste;
   const table = index && index.entityMeta;
   const par = new Map();
   if (table && typeof table.forEach === 'function') {
@@ -255,7 +268,7 @@ export function composesDe(index, S = {}) {
   const visites = [];
   par.forEach((ids, appareil) => {
     ids.sort();
-    const c = voitureDe(ids, S || {}, m) || animalDe(ids, m) || electromenagerDe(ids, S || {}, m) || imprimanteDe(ids, S || {}, m) || cuveDe(ids, S || {}, m);
+    const c = voitureDe(ids, S || {}, m) || animalDe(ids, m) || electromenagerDe(ids, S || {}, m) || imprimanteDe(ids, S || {}, m) || cuveDe(ids, S || {}, m, cuves ? reglageCuve(cuves, appareil) : null);
     if (c) {
       const d = index.deviceMeta && index.deviceMeta.get ? index.deviceMeta.get(appareil) : null;
       liste.push({ appareil, nom: (d && d.name) || null, ...c });
@@ -264,7 +277,7 @@ export function composesDe(index, S = {}) {
   liste.sort((x, y) => (x.appareil < y.appareil ? -1 : x.appareil > y.appareil ? 1 : 0));
   const robots = liste.filter(c => c.genre === 'litiere' && m(c.etat || c.tiroir || '').platform === 'litterrobot');
   if (robots.length === 1 && visites.length) robots[0].visites = visites.sort();
-  CACHE = { index, plein, liste };
+  CACHE = { index, plein, cuves, liste };
   return liste;
 }
 
@@ -323,8 +336,16 @@ export function composeActif(c, S) {
 export const CUVE_BASSE = 10;
 export const ENCRE_VIDE = 5;
 const chiffre = (S, id) => { const n = Number(etatDe(S, id)); return etatDe(S, id) != null && Number.isFinite(n) ? n : null; };
+/** Le niveau d'une cuve, en % : celui que l'appareil publie, ou — pour une cuve désignée en distance — la mesure ÷ la hauteur de la cuve
+ *  pleine (`cuves.js`). null quand elle ne le dit pas. */
+export function niveauCuve(c, S) {
+  if (!c || !c.niveau) return null;
+  const v = chiffre(S, c.niveau);
+  if (v == null || !c.distance) return v;
+  return pourcentDeDistance(v, ((S[c.niveau] || {}).attributes || {}).unit_of_measurement, c.distance.hauteur, c.distance.unite);
+}
 /** La cuve est-elle presque vide ? Seulement si elle publie son pourcentage. */
-export const cuveBasse = (c, S) => !!c && chiffre(S, c.niveau) != null && chiffre(S, c.niveau) <= CUVE_BASSE;
+export const cuveBasse = (c, S) => { const n = niveauCuve(c, S); return n != null && n <= CUVE_BASSE; };
 /** Le papier coincé : l'état IPP `stopped` et la raison normalisée `media-jam`. */
 export function bourrage(c, S) {
   if (!c || etatDe(S, c.etat) !== 'stopped') return false;

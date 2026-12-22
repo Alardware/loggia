@@ -1,13 +1,13 @@
 /* La vue Objets : ses filtres, ses en-têtes chargés à la demande, ses objets.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
-import { useParTranches } from '../partranches.js';
+import { useParTranches, useTenirJusquaPlein } from '../partranches.js';
 import { useRangerLibre } from '../glisser.js';
 import { lazyRecharge } from '../recharge.js';
 import { LOGGIA_INDEX, LOGGIA_RESOLVED, LOGGIA_CFG, nomZoneDe, medPlayers, loggiaEnt, enBornes, estTraceur, normRooms, cfgVal } from '../state.js';
 import { borneEnCharge, cleBorne, borneDeCle } from '../borne.js';
 import { CarteBorne, FicheBorne } from '../cartes/eauborne.jsx';
-import { composes, quandComposes, CLE_COMPOSE } from '../composesboot.js';
+import { composes, composesAttendus, quandComposes, CLE_COMPOSE } from '../composesboot.js';
 import { enPanne } from '../outils.js';
 import { wattsDe } from '../unites.js';
 import { interrupteurDeModule } from '../resolve.js';
@@ -27,6 +27,7 @@ import { Ico } from '../icones.jsx';
 import { tr, comparerTextes, trN } from '../i18n.js';
 import { lireEpingles, priseDe, pilotFamille, climateZones, estClimate, distributeurConfigure, plantesDeLaMaison, soeursDe, ecartDe, pieceLoggiaDe, cvEstLumiere, rmNorm, plantPiece, capteursPlante, NOMS_GROUPES, useHass, estDehors, ctxCapteurs, switchsEcartes, noteEcartes } from '../app/noyau.jsx';
 import { estMesure, nonJugee, mesureJugee, vueMesure } from '../cartes/mesure.jsx';
+import { candidatCuve } from '../cuvepossible.js';
 import { membresDeLaMaison, pilesDeLaMaisonCarte } from '../cartes/groupe.jsx';
 import { chauffeDeZone } from '../cartes/chauffage.jsx';
 import { heureDe, lirePlante, useDomainCards } from '../appareils/fiches.jsx';
@@ -212,6 +213,8 @@ function objetsDeLaMaison(hass, ajoutes = [], epinglesDehors = null) {
   composesMaison.forEach(c => parAppareil.add(c.appareil));
   // Ses MESURES non plus (la pression d'un pneu, la température dehors d'une voiture) : elles entrent une à une, avant ce tri-là.
   const duCompose = new Set(composesMaison.map(c => c.appareil));
+  // Les cuves possibles attendent la découverte, quand elle doit venir (lot C2, ADR 0414) : un appareil composé n'en est pas une.
+  const attendus = composesAttendus(LOGGIA_INDEX);
   // Les capteurs d'une plante sont a la plante : ils ne font pas une carte de plus — ceux de sa base, et ceux de son appareil (C29).
   const plantes = plantesDeLaMaison(S);
   const basesPlantes = plantes.map(p => String(p.base));
@@ -266,10 +269,14 @@ function objetsDeLaMaison(hass, ajoutes = [], epinglesDehors = null) {
     if (d === 'binary_sensor' && groupeDeClasse(dc)) return;
     if (d === 'binary_sensor' && dc === 'tamper' && soeursDe(id).some(e => membreDUnGroupe.has(e))) return;
     if (d === 'sensor' && estMesure(S[id])) { const p = physique(id) && !sonde(id) ? pieceLoggiaDe(id) : null; if (p != null) mesures.push([id, p]); return; }
-    if (d === 'sensor' && ROOM_SENSOR_CLASSES.indexOf(dc) < 0) return;
+    /* Une cuve possible (lot C2, ADR 0414) : une distance en mm ou cm, un % sans classe, que rien de son appareil ne contredit —
+     * sa fiche porte « C'est une cuve », réservé aux administrateurs. Sans cette carte, sa fiche restait introuvable. Une cuve vit au
+     * garage, à la cave ou dehors : elle entre même hors des pièces de Loggia (C17 ne la retient pas), pas sans appareil physique. */
+    const cuve = d === 'sensor' && ROOM_SENSOR_CLASSES.indexOf(dc) < 0 && !attendus && candidatCuve(id, S, m, soeursDe(id));
+    if (d === 'sensor' && ROOM_SENSOR_CLASSES.indexOf(dc) < 0 && !cuve) return;
     /* C16 et C17 pour TOUS les capteurs (audit du 19/10, M8) : un appareil physique, et pas dans une zone que Loggia ne compte pas — un
      * indice de qualité d'air d'un service, la pression de la zone « network » n'entrent plus. */
-    if ((d === 'sensor' || d === 'binary_sensor') && (!physique(id) || pieceLoggiaDe(id) == null)) return;
+    if ((d === 'sensor' || d === 'binary_sensor') && (!physique(id) || (!cuve && pieceLoggiaDe(id) == null))) return;
     candidats.push({ id, rang, appareil: m.deviceId || null });
   });
   /* Une carte par appareil : la première de ses classes (`rangClasse`, M9), jamais l'ordre alphabétique. La vigilance météo ne cède
@@ -485,6 +492,8 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
   /* Le premier écran de cartes tout de suite, la suite tranche par tranche quand l'appareil est libre (ADR 0397, P13b) ;
    * l'édition, qui range les cartes, les veut toutes. Un autre filtre repart de la première tranche. */
   const nMontrees = useParTranches(visibles.length, { cle: actuel, tout: edit });
+  // Au démarrage, le squelette de la page attend que ces cartes remplissent l'écran : il part sur un écran plein.
+  useTenirJusquaPlein(ed.gridRef, nMontrees < visibles.length);
   // Sous le filtre Chauffage, l'en-tête dit aussi ce qui chauffe (maquette du 11/10).
   const chauffent = actuel === 'chauffage' ? chauffentParmi(visibles, S) : 0;
   // Sous le filtre Volets, l'en-tête compte les VOLETS et les commande (chantier Volets, § 3.4).

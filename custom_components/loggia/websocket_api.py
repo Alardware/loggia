@@ -27,10 +27,12 @@ nouvelle doit y etre rangee d'un cote ou de l'autre.
                        telephones, les corrections, le repli (admin ; ADR 0301)
     collecte/sorti  -> « C'est sorti » pour un jour de ramassage, dans la
                        partie commune (tout compte ; ADR 0301)
-    telephones      -> les personnes dont on peut faire sonner le telephone
-                       (tout compte ; lot C, ADR 0405)
+    telephones      -> les personnes dont CE compte peut faire sonner le
+                       telephone : la sienne, ou toutes pour un administrateur
+                       (tout compte ; lot C, ADR 0405 ; chacun le sien, ADR 0414)
     telephone/sonner -> « Ou est mon telephone ? » : il sonne, meme en
-                       silencieux (tout compte, au journal ; ADR 0405)
+                       silencieux (tout compte pour SA personne, un
+                       administrateur pour toutes, au journal ; ADR 0405 et 0414)
   Les modules de regles — `etat` se lit de tout compte, `config` est reservee
   aux administrateurs : volets, fenetres, presence, habitee, nuit, veilles,
   confort (lot K, ADR 0413 : les episodes de froid, d'humidite, de CO2, de particules et de bruit),
@@ -742,20 +744,22 @@ async def handle_not_destinataires(ctx, connection, msg, regles):
     connection.send_result(msg["id"], await regles.async_destinataires())
 
 
-# Faire sonner le telephone d'une personne (lot C, ADR 0405, C22) : ouvert a
-# tout compte - on cherche son telephone depuis la tablette de la maison, qui
-# porte un compte ordinaire. La liste ne dit que des identifiants `person.*`,
-# jamais un service ; la sonnerie ne part qu'aux telephones DECOUVERTS de la
+# Faire sonner le telephone d'une personne (lot C, ADR 0405, C22 ; chacun le sien, lot C2, ADR 0414) : ouvert a tout compte -
+# on cherche son telephone depuis la tablette de la maison -, mais un compte ordinaire ne fait sonner que celui de SA personne
+# (`person.user_id` = le compte connecte) ; un administrateur, tous. La liste ne dit que des identifiants `person.*`, jamais un
+# service, et seulement ceux que CE compte a le droit de faire sonner ; la sonnerie ne part qu'aux telephones DECOUVERTS de la
 # personne, une fois toutes les trente secondes, et laisse sa ligne au journal.
 async def handle_tel_liste(ctx, connection, msg, regles):
-    connection.send_result(msg["id"], {"personnes": await regles.telephones()})
+    user = connection.user
+    connection.send_result(msg["id"], {"personnes": await telephone.permises(regles, user.id, bool(user.is_admin))})
 
 
 async def handle_tel_sonner(ctx, connection, msg, regles):
+    user = connection.user
     try:
-        etat = await telephone.sonner(regles, msg["person"])
+        etat = await telephone.sonner(regles, msg["person"], user_id=user.id, admin=bool(user.is_admin))
     except ValueError as err:
-        connection.send_error(msg["id"], "invalid_format", str(err))
+        _relayer(connection, msg, err)
         return
     connection.send_result(msg["id"], etat)
 
@@ -1505,7 +1509,7 @@ COMMANDES: tuple[Commande, ...] = (
     Commande(WS_REG_DEGELER, handle_reg_degeler, {vol.Required("entity_id"): str}, acces=ADMIN, module="regles"),
     # Qui recoit quoi (ADR 0301)
     Commande(WS_NOT_DESTINATAIRES, handle_not_destinataires, acces=ADMIN, module="regles"),
-    # Faire sonner un telephone (lot C, ADR 0405, C22) : tout compte.
+    # Faire sonner un telephone (lot C, ADR 0405, C22) : tout compte, pour SA personne seulement (un administrateur : toutes ; ADR 0414).
     Commande(WS_TEL_LISTE, handle_tel_liste, module="regles"),
     Commande(WS_TEL_SONNER, handle_tel_sonner, {vol.Required("person"): vol.All(str, vol.Length(min=8, max=128))}, module="regles"),
     # Les scenarios (24 scenarios, 12 actions : la limite se dit par son code)

@@ -45,6 +45,7 @@ import { CLE_NON_JUGEES } from './horsair.js';
 import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
 import { railBascule } from './cartes/briques.jsx';
 import ReglageFroid from './surveillancefroid.jsx';
+import ReglageCuve from './cuvefiche.jsx';
 
 const VALEUR = { fontSize: 13, fontWeight: 800, color: 'var(--o-text1)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
 const ECHELLE = { fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' };
@@ -244,6 +245,8 @@ export default function FicheCapteurContent({ id, vue, piece = null, epingle = n
         )}
         {/* Le froid d'un frigo (lot B, ADR 0402, M2) : une mesure de température, DÉSIGNÉE par l'utilisateur. */}
         {(S[id] && (S[id].attributes || {}).device_class) === 'temperature' && <ReglageFroid hass={H} id={id} />}
+        {/* Une jauge de cuve que Loggia ne reconnaît pas seule (lot C2, ADR 0414) : un administrateur la désigne. */}
+        <ReglageCuve hass={H} id={id} />
       </div>
     </div>
   );

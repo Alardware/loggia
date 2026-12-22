@@ -22,6 +22,35 @@ import { tr } from './i18n.js';
 import { indexerModele, poserVolet, poserOuvrant, pieceDuSol, designer, resumer, lireGlb, nomDe } from './plan3dmodele.js';
 import { estMuetVolet, positionDe } from './voletecran.js';
 import { afficherCourse, useCoursesVolets } from './voletcourse.js';
+import { versPixels } from './planmaison.js';
+import { REDUCE_MOTION } from './ui.jsx';
+
+/* Le sens de la camera depuis la maison (chantier Plan de la maison, 15/12).
+ * « 3D » : un trois-quarts incline a 56°, un rien tourne, face au long cote ;
+ * « Dessus » : a la verticale, comme un plan d'architecte. */
+const V = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+function sensDe(vue, longX) {
+  if (vue === 'dessus') return longX ? V(0, 1, 0.06) : V(0.06, 1, 0);
+  return longX ? V(-0.12, 1.5, 1) : V(1, 1.5, 0.12);
+}
+
+/* Les hachures d'un sol dont la mesure est ancienne ou absente : des rayures
+ * en diagonale, tracees dans le monde (le sol d'un modele n'a pas toujours de
+ * coordonnees de texture). Un uniforme les allume : rien a recompiler. */
+function hachurer(materiau) {
+  if (!materiau || !materiau.isMeshStandardMaterial || materiau.userData.hachure) return;
+  const u = { value: 0 };
+  materiau.userData.hachure = u;
+  materiau.onBeforeCompile = (shader) => {
+    shader.uniforms.uHachure = u;
+    shader.vertexShader = 'varying vec3 vMondeH;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\n  vMondeH = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = 'uniform float uHachure;\nvarying vec3 vMondeH;\n' + shader.fragmentShader.replace('#include <color_fragment>',
+      '#include <color_fragment>\n  if (uHachure > 0.5) { float b = step(0.5, fract((vMondeH.x + vMondeH.z) * 4.0)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.42, b); }');
+  };
+  materiau.customProgramCacheKey = () => 'loggia-hachure';
+  materiau.needsUpdate = true;
+}
 
 /** Lit un `var(--o-x)` sur la page : le GLSL ne connait pas les variables CSS. */
 function couleurCss(valeur, hote) {
@@ -65,14 +94,21 @@ function etatLumiere(st) {
  * @param liens     liaisons manuelles (cf. plan3dmodele.js)
  * @param pieces    [{ name, area, teinte }] — `teinte` : une couleur CSS ou `var(--o-…)`
  * @param vide      ce qu'on montre sans plan (le bouton d'import pour un administrateur)
+ * @param pieces    … `hachure` : vrai pour une mesure ancienne ou absente
+ * @param etiquettes [{ cle: nom de piece, contenu }] — posees au centre de leur sol, elles suivent la camera
+ * @param vue       '3d' | 'dessus' ; `recadrage` : un compteur, chaque changement refait le cadrage
+ * @param choisie   le nom de la piece choisie : son sol s'eclaire
+ * @param children  ce qui se pose sur le plan une fois pret (legende, boutons)
  */
 export default function Plan3D({ hass, charger, cle = '', liens = null, pieces = [], edition = false, selection = null,
-  onPiece, onEntite, onObjet, onPret, vide = null, hauteur = null }) {
+  onPiece, onEntite, onObjet, onPret, vide = null, hauteur = null,
+  etiquettes = null, vue = '3d', recadrage = 0, choisie = null, children = null }) {
   const hoteRef = useRef(null);
-  const sceneRef = useRef(null);   // { appliquer, encadrer }
+  const sceneRef = useRef(null);   // { appliquer, encadrer, cadrer, placer }
+  const etiqRefs = useRef(new Map());
   const [etat, setEtat] = useState('charge');   // charge | pret | absent | erreur | draco | sansgl
   const rappels = useRef({});
-  rappels.current = { onPiece, onEntite, onObjet, onPret, pieces, edition, charger };
+  rappels.current = { onPiece, onEntite, onObjet, onPret, pieces, edition, charger, vue, choisie, hass };
   const hassRef = useRef(hass);
   hassRef.current = hass;
   const liensCle = JSON.stringify(liens || {});
@@ -114,26 +150,83 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
     controls.minPolarAngle = 0.05;
 
     let demande = 0;
+    let idx = null; const lueurs = new Map(); let cadre = null;
+    /* Le centre du sol de chaque piece (son nom → un point), pour les
+     * etiquettes. Refait quand les pieces changent. */
+    let centres = new Map();
+    const centrer = () => {
+      centres = new Map();
+      if (!idx) return;
+      const boites = new Map();
+      for (const s of idx.solsPieces) {
+        const p = pieceDuSol(s, rappels.current.pieces);
+        if (!p) continue;
+        if (!boites.has(p.name)) boites.set(p.name, new THREE.Box3());
+        boites.get(p.name).union(s.boite);
+      }
+      for (const [nom, b] of boites) { const c = b.getCenter(new THREE.Vector3()); c.y = b.max.y + 0.05; centres.set(nom, c); }
+    };
+    /* Les etiquettes suivent la camera : leur place s'ecrit dans le DOM a
+     * chaque image, sans passer par React. */
+    const v3 = new THREE.Vector3();
+    const placer = () => {
+      const w = hote.clientWidth || 1; const h = hote.clientHeight || 1;
+      for (const [nom, el] of etiqRefs.current) {
+        if (!el) continue;
+        const c = centres.get(nom);
+        const px = c ? versPixels(v3.copy(c).project(camera), w, h) : null;
+        if (!px) { el.style.visibility = 'hidden'; continue; }
+        el.style.transform = 'translate(' + Math.round(px.x) + 'px, ' + Math.round(px.y) + 'px) translate(-50%, -50%)';
+        el.style.visibility = 'visible';
+      }
+    };
     const rendre = () => {
       if (demande || fini) return;
-      demande = requestAnimationFrame(() => { demande = 0; if (!fini) renderer.render(scene, camera); });
+      demande = requestAnimationFrame(() => { demande = 0; if (!fini) { renderer.render(scene, camera); placer(); } });
     };
     controls.addEventListener('change', rendre);
-
-    let idx = null; const lueurs = new Map(); let cadre = null;
 
     /* Le cadrage : la maison entiere, a la taille REELLE du cadre (lue ici,
      * pas seulement par le ResizeObserver, qui ne tire pas toujours). Il se
      * refait quand la taille change, tant qu'on n'a pas bouge la vue. */
     let bouge = false;
-    controls.addEventListener('start', () => { bouge = true; });
-    const cadrer = () => {
+    let anim = 0;
+    controls.addEventListener('start', () => { bouge = true; if (anim) { cancelAnimationFrame(anim); anim = 0; } });
+    /* Le passage d'une vue a l'autre : la camera TOURNE autour de la maison
+     * (rayon, hauteur et cap interpoles), 0,7 s — ou d'un coup en mouvement reduit. */
+    const animer = (depart, cible, centre) => {
+      if (anim) cancelAnimationFrame(anim);
+      const t0 = controls.target.clone();
+      const s0 = new THREE.Spherical().setFromVector3(depart.clone().sub(centre));
+      const s1 = new THREE.Spherical().setFromVector3(cible.clone().sub(centre));
+      let dTheta = s1.theta - s0.theta;
+      if (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+      if (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+      const debut = performance.now();
+      const s = new THREE.Spherical();
+      const pas = (now) => {
+        if (fini) return;
+        const k = Math.min(1, (now - debut) / 700);
+        const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        s.set(s0.radius + (s1.radius - s0.radius) * e, s0.phi + (s1.phi - s0.phi) * e, s0.theta + dTheta * e);
+        controls.target.lerpVectors(t0, centre, e);
+        camera.position.setFromSpherical(s).add(centre);
+        camera.lookAt(controls.target);
+        controls.update();
+        rendre();
+        anim = k < 1 ? requestAnimationFrame(pas) : 0;
+      };
+      anim = requestAnimationFrame(pas);
+    };
+    const cadrer = (anime = false) => {
       if (!idx) return;
+      const depart = camera.position.clone();
       const w = hote.clientWidth || 1; const h = hote.clientHeight || 1;
       camera.aspect = w / h; camera.updateProjectionMatrix();
       const boite = new THREE.Box3().setFromObject(idx.racine);
       const centre = boite.getCenter(new THREE.Vector3());
       const r = boite.getSize(new THREE.Vector3()).length() / 2 || 1;
+      const viseeAvant = controls.target.clone();
       controls.target.copy(centre);
       camera.near = r / 100; camera.far = r * 20; camera.updateProjectionMatrix();
       /* La vue par defaut (sa capture du 18/10) : DE DESSUS, un peu inclinee,
@@ -142,7 +235,9 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
        * c'est la distance qui s'adapte, pour que la maison entiere tienne. */
       const taillePlan = boite.getSize(new THREE.Vector3());
       const longX = taillePlan.x >= taillePlan.z;
-      const sens = (longX ? new THREE.Vector3(0, 2.2, 1) : new THREE.Vector3(1, 2.2, 0)).normalize();
+      /* Le sens vient de la vue choisie (3D ou Dessus, 15/12) ; l'ancien defaut,
+       * incline a 66°, se trouve entre les deux. */
+      const sens = sensDe(rappels.current.vue, longX);
       /* Le soleil suit la maison : ses ombres douces donnent le relief. */
       soleil.position.copy(centre).add(new THREE.Vector3(-0.35 * r, 1.6 * r, 0.6 * r));
       soleil.target.position.copy(centre);
@@ -166,6 +261,14 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
       tient(recul);
       controls.minDistance = r * 0.5;
       controls.maxDistance = Math.max(r * 3, recul * 1.5);
+      if (anime && !REDUCE_MOTION) {
+        const cible = camera.position.clone();
+        controls.target.copy(viseeAvant);
+        camera.position.copy(depart);
+        camera.lookAt(viseeAvant);
+        animer(depart, cible, centre);
+        return;
+      }
       controls.update();
     };
 
@@ -221,12 +324,27 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
         if (lueur) { lueur.intensity = l ? 5 * l.bri : 0; if (l && l.rgb) lueur.color.copy(l.rgb); }
       }
       const ps = rappels.current.pieces;
+      const choisie = rappels.current.choisie;
+      const accent = choisie ? couleurCss('var(--o-accent)', hote) : null;
       for (const s of idx.solsPieces) {
         const p = pieceDuSol(s, ps);
         const c = p && p.teinte ? couleurCss(p.teinte, hote) : null;
-        if (c) s.mesh.material.color.copy(s.base).lerp(c, 0.4);
+        /* Le degrade doit se lire d'une piece a l'autre : la teinte prend
+         * presque tout le sol (0,4 suffisait aux paliers, plus tranches), un
+         * peu assombrie — sous la lumiere de la scene, un bleu clair ou un
+         * orange clair blanchissaient. */
+        if (c) s.mesh.material.color.copy(s.base).lerp(c, 0.9).multiplyScalar(0.82);
         else s.mesh.material.color.copy(s.base);
+        const u = s.mesh.material.userData && s.mesh.material.userData.hachure;
+        if (u) u.value = p && p.hachure ? 1 : 0;
+        /* La piece choisie s'eclaire de l'accent, sans perdre sa teinte. */
+        if (s.mesh.material.emissive) {
+          const elle = !!(accent && p && p.name === choisie);
+          if (elle) s.mesh.material.emissive.copy(accent);
+          s.mesh.material.emissiveIntensity = elle ? 0.28 : 0;
+        }
       }
+      centrer();
       rendre();
     };
     /* Le cadre de l'objet choisi en mode edition. */
@@ -258,7 +376,7 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
       }
       rendre();
     };
-    sceneRef.current = { appliquer, encadrer };
+    sceneRef.current = { appliquer, encadrer, recadrer: () => { bouge = false; cadrer(true); }, rendre };
 
     Promise.resolve()
       .then(() => rappels.current.charger())
@@ -267,6 +385,7 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
         if (fini) return;
         scene.add(racine);
         idx = indexerModele(racine, JSON.parse(liensCle), { connus: Object.keys((hassRef.current && hassRef.current.states) || {}) });
+        idx.solsPieces.forEach((s) => hachurer(s.mesh.material));
         /* Tout porte et recoit une ombre, sauf le verre (une vitre opaque a
          * l'ombre noircirait les pieces derriere elle). */
         racine.traverse((o) => {
@@ -331,6 +450,7 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
       fini = true;
       sceneRef.current = null;
       if (demande) cancelAnimationFrame(demande);
+      if (anim) cancelAnimationFrame(anim);
       if (ro) ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', bas);
       renderer.domElement.removeEventListener('pointerup', haut);
@@ -348,7 +468,20 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
    * course seulement) : le plan suit le volet comme sa carte. */
   const courses = useCoursesVolets();
   useEffect(() => { if (sceneRef.current) sceneRef.current.appliquer(hass); }, [hass, pieces, etat, courses]);
+  /* La piece choisie s'eclaire sans attendre le prochain etat de HA. */
+  useEffect(() => { if (sceneRef.current) sceneRef.current.appliquer(rappels.current.hass); }, [choisie]);
   useEffect(() => { if (sceneRef.current) sceneRef.current.encadrer(edition ? selection : null); }, [edition, selection, etat]);
+  /* Une autre vue, ou « Recadrer » : la camera tourne jusqu'au cadrage de la
+   * vue. Pas au premier rendu — le chargement cadre deja. */
+  const vueVue = useRef({ vue, recadrage });
+  useEffect(() => {
+    const avant = vueVue.current;
+    vueVue.current = { vue, recadrage };
+    if ((avant.vue !== vue || avant.recadrage !== recadrage) && sceneRef.current && etat === 'pret') sceneRef.current.recadrer();
+  }, [vue, recadrage, etat]);
+  /* Une etiquette de plus ou de moins : sa place s'ecrit a l'image suivante. */
+  const clesEtiq = (etiquettes || []).map((e) => e.cle).join('|');
+  useEffect(() => { if (sceneRef.current) sceneRef.current.rendre(); }, [clesEtiq, etat]);
 
   const message = etat === 'erreur' ? tr('Le plan n’a pas pu être lu.')
     : etat === 'draco' ? tr('Ce plan est compressé en Draco, que Loggia ne lit pas encore. Exportez-le sans compression, ou compressé en meshopt.')
@@ -361,6 +494,19 @@ export default function Plan3D({ hass, charger, cle = '', liens = null, pieces =
      * hauteur de l'ecran reste un plafond. */
     <div style={{ position: 'relative', ...(hauteur ? { height: hauteur } : { aspectRatio: '4 / 3', maxHeight: '72vh', minHeight: 260 }), borderRadius: 16, overflow: 'hidden', background: 'var(--o-s1)', border: 'var(--o-bw, 1px) solid var(--o-bd1)' }}>
       <div ref={hoteRef} style={{ position: 'absolute', inset: 0, visibility: etat === 'pret' ? 'visible' : 'hidden' }} aria-label={tr('Plan de la maison')} role="img" />
+      {/* Les etiquettes des pieces : un calque qui laisse passer les gestes,
+        * seules les etiquettes se touchent. */}
+      {etat === 'pret' && etiquettes && etiquettes.length > 0 && (
+        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+          {etiquettes.map((e) => (
+            <div key={e.cle} ref={(el) => { if (el) etiqRefs.current.set(e.cle, el); else etiqRefs.current.delete(e.cle); }}
+              style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'auto', willChange: 'transform' }}>
+              {e.contenu}
+            </div>
+          ))}
+        </div>
+      )}
+      {etat === 'pret' && children}
       {etat === 'charge' && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('Chargement du plan…')}</div>}
       {etat === 'absent' && <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, textAlign: 'center' }}>
         <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--o-text1)' }}>{tr('Aucun plan pour cet étage.')}</span>

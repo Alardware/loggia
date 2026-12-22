@@ -137,6 +137,7 @@ from .prises_calcul import watts
 from .regles import demarrer, entites_propres, est_entite, etiquette, niveau
 from .textes import langue_serveur, traduire
 from .unites import depuis_celsius, unite_co, unite_temperature, vers_celsius, vers_ppm_co
+from .veilles_appareils import PREFIXES_APPAREILS, VeillesAppareils
 
 if TYPE_CHECKING:  # l'annotation seule — les tests chargent ce module hors paquet
     from .store import LoggiaStore
@@ -151,7 +152,7 @@ CLE_ETAT = "loggia_veilles_etat"
 VERSION_ETAT = 1
 # Un plafond, pas un reglage : une maison n'a pas mille piles basses.
 MAX_SIGNALES = 1000
-PREFIXES_SIGNALES = ("co2:", "bat:", "conso:", "co:", "entretien:", "sauvegarde:", "sauvegarde-lieu:", "fuite:", "chaleur:", "froid:", "coupure:", "onduleur:", "pompe:", "niveau:", "compresseur-repos:", "compresseur-marche:")
+PREFIXES_SIGNALES = ("co2:", "bat:", "conso:", "co:", "entretien:", "sauvegarde:", "sauvegarde-lieu:", "fuite:", "chaleur:", "froid:", "coupure:", "onduleur:", "pompe:", "niveau:", "compresseur-repos:", "compresseur-marche:") + PREFIXES_APPAREILS
 # Le registre change par rafales (une integration qui charge cent entites) :
 # on se reabonne une fois, un peu apres la premiere (audit du 19/10, M4). Le
 # delai laisse aussi a l'entite neuve le temps d'ecrire son premier etat.
@@ -545,7 +546,7 @@ def _rechargeable(soeurs: list, classes: dict) -> bool:
                for h in soeurs)
 
 
-class LoggiaVeilles:
+class LoggiaVeilles(VeillesAppareils):
     """Surveille l'air, les piles et le tarif, et le dit une seule fois."""
 
     # Ce que le constructeur pose apres coup (audit du 19/10) : des valeurs
@@ -625,6 +626,8 @@ class LoggiaVeilles:
         from homeassistant.helpers.start import async_at_started
 
         self._au_demarrage = async_at_started(self.hass, self._async_rattraper)
+        # Les alertes des appareils (lot C2, ADR 0414) : un passage par heure, et la configuration ecoutee.
+        self._appareils_brancher()
 
     async def _async_rattraper(self, _hass=None) -> None:
         """Home Assistant a demarre : l'ecoute du registre, le suivi repose,
@@ -638,6 +641,8 @@ class LoggiaVeilles:
             self._defait_registre = bus.async_listen("entity_registry_updated", self._sur_registre)
         await self._async_reabonner()
         await self._async_horaire(rattrapage=True)
+        # Les appareils aussi (lot C2) : une tablette a plat au demarrage se dit tout de suite.
+        await self._async_appareils()
         # Un redemarrage dans les trois heures qui suivent l'heure du rappel.
         await self._async_collecte(rattrapage=True)
 
@@ -2524,6 +2529,7 @@ class LoggiaVeilles:
         # attente partent avec le reste (audit du 19/10, M4) : sans eux, une
         # instance retiree se reabonnerait encore.
         self._arrete = True
+        self._appareils_debrancher()
         for nom in ("_au_demarrage", "_defait_registre", "_reabonnement", "_horaire", "_rdv_collecte",
                     "_defait_action", "_rdv_surveillance", "_rdv_disjoncteur"):
             defaire = getattr(self, nom, None)

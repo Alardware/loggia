@@ -10,13 +10,30 @@
  * `.o-skel` qui repeint toute la surface à chaque image. Immobiles sous « réduire les animations » et « Animations
  * réduites ». Le squelette de la PAGE, avant que Loggia démarre, est dans index.html : il suit la même règle.
  *
- * Ce module ne dépend de rien : il entre au démarrage sans rien tirer avec lui. */
+ * Ce module ne tire que React et `premierecran.js` : il entre au démarrage sans rien tirer d'autre avec lui.
+ *
+ * Au démarrage, une forme grise encore montée TIENT le squelette de la page (`useTenir`, premierecran.js) : il ne part
+ * pas sur un écran qui attend encore un morceau. Ensuite, `tenir` ne fait plus rien. */
+import { useLayoutEffect } from 'react';
+import { tenir } from './premierecran.js';
+
+/** Retenir le squelette de la page tant que `actif` (au démarrage seulement). */
+export function useTenir(actif = true) {
+  useLayoutEffect(() => (actif ? tenir() : undefined), [actif]);
+}
+
+/** Rien à l'écran : se pose dans un repli (la case vide d'une carte dont le morceau arrive) pour qu'il tienne le squelette. */
+export function Attente() {
+  useTenir();
+  return null;
+}
 
 const RAYON = 'var(--o-radius, 18px)';
 const forme = (style) => <div className="o-squelette-forme" style={style} />;
 
 /** Un bloc d'une seule pièce : une section de vue qui arrive. `hauteur` en pixels. */
 export function SqueletteBloc({ hauteur = 260, style = null }) {
+  useTenir();
   return (
     <div className="o-squelette" aria-hidden="true" style={style || undefined}>
       {forme({ height: hauteur, borderRadius: RAYON })}
@@ -27,6 +44,7 @@ export function SqueletteBloc({ hauteur = 260, style = null }) {
 /** Le contenu d'une fiche qui arrive, dans sa feuille : une grande surface, puis deux rangées de commandes. Il garde
  *  la hauteur que tenait le repli vide (`hauteur`), pour que la feuille ne bondisse pas à l'arrivée du contenu. */
 export function SqueletteFiche({ hauteur = 260 }) {
+  useTenir();
   return (
     <div className="o-squelette" aria-hidden="true" style={{ minHeight: hauteur, display: 'flex', flexDirection: 'column', gap: 10 }}>
       {forme({ flex: 1, minHeight: 40, borderRadius: RAYON })}
@@ -38,6 +56,7 @@ export function SqueletteFiche({ hauteur = 260 }) {
 
 /** Une grille de cartes : `n` cases de `hauteur` pixels, à la largeur des cartes de pièce. */
 export function SqueletteGrille({ n = 6, hauteur = 184, style = null }) {
+  useTenir();
   return (
     <div className="o-squelette o-squelette-grille" aria-hidden="true" style={style || undefined}>
       {Array.from({ length: n }, (_, i) => <div key={i} className="o-squelette-forme" style={{ height: hauteur, borderRadius: RAYON }} />)}
@@ -48,6 +67,7 @@ export function SqueletteGrille({ n = 6, hauteur = 184, style = null }) {
 /** Le contenu d'une vue qui arrive, dans la marge de `loggia-content` : la place de sa barre de tête, puis ses cartes
  *  (`forme="grille"`) ou ses rangées de réglages (`forme="liste"`, Paramètres). */
 export function SqueletteVue({ forme: genre = 'grille' }) {
+  useTenir();
   return (
     <div className="loggia-content" aria-busy="true" style={{ padding: '26px 28px 56px' }}>
       <div className="o-squelette" aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

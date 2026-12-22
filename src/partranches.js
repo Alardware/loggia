@@ -19,7 +19,8 @@
  * dessinée serait impossible. Une `cle` différente (un autre filtre) repart de la première tranche. Après un
  * rechargement, la position gardée (App.jsx, `loggia-defilement`) attend tant que la page grandit : elle rejoint sa
  * place quand la tranche qui la porte arrive. */
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { estLeve, tenir } from './premierecran.js';
 
 /** Combien d'éléments montrer parmi `total` : `premier` d'abord, puis `pas` de plus à chaque tour libre. */
 export function useParTranches(total, { premier = 8, pas = 8, cle = '', tout = false } = {}) {
@@ -38,4 +39,21 @@ export function useParTranches(total, { premier = 8, pas = 8, cle = '', tout = f
     return () => clearTimeout(id);
   }, [complet, n, pas]);
   return complet ? total : vise;
+}
+
+/** Au démarrage, tenir le squelette de la page tant que la grille `ref` ne remplit pas l'écran et qu'il `reste` des
+ *  cartes à dessiner (premierecran.js, 21/12) : les tranches se dessinent dessous, et le premier écran de cartes
+ *  apparaît d'un bloc — sur un ordinateur, une quinzaine de cartes, soit deux tranches. Une fois le squelette parti,
+ *  rien : aucune mesure à chaque rendu. */
+export function useTenirJusquaPlein(ref, reste) {
+  const tenue = useRef(null);
+  useLayoutEffect(() => {
+    if (estLeve()) { if (tenue.current) { tenue.current(); tenue.current = null; } return; }
+    const el = ref && ref.current;
+    const h = (typeof window !== 'undefined' && window.innerHeight) || 0;
+    const plein = !reste || !el || el.getBoundingClientRect().bottom >= h;
+    if (!plein && !tenue.current) tenue.current = tenir();
+    if (plein && tenue.current) { tenue.current(); tenue.current = null; }
+  });
+  useEffect(() => () => { if (tenue.current) { tenue.current(); tenue.current = null; } }, []);
 }

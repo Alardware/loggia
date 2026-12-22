@@ -184,7 +184,8 @@ test('la carte et la popup se chargent à la demande ; le démarrage n’en port
     assert.ok(!statiques.test(lire(f)), f);
   }
   // La carte générique et la grille passent la main ; la fiche ouvre SA popup.
-  assert.ok(lire('src/cartescustom/cartes.jsx').includes('if (estTraceur(id)) return <Suspense fallback={null}><CarteTraceur id={id} hass={hass} nom={label} chip={dense} onOpen={onOpen} /></Suspense>;'));
+  // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : le repli reste nul à l'écran, mais tient le squelette (`<Attente />`).
+  assert.ok(lire('src/cartescustom/cartes.jsx').includes('if (estTraceur(id)) return <Suspense fallback={<Attente />}><CarteTraceur id={id} hass={hass} nom={label} chip={dense} onOpen={onOpen} /></Suspense>;'));
   const fiches = lire('src/appareils/fiches.jsx');
   assert.ok(fiches.includes('else if (estTraceur(id)) setTraceurPop(id);'));
   assert.ok(fiches.includes('{traceurPop && <Suspense fallback={null}><FicheTraceur id={traceurPop} hass={hass} onClose={() => setTraceurPop(null)} /></Suspense>}'));

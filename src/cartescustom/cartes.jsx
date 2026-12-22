@@ -1,7 +1,7 @@
 /* Les cartes des vues personnalisées dont les cartes et les fiches se servent : `CvCard`, les caméras, l'alarme.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
 import { useState, useRef, useEffect, Suspense } from 'react';
-import { SqueletteFiche } from '../squelettes.jsx';
+import { SqueletteFiche, Attente } from '../squelettes.jsx';
 import { LOGGIA_INDEX, cfgVal, estTraceur, plateformeDe } from '../state.js';
 import { camPrivee } from '../camcmd.js';
 import { auteurAlarme, texteAuteur, refusArmement, appelForcer, REFUS_APRES_MS, REFUS_DURE_MS } from '../alarmegeste.js';
@@ -440,7 +440,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
    * traduit. Elle REMPLACE ce rendu générique, qui écrivait son état brut (« eco ») dans les sept langues. */
   if (dom === 'water_heater') return <CarteEauChaude id={id} hass={hass} label={label} chip={dense} onOpen={onOpen} />;
   // Un traceur d'objet (ADR 0318) a SA carte, chargée à la demande : sa zone, sa batterie, son dernier signal. Plus de « Présent ».
-  if (estTraceur(id)) return <Suspense fallback={null}><CarteTraceur id={id} hass={hass} nom={label} chip={dense} onOpen={onOpen} /></Suspense>;
+  if (estTraceur(id)) return <Suspense fallback={<Attente />}><CarteTraceur id={id} hass={hass} nom={label} chip={dense} onOpen={onOpen} /></Suspense>;
   return (
     /* La carte n'englobe plus ses commandes (lot 13 de l'audit du 03/10, motif
      * de l'ADR 0074). Racine `role="button"`, elle rendait sa descendance

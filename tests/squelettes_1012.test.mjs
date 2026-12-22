@@ -35,7 +35,18 @@ const style = (() => { const i = index.indexOf('.o-squelette-page {'); return in
 test('P1a : le squelette de la page suit #root, qui reste le repère intact du site en ligne', () => {
   assert.ok(index.includes('<div id="root"></div>\n  <div class="o-squelette-page" aria-hidden="true">'),
     'le squelette doit être le frère qui suit #root, sans rien toucher au repère');
-  assert.ok(style.includes('#root:not(:empty) ~ .o-squelette-page { display: none; }'), 'il doit disparaître dès que Loggia dessine');
+  // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : il partait au premier dessin dans #root (la barre latérale), et les cartes
+  // arrivaient ensuite une à une :
+  // Loggia se dessine dessous, invisible, et il part d'un bloc sur `loggia-pret` (premierecran.js).
+  assert.ok(!style.includes('#root:not(:empty)'), 'plus de départ au premier dessin');
+  assert.ok(style.includes('html.loggia-pret .o-squelette-page { display: none; }'));
+  assert.ok(style.includes('html.loggia-squelette:not(.loggia-pret) #root { visibility: hidden; opacity: 0; animation: osp-racine 0s 12s forwards; }'),
+    'Loggia se dessine dessous, sans appui possible, et réapparaît seul à 12 s si rien ne le lève');
+  assert.ok(style.includes('@keyframes osp-fin { to { visibility: hidden; } }') && style.includes('@keyframes osp-racine { to { visibility: visible; opacity: 1; } }'));
+  const premier = lire('src', 'premierecran.js');
+  assert.ok(premier.includes("r.classList.add('loggia-pret');"), 'la classe que lit index.html');
+  assert.ok(/const PLAFOND_PAGE_MS = (\d+);/.test(premier) && Number(premier.match(/const PLAFOND_PAGE_MS = (\d+);/)[1]) <= 4000,
+    'jamais plus de 4 s après le début de la page : pas de retour à l’écran figé');
 });
 
 test('P1a : aucun texte ni chiffre dans le squelette de la page', () => {
@@ -63,12 +74,14 @@ test('P1a : il ne se montre que si le script tourne, et jamais invisible quand l
   // Le délai d'apparition EST l'animation (remplissage `both`) : index.css coupe toutes les animations sous « réduire
   // les animations » ; une opacité de départ à 0 laisserait alors l'écran vide.
   assert.doesNotMatch(style.slice(0, style.indexOf('}')), /opacity:/, 'pas d’opacité de départ');
-  assert.ok(style.includes('animation: osp-voir 0s .3s both, osp-pouls 1.4s .3s ease-in-out infinite alternate;'));
+  // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : la garde des 12 s s'ajoute à l'animation.
+  assert.ok(style.includes('animation: osp-voir 0s .3s both, osp-pouls 1.4s .3s ease-in-out infinite alternate, osp-fin 0s 12s forwards;'));
   assert.ok(/\* \{ animation: none !important; \}/.test(css), 'la coupure générale du mouvement réduit a changé : revoir le squelette');
   // « Animations réduites » (calme.js) : la même clé que l'application, posée dès la première peinture.
   assert.ok(index.includes("localStorage.getItem('loggia-calme') === '1'") && lire('src', 'calme.js').includes("const CLE_CALME = 'loggia-calme';"));
-  assert.ok(style.includes('html.loggia-calme .o-squelette-page { animation: osp-voir 0s .3s both; }'));
-  assert.ok(style.includes('@media (prefers-reduced-motion: reduce) { .o-squelette-page { animation: osp-voir 0s .3s both; } }'));
+  // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : la garde des 12 s reste quand la pulsation s'arrête.
+  assert.ok(style.includes('html.loggia-calme .o-squelette-page { animation: osp-voir 0s .3s both, osp-fin 0s 12s forwards; }'));
+  assert.ok(style.includes('@media (prefers-reduced-motion: reduce) { .o-squelette-page { animation: osp-voir 0s .3s both, osp-fin 0s 12s forwards; } }'));
   // La barre du bas coupée n'y est pas dessinée (même clé que hooks.jsx).
   assert.ok(index.includes("localStorage.getItem('loggia-navbar') === '0'") && lire('src', 'app', 'hooks.jsx').includes("localStorage.getItem('loggia-navbar') !== '0'"));
 });
@@ -88,7 +101,10 @@ test('P1a : chaque format a sa forme, aux seuils de l’application', () => {
 });
 
 test('P1b : les formes communes ne dépendent de rien et ne disent rien', () => {
-  assert.doesNotMatch(squelettes, /^import /m, 'squelettes.jsx entre au démarrage : aucun import');
+  // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : « aucun import » devient : squelettes.jsx entre au démarrage et ne tire que
+  // React et premierecran.js, qui ne tire rien.
+  assert.deepEqual(squelettes.match(/^import .*$/gm), ["import { useLayoutEffect } from 'react';", "import { tenir } from './premierecran.js';"]);
+  assert.doesNotMatch(lire('src', 'premierecran.js'), /^import /m, 'premierecran.js : aucun import');
   assert.doesNotMatch(squelettes, /\btr\(|trN\(/, 'aucun texte');
   for (const nom of ['SqueletteBloc', 'SqueletteFiche', 'SqueletteGrille', 'SqueletteVue']) {
     assert.match(squelettes, new RegExp('export function ' + nom + '\\b'));

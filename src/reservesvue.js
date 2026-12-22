@@ -14,7 +14,7 @@
 import { tr, locale } from './i18n.js';
 import { nombre } from './format.js';
 import { quandLumiere } from './lumieres.js';
-import { CUVE_BASSE, ENCRE_VIDE, bourrage, nomGenre } from './composes.js';
+import { CUVE_BASSE, ENCRE_VIDE, bourrage, nomGenre, niveauCuve } from './composes.js';
 import { dureeRestante } from './restant.js';
 
 const MUETS = ['unavailable', 'unknown'];
@@ -113,7 +113,8 @@ export function vueImprimante({ c, S, nom = null, derniers = {}, jours = {} }) {
 /** Ce que disent la carte et la popup d'une cuve. `jours` : l'estimation de C21 (ou null) ; `delai` : le délai de livraison
  *  saisi, en jours (0 : aucun — et donc aucune date de commande). */
 export function vueCuve({ c, S, nom = null, jours = null, delai = 0, maintenant = Date.now() }) {
-  const niveau = chiffreDe(S, c.niveau);
+  // Une cuve désignée en distance : le pourcentage se calcule de sa hauteur (lot C2, ADR 0414).
+  const niveau = niveauCuve(c, S);
   const volume = chiffreDe(S, c.volume);
   const unite = attrs(S, c.volume).unit_of_measurement || 'L';
   const mort = !lisible(S, c.volume) && !lisible(S, c.niveau);

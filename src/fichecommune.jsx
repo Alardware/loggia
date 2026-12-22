@@ -398,7 +398,7 @@ const PANNEAU_PLAT = { background: 'var(--o-s3)', border: LISERE, borderRadius: 
 const PUCE_RANGEE = { height: 36, padding: '0 12px', borderRadius: 10, border: 'none', cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', color: 'var(--o-text1)' };
 
 /**
- * Les jours qui restent à des niveaux en % (lot C, C21 ; ADR 0405) : `demandes` — `[{ id, niveau, seuil = 0, saut = 15, depuis }]` —, leur
+ * Les jours qui restent à des niveaux en % (lot C, C21 ; ADR 0405) : `demandes` — `[{ id, niveau, seuil = 0, saut = 15, depuis, echelle = 1 }]` —, leur
  * historique lu UNE fois pour tous (`lireHistoriques`) sur `jours` jours, la pente de `restant.js`. Rend `{ id: jours }`, seulement
  * pour ceux qu'on sait estimer et qui n'ont pas déjà touché leur seuil ; rien sans `callApi` (les tests, un écran sans historique).
  */
@@ -418,7 +418,9 @@ export function useJoursRestants(hass, demandes, jours = 30) {
   const out = {};
   demandes.forEach((d) => {
     // `depuis` (lot J, K18) : un remplacement NOTÉ coupe l'historique, même quand l'appareil ne remonte pas de lui-même à 100 %.
-    const j = lu[d.id] ? joursRestants(pointsDeListe(lu[d.id]).filter(pt => !d.depuis || pt.t >= d.depuis), { niveau: d.niveau, seuil: d.seuil || 0, saut: d.saut || 15 }) : null;
+    // `echelle` (lot C2, ADR 0414) : un capteur de distance se lit en % de la hauteur de sa cuve ; le niveau demandé est déjà en %.
+    const mise = (pts) => (d.echelle && d.echelle !== 1 ? pts.map(pt => ({ ...pt, v: pt.v * d.echelle })) : pts);
+    const j = lu[d.id] ? joursRestants(mise(pointsDeListe(lu[d.id]).filter(pt => !d.depuis || pt.t >= d.depuis)), { niveau: d.niveau, seuil: d.seuil || 0, saut: d.saut || 15 }) : null;
     if (j != null && j > 0) out[d.id] = j;
   });
   return out;

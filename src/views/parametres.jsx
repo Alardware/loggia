@@ -277,6 +277,8 @@ export const PRESET_META = () => [
 const ALERTES_DEF = () => ({ actif: false, service: '', categories: { fumee: true, gaz: true, co: true, fuite: true, alarme: true, portes: false }, cooldown_min: 5,
   // Un danger qui dure se rappelle (lot B, ADR 0402, C2) : toutes les `min` minutes, `reprises` fois au plus ; 0 reprise = jamais.
   repetition: { min: 5, reprises: 3 },
+  // Les appareils de la maison sur le téléphone (lot C2, ADR 0414 ; veilles_appareils.py) : quatre alertes, allumées tant qu'on ne les a pas coupées.
+  appareils: { tablette: true, cuve: true, voiture: true, encre: true },
   // Les heures calmes : entre ces heures, rien ne sonne. Le socle des règles
   // les lit (regles.py) ; seul le danger passe quand même.
   calme: { actif: false, debut: '22:00', fin: '07:00' },
@@ -581,7 +583,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
   const complet = (c0) => {
     const d = ALERTES_DEF(); const c = c0 || {};
     return { ...d, ...c, categories: { ...d.categories, ...(c.categories || {}) }, calme: { ...d.calme, ...(c.calme || {}) },
-      repetition: { ...d.repetition, ...(c.repetition || {}) },
+      repetition: { ...d.repetition, ...(c.repetition || {}) }, appareils: { ...d.appareils, ...(c.appareils || {}) },
       actions: { ...d.actions, ...(c.actions || {}), vanne: { ...d.actions.vanne, ...((c.actions || {}).vanne || {}) } } };
   };
   useEffect(() => {
@@ -661,6 +663,16 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
     ['alarme', tr('Alarme déclenchée'), 'bell', 'bad', tr('Toujours envoyée, sans délai anti-rafale')],
     ['portes', tr('Ouverture sous alarme armée'), 'door-closed', null, tr('{p} · {s}', { p: tr('Portes, fenêtres et garage'), s: tr('Sabotage') })],
   ];
+  /* Les appareils de la maison (lot C2, ADR 0414) : quatre alertes que le serveur juge lui-même — la tablette murale qui se décharge, la cuve
+   * presque vide et sa date de commande, la voiture à brancher le soir, l'encre presque vide. Allumées par défaut ; une alerte coupée retire
+   * aussi sa notification en cours. */
+  const APPAREILS = [
+    ['tablette', tr('Tablette murale à plat'), 'tablet', tr('Sous 20 %, sans chargeur. Aux administrateurs.')],
+    ['cuve', tr('Cuve presque vide'), 'fill', tr('Sous 10 %, et « Commandez maintenant » quand la date de commande arrive.')],
+    ['voiture', tr('Voiture à brancher'), 'car', tr('Le soir, sous 20 %, quand elle n’est pas branchée.')],
+    ['encre', tr('Encre presque vide'), 'print', tr('Sous 5 %, sur une imprimante qui publie ses cartouches.')],
+  ];
+  const basculerAppareil = (k) => save({ appareils: { ...cfg.appareils, [k]: !cfg.appareils[k] } });
   // Les vannes possibles : une `valve`, ou une prise commandee sur l'arrivee d'eau.
   const vannes = Object.keys(S).filter(id => id.indexOf('valve.') === 0).sort();
   const prises = Object.keys(S).filter(id => id.indexOf('switch.') === 0).sort();
@@ -781,6 +793,15 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
           ))}
         </LignesTel>
       </CarteTel>
+      <CarteTel titre={tr('Les appareils de la maison')} desc={tr('Une notification par épisode, retirée dès que la cause est réglée.')}>
+        <LignesTel>
+          {APPAREILS.map(([k, t, icone, d]) => (
+            <LigneTel key={k} ico={icone} titre={t} desc={d}>
+              <BasculeTel on={!!cfg.appareils[k]} cb={() => basculerAppareil(k)} nom={t} />
+            </LigneTel>
+          ))}
+        </LignesTel>
+      </CarteTel>
       <CarteTel titre={tr('La maison réagit')} desc={tr('Sur un danger, sans attendre personne. Puis tout revient comme avant, sauf la vanne.')}>
         <LignesTel>
           <LigneTel titre={tr('Activer')}><BasculeTel on={!!cfg.actions.actif} cb={() => save({ actions: { ...cfg.actions, actif: !cfg.actions.actif } })} nom={tr('La maison réagit')} /></LigneTel>
@@ -858,6 +879,15 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
         ))}
         </div>
         <Ligne titre={tr('Rappeler un danger')} desc={descRepetition}>{champsRepetition}</Ligne>
+      </Panneau>
+
+      {/* Les appareils de la maison (lot C2, ADR 0414) : indépendants des alertes de sûreté — le serveur les juge même sûreté coupée. */}
+      <Panneau titre={tr('Les appareils de la maison')} desc={tr('Une notification par épisode, retirée dès que la cause est réglée.')}>
+        {APPAREILS.map(([k, t, icone, d]) => (
+          <Ligne key={k} ico={icone} titre={t} desc={d}>
+            <Tgl on={!!cfg.appareils[k]} cb={() => basculerAppareil(k)} label={t} />
+          </Ligne>
+        ))}
       </Panneau>
 
       {/* La moitié « action » de §18 : sur un danger, la maison réagit

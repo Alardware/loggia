@@ -23,10 +23,10 @@ Les squelettes déjà là (tuiles de l'Accueil, carte d'une pièce) ne couvraien
   remplace reste intact. Des formes grises tiennent la place de l'Accueil, format par format, aux seuils de
   l'application : barre latérale et barre du haut sur ordinateur (`pointer: fine`, plus de 820 px), salutation et
   résumé, tuiles, Favoris et Scénarios, pièces sur deux ou trois colonnes, rail à droite dès 1 180 px (346 px dès
-  1 440 px), barre du bas au tactile et au téléphone, sauf si elle est coupée. Elles disparaissent dès que Loggia
-  dessine quoi que ce soit dans `#root` (`#root:not(:empty) ~ …`). Sans JavaScript, elles ne s'allument pas : c'est le
-  script d'amorce qui pose leur classe.
-- **Les formes communes** (`src/squelettes.jsx`, sans aucune dépendance) : `SqueletteVue` sous l'en-tête d'une vue (sa
+  1 440 px), barre du bas au tactile et au téléphone, sauf si elle est coupée. Elles disparaissaient dès que Loggia
+  dessinait quoi que ce soit dans `#root` (`#root:not(:empty) ~ …`) : remplacé le 21/12, voir plus bas. Sans
+  JavaScript, elles ne s'allument pas : c'est le script d'amorce qui pose leur classe.
+- **Les formes communes** (`src/squelettes.jsx`, sans autre dépendance que React et `premierecran.js` depuis le 21/12) : `SqueletteVue` sous l'en-tête d'une vue (sa
   barre de tête, puis une grille de cartes, ou des rangées pour Paramètres), `SqueletteFiche` dans une feuille (une
   surface, deux rangées de commandes, à la hauteur que tenait le repli vide), `SqueletteBloc` pour une section,
   `SqueletteGrille` pour la bibliothèque Hue.
@@ -55,7 +55,53 @@ La règle entre au guide de l'interface (règle 47).
   téléphone (390 × 844), en sombre et en clair.
 - Pas de redémarrage de Home Assistant : le frontend seul change.
 
+## Suite du 21 décembre : le squelette de la page part d'un bloc
+
+*21 décembre 2026 — sa remarque : « j'ai bien le squelette mais ensuite les cartes reviennent une à une » ; sa réponse
+« Envoie » après les captures avant / après.*
+
+**Le problème.** Le squelette de la page partait au premier dessin dans `#root`, c'est-à-dire la barre latérale et
+l'en-tête. Le contenu arrivait ensuite par vagues, sous les yeux. Mesuré sur la démo, processeur ralenti six fois,
+chaque réponse de Home Assistant retardée de 150 à 600 ms :
+
+- à l'Accueil, six à huit vagues entre 2 et 7 s, chaque section avec sa réponse (scénarios, interrupteurs, conso,
+  présences, journal) ;
+- dans Objets, une vue vide jusqu'à la réponse de la découverte (`!loggiaRuntime.ready`), puis 8 cartes, puis 16
+  (`useParTranches`), puis une case vide le temps qu'une carte chargée à part arrive.
+
+**La décision.**
+
+- Loggia se dessine **sous** le squelette, invisible et sans appui possible : `#root` est caché tant que `<html>` porte
+  `loggia-squelette` sans `loggia-pret`. Le squelette part d'un seul coup sur `loggia-pret` (`src/premierecran.js`).
+- Il part quand plus rien ne le **tient** et que l'écran est **calme**. Le tiennent : la découverte (`App.jsx`), une
+  forme grise encore montée (`useTenir` dans `SqueletteBloc`, `SqueletteFiche`, `SqueletteGrille`, `SqueletteVue`), la
+  case vide d'une carte dont le code arrive (`<Attente />` dans les replis de `compose.jsx`, `eauborne.jsx` et de la
+  carte d'un traceur, qui reste nulle à l'écran), la grille d'Objets tant qu'elle ne remplit pas l'écran
+  (`useTenirJusquaPlein`). Calme : aucun élément ajouté dans la partie visible depuis 350 ms. Un texte qui change en
+  place, ou un ajout sous le pli, ne compte pas.
+- **Plafond** : jamais plus de 4 s après le début du chargement de la page, et au moins 1 s après le premier dessin de
+  Loggia si son code a tardé. Passé ce délai, l'écran se montre tel qu'il est, comme avant : pas de retour à l'écran
+  figé de 5 s. Une garde CSS rend l'écran à 12 s, même sans script (`osp-fin`, `osp-racine`).
+- Il part **aussitôt** : sur un appareil qui a tout dessiné avant que le squelette ne se montre (0,3 s), devant
+  l'accueil de la première installation, sur l'écran d'erreur (`boot.jsx`) et quand la découverte échoue (son bandeau
+  doit se voir).
+- Rien de tout cela ne vit après le démarrage : une fois levé, `tenir` ne fait plus rien et l'observateur est coupé.
+- Écarté : un plafond compté depuis la réponse de la découverte (+1,5 s, 6 s au plus). Il gardait le squelette 5,2 à
+  5,5 s au téléphone et à la tablette.
+
+**Ce que ça change** (mêmes conditions de mesure) :
+
+- l'écran entier arrive au même moment qu'avant, à quelques dixièmes près : téléphone 4,8 s, ordinateur 4,7 s, Objets
+  4,6 s, ordinateur rapide 1,9 s. Disparaît l'écran partiel montré 0,6 à 2 s plus tôt, qui changeait ensuite ;
+- décalage cumulé (CLS) : ordinateur 0,12 → 0,03, Objets 0,13 → 0,00, ordinateur rapide 0,14 → 0,03, tablette
+  0,19 → 0,14 ;
+- pas de travail du processeur en plus (mises en page égales ou moins nombreuses) ; +0,75 Ko de JavaScript compressé,
+  +0,2 Ko d'`index.html` compressé.
+
+**Reste** : le journal « pendant votre absence », la donnée la plus lente, s'insère tard dans le rail et fait passer la
+ligne d'en-tête du téléphone sur deux lignes ; à la tablette ralentie, une vague peut encore suivre le plafond.
+
 ## Tenu par
 
-`index.html` · `src/squelettes.jsx` · `src/index.css` (`.o-squelette`) · `tests/squelettes_1012.test.mjs` ·
-`docs/guide-ux.md`, règle 47.
+`index.html` · `src/squelettes.jsx` · `src/premierecran.js` · `src/index.css` (`.o-squelette`) ·
+`tests/squelettes_1012.test.mjs` · `tests/premierecran_2112.test.mjs` · `docs/guide-ux.md`, règle 47.
