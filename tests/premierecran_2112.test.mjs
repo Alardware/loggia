@@ -1,0 +1,185 @@
+// ────────────────────────────────────────────────────────────────────────────
+// Le squelette de la page part sur un premier écran entier, d'un bloc (21/12, suite de l'ADR 0396).
+//
+// Il partait au premier dessin de Loggia (la barre latérale), et les cartes arrivaient ensuite une à une sous les yeux.
+// Désormais il part quand plus rien ne le tient ET que rien de visible n'a été ajouté depuis `CALME_MS`, jamais plus
+// de `PLAFOND_PAGE_MS` après le début de la page (et au moins `PLAFOND_MIN_MS` après le premier dessin).
+// ────────────────────────────────────────────────────────────────────────────
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MONOLITHE } from './monolithe.mjs';
+import { appMontee, tenir, lever, estLeve, reinitialiser, DELAIS } from '../src/premierecran.js';
+
+const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
+const lire = (...p) => readFileSync(join(RACINE, ...p), 'utf8').replace(/\r\n/g, '\n');
+const { CALME_MS, PLAFOND_PAGE_MS, PLAFOND_MIN_MS } = DELAIS;
+
+/* Une horloge qui ne tourne que sur demande, `performance.now()` compris, et une page minimale : `<html>` et ses
+ * classes, `#root`, un MutationObserver qu'on déclenche à la main, la hauteur de l'écran. */
+let horloge = null;
+let page = null;
+
+function horlogeFausse() {
+  const vrais = { st: globalThis.setTimeout, ct: globalThis.clearTimeout, perf: Object.getOwnPropertyDescriptor(globalThis, 'performance') };
+  const taches = new Map();
+  let t = 0, suivant = 1;
+  return {
+    installer() {
+      globalThis.setTimeout = (f, ms) => { const id = suivant++; taches.set(id, { f, a: t + Math.max(0, Number(ms) || 0) }); return id; };
+      globalThis.clearTimeout = (id) => { taches.delete(id); };
+      Object.defineProperty(globalThis, 'performance', { value: { now: () => t }, configurable: true, writable: true });
+    },
+    restaurer() {
+      globalThis.setTimeout = vrais.st; globalThis.clearTimeout = vrais.ct;
+      if (vrais.perf) Object.defineProperty(globalThis, 'performance', vrais.perf); else delete globalThis.performance;
+    },
+    aller(but) {
+      for (;;) {
+        const p = [...taches.entries()].filter(([, x]) => x.a <= but).sort((x, y) => x[1].a - y[1].a)[0];
+        if (!p) break;
+        taches.delete(p[0]); t = p[1].a; p[1].f();
+      }
+      t = but;
+    },
+    avancer(ms) { this.aller(t + ms); },
+  };
+}
+
+function pageFausse({ squelette = true } = {}) {
+  const avant = { window: globalThis.window, document: globalThis.document, mo: globalThis.MutationObserver };
+  const classes = new Set(squelette ? ['loggia-squelette'] : []);
+  const observateurs = [];
+  class MO {
+    constructor(f) { this.f = f; this.actif = false; observateurs.push(this); }
+    observe() { this.actif = true; }
+    disconnect() { this.actif = false; }
+  }
+  return {
+    installer() {
+      globalThis.window = { innerHeight: 800 };
+      globalThis.document = {
+        documentElement: { classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) } },
+        getElementById: (id) => (id === 'root' ? {} : null),
+      };
+      globalThis.MutationObserver = MO;
+    },
+    restaurer() {
+      for (const [k, v] of [['window', avant.window], ['document', avant.document], ['MutationObserver', avant.mo]]) {
+        if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+      }
+    },
+    pret: () => classes.has('loggia-pret'),
+    // Un élément ajouté, à `top` pixels du haut de l'écran (800 px de haut).
+    ajouter(top, { type = 1, hauteur = 100 } = {}) {
+      const n = { nodeType: type, getBoundingClientRect: () => ({ top, bottom: top + hauteur, width: 200, height: hauteur }) };
+      observateurs.filter(o => o.actif).forEach(o => o.f([{ addedNodes: [n] }]));
+    },
+    ecoute: () => observateurs.some(o => o.actif),
+  };
+}
+
+beforeEach(() => {
+  reinitialiser();
+  horloge = horlogeFausse(); horloge.installer();
+  page = pageFausse(); page.installer();
+});
+afterEach(() => { horloge.restaurer(); page.restaurer(); reinitialiser(); });
+
+test('les délais : un calme court, un plafond qui ne ramène pas l’écran figé', () => {
+  assert.equal(CALME_MS, 350);
+  assert.equal(PLAFOND_PAGE_MS, 4000);
+  assert.equal(PLAFOND_MIN_MS, 1000);
+});
+
+test('sans le squelette d’index.html, rien à attendre', () => {
+  page.restaurer(); page = pageFausse({ squelette: false }); page.installer();
+  horloge.aller(1500);
+  appMontee();
+  assert.ok(page.pret() && estLeve());
+});
+
+test('un appareil rapide, dessiné avant que le squelette ne se montre, part aussitôt', () => {
+  horloge.aller(250);
+  appMontee();
+  assert.ok(page.pret(), 'personne n’a vu le squelette : on ne cache pas un écran déjà prêt');
+});
+
+test('il tient tant qu’un morceau attend, puis part après le calme', () => {
+  horloge.aller(1200);
+  const relacher = tenir();
+  appMontee();
+  horloge.avancer(2000);
+  assert.ok(!page.pret(), 'la découverte, une case vide, une forme grise : il reste');
+  relacher();
+  relacher(); // une seule fois
+  horloge.avancer(CALME_MS - 1);
+  assert.ok(!page.pret(), 'le dernier morceau vient d’arriver : on laisse l’écran se poser');
+  horloge.avancer(1);
+  assert.ok(page.pret(), 'premier écran entier : il part d’un bloc');
+  assert.ok(!page.ecoute(), 'plus rien n’écoute la page après');
+});
+
+test('chaque ajout visible relance le calme ; sous le pli ou un texte, non', () => {
+  horloge.aller(1000);
+  appMontee();
+  horloge.avancer(300);
+  page.ajouter(120); // une section de l'Accueil arrive à l'écran
+  horloge.avancer(300);
+  assert.ok(!page.pret(), 'une section vient d’arriver : l’attente repart');
+  page.ajouter(900); // la tranche suivante d'Objets, sous le pli
+  page.ajouter(100, { type: 3 }); // un texte
+  horloge.avancer(50);
+  assert.ok(page.pret(), 'ce qui arrive hors de la vue ne retient rien');
+});
+
+test('plafond : 4 s après le début de la page, même si un morceau tarde', () => {
+  horloge.aller(1000);
+  tenir();
+  appMontee();
+  horloge.aller(PLAFOND_PAGE_MS - 1);
+  assert.ok(!page.pret());
+  horloge.aller(PLAFOND_PAGE_MS);
+  assert.ok(page.pret(), 'un Home Assistant qui ne répond pas : l’écran se montre tel qu’il est');
+});
+
+test('plafond : au moins 1 s après le premier dessin, si le code a tardé', () => {
+  horloge.aller(3600);
+  tenir();
+  appMontee();
+  horloge.avancer(PLAFOND_MIN_MS - 1);
+  assert.ok(!page.pret());
+  horloge.avancer(1);
+  assert.ok(page.pret());
+});
+
+test('une fois parti, plus rien ne le retient', () => {
+  horloge.aller(1000);
+  appMontee();
+  lever();
+  lever();
+  assert.ok(page.pret() && estLeve());
+  const r = tenir();
+  assert.equal(typeof r, 'function');
+  r();
+});
+
+test('le branchement : la découverte, l’accueil des nouveaux, l’erreur, les cases vides, la grille d’Objets', () => {
+  const app = MONOLITHE;
+  assert.ok(app.includes('useTenir(!(loggiaRuntime.ready || discovery.echec) && !showOnboarding);'), 'la découverte tient, pas son échec : son bandeau doit se voir');
+  assert.ok(app.includes('useEffect(() => { if (showOnboarding) lever(); }, [showOnboarding]);'));
+  assert.ok(app.includes('useEffect(() => { appMontee(); }, []);'));
+  assert.ok(lire('src', 'boot.jsx').includes('    lever();\n'), 'l’écran de secours se voit');
+  for (const f of [['cartes', 'compose.jsx'], ['cartes', 'eauborne.jsx']]) {
+    assert.ok(lire('src', ...f).includes("style={chip ? { height: '100%' } : RM_CARD}><Attente /></div>;"), f.join('/') + ' : la case vide tient');
+  }
+  assert.ok(lire('src', 'cartescustom', 'cartes.jsx').includes('<Suspense fallback={<Attente />}><CarteTraceur'));
+  assert.ok(lire('src', 'vues', 'objets.jsx').includes('useTenirJusquaPlein(ed.gridRef, nMontrees < visibles.length);'));
+  const squelettes = lire('src', 'squelettes.jsx');
+  for (const nom of ['SqueletteBloc', 'SqueletteFiche', 'SqueletteGrille', 'SqueletteVue']) {
+    const i = squelettes.indexOf('export function ' + nom);
+    assert.ok(squelettes.slice(i, squelettes.indexOf('\n}', i)).includes('  useTenir();'), nom + ' tient le squelette');
+  }
+});

@@ -70,20 +70,26 @@
        téléphone —, les mêmes seuils que l'application (820 px, `pointer: coarse`, 1 180 et 1 440 px). Aucun texte ni
        chiffre : rien d'inventé (ADR 0394). Elles n'apparaissent qu'après 0,3 s, pour qu'un appareil rapide ne voie
        pas d'éclair gris — le délai est l'animation elle-même, avec son remplissage : quand index.css coupe toutes
-       les animations (« réduire les animations »), elles s'affichent aussitôt, et jamais ne restent invisibles —, et
-       disparaissent dès que Loggia dessine quoi que ce soit dans `#root`. Leur pulsation ne joue que sur l'opacité,
+       les animations (« réduire les animations »), elles s'affichent aussitôt, et jamais ne restent invisibles.
+       Loggia se dessine DESSOUS, invisible et sans appui possible, et elles ne partent que sur `loggia-pret`, quand
+       le premier écran est entier (premierecran.js, 21/12) : elles partaient au premier dessin dans `#root` — la
+       barre latérale —, et les cartes arrivaient ensuite une à une sous les yeux. Au plus 12 s, quoi qu'il arrive :
+       `osp-fin` et `osp-racine` rendent l'écran même sans signal. Leur pulsation ne joue que sur l'opacité,
        que le compositeur anime seul pendant que le boot occupe le processeur ; elle s'arrête sous « réduire les
        animations » et « Animations réduites ». Les couleurs sont celles du thème clair ou sombre de la feuille
        intégrée par le pack. -->
   <style>
     .o-squelette-page { position: fixed; inset: 0; display: none; overflow: hidden; pointer-events: none;
-      animation: osp-voir 0s .3s both, osp-pouls 1.4s .3s ease-in-out infinite alternate; }
+      animation: osp-voir 0s .3s both, osp-pouls 1.4s .3s ease-in-out infinite alternate, osp-fin 0s 12s forwards; }
     html.loggia-squelette .o-squelette-page { display: flex; }
-    #root:not(:empty) ~ .o-squelette-page { display: none; }
+    html.loggia-pret .o-squelette-page { display: none; }
+    html.loggia-squelette:not(.loggia-pret) #root { visibility: hidden; opacity: 0; animation: osp-racine 0s 12s forwards; }
     @keyframes osp-voir { from { opacity: 0; } to { opacity: 1; } }
     @keyframes osp-pouls { from { opacity: 1; } to { opacity: .55; } }
-    @media (prefers-reduced-motion: reduce) { .o-squelette-page { animation: osp-voir 0s .3s both; } }
-    html.loggia-calme .o-squelette-page { animation: osp-voir 0s .3s both; }
+    @keyframes osp-fin { to { visibility: hidden; } }
+    @keyframes osp-racine { to { visibility: visible; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { .o-squelette-page { animation: osp-voir 0s .3s both, osp-fin 0s 12s forwards; } }
+    html.loggia-calme .o-squelette-page { animation: osp-voir 0s .3s both, osp-fin 0s 12s forwards; }
     .o-squelette-page span { display: block; background: var(--o-s1, rgba(128, 128, 128, .1)); border-radius: 10px; }
     .osp-cote, .osp-barre, .osp-rail { display: none; }
     .osp-corps { flex: 1; min-width: 0; padding: 24px 14px 0; }

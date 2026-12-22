@@ -185,6 +185,9 @@ function tuile(etatPoignee, etatContact = 'on', classe = 'window') {
   return { fx, S, hass, demandes };
 }
 
+/** 17 h 30, le temps d'un test : à l'heure réelle, « depuis 52 min » passait la veille entre minuit et 2 h 10, et la tuile disait « avant minuit ». */
+const figerHeure = (t) => t.mock.timers.enable({ apis: ['Date'], now: NOW });
+
 async function monterTuile(c) {
   const doc = documentFaux();
   doc.installer(); doc.suivre(() => c.hass);
@@ -194,7 +197,8 @@ async function monterTuile(c) {
   return { m, fin: () => { m.demonter(); doc.restaurer(); setLoggiaState({ index: null, ent: {}, cfg: {}, resolved: null }); } };
 }
 
-test('M9 : la tuile montée — « Basculée depuis 52 min », le dessin incliné, UNE seule lecture pour le contact et la poignée', async () => {
+test('M9 : la tuile montée — « Basculée depuis 52 min », le dessin incliné, UNE seule lecture pour le contact et la poignée', async (t) => {
+  figerHeure(t);
   const c = tuile('tilted');
   const { m, fin } = await monterTuile(c);
   try {
@@ -206,7 +210,8 @@ test('M9 : la tuile montée — « Basculée depuis 52 min », le dessin inclin�
   } finally { fin(); }
 });
 
-test('M9 : poignée rabattue sur « ouverte » : la tuile redit « Ouverte », le dessin du vantail ouvert ; contact fermé : « Fermée »', async () => {
+test('M9 : poignée rabattue sur « ouverte » : la tuile redit « Ouverte », le dessin du vantail ouvert ; contact fermé : « Fermée »', async (t) => {
+  figerHeure(t);
   const a = await monterTuile(tuile('open'));
   try {
     assert.match(nb(a.m.texte()), /Ouverte depuis 2 h 10/);
@@ -219,7 +224,8 @@ test('M9 : poignée rabattue sur « ouverte » : la tuile redit « Ouverte », l
   } finally { b.fin(); }
 });
 
-test('M9 : sans poignée, rien ne change — aucune lecture de plus, le même texte', async () => {
+test('M9 : sans poignée, rien ne change — aucune lecture de plus, le même texte', async (t) => {
+  figerHeure(t);
   const c = tuile('tilted');
   const sans = { ...c, fx: maison([]), S: { 'binary_sensor.fenetre': c.S['binary_sensor.fenetre'] } };
   sans.hass = { states: sans.S, callApi: (m, chemin) => { sans.demandes.push(chemin); return Promise.resolve([]); } };

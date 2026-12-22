@@ -8,6 +8,7 @@ import { migrerAnciennesCles } from './state.js';
 import { tr } from './i18n.js';
 import { alerter, HoteAlertes } from './ui.jsx';
 import { ecouterPrechargement } from './recharge.js';
+import { lever } from './premierecran.js';
 import { ecouterHorsEcran } from './horsecran.js';
 import { appliquerTailleTexte, lireTailleTexte } from './tailletexte.js';
 
@@ -61,6 +62,8 @@ class LoggiaErrorBoundary extends React.Component {
 
   componentDidCatch(err, info) {
     console.error('Loggia : erreur de rendu', err, info);
+    // L'écran de secours ne reste pas sous le squelette de la page (premierecran.js) : on doit le voir pour s'en servir.
+    lever();
   }
 
   render() {

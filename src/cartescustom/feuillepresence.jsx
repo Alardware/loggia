@@ -11,11 +11,14 @@ import { BottomSheet, TitreFeuille, editBtn } from '../ui.jsx';
 import { BoutonConfirme } from '../fichecommune.jsx';
 import { relTime } from '../format.js';
 import { tr, locale } from '../i18n.js';
+import { enregistrerRefus } from '../refus.js';
+import { REFUS_TELEPHONE } from '../refustelephone.js';
 import { getHass, LOGGIA_INDEX, plateformeDe } from '../state.js';
 import { pickSibling } from '../discovery.js';
 import { lireHistorique } from '../absence.js';
 import { mouvementsDuJour, texteJournee, pileDuTelephone } from '../journeepresence.js';
 
+enregistrerRefus(REFUS_TELEPHONE);
 const FeuilleCarte = lazyRecharge(() => import('../feuillecarte.jsx'));
 const FichePersonne = lazyRecharge(() => import('../fichepersonne.jsx'));
 
@@ -45,8 +48,10 @@ function ligneJournee(p, series, S) {
   return [journee, n != null ? tr('téléphone {n} %', { n }) : ''].filter(Boolean).join(' · ');
 }
 
-/* « Où est mon téléphone ? » (lot C, ADR 0405, C22) : les personnes dont un téléphone de l'application est découvert, lues UNE fois
- * à l'ouverture (`loggia/telephones`) — le bouton n'existe que pour elles, et seulement avec le composant. */
+/* « Où est mon téléphone ? » (lot C, ADR 0405, C22 ; chacun le sien, lot C2, ADR 0414) : les personnes dont un téléphone de l'application
+ * est découvert ET que CE compte a le droit de faire sonner — la sienne, ou toutes pour un administrateur —, lues UNE fois à
+ * l'ouverture (`loggia/telephones`). Le bouton n'existe que pour elles, et seulement avec le composant : l'écran ne propose rien
+ * que le serveur refuserait. */
 function useTelephones() {
   const [personnes, setPersonnes] = useState([]);
   useEffect(() => {
@@ -63,7 +68,7 @@ function useTelephones() {
  * sous la ligne, avec le rappel des alertes critiques : sans elles, un iPhone reste muet. Le serveur ne sonne qu'une fois toutes
  * les 30 s par personne ; il le dit, l'écran le répète. Rien ne sonne tout seul. */
 export function BoutonSonner({ person, nom }) {
-  const [issue, setIssue] = useState(null); // null | 'envoi' | 'ok' | 'refus' | { attendre }
+  const [issue, setIssue] = useState(null); // null | 'envoi' | 'ok' | 'refus' | 'pas_le_sien' | { attendre }
   const minuterie = useRef(null);
   useEffect(() => () => clearTimeout(minuterie.current), []);
   const sonner = () => {
@@ -72,12 +77,13 @@ export function BoutonSonner({ person, nom }) {
     clearTimeout(minuterie.current);
     setIssue('envoi');
     Promise.resolve(h.callWS({ type: 'loggia/telephone/sonner', person }))
-      .then((r) => setIssue(r && r.attendre ? { attendre: r.attendre } : r && r.envoye ? 'ok' : 'refus'), () => setIssue('refus'))
+      .then((r) => setIssue(r && r.attendre ? { attendre: r.attendre } : r && r.envoye ? 'ok' : 'refus'), (e) => setIssue(e && e.code === 'telephone_pas_le_sien' ? 'pas_le_sien' : 'refus'))
       .then(() => { minuterie.current = setTimeout(() => setIssue(null), 5000); });
   };
   const message = issue === 'ok' ? tr('Le téléphone sonne. S’il reste muet, autorisez les alertes critiques de l’application Home Assistant.')
     : issue === 'refus' ? tr('Le téléphone n’a pas pu être joint.')
-      : issue && issue.attendre ? tr('Il vient de sonner : réessayez dans {n} s.', { n: issue.attendre }) : null;
+      : issue === 'pas_le_sien' ? REFUS_TELEPHONE.telephone_pas_le_sien()
+        : issue && issue.attendre ? tr('Il vient de sonner : réessayez dans {n} s.', { n: issue.attendre }) : null;
   return (<>
     <BoutonConfirme libelle={tr('Faire sonner')} nom={tr('Faire sonner le téléphone de {nom}', { nom })} onConfirme={sonner} style={{ flexShrink: 0, minHeight: 36 }} />
     {/* La région est toujours montée (ADR 0107) : remplie à son apparition, elle se tairait. Vide, elle sort du flux. */}

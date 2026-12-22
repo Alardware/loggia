@@ -103,6 +103,13 @@ export const CLES_TELEPHONE = [
   'Loggia — confort',
   'À surveiller : {liste}',
   '{piece} : risque de gel, {v}',
+  /* Les appareils sur le téléphone (lot C2, ADR 0414 ; veilles_appareils.py) : la tablette murale qui se décharge, la cuve presque vide et
+   * sa date de commande, la voiture à brancher le soir, l'encre presque vide. */
+  '{nom} : {n} %, pas sur secteur',
+  '{nom} : presque vide ({n} %)',
+  '{nom} : commandez maintenant',
+  '{nom} : {n} %, pas branchée',
+  '{nom} : encre presque vide',
 ];
 
 /* Ce que le serveur dit ou montre SANS passer par le telephone (chantier Mode

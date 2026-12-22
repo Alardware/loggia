@@ -39,6 +39,9 @@ enregistrerRefus((await import('../src/refusrobots.js')).REFUS_ROBOTS);
  * `enregistrerRefus`, que le démarrage aurait dû exporter de plus. La table
  * est versée ici pour que ce test la confronte aux codes du composant. */
 enregistrerRefus((await import('../src/versions.js')).REFUS_VERSIONS);
+/* ASSERTION MODIFIÉE (15/12, ADR 0414) : le refus « pas le sien » de « Faire sonner » se dit par la feuille des présences, chargée à la
+ * demande (refustelephone.js) ; enregistré ici comme elle le fait. */
+enregistrerRefus((await import('../src/refustelephone.js')).REFUS_TELEPHONE);
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lire = (...p) => readFileSync(join(RACINE, ...p), 'utf8').replace(/\r\n/g, '\n');

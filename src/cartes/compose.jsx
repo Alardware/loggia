@@ -9,7 +9,7 @@
  * pose sous la clé `obj:app:<appareil>`, dans Objets comme dans une pièce ou en favori.
  */
 import { Suspense, useState } from 'react';
-import { SqueletteFiche } from '../squelettes.jsx';
+import { SqueletteFiche, Attente } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet } from '../ui.jsx';
 import { LOGGIA_INDEX, getHass } from '../state.js';
@@ -41,7 +41,8 @@ function composeDeCle(cle, S = null) {
   const appareil = String(cle || '').slice(CLE_COMPOSE.length);
   return composesDe(LOGGIA_INDEX, S || (getHass() || {}).states || {}).find(c => c.appareil === appareil) || null;
 }
-const repli = (chip) => <div className="o-rmcard" style={chip ? { height: '100%' } : RM_CARD} />;
+// La case vide tient le squelette de la page au démarrage (`Attente`) : la carte n'apparaît pas vide sous les yeux.
+const repli = (chip) => <div className="o-rmcard" style={chip ? { height: '100%' } : RM_CARD}><Attente /></div>;
 
 /** La carte d'un appareil composé, large ou compacte (`chip`) — rien quand la découverte ne le connaît plus. */
 export function CarteCompose({ cle, hass, label = null, onOpen = null, chip = false }) {

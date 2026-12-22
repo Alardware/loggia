@@ -130,7 +130,8 @@ test('P13b : useParTranches montre le premier écran, puis la suite à chaque to
 });
 
 test('P13b : Objets s’affiche par tranches, l’édition et les sections de Capteurs restent entières', () => {
-  assert.ok(objets.includes("import { useParTranches } from '../partranches.js';"));
+  // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : Objets importe aussi `useTenirJusquaPlein`.
+  assert.ok(objets.includes("import { useParTranches, useTenirJusquaPlein } from '../partranches.js';"));
   assert.ok(objets.includes('const nMontrees = useParTranches(visibles.length, { cle: actuel, tout: edit });'));
   assert.ok(objets.includes('{visibles.slice(0, nMontrees).map(o => (edit'), 'la grille ne dessine que les tranches arrivées');
   assert.ok(objets.includes('<SectionsCapteursVive hass={hass} titre={titreFiltre} objets={visibles} cellule={cellule} />'), 'les sections de Capteurs gardent toute la liste');

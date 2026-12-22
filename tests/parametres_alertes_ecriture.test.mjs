@@ -82,7 +82,8 @@ test('point 5 : un refus (`not_admin`) RAMÈNE la bascule — elle ne ment pas',
   const bandeau = m.trouver(e => e.props && e.props.role === 'alert');
   const dit = m.trouver(e => e.type === 'span' && typeof e.props.children === 'string' && /administrat|loggia_alertes/i.test(e.props.children));
   assert.ok(bandeau.length > 0 && dit.length > 0, 'et le refus se dit, en haut');
-  assert.equal(m.trouver(e => e.props && typeof e.props.desc === 'string' && /administrat|loggia_alertes/i.test(e.props.desc)).length, 0, 'plus dans la ligne de l’essai');
+  /* ASSERTION MODIFIÉE (15/12, ADR 0414) : la ligne « Tablette murale à plat » dit « Aux administrateurs » ; ce n'est pas un refus. */
+  assert.equal(m.trouver(e => e.props && typeof e.props.desc === 'string' && /administrat|loggia_alertes/i.test(e.props.desc) && !/^Sous 20 %/.test(e.props.desc)).length, 0, 'plus dans la ligne de l’essai');
 });
 
 test('point 6 : deux réglages rapides sur deux clés différentes — le second ne perd pas le premier', async () => {

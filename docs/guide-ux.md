@@ -645,19 +645,21 @@ seulement si l'intégration Open Plantbook publie ses actions.
 **La règle.** Tant qu'une page, une vue ou le contenu d'une fiche n'est pas arrivé, des formes grises tiennent sa place, à
 la hauteur qu'il prendra, sans texte ni chiffre. Elles n'apparaissent qu'après un court délai, pulsent en opacité
 seulement, restent immobiles sous « réduire les animations » et « Animations réduites », et disparaissent dès que le
-contenu est là. Une feuille chargée tout entière à la demande et les surcouches (assistant, code, accueil des nouveaux)
+contenu est là. Au démarrage, le squelette de la page ne part qu'une fois le premier écran entier, d'un bloc, et au plus
+4 s après le début du chargement. Une feuille chargée tout entière à la demande et les surcouches (assistant, code, accueil des nouveaux)
 n'en ont pas : un cadre provisoire rejouerait leur ouverture une seconde fois.
 
 **Pourquoi.** Sur une tablette murale ou un téléphone lent, une vue met plusieurs secondes à arriver : un écran vide fait
-croire que rien ne se passe, et un chiffre inventé le temps du chargement trompe (ADR 0394).
+croire que rien ne se passe, et un chiffre inventé le temps du chargement trompe (ADR 0394). Un écran qui se remplit
+ensuite sous les yeux, carte après carte, fait justement ce que le squelette devait éviter.
 
 **Oui.** `<Suspense fallback={<SqueletteFiche hauteur={260} />}>` dans une feuille ; `<SqueletteVue />` sous l'en-tête d'une
 vue ; le squelette de l'Accueil dans `index.html`, avant que Loggia démarre.
 **Non.** `fallback={null}` ou une `<div>` vide de 260 px sous l'en-tête d'une fiche ; une tuile « 0 W » le temps que la
-mesure arrive.
+mesure arrive ; le squelette de la page qui part au premier dessin de la barre latérale, puis les cartes une à une.
 
-**Tenu par.** `src/squelettes.jsx` › `SqueletteFiche` · `src/squelettes.jsx` › `SqueletteVue` · ADR 0394, 0396 ·
-`tests/squelettes_1012.test.mjs`
+**Tenu par.** `src/squelettes.jsx` › `SqueletteFiche` · `src/squelettes.jsx` › `SqueletteVue` ·
+`src/premierecran.js` › `tenir` · ADR 0394, 0396 · `tests/squelettes_1012.test.mjs` · `tests/premierecran_2112.test.mjs`
 
 ---
 

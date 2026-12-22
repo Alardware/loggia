@@ -11,7 +11,7 @@
  * celle qu'on veut (`enBornes`), la première à défaut.
  */
 import { Suspense, useState } from 'react';
-import { SqueletteFiche } from '../squelettes.jsx';
+import { SqueletteFiche, Attente } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet } from '../ui.jsx';
 import { enBorne, enBornes, LOGGIA_INDEX } from '../state.js';
@@ -27,7 +27,8 @@ const FicheBorneContent = lazyRecharge(() => import('../ficheborne.jsx'));
 
 /** Le nom de la borne : celui de son APPAREIL (« Wallbox »), pas celui de sa puissance. */
 const nomBorne = (b) => { const d = b && LOGGIA_INDEX && LOGGIA_INDEX.deviceMeta ? LOGGIA_INDEX.deviceMeta.get(b.appareil) : null; return (d && d.name) || null; };
-const repli = (chip) => <div className="o-rmcard" style={chip ? { height: '100%' } : RM_CARD} />;
+// La case vide tient le squelette de la page au démarrage (`Attente`) : la carte n'apparaît pas vide sous les yeux.
+const repli = (chip) => <div className="o-rmcard" style={chip ? { height: '100%' } : RM_CARD}><Attente /></div>;
 /** Les entités de la borne que l'écran suit, et sa puissance — une clé BRUYANTE, arrondie à 10 W. */
 const clesBorne = (b) => (b ? [b.puissance, b.courant, b.prise, b.statut, b.interrupteur, b.energie].filter(Boolean) : []);
 

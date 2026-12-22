@@ -626,6 +626,10 @@ const APPAREILS = {
   'Cuve de fioul volume': { en: 'Heating oil tank volume', de: 'Heizöltank Volumen', nl: 'Stookolietank volume', it: 'Serbatoio del gasolio volume', es: 'Depósito de gasóleo volumen', pl: 'Zbiornik oleju opałowego objętość' },
   'Cuve de fioul niveau': { en: 'Heating oil tank level', de: 'Heizöltank Füllstand', nl: 'Stookolietank niveau', it: 'Serbatoio del gasolio livello', es: 'Depósito de gasóleo nivel', pl: 'Zbiornik oleju opałowego poziom' },
   'Jauge de cuve': { en: 'Tank gauge', de: 'Tankanzeige', nl: 'Tankmeter', it: 'Indicatore di livello', es: 'Medidor de depósito', pl: 'Wskaźnik poziomu' },
+  // Lot C2 (ADR 0414) : une cuve que Loggia ne reconnaît pas seule — un capteur à ultrasons sous la cuve, qui mesure la hauteur du liquide en mm.
+  'Cuve d’eau de pluie': { en: 'Rainwater tank', de: 'Regenwassertank', nl: 'Regenwatertank', it: 'Serbatoio dell’acqua piovana', es: 'Depósito de agua de lluvia', pl: 'Zbiornik na deszczówkę' },
+  'Cuve d’eau de pluie hauteur': { en: 'Rainwater tank height', de: 'Regenwassertank Höhe', nl: 'Regenwatertank hoogte', it: 'Serbatoio dell’acqua piovana altezza', es: 'Depósito de agua de lluvia altura', pl: 'Zbiornik na deszczówkę wysokość' },
+  'Capteur à ultrasons': { en: 'Ultrasonic sensor', de: 'Ultraschallsensor', nl: 'Ultrasone sensor', it: 'Sensore a ultrasuoni', es: 'Sensor ultrasónico', pl: 'Czujnik ultradźwiękowy' },
   // L'électroménager connecté (lot G, M1 ; ADR 0409) : un lave-linge qui tourne et un sèche-linge fini, aux mots de deux intégrations.
   'Lave-linge': { en: 'Washing machine', de: 'Waschmaschine', nl: 'Wasmachine', it: 'Lavatrice', es: 'Lavadora', pl: 'Pralka' },
   'Sèche-linge': { en: 'Tumble dryer', de: 'Trockner', nl: 'Droger', it: 'Asciugatrice', es: 'Secadora', pl: 'Suszarka' },
@@ -996,6 +1000,8 @@ function etatsInitiaux() {
      * bas. La tablette murale (C20), une application compagnon qu'aucune personne ne porte : 14 %, elle se décharge. */
     'sensor.cuve_fioul_volume': s(1110, { friendly_name: 'Cuve de fioul volume', device_class: 'volume_storage', unit_of_measurement: 'L', state_class: 'measurement' }),
     'sensor.cuve_fioul_niveau': s(37, { friendly_name: 'Cuve de fioul niveau', unit_of_measurement: '%', state_class: 'measurement' }),
+    // Lot C2 (ADR 0414) : une distance en mm, sans volume ni classe de cuve — Loggia n'y voit PAS de cuve avant que l'administrateur le dise.
+    'sensor.cuve_pluie_hauteur': s(540, { friendly_name: 'Cuve d’eau de pluie hauteur', device_class: 'distance', unit_of_measurement: 'mm', state_class: 'measurement' }),
     'sensor.imprimante_etat': s(etiquette('prête'), { friendly_name: 'Imprimante état' }),
     'sensor.imprimante_toner_noir': s(62, { friendly_name: 'Imprimante toner noir', unit_of_measurement: '%', state_class: 'measurement' }),
     'sensor.imprimante_toner_cyan': s(35, { friendly_name: 'Imprimante toner cyan', unit_of_measurement: '%', state_class: 'measurement' }),
@@ -1175,6 +1181,9 @@ function etatsInitiaux() {
   };
   PIECES.forEach(([cle, nom, t, h, co2]) => {
     states['sensor.' + cle + '_temperature'] = s(t, { friendly_name: lieu(nom) + ' ' + etiquette('température'), unit_of_measurement: '°C', device_class: 'temperature' });
+    /* La sonde de l'entrée s'est tue il y a un peu plus de 3 h (plan de la maison, 15/12) : le plan hachure son sol et dit
+     * « il y a 3 h » — la démo porte le cas d'une mesure ancienne. */
+    if (cle === 'entree') Object.assign(states['sensor.' + cle + '_temperature'], { last_updated: ilYaMin(185), last_changed: ilYaMin(185) });
     states['sensor.' + cle + '_humidite'] = s(h, { friendly_name: lieu(nom) + ' ' + etiquette('humidité'), unit_of_measurement: '%', device_class: 'humidity' });
     if (co2 != null) states['sensor.' + cle + '_co2'] = s(co2, { friendly_name: lieu(nom) + ' CO2', unit_of_measurement: 'ppm', device_class: 'carbon_dioxide' });
     /* Le salon a une lampe de COULEUR, les autres non : c'est ce qui permet
@@ -2045,7 +2054,7 @@ export function historiqueDemo(chemin, states) {
  * (M4), les toners de l'imprimante (M13). Et la qualité du lien du détecteur de l'entrée : 38 sur 255 juste avant qu'il se taise (C23). */
 const DECLINS_DEMO = {
   'sensor.porte_service_pile': [0.9, null, 0], 'sensor.aspirateur_filtre': [1.1, null, 0],
-  'sensor.cuve_fioul_niveau': [1.4, 20, 30], 'sensor.cuve_fioul_volume': [42, 20, 900],
+  'sensor.cuve_fioul_niveau': [1.4, 20, 30], 'sensor.cuve_fioul_volume': [42, 20, 900], 'sensor.cuve_pluie_hauteur': [6, null, 0],
   'sensor.imprimante_toner_noir': [0.2, null, 0], 'sensor.imprimante_toner_cyan': [0.3, null, 0],
   'sensor.imprimante_toner_magenta': [0.25, null, 0], 'sensor.imprimante_toner_jaune': [0.3, null, 0],
 };
@@ -4653,6 +4662,7 @@ function indexDemo(states) {
       { id: 'fontaine', name: etiquette('Fontaine'), area: 'cuisine', manufacturer: 'Démo', model: etiquette('Fontaine à eau'), firmware: null, via: null, entry_type: null, integration: 'petkit' },
       // La cuve, l'imprimante, la tablette murale (lot C, ADR 0405).
       { id: 'cuve_fioul', name: etiquette('Cuve de fioul'), area: 'technique', manufacturer: 'Démo', model: etiquette('Jauge de cuve'), firmware: null, via: null, entry_type: null, integration: 'esphome' },
+      { id: 'cuve_pluie', name: etiquette('Cuve d’eau de pluie'), area: 'technique', manufacturer: 'Démo', model: etiquette('Capteur à ultrasons'), firmware: null, via: null, entry_type: null, integration: 'esphome' },
       // L'électroménager connecté (lot G, M1 ; ADR 0409).
       { id: 'lave_linge', name: etiquette('Lave-linge'), area: 'sdb', manufacturer: 'Démo', model: etiquette('Électroménager connecté'), firmware: null, via: null, entry_type: null, integration: 'home_connect' },
       { id: 'seche_linge', name: etiquette('Sèche-linge'), area: 'sdb', manufacturer: 'Démo', model: etiquette('Électroménager connecté'), firmware: null, via: null, entry_type: null, integration: 'miele' },
@@ -4892,6 +4902,24 @@ export function reglesDemo(states) {
 // La dernière sonnerie demandée par personne (lot C, ADR 0405, C22) : en mémoire, comme le composant.
 const SONNERIES_DEMO = {};
 
+/* « Où est mon téléphone ? » (lot C, ADR 0405, C22 ; chacun le sien, lot C2, ADR 0414) : Camille et Alex ont un téléphone découvert, comme dans les
+ * destinataires. Comme le serveur (`telephone.py`) : un compte ordinaire ne fait sonner que SA personne — celle dont `user_id` est le compte, Alex — et
+ * ne la voit qu'elle dans la liste ; un administrateur les voit toutes. La démo ne fait rien sonner : elle répond comme le composant. */
+export function telephonesDemo(states, ordinaire) {
+  return destinatairesDemo(states, {}).personnes
+    .filter(p => p.appareils.length && (!ordinaire || ((states[p.person] || {}).attributes || {}).user_id === ID_COMPTE_DEMO)).map(p => p.person);
+}
+/** La réponse de `loggia/telephone/sonner` : le refus nommé d'une autre personne que la sienne, une sonnerie toutes les 30 s par personne. */
+export function sonnerDemo(person, states, ordinaire, maintenant = Date.now()) {
+  if (ordinaire && ((states[person] || {}).attributes || {}).user_id !== ID_COMPTE_DEMO) {
+    return Promise.reject({ code: 'telephone_pas_le_sien', message: 'ce telephone n\'est pas le votre : ' + person });
+  }
+  if (telephonesDemo(states, false).indexOf(person) < 0) return Promise.reject({ code: 'invalid_format', message: 'aucun telephone a faire sonner pour cette personne' });
+  const avant = SONNERIES_DEMO[person] || 0;
+  if (maintenant - avant < 30000) return Promise.resolve({ envoye: false, attendre: Math.max(1, Math.round((30000 - (maintenant - avant)) / 1000)) });
+  SONNERIES_DEMO[person] = maintenant;
+  return Promise.resolve({ envoye: true, attendre: 0 });
+}
 /* Qui reçoit quoi (chantier G2 ; ADR 0301) : la forme de `loggia/notifications/destinataires`. Camille a
  * l'application compagnon — son traceur porte le nom du téléphone — et administre la maison, comme le compte
  * « Démo » ; les autres personnes n'ont pas de téléphone relié. Les corrections sont celles de `loggia_alertes`. */
@@ -4900,7 +4928,9 @@ function destinatairesDemo(states, alertes) {
   const tel = (states['device_tracker.telephone_de_camille'] || {}).attributes || {};
   const personnes = Object.keys(states).filter(id => id.indexOf('person.') === 0).sort().map((id) => {
     const st = states[id];
-    const appareils = id === 'person.camille' ? [{ service: 'mobile_app_telephone_de_camille', nom: tel.friendly_name || 'Camille' }] : [];
+    // Camille et Alex ont chacun l'application compagnon (lot C2, ADR 0414 : « chacun le sien » se voit avec deux téléphones).
+    const appareils = id === 'person.camille' ? [{ service: 'mobile_app_telephone_de_camille', nom: tel.friendly_name || 'Camille' }]
+      : id === 'person.alex' ? [{ service: 'mobile_app_telephone_d_alex', nom: ((states['device_tracker.telephone_d_alex'] || {}).attributes || {}).friendly_name || 'Alex' }] : [];
     const c = corr[id] || {};
     // Les exclusions par public (relecture du 30/10) : la sûreté n'en a jamais.
     const brut = c.exclus;
@@ -5551,6 +5581,8 @@ const COMPOSES_DEMO = {
   }],
   // La cuve de fioul (lot C, M4) : une jauge ESPHome, sans clé de traduction — sa classe `volume_storage` la fait reconnaître.
   cuve_fioul: ['esphome', { 'sensor.cuve_fioul_volume': [null, null], 'sensor.cuve_fioul_niveau': [null, null] }],
+  // La cuve d'eau de pluie (lot C2, ADR 0414) : un capteur de distance seul — ni volume, ni pourcentage : un administrateur la désigne.
+  cuve_pluie: ['esphome', { 'sensor.cuve_pluie_hauteur': [null, null] }],
   // L'imprimante (lot C, M13), aux clés de l'intégration Brother.
   imprimante: ['brother', {
     'sensor.imprimante_etat': ['status', null], 'sensor.imprimante_toner_noir': ['black_toner_remaining', null],
@@ -8248,20 +8280,14 @@ export function installerDemo(langue) {
         faux.setItem('loggia_collecte', JSON.stringify(etat));
         return Promise.resolve(etat);
       }
-      /* « Où est mon téléphone ? » (lot C, ADR 0405, C22) : Camille a un téléphone découvert, comme dans les destinataires. La démo
-       * ne fait rien sonner : elle répond comme le composant, une sonnerie toutes les 30 s par personne. */
-      if (msg && msg.type === 'loggia/telephones') {
-        return Promise.resolve({ personnes: destinatairesDemo(states, lireCfgDemo('loggia_alertes')).personnes.filter(p => p.appareils.length).map(p => p.person) });
-      }
-      if (msg && msg.type === 'loggia/telephone/sonner') {
-        const t = Date.now(), avant = SONNERIES_DEMO[msg.person] || 0;
-        if (t - avant < 30000) return Promise.resolve({ envoye: false, attendre: Math.max(1, Math.round((30000 - (t - avant)) / 1000)) });
-        if (msg.person !== 'person.camille') return Promise.reject({ code: 'invalid_format', message: 'aucun telephone a faire sonner pour cette personne' });
-        SONNERIES_DEMO[msg.person] = t;
-        return Promise.resolve({ envoye: true, attendre: 0 });
-      }
+      /* « Où est mon téléphone ? » (lot C, ADR 0405, C22 ; chacun le sien, lot C2, ADR 0414) : Camille et Alex ont un téléphone
+       * découvert, comme dans les destinataires. Comme le serveur : un compte ordinaire ne fait sonner que SA personne (celle dont
+       * `user_id` est le compte, Alex) et ne voit qu'elle dans la liste ; un administrateur les voit toutes. La démo ne fait rien
+       * sonner : elle répond comme le composant, une sonnerie toutes les 30 s par personne. */
+      if (msg && msg.type === 'loggia/telephones') return Promise.resolve({ personnes: telephonesDemo(states, ordinaire) });
+      if (msg && msg.type === 'loggia/telephone/sonner') return sonnerDemo(msg.person, states, ordinaire);
       // Les services notify : ceux que la section Alertes propose comme cible.
-      if (msg && msg.type === 'get_services') return Promise.resolve({ notify: { mobile_app_telephone_de_camille: {}, notify: {}, persistent_notification: {} } });
+      if (msg && msg.type === 'get_services') return Promise.resolve({ notify: { mobile_app_telephone_de_camille: {}, mobile_app_telephone_d_alex: {}, notify: {}, persistent_notification: {} } });
       if (msg && msg.type === 'loggia/fenetres/etat') return Promise.resolve(fenetresDemo());
       if (msg && msg.type === 'loggia/fenetres/config') {
         return Promise.resolve({ config: fenetresPatch(msg.patch) });

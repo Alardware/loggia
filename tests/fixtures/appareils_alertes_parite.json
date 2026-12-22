@@ -1,0 +1,3152 @@
+{
+ "//": "Cas joues a l'identique par tests/lotc2_appareils.test.mjs (ecran) et tests/python/test_lotc2_appareils.py (serveur) : l'ecran et le telephone disent la meme chose (lot C2, ADR 0414).",
+ "cas": [
+  {
+   "nom": "tablette basse qui ne charge pas",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [
+     [
+      "tab",
+      14
+     ]
+    ],
+    "cuve": [],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "19,5 s'arrondit vers le haut, comme l'ecran",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "19.5",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "not_charging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [
+     [
+      "tab",
+      20
+     ]
+    ],
+    "cuve": [],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "a 20 %, pas sous 20",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "20",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "en charge : rien",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "charging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "sans etat de charge : on ne dit rien",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "la casse ne compte pas (mobile_app)",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "mobile_app",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "mobile_app",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "Discharging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [
+     [
+      "tab",
+      14
+     ]
+    ],
+    "cuve": [],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "deux freres qui se contredisent : en charge l'emporte",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "binary_sensor.tab_cable",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    },
+    "binary_sensor.tab_cable": {
+     "state": "on",
+     "attributes": {
+      "device_class": "plug"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "deux freres qui se contredisent, dans l'autre ordre : en charge l'emporte",
+   "entrees": [
+    {
+     "id": "binary_sensor.a_cable",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    },
+    "binary_sensor.a_cable": {
+     "state": "on",
+     "attributes": {
+      "device_class": "plug"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "en charge lu d'abord, puis un cable debranche : en charge l'emporte",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "binary_sensor.z_cable",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "charging",
+     "attributes": {}
+    },
+    "binary_sensor.z_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "une autre plateforme n'est pas une tablette",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "esphome",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "le telephone d'une personne reste hors champ",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "device_tracker.tab",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    },
+    "device_tracker.tab": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [
+    {
+     "entity_id": "person.sam",
+     "attributes": {
+      "device_trackers": [
+       "device_tracker.tab"
+      ]
+     }
+    }
+   ],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "une batterie desactivee ne compte pas",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": true,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "une batterie muette : rien",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "unavailable",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "cuve reconnue a son volume, presque vide",
+   "entrees": [
+    {
+     "id": "sensor.c_volume",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "sensor.c_niveau",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    }
+   ],
+   "etats": {
+    "sensor.c_volume": {
+     "state": "1110",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "L"
+     }
+    },
+    "sensor.c_niveau": {
+     "state": "8",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "cuve",
+      8.0,
+      true
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "a 10 %, presque vide (<=)",
+   "entrees": [
+    {
+     "id": "sensor.c_volume",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "sensor.c_niveau",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    }
+   ],
+   "etats": {
+    "sensor.c_volume": {
+     "state": "1110",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "L"
+     }
+    },
+    "sensor.c_niveau": {
+     "state": "10",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "cuve",
+      10.0,
+      true
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "cuve a 37 %",
+   "entrees": [
+    {
+     "id": "sensor.c_volume",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "sensor.c_niveau",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    }
+   ],
+   "etats": {
+    "sensor.c_volume": {
+     "state": "1110",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "L"
+     }
+    },
+    "sensor.c_niveau": {
+     "state": "37",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "cuve",
+      37.0,
+      false
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "cuve sans pourcentage : on ne sait pas",
+   "entrees": [
+    {
+     "id": "sensor.c_volume",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    }
+   ],
+   "etats": {
+    "sensor.c_volume": {
+     "state": "900",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "L"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "cuve",
+      null,
+      false
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "des millilitres ne font pas une cuve",
+   "entrees": [
+    {
+     "id": "sensor.l_volume",
+     "device": "lave",
+     "platform": "home_connect",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Lave-linge"
+    }
+   ],
+   "etats": {
+    "sensor.l_volume": {
+     "state": "400",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "mL"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "un chauffe-eau sur l'appareil : pas une cuve",
+   "entrees": [
+    {
+     "id": "sensor.c_volume",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "sensor.c_niveau",
+     "device": "cuve",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "water_heater.ballon",
+     "device": "cuve",
+     "platform": "demo",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    }
+   ],
+   "etats": {
+    "sensor.c_volume": {
+     "state": "1110",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "L"
+     }
+    },
+    "sensor.c_niveau": {
+     "state": "8",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "water_heater.ballon": {
+     "state": "eco",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "pourcentage sans classe, designe : presque vide",
+   "entrees": [
+    {
+     "id": "sensor.p_pct",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_pct": {
+     "state": "9",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "delai": 3,
+     "mesure": "sensor.p_pct",
+     "hauteur": 0,
+     "unite": null
+    }
+   },
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "pluie",
+      9.0,
+      true
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "pourcentage sans classe, NON designe : rien",
+   "entrees": [
+    {
+     "id": "sensor.p_pct",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_pct": {
+     "state": "9",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "designation d'un autre capteur : rien",
+   "entrees": [
+    {
+     "id": "sensor.p_pct",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_pct": {
+     "state": "9",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "mesure": "sensor.ailleurs"
+    }
+   },
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "distance en mm, hauteur 1800 mm : 8,3 %",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "150",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "mesure": "sensor.p_dist",
+     "hauteur": 1800,
+     "unite": "mm"
+    }
+   },
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "pluie",
+      8.3,
+      true
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "distance sans hauteur : pas de cuve",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "150",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "mesure": "sensor.p_dist",
+     "hauteur": 0,
+     "unite": "mm"
+    }
+   },
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "distance non designee : rien",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "150",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "distance en cm, hauteur ecrite en cm : 1800 mm = 180 cm",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "15",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "cm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "mesure": "sensor.p_dist",
+     "hauteur": 180,
+     "unite": "cm"
+    }
+   },
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "pluie",
+      8.3,
+      true
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "distance a mi-hauteur : 50 %",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "900",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "mesure": "sensor.p_dist",
+     "hauteur": 1800,
+     "unite": "mm"
+    }
+   },
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "pluie",
+      50.0,
+      false
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "distance au-dela de la hauteur : 100 % au plus",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "2500",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": {
+     "mesure": "sensor.p_dist",
+     "hauteur": 1800,
+     "unite": "mm"
+    }
+   },
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [
+     [
+      "pluie",
+      100.0,
+      false
+     ]
+    ],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "l'ancienne forme (un nombre) ne designe rien",
+   "entrees": [
+    {
+     "id": "sensor.p_dist",
+     "device": "pluie",
+     "platform": "esphome",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve pluie"
+    }
+   ],
+   "etats": {
+    "sensor.p_dist": {
+     "state": "150",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mm"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": {
+    "pluie": 7
+   },
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "voiture a 14 %, pas branchee, le soir",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "voiture",
+      14
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
+   "nom": "voiture a 14 %, le jour : rien",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": false,
+   "attendu": null
+  },
+  {
+   "nom": "voiture a 20 % : pas sous 20",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "20",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "voiture a 19,5 % : 20 arrondi, comme l'ecran",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "19.5",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "voiture",
+      20
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
+   "nom": "branchee : rien",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "on",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "en charge : rien",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_charge",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery_charging",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "binary_sensor.v_charge": {
+     "state": "on",
+     "attributes": {
+      "device_class": "battery_charging"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "en route (vitesse) : rien",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_vitesse",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "speed",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "sensor.v_vitesse": {
+     "state": "50",
+     "attributes": {
+      "device_class": "speed"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "en route (mouvement) : rien",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_roule",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "moving",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "binary_sensor.v_roule": {
+     "state": "on",
+     "attributes": {
+      "device_class": "moving"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "a l'arret : alerte",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_vitesse",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "speed",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_roule",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "moving",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "sensor.v_vitesse": {
+     "state": "0",
+     "attributes": {
+      "device_class": "speed"
+     }
+    },
+    "binary_sensor.v_roule": {
+     "state": "off",
+     "attributes": {
+      "device_class": "moving"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "voiture",
+      14
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
+   "nom": "la 12 V n'est jamais la traction",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_12v",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "car_battery_percentage",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "sensor.v_12v": {
+     "state": "5",
+     "attributes": {
+      "device_class": "battery"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "voiture",
+      14
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
+   "nom": "sans prise ni charge publiees : on ne sait pas",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "un robot n'est pas une voiture",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "vacuum.robot",
+     "device": "voiture",
+     "platform": "roborock",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "vacuum.robot": {
+     "state": "docked",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "un telephone n'est pas une voiture",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.tel_x",
+     "device": "voiture",
+     "platform": "mobile_app",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    },
+    "sensor.tel_x": {
+     "state": "3",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "toner jaune a 4 % : encre presque vide (le tambour use n'en est pas une)",
+   "entrees": [
+    {
+     "id": "sensor.b_etat",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "status",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_jaune",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "yellow_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_noir",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "black_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_tambour",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "drum_remaining_life",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    }
+   ],
+   "etats": {
+    "sensor.b_etat": {
+     "state": "ready",
+     "attributes": {}
+    },
+    "sensor.b_jaune": {
+     "state": "4",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_noir": {
+     "state": "62",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_tambour": {
+     "state": "2",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [],
+    "encre": [
+     "bro"
+    ]
+   }
+  },
+  {
+   "nom": "a 5 %, presque vide (<=)",
+   "entrees": [
+    {
+     "id": "sensor.b_etat",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "status",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_jaune",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "yellow_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_noir",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "black_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_tambour",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "drum_remaining_life",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    }
+   ],
+   "etats": {
+    "sensor.b_etat": {
+     "state": "ready",
+     "attributes": {}
+    },
+    "sensor.b_jaune": {
+     "state": "5",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_noir": {
+     "state": "62",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_tambour": {
+     "state": "2",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [],
+    "encre": [
+     "bro"
+    ]
+   }
+  },
+  {
+   "nom": "a 6 %, rien",
+   "entrees": [
+    {
+     "id": "sensor.b_etat",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "status",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_jaune",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "yellow_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_noir",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "black_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_tambour",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "drum_remaining_life",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    }
+   ],
+   "etats": {
+    "sensor.b_etat": {
+     "state": "ready",
+     "attributes": {}
+    },
+    "sensor.b_jaune": {
+     "state": "6",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_noir": {
+     "state": "62",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_tambour": {
+     "state": "2",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "une imprimante endormie : rien",
+   "entrees": [
+    {
+     "id": "sensor.b_etat",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "status",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_jaune",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "yellow_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_noir",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "black_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_tambour",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "drum_remaining_life",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    }
+   ],
+   "etats": {
+    "sensor.b_etat": {
+     "state": "ready",
+     "attributes": {}
+    },
+    "sensor.b_jaune": {
+     "state": "unavailable",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_noir": {
+     "state": "62",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_tambour": {
+     "state": "2",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "IPP : le bac de recuperation qui se remplit n'est pas une encre",
+   "entrees": [
+    {
+     "id": "sensor.i_etat",
+     "device": "ipp",
+     "platform": "ipp",
+     "classe": "",
+     "cle": "printer",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Jet"
+    },
+    {
+     "id": "sensor.i_noir",
+     "device": "ipp",
+     "platform": "ipp",
+     "classe": "",
+     "cle": "marker",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Jet"
+    },
+    {
+     "id": "sensor.i_usage",
+     "device": "ipp",
+     "platform": "ipp",
+     "classe": "",
+     "cle": "marker",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Jet"
+    }
+   ],
+   "etats": {
+    "sensor.i_etat": {
+     "state": "idle",
+     "attributes": {
+      "uri_supported": "ipp://x/ipp/print"
+     }
+    },
+    "sensor.i_noir": {
+     "state": "55",
+     "attributes": {
+      "marker_type": "ink-cartridge"
+     }
+    },
+    "sensor.i_usage": {
+     "state": "2",
+     "attributes": {
+      "marker_type": "waste-ink"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "IPP : cartouche noire a 3 %",
+   "entrees": [
+    {
+     "id": "sensor.i_etat",
+     "device": "ipp",
+     "platform": "ipp",
+     "classe": "",
+     "cle": "printer",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Jet"
+    },
+    {
+     "id": "sensor.i_noir",
+     "device": "ipp",
+     "platform": "ipp",
+     "classe": "",
+     "cle": "marker",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Jet"
+    },
+    {
+     "id": "sensor.i_usage",
+     "device": "ipp",
+     "platform": "ipp",
+     "classe": "",
+     "cle": "marker",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Jet"
+    }
+   ],
+   "etats": {
+    "sensor.i_etat": {
+     "state": "idle",
+     "attributes": {
+      "uri_supported": "ipp://x/ipp/print"
+     }
+    },
+    "sensor.i_noir": {
+     "state": "3",
+     "attributes": {
+      "marker_type": "ink-cartridge"
+     }
+    },
+    "sensor.i_usage": {
+     "state": "2",
+     "attributes": {
+      "marker_type": "waste-ink"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [],
+    "encre": [
+     "ipp"
+    ]
+   }
+  },
+  {
+   "nom": "trois appareils, trois alertes",
+   "entrees": [
+    {
+     "id": "sensor.tab_batterie",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.tab_charge",
+     "device": "tab",
+     "platform": "fully_kiosk",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Tablette salon"
+    },
+    {
+     "id": "sensor.c_volume",
+     "device": "cuve2",
+     "platform": "esphome",
+     "classe": "volume_storage",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "sensor.c_niveau",
+     "device": "cuve2",
+     "platform": "esphome",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Cuve fioul"
+    },
+    {
+     "id": "sensor.b_etat",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "status",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_jaune",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "yellow_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_noir",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "black_toner_remaining",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    },
+    {
+     "id": "sensor.b_tambour",
+     "device": "bro",
+     "platform": "brother",
+     "classe": "",
+     "cle": "drum_remaining_life",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Laser"
+    }
+   ],
+   "etats": {
+    "sensor.tab_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.tab_charge": {
+     "state": "discharging",
+     "attributes": {}
+    },
+    "sensor.c_volume": {
+     "state": "1110",
+     "attributes": {
+      "device_class": "volume_storage",
+      "unit_of_measurement": "L"
+     }
+    },
+    "sensor.c_niveau": {
+     "state": "8",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_etat": {
+     "state": "ready",
+     "attributes": {}
+    },
+    "sensor.b_jaune": {
+     "state": "4",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_noir": {
+     "state": "62",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    },
+    "sensor.b_tambour": {
+     "state": "2",
+     "attributes": {
+      "unit_of_measurement": "%"
+     }
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [
+     [
+      "tab",
+      14
+     ]
+    ],
+    "cuve": [
+     [
+      "cuve2",
+      8.0,
+      true
+     ]
+    ],
+    "voiture": [],
+    "encre": [
+     "bro"
+    ]
+   }
+  }
+ ]
+}

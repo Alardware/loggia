@@ -1701,7 +1701,8 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
                     etages={infosEtages.utile ? infosEtages.etages : []}
                     zones={((LOGGIA_INDEX && LOGGIA_INDEX.areaList) || []).map(z => ({ id: z.id, name: z.name }))}
                     edition={editMode} admin={!ordinaire} etroit={etroitPieces}
-                    onPiece={(n) => { if (onOpenRoom) onOpenRoom(n); }} onEntite={(id) => dc.ouvrir(id)} />
+                    onPiece={(n) => { if (onOpenRoom) onOpenRoom(n); }} onEntite={(id) => dc.ouvrir(id)}
+                    lampesDe={roomLightsOf} />
                 </Suspense>
               </Barriere>
             ) : piecesGrid}</>,

@@ -155,6 +155,8 @@ import { priseDe } from './app/noyau.jsx';
 import { lireNombre } from './cartes/mesure.jsx';
 import { BandeauAnnuler, BandeauRefus } from './chrome/bandeauannuler.jsx';
 import { heureCourte, fmtPourcent } from './format.js';
+import { appMontee, lever } from './premierecran.js';
+import { useTenir } from './squelettes.jsx';
 /* Le groupe des reglages se reconnait a un DRAPEAU, pas a son titre.
  *
  * Il etait repere par `g.group === NAV_REGLAGES`, une comparaison de texte. Des
@@ -1400,6 +1402,13 @@ export default function App() {
   const { addUser, updateUser, deleteUser } = useComptesApp({ applyUser, haAdmin, hass, persistUsers, retirerUnProfil, userIdx, users });
 
   const { santeAccueil, showOnboarding, closeOnboarding } = useOnboardingApp({ discovery, hass, loggiaRuntime, saveCfg, serverCfg, view });
+  /* Le squelette de la page part sur un premier écran entier (premierecran.js, 21/12). Il tient tant que la découverte
+   * n'a pas répondu — ailleurs qu'à l'Accueil, la vue reste vide jusque-là —, part aussitôt devant l'accueil de la
+   * première installation, et commence d'attendre le calme une fois ce premier écran dessiné dessous. Une découverte
+   * en échec ne le tient plus : son bandeau doit se voir. */
+  useTenir(!(loggiaRuntime.ready || discovery.echec) && !showOnboarding);
+  useEffect(() => { if (showOnboarding) lever(); }, [showOnboarding]);
+  useEffect(() => { appMontee(); }, []);
 
   return (
     <LoggiaContext.Provider value={loggiaRuntime}>

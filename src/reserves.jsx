@@ -21,7 +21,7 @@ import { RM_CARD_HAUT, RM_GAUCHE, RM_ICO, RM_MILIEU, RM_NAME, RM_SUB } from './c
 import { ChiffreNomme, ChiffreNommeHaut } from './cartes/robot.jsx';
 import { SURF_CARTE, lavisCarte } from './app/noyau.jsx';
 import { nomZoneDe, cfgVal, cfgSet, compteOrdinaire } from './state.js';
-import { nomGenre } from './composes.js';
+import { nomGenre, niveauCuve } from './composes.js';
 import { lireHistoriques } from './historiquegroupe.js';
 import { pointsDeListe } from './restant.js';
 import { vueCuve, vueImprimante, horsLigne, ENCRES } from './reservesvue.js';
@@ -29,9 +29,7 @@ import { vueCuve, vueImprimante, horsLigne, ENCRES } from './reservesvue.js';
 const Sans = ({ children }) => children;
 const MUETS = ['unavailable', 'unknown'];
 const chiffre = (S, id) => { const st = id && S[id]; const n = st && MUETS.indexOf(String(st.state)) < 0 ? Number(st.state) : NaN; return Number.isFinite(n) ? n : null; };
-/** La clé commune des cuves : `{ <appareil>: délai de livraison en jours }` — réglée par un administrateur. */
-const CLE_CUVES = 'loggia_cuves';
-const DELAI_MAX = 60;
+import { CLE_CUVES, DELAI_MAX, UNITES_DISTANCE, avecDelai, reglageCuve } from './cuves.js';
 
 /* Les derniers niveaux connus d'une imprimante qui dort : son mois d'historique, lu UNE fois, quand elle ne répond plus. */
 function useDerniers(hass, ids, actif) {
@@ -60,14 +58,16 @@ function useVueReserve(c, hass, nom, popup = false) {
   const imprimante = c.genre === 'imprimante';
   const derniers = useDerniers(hass, imprimante ? c.encres : [], imprimante && horsLigne(c, S));
   const suivie = imprimante ? null : c.niveau || c.volume;
-  const actuel = chiffre(S, suivie);
+  const actuel = imprimante ? null : (c.niveau ? niveauCuve(c, S) : chiffre(S, suivie));
+  // Une cuve désignée en distance : l'historique est en millimètres ou en centimètres, le niveau en % de la hauteur (lot C2, ADR 0414).
+  const echelle = c.distance ? 100 / (c.distance.hauteur * UNITES_DISTANCE[c.distance.unite]) * (UNITES_DISTANCE[((S[c.niveau] || {}).attributes || {}).unit_of_measurement] || 1) : 1;
   // Une recharge : 3 points de la cuve, ou 3 % de ce qu'elle contient ; une cartouche neuve : 20 points.
   const demandes = imprimante
     ? (popup ? c.encres.filter(id => chiffre(S, id) != null).map(id => ({ id, niveau: chiffre(S, id), saut: 20 })) : [])
-    : actuel != null ? [{ id: suivie, niveau: actuel, saut: c.niveau ? 3 : Math.max(20, actuel * 0.03) }] : [];
+    : actuel != null ? [{ id: suivie, niveau: actuel, saut: c.niveau ? 3 : Math.max(20, actuel * 0.03), echelle }] : [];
   const jours = useJoursRestants(hass, demandes, imprimante ? 90 : 30);
   if (imprimante) return vueImprimante({ c, S, nom, derniers, jours });
-  const delai = Number((cfgVal(CLE_CUVES, null) || {})[c.appareil]) || 0;
+  const delai = reglageCuve(cfgVal(CLE_CUVES, null), c.appareil).delai;
   return vueCuve({ c, S, nom, jours: jours[suivie] != null ? jours[suivie] : null, delai });
 }
 
@@ -137,8 +137,9 @@ const VALEUR = { fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-num
 
 /* Le délai de livraison d'une cuve : un administrateur le règle, jour par jour ; à 0, « Aucun » — et pas de date de commande. */
 function DelaiLivraison({ appareil }) {
-  const actuel = Number((cfgVal(CLE_CUVES, null) || {})[appareil]) || 0;
-  const poser = (n) => cfgSet({ [CLE_CUVES]: (avant) => ({ ...(avant && typeof avant === 'object' ? avant : {}), [appareil]: n }) });
+  const actuel = reglageCuve(cfgVal(CLE_CUVES, null), appareil).delai;
+  // Le délai se règle SANS perdre la désignation de la cuve (lot C2, ADR 0414) : `avecDelai` garde le capteur et la hauteur.
+  const poser = (n) => cfgSet({ [CLE_CUVES]: (avant) => avecDelai(avant, appareil, n) });
   return (
     <div data-rangee="delai" style={{ ...RANGEE, flexWrap: 'wrap', borderTop: filet(1) }}>
       <span style={{ ...PETITES_CAPITALES, flexShrink: 0 }}>{tr('Délai de livraison')}</span>

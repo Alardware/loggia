@@ -107,7 +107,9 @@ def gabarits_de(nom: str) -> list[str]:
 # son titre et son message sont des constantes `TITRE` / `MSG_*`, dans CLES_TELEPHONE.
 # ASSERTION MODIFIÉE (14/12, ADR 0413) : le confort par épisodes parle au telephone — la liste de ce qui dure, le gel ; ses
 # gabarits sont des constantes `MSG_*` / `TITRE`, dans CLES_TELEPHONE ; ses lignes et ses boutons, dans CLES_VOIX.
-MODULES = ("alertes", "veilles", "prises", "enfant", "rappels", "ouvertures", "presence", "telephone", "confort")
+# ASSERTION MODIFIÉE (15/12, ADR 0414) : les appareils de la maison parlent au telephone — tablette, cuve, voiture, encre ; leurs
+# gabarits sont des constantes `MSG_*` de veilles_appareils.py, dans CLES_TELEPHONE.
+MODULES = ("alertes", "veilles", "prises", "enfant", "rappels", "ouvertures", "presence", "telephone", "confort", "veilles_appareils")
 
 
 def gabarits_produits() -> list[str]:
