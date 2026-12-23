@@ -403,18 +403,22 @@ test('capteurs : les trois coquilles gardent la feuille et posent la frontière 
   assert.ok(readFileSync(new URL('../src/ficheconfort.jsx', import.meta.url), 'utf8').includes('export default function RoomComfortModal({ piece, hass, bruitId = null, briques }) {'));
 
   // Jouées : la feuille s'ouvre d'emblée et son repli tient la place du contenu ; puis le contenu s'y charge, dedans.
+  /* On attend le morceau, pas une durée (23/12) : cinquante millisecondes ne suffisaient pas toujours sur une machine chargée. Cinq
+   * secondes au plus : au-delà, l'assertion qui suit échoue. */
+  const rendreQuand = async (fiche, props, arrive) => {
+    let html = rendre(fiche, props);
+    for (let i = 0; i < 500 && !arrive(html); i++) { await new Promise(r => setTimeout(r, 10)); html = rendre(fiche, props); }
+    return html;
+  };
   const ID = 'binary_sensor.porte';
   const hass = hassDe(etat(ID, 'off', { friendly_name: 'Porte', device_class: 'door' }));
   const avant = rendre(F.FicheBinaire, { id: ID, hass });
   // ASSERTION MODIFIÉE (chantier Capteurs, étapes 2 et 3, tâche 4 ; C26) : « Relevé » est parti ; le contenu se reconnaît à « Dernier signal ».
   assert.ok(avant.includes('role="dialog"') && avant.includes('min-height:260px') && !avant.includes('Dernier signal'), 'avant le morceau : la feuille, et son repli');
-  await new Promise(r => setTimeout(r, 50));
-  const apres = rendre(F.FicheBinaire, { id: ID, hass });
+  const apres = await rendreQuand(F.FicheBinaire, { id: ID, hass }, (html) => html.includes('Dernier signal'));
   assert.ok(apres.includes('Dernier signal') && !apres.includes('min-height:260px') && apres.indexOf('role="dialog"') < apres.indexOf('Dernier signal'), 'le contenu, dans la feuille');
   const piece = { name: 'Salon', bg: 'var(--o-s1)', icon: null, live: { temp: 21.4, hum: 47, co2: 612 } };
-  rendre(F.RoomComfortModal, { piece, hass: hassDe() });
-  await new Promise(r => setTimeout(r, 50));
-  const confort = rendre(F.RoomComfortModal, { piece, hass: hassDe() });
+  const confort = await rendreQuand(F.RoomComfortModal, { piece, hass: hassDe() }, (html) => html.includes('Salon'));
   assert.ok(confort.includes('role="dialog"') && confort.indexOf('role="dialog"') < confort.indexOf('Salon') && confort.includes('aria-label="Fermer la fiche"'), 'la fiche de confort, sa croix, dans sa feuille'); // ASSERTION MODIFIÉE (lot 7 de l'audit du 28/10, V7) : la croix commune se nomme « Fermer la fiche ».
 });
 
