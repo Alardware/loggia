@@ -1,6 +1,6 @@
 # 0415 — La démo parle la langue de son visiteur, et une page dit ce qu'est Loggia
 
-*23 décembre 2026 — à l'essai (rien de publié) ; analyse du référencement demandée par le propriétaire*
+*23 décembre 2026 — appliqué (v3.104.1) ; analyse du référencement demandée par le propriétaire*
 
 *Complète l'ADR [0063](0063-un-site-lisible-par-tous.md).*
 
