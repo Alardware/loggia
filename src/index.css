@@ -1272,6 +1272,12 @@ html[style*="--o-bggrad"] .o-wx3d, body:has(.o-fond-photo) .o-wx3d {
 .o-wx3d-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.18) 0%, transparent 26%); }
 html.loggia-light .o-wx3d-veil { background: none; }
 @media (max-width: 820px) { .o-wx3d { height: var(--o-wx-h-m, 36vh); } }
+/* Le ciel ne paraît qu'avec sa première image (23/12, ADR 0396) : net s'il est prêt sous le squelette de la page, en
+ * fondu s'il arrive après — il s'allumait d'un coup sur un écran déjà montré. */
+.o-wx3d:not(.o-wx3d-vu) { opacity: 0; }
+.o-wx3d-fondu { transition: opacity .6s ease; }
+@media (prefers-reduced-motion: reduce) { .o-wx3d-fondu { transition: none; } }
+html.loggia-calme .o-wx3d-fondu { transition: none; }
 /* Accueil avec fond météo : le ciel se voit à travers la barre du haut. Aux
  * dosages de la maquette : 30 % du fond en sombre, 40 % en clair, 80 % en clair
  * sous un ciel sombre (nuit, orage) — sinon son texte foncé s'y perd. */

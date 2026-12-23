@@ -66,7 +66,8 @@ test('theme clair sous un ciel sombre : le texte pose sur le ciel passe au blanc
   /* Le voile clair d'avant eclaircissait le ciel de nuit, et le texte fonce
    * restait lisible. Le ciel du 17/10 n'en a plus : la nuit, l'orage, l'averse
    * et la grele le rendent sombre en theme clair aussi. */
-  assert.ok(src.includes("className={'o-wx3d' + (cielSombre ? ' o-wx3d-sombre' : '')}"), 'le calque ne dit plus quand le ciel est sombre');
+  // ASSERTION MODIFIÉE (23/12) : le calque le dit une fois le ciel dessiné ; avant, le texte passait au blanc sur la page claire.
+  assert.ok(src.includes("className={'o-wx3d' + (cielSombre && cielVu ? ' o-wx3d-sombre' : '')"), 'le calque ne dit plus quand le ciel est sombre');
   for (const sel of ['.o-greet-hi', '.o-greet-facts', '.o-greet-name', '.o-banner-metrics div']) {
     assert.ok(css.includes('html.loggia-light main:has(.o-wx3d-sombre) ' + sel), sel + ' reste fonce sur un ciel sombre');
   }

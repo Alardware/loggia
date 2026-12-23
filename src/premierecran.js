@@ -22,7 +22,7 @@
 
 const CALME_MS = 350;
 const PLAFOND_PAGE_MS = 4000;
-const PLAFOND_MIN_MS = 1000;
+const PLAFOND_MIN_MS = 1500;
 // Le squelette ne se montre qu'à partir de 0,3 s (index.html) ; une marge pour le premier dessin de la page.
 const MONTRE_MS = 400;
 // Au plus tant d'éléments ajoutés regardés par vague : de quoi savoir si l'une touche l'écran, sans mesurer une grille.
@@ -100,18 +100,23 @@ export function appMontee() {
   examiner();
 }
 
-/** Retenir le squelette ; la fonction rendue le relâche (une seule fois). Sans effet une fois levé. */
-export function tenir() {
+/** Retenir le squelette ; la fonction rendue le relâche (une seule fois). Sans effet une fois levé.
+ *  `auPlus` : relâché tout seul après ce délai. Pour ce qui embellit l'écran sans le faire (le ciel, « Pendant votre
+ *  absence ») : on l'attend un peu, jamais jusqu'au plafond. */
+export function tenir(auPlus = 0) {
   if (leve) return () => {};
   tenues++;
-  let libre = false;
-  return () => {
+  let libre = false, garde = null;
+  const relacher = () => {
     if (libre) return;
     libre = true;
+    clearTimeout(garde);
     tenues = Math.max(0, tenues - 1);
     derniere = maintenant();
     examiner();
   };
+  if (auPlus > 0) garde = setTimeout(relacher, auPlus);
+  return relacher;
 }
 
 /** Pour les bancs d'essai : repartir d'un démarrage neuf. */
@@ -123,4 +128,7 @@ export function reinitialiser() {
   tenues = 0; leve = false; monte = false; derniere = 0;
 }
 
-export const DELAIS = { CALME_MS, PLAFOND_PAGE_MS, PLAFOND_MIN_MS };
+/** Ce que le squelette accorde au plus au ciel et à « Pendant votre absence », depuis le premier dessin de l'Accueil. */
+export const PATIENCE_MS = 1500;
+
+export const DELAIS = { CALME_MS, PLAFOND_PAGE_MS, PLAFOND_MIN_MS, PATIENCE_MS };

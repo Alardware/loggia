@@ -17,9 +17,9 @@
 import { useLayoutEffect } from 'react';
 import { tenir } from './premierecran.js';
 
-/** Retenir le squelette de la page tant que `actif` (au démarrage seulement). */
-export function useTenir(actif = true) {
-  useLayoutEffect(() => (actif ? tenir() : undefined), [actif]);
+/** Retenir le squelette de la page tant que `actif` (au démarrage seulement), `auPlus` millisecondes s'il est donné. */
+export function useTenir(actif = true, auPlus = 0) {
+  useLayoutEffect(() => (actif ? tenir(auPlus) : undefined), [actif, auPlus]);
 }
 
 /** Rien à l'écran : se pose dans un repli (la case vide d'une carte dont le morceau arrive) pour qu'il tienne le squelette. */
