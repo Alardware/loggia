@@ -271,11 +271,15 @@ test('la fiche d’un robot lance un passage nouveau par le serveur, et en direc
   const st = (state) => ({ entity_id: ASP, state, last_changed: new Date(T - 600000).toISOString(), last_updated: new Date(T - 600000).toISOString(),
     attributes: { friendly_name: 'Aspirateur', battery_level: 92, supported_features: 8828, rooms: { salon: 1, cuisine: 2 } } });
   const h = horlogeFausse(), d = documentFaux();
-  const vraiNow = Date.now;
+  const vraiNow = Date.now, vraiDelai = globalThis.setTimeout;
   h.installer(); d.installer();
   globalThis.document.documentElement = { classList: { contains: () => false } };
   Date.now = () => T;
   const attendreFiche = () => new Promise(r => setImmediate(r));
+  /* Un refus passe par `import('./refusrobots.js')` : sous Node 22 et 24, il répond d'un autre fil, plus tard que cinquante tours de
+   * boucle sur une machine chargée (23/12, la CI de la v3.104.1). On attend donc la réponse, pas un nombre de tours — sur la vraie
+   * minuterie, prise avant la fausse horloge —, cinq secondes au plus : au-delà, l'assertion qui suit échoue. */
+  const attendreQue = async (arrive) => { for (let i = 0; i < 500 && !arrive(); i++) await new Promise(r => vraiDelai(r, 10)); };
   const jouer = async ({ etat = 'docked', reponse = 'attend' } = {}) => {
     setLoggiaState({ index: { entityMeta: new Map([[ASP, { deviceId: 'd1', device: 'Aspirateur', platform: 'ecovacs' }]]), deviceMeta: new Map(), areaList: [], areaNameOf: () => null, services: null }, ent: {}, cfg: {}, resolved: {} });
     const appels = [], ws = [], rejets = [];
@@ -308,7 +312,7 @@ test('la fiche d’un robot lance un passage nouveau par le serveur, et en direc
     // Refusé : l'avance retombe, et le refus va au toast, son code avec.
     const k = await jouer({ reponse: 'refus' });
     k.accueil().principale.agir();
-    for (let i = 0; i < 50 && !k.rejets.length; i++) await attendreFiche();
+    await attendreQue(() => k.rejets.length);
     k.relire();
     assert.deepEqual([k.vue.arbre.phase, k.rejets.map(e => e.code)], ['base', ['deja_en_route']]);
     // Sans serveur (un composant d'avant ce chantier) : la commande de l'intégration, en direct.
@@ -317,7 +321,7 @@ test('la fiche d’un robot lance un passage nouveau par le serveur, et en direc
     const l = await jouer({ reponse: 'muet' });
     l.accueil().basculerZone(l.accueil().zones[0]); l.m.rendre();
     l.accueil().principale.agir();
-    for (let i = 0; i < 50 && !l.appels.length; i++) await attendreFiche();
+    await attendreQue(() => l.appels.length);
     assert.deepEqual(l.appels, ['vacuum.send_command clean_V2']);
     // Au retour, « Reprendre » reprend en direct.
     const r = await jouer({ etat: 'returning' });
