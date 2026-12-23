@@ -98,10 +98,40 @@ chaque réponse de Home Assistant retardée de 150 à 600 ms :
 - pas de travail du processeur en plus (mises en page égales ou moins nombreuses) ; +0,75 Ko de JavaScript compressé,
   +0,2 Ko d'`index.html` compressé.
 
-**Reste** : le journal « pendant votre absence », la donnée la plus lente, s'insère tard dans le rail et fait passer la
-ligne d'en-tête du téléphone sur deux lignes ; à la tablette ralentie, une vague peut encore suivre le plafond.
+**Reste** (réglé le 23/12, voir plus bas) : le journal « pendant votre absence », la donnée la plus lente, s'insère tard
+dans le rail et fait passer la ligne d'en-tête du téléphone sur deux lignes ; à la tablette ralentie, une vague peut encore
+suivre le plafond.
+
+## Suite du 23 décembre : le ciel et « Pendant votre absence » partent avec le reste
+
+*23 décembre 2026 — sa réponse « Chargement » à la liste de ce qui arrivait encore après le squelette.*
+
+**Le problème.** Une fois le squelette parti, quatre choses bougeaient encore : le ciel s'allumait d'un coup ; « Pendant
+votre absence » s'insérait en tête du rail et le poussait ; sa phrase faisait passer l'en-tête du téléphone sur deux
+lignes ; sur une tablette lente, le plafond tombait juste avant la dernière vague de données.
+
+**La décision.**
+
+- **Le ciel** attendait 600 ms après la première peinture, pour laisser passer le contenu. Sous le squelette, rien n'est
+  montré : il se prépare aussitôt. Il ne paraît qu'avec sa première image (`paraitre`, `ciel.js`) : net sous le
+  squelette, en fondu de 0,6 s s'il arrive après (sans fondu quand les animations sont réduites). Le texte ne passe au blanc,
+  sous un ciel sombre en thème clair, qu'une fois ce ciel dessiné.
+- **« Pendant votre absence »** lisait la présence après la découverte, qui ne lui sert à rien : elle part dès le premier
+  rendu. Seul ce qui s'est passé pendant l'absence attend l'index (la sonnette, le colis, les entités masquées). Ce
+  qu'on a lu est gardé par l'écran (`loggia-absence-lue`) et reparaît à l'ouverture suivante, relu derrière. La clé
+  porte le compte, l'état de chaque personne et l'heure de son dernier changement : un départ, un retour ou un autre
+  compte l'écarte.
+- **Tenir, mais borné** : ces deux-là retiennent le squelette 1,5 s au plus depuis le premier dessin de l'Accueil
+  (`PATIENCE_MS`). Un historique lent ou un pilote graphique qui compile longtemps ne mènent pas au plafond.
+- **Plafond** : 4 s, inchangé ; au moins 1,5 s (au lieu de 1 s) après le premier dessin quand le code a tardé.
+
+**Ce que ça change.** Démo, processeur ralenti six fois, réponses retardées de 150 à 600 ms, passages alternés avant et
+après, deux au téléphone et deux à la tablette : décalage cumulé après le départ du squelette 0,018 → 0 et 0,025 à
+0,028 → 0 ; aucun élément visible ajouté ensuite ; le squelette ne part pas plus tard. Avec un historique à 2,5 s par
+lecture, il part au même moment qu'avant, à 0,2 s près, et la carte arrive ensuite, cette fois-là seulement.
 
 ## Tenu par
 
 `index.html` · `src/squelettes.jsx` · `src/premierecran.js` · `src/index.css` (`.o-squelette`) ·
-`tests/squelettes_1012.test.mjs` · `tests/premierecran_2112.test.mjs` · `docs/guide-ux.md`, règle 47.
+`tests/squelettes_1012.test.mjs` · `tests/premierecran_2112.test.mjs` · `docs/guide-ux.md`, règle 47. Depuis le 23/12 :
+`src/ciel.js` · `src/wx3d.jsx` · `src/absence.js` · `src/accueil/absence.jsx` · `tests/absence.test.mjs` · `tests/lot14_webgl.test.mjs`.

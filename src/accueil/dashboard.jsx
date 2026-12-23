@@ -58,6 +58,8 @@ import { zonesQuiChauffent } from '../vues/objets.jsx';
 import { voletsCommandables } from '../vues/volets.jsx';
 import { ActionsMoment } from './actionsmoment.jsx';
 import { useAbsence, CarteAbsence } from './absence.jsx';
+import { useTenir } from '../squelettes.jsx';
+import { estLeve, PATIENCE_MS } from '../premierecran.js';
 import { APPUI_LONG_MS, avalerProchainClic } from '../glisser.js';
 import { phraseAbsence } from '../absence.js';
 import { motCo2, zoneCo2, ChoixCamDispo, EDIT_BTN } from '../cartescustom/galerie.jsx';
@@ -698,12 +700,17 @@ function useGlisserPieces({ editMode, grille, saveGrille, tactile, wide }) {
 
 /* Le ciel de l’Accueil : la météo affichée, le décor, l’heure du soleil.
  * Sorti de `Dashboard` tel quel (lot 5 de l’audit du 28/10, étape d ; ADR 0283) : ses entrées et ses sorties sont nommées. */
-function useCielAccueil({ editMode, override, weatherMode, weatherRaw }) {
+function useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx }) {
   const wx = (editMode && override) ? override : (weatherMode || 'clouds'); // suit l'entité météo, sauf override en mode édition
   // Fond GLSL : état HA brut prioritaire ; les overrides du mode édition sont mappés vers un preset proche
   const WX3D_FROM_MODE = { sun: 'sunny', partly: 'partlycloudy', clouds: 'cloudy', wind: 'windy', rain: 'rainy', snow: 'snowy', storm: 'lightning-rainy', night: 'clear-night' };
-  /* Vrai une fois la première peinture passée : le décor météo s'y accroche. */
-  const [fondPret, setFondPret] = useState(PAINT_READY);
+  /* Vrai une fois la première peinture passée : le décor météo s'y accroche. Sous le squelette de la page (23/12,
+   * ADR 0396), rien n'est encore montré : le ciel se prépare aussitôt, pour partir avec le reste. */
+  const [fondPret, setFondPret] = useState(() => PAINT_READY || !estLeve());
+  // '' : pas encore d'image ; 'net' : prêt sous le squelette ; 'fondu' : arrivé sur un écran déjà montré.
+  const [cielVu, setCielVu] = useState('');
+  const surCiel = useCallback(() => setCielVu(estLeve() ? 'fondu' : 'net'), []);
+  useTenir(wxFx && !cielVu, PATIENCE_MS);
   useEffect(() => {
     let vivant = true;
     onPaintReady(() => { if (vivant) setFondPret(true); });
@@ -730,7 +737,7 @@ function useCielAccueil({ editMode, override, weatherMode, weatherRaw }) {
   /* Le choix du ciel en édition : les icônes météo de Loggia (`WeatherIco`), plus huit emojis dont le dessin changeait
    * d'Android à Windows (audit du 08/12, A12). */
   const modes = [['sun', tr('Soleil')], ['partly', tr('Éclaircies')], ['clouds', tr('Nuageux')], ['wind', tr('Vent')], ['rain', tr('Pluie')], ['snow', tr('Neige')], ['storm', tr('Orage')], ['night', tr('Nuit')]];
-  return { wx, fondPret, cond3d, soleil, heureForcee, cielSombre, modes };
+  return { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, modes };
 }
 
 /* Les caméras de l’Accueil et leur dernier événement (ADR 0031).
@@ -1845,7 +1852,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
     );
   };
   const [pieceSheet, setPieceSheet] = useState(null); // { nom: '' (ajout) | 'Nom', compacte } ou null
-  const { wx, fondPret, cond3d, soleil, heureForcee, cielSombre, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw });
+  const { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx });
   const a = accueil; // données live (null → démo)
   // Les pièces affichées sont CELLES DE LA CONFIGURATION.
   //
@@ -2044,13 +2051,16 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
         *
         * `onPaintReady` attend deux images puis rend la main — le même signal
         * dont les jauges se servent pour ne pas s'animer avant d'être vues. Le
-        * décor arrive après le contenu, ce qui est sa place.
+        * décor arrive après le contenu, ce qui est sa place. Au démarrage, sous
+        * le squelette de la page, il n'attend pas : tout paraît ensemble. Il ne
+        * se montre qu'avec sa première image, et ne passe le texte au blanc
+        * (ciel sombre) qu'à ce moment-là.
         *
         * Mouvement réduit : le ciel reste, immobile (le handoff : « l'image
         * reste, le temps s'arrête ») — c'est lui qui s'en charge. */}
       {wxFx && fondPret && (
-        <div className={'o-wx3d' + (cielSombre ? ' o-wx3d-sombre' : '')} aria-hidden="true">
-          <Suspense fallback={null}><WeatherGL condition={cond3d} heure={heureForcee} lever={soleil.lever} coucher={soleil.coucher} sombre={cielSombre} /></Suspense>
+        <div className={'o-wx3d' + (cielSombre && cielVu ? ' o-wx3d-sombre' : '') + (cielVu ? ' o-wx3d-vu' : '') + (cielVu === 'fondu' ? ' o-wx3d-fondu' : '')} aria-hidden="true">
+          <Suspense fallback={null}><WeatherGL condition={cond3d} heure={heureForcee} lever={soleil.lever} coucher={soleil.coucher} sombre={cielSombre && !!cielVu} onVu={surCiel} /></Suspense>
           <div className="o-wx3d-veil" />
         </div>)}
       <div className="loggia-content" style={{ position: 'relative', zIndex: 1, padding: '26px 28px 56px', display: 'flex', flexDirection: 'column', gap: 24 }}>

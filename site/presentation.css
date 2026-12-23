@@ -1,0 +1,168 @@
+/* La page de présentation du site en ligne : site/fr/ et site/en/ (ADR 0415).
+ *
+ * Sans script, comme les pages légales : ce qu'elle dit doit se lire partout,
+ * moteur de recherche compris. Les couleurs et leurs contrastes sont ceux de
+ * site/legal/legal.css ; les titres en Newsreader italique sont ceux des
+ * sections de Loggia, et le ciel du haut est celui de son Accueil. */
+
+:root {
+  color-scheme: dark light;
+  --fond: #0b101b;
+  --texte: #eaf0fb;
+  --texte-2: #c2cadb;
+  --discret: #8c98b2;
+  --lien: #6ea8ff;
+  --filet: #273248;
+  --puits: #121a2a;
+  --bouton: #1d4fd8;     /* blanc dessus : 6,7:1 */
+  --ciel: linear-gradient(180deg, #1c3a6e 0, #14294c 34%, #0b101b 100%);
+  --ombre: 0 30px 70px rgba(2, 6, 14, .55), 0 0 0 1px rgba(150, 180, 230, .16);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --fond: #eef2f8;
+    --texte: #16203a;
+    --texte-2: #27324d;
+    --discret: #55627d;
+    --lien: #1d4fd8;
+    --filet: #cfd8e6;
+    --puits: #e1e8f2;
+    --ciel: linear-gradient(180deg, #c4d9f6 0, #dce7f6 40%, #eef2f8 100%);
+    --ombre: 0 26px 60px rgba(30, 52, 96, .28), 0 0 0 1px rgba(30, 52, 96, .12);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--fond); color: var(--texte-2);
+  font: 400 1.0625rem/1.65 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--lien); text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--lien); outline-offset: 3px; border-radius: 4px; }
+strong { color: var(--texte); font-weight: 800; }
+p, ul, ol, dl { margin: 0 0 16px; }
+
+code {
+  padding: 2px 6px; border-radius: 6px; background: var(--puits); color: var(--texte);
+  font: 600 .9em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere;
+}
+
+.evitement {
+  position: absolute; left: 16px; top: -64px; z-index: 2;
+  padding: 10px 16px; border-radius: 10px;
+  background: var(--lien); color: var(--fond); font-weight: 800; text-decoration: none;
+}
+.evitement:focus { top: 12px; }
+
+.large { width: 100%; max-width: 74rem; margin-inline: auto; padding-inline: clamp(18px, 4vw, 40px); }
+
+/* ── Le haut : la phrase, puis la maison ─────────────────────────────────── */
+
+/* Au téléphone, la capture dépasse à droite : coupée ici, la page ne défile pas de côté. */
+.ciel { background: var(--ciel); overflow-x: hidden; overflow-x: clip; }
+
+.tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; padding-block: 22px; }
+.marque { display: inline-flex; align-items: center; gap: 10px; color: var(--texte); font-weight: 800; font-size: 1.125rem; text-decoration: none; }
+.marque img { border-radius: 9px; }
+.tete ul { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.tete li a { display: inline-block; padding: 8px 0; color: var(--texte); font-weight: 700; font-size: .9375rem; }
+
+.ouverture { padding-block: clamp(30px, 6vw, 72px) clamp(34px, 5vw, 56px); }
+
+h1 {
+  max-width: 17ch; margin: 0 0 18px; color: var(--texte);
+  font: 800 clamp(2.25rem, 1.2rem + 4.2vw, 4rem)/1.06 'Manrope', system-ui, sans-serif;
+  letter-spacing: -.03em; text-wrap: balance;
+}
+.chapo { max-width: 38rem; margin-bottom: 26px; color: var(--texte); font-size: 1.1875rem; line-height: 1.6; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: 0; }
+.bouton {
+  display: inline-block; padding: 14px 24px; border-radius: 14px;
+  background: var(--bouton); color: #fff; font-weight: 800; text-decoration: none;
+}
+.bouton:hover { background: #2a5de6; }
+.actions a:not(.bouton) { padding: 10px 0; font-weight: 700; color: var(--texte); }
+
+.maison { position: relative; padding-bottom: clamp(26px, 5vw, 60px); }
+.maison .ecran { width: 100%; border-radius: clamp(10px, 1.4vw, 18px); box-shadow: var(--ombre); }
+.maison .poche {
+  position: absolute; right: clamp(26px, 6vw, 84px); bottom: 0; width: clamp(96px, 19vw, 230px);
+  border-radius: clamp(14px, 2.4vw, 30px); border: clamp(3px, .5vw, 6px) solid #05080f; box-shadow: var(--ombre);
+}
+.legende { margin: 14px 0 0; color: var(--discret); font-size: .9375rem; }
+
+/* ── Les sections ────────────────────────────────────────────────────────── */
+
+section { padding-top: clamp(64px, 9vw, 112px); }
+
+h2 {
+  max-width: 24ch; margin: 0 0 14px; color: var(--texte);
+  font: italic 400 clamp(1.875rem, 1.3rem + 2.2vw, 2.75rem)/1.15 'Newsreader', Georgia, serif;
+  letter-spacing: -.01em; text-wrap: balance;
+}
+h3 { margin: 0 0 6px; color: var(--texte); font-size: 1.125rem; font-weight: 800; line-height: 1.35; }
+.intro { max-width: 40rem; }
+
+/* D'un appareil de Home Assistant à sa carte : le nom en haut, un trait, la vraie carte. */
+.passage { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 20px; margin: 34px 0 0; padding: 0; list-style: none; }
+.passage p { margin: 0; font-size: .9375rem; line-height: 1.45; }
+.passage code { display: inline-block; margin-bottom: 6px; }
+.passage li { display: flex; flex-direction: column; }
+.passage li::after { content: ''; order: 1; flex: 1 0 26px; width: 1px; margin: 10px 0 10px 26px; background: var(--lien); opacity: .55; }
+.passage img { order: 2; width: 100%; border-radius: 18px; }
+
+.vue { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px 44px; align-items: end; margin-top: 44px; }
+.vue img { border-radius: 14px; box-shadow: var(--ombre); }
+.vue p { margin-bottom: 0; }
+.vue.inverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); }
+.vue.inverse img { order: 2; }
+
+.autres { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 44px; margin: 48px 0 0; }
+.autres div { padding: 16px 0; border-top: 1px solid var(--filet); }
+.autres dt { color: var(--texte); font-weight: 800; }
+.autres dd { margin: 2px 0 0; }
+
+.etapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 40px; margin: 34px 0 26px; padding: 0; list-style: none; counter-reset: etape; }
+.etapes li { counter-increment: etape; }
+.etapes li::before { content: counter(etape); display: block; color: var(--lien); font: italic 400 2.5rem/1.1 'Newsreader', Georgia, serif; }
+
+.questions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px 44px; margin-top: 34px; }
+.questions p { margin: 0; }
+
+.fin { padding-bottom: 72px; }
+
+.pied { border-top: 1px solid var(--filet); padding-block: 24px 48px; color: var(--discret); font-size: .9375rem; }
+.pied p { margin-bottom: 8px; }
+
+@media (max-width: 860px) {
+  .passage { grid-template-columns: repeat(2, 1fr); }
+  .vue, .vue.inverse, .etapes, .questions { grid-template-columns: 1fr; }
+  .vue.inverse img { order: 0; }
+  .etapes li { display: grid; grid-template-columns: 2.25rem 1fr; }
+  .etapes li::before { grid-row: span 2; }
+}
+@media (max-width: 560px) {
+  .autres { grid-template-columns: 1fr; }
+  .maison .ecran { width: 150%; max-width: none; }
+  .maison { padding-bottom: 30px; }
+  /* Le nom à gauche, la carte à droite : quatre cartes pleine largeur faisaient trois écrans. */
+  .passage { grid-template-columns: 1fr; gap: 16px; }
+  .passage li { display: grid; grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1.55fr); gap: 10px; align-items: center; }
+  .passage li::after { width: 100%; height: 1px; margin: 0; }
+  /* Sans le menu de gauche, la capture se lit. */
+  .vue img { width: 100%; aspect-ratio: 1.12; object-fit: cover; object-position: 100% 0; }
+}
+
+@media print {
+  :root { --fond: #fff; --texte: #000; --texte-2: #111; --discret: #333; --lien: #000; --filet: #999; --puits: #eee; --ciel: none; }
+  .evitement, .tete ul { display: none; }
+  a[href^="http"]::after { content: ' (' attr(href) ')'; font-size: .85em; overflow-wrap: anywhere; }
+}

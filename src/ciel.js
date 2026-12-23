@@ -302,8 +302,10 @@ void main(){
       try { localStorage.setItem(CLE, JSON.stringify({ n, t: Date.now() })); } catch { /* rien */ }
       this.niveau(n); return true;
     }
+    /* La première image est là (ou le dégradé de secours) : l'hôte montre le ciel (wx3d.jsx). Une seule fois. */
+    paraitre() { if (this.vu) return; this.vu = true; if (this.surVu) this.surVu(); }
     secours() {
-      this.secoursOn = true; this.arret(); clearInterval(this.veille); this.veille = 0; clearTimeout(this.compileT); this.compileT = 0; this.liberer();
+      this.secoursOn = true; this.paraitre(); this.arret(); clearInterval(this.veille); this.veille = 0; clearTimeout(this.compileT); this.compileT = 0; this.liberer();
       const A = astres(this.heure(), ...this.soleil()), j = A.sun[2] > .04, p = preset(this.getAttribute('meteo')), gris = p.cover > .7;
       const haut = j ? (gris ? '#7f8a99' : '#3f74b8') : '#0f1c36', bas = j ? (gris ? '#a9b2be' : '#86ade0') : '#25395f';
       this.style.background = 'linear-gradient(180deg,' + haut + ' 0%,' + bas + ' 52%,var(--o-bg) 100%)';
@@ -616,6 +618,7 @@ void main(){
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       if (!this.lumT || now - this.lumT > ((this.cfg && this.cfg.lec) || 450)) { this.lumT = now; this.lireCiel(); }
       this.precip(dt, t, Math.max(0, Math.min(1, (A.sun[2] + .18) / .3)));
+      this.paraitre();
     }
   }
   customElements.define('loggia-ciel', LoggiaCiel);

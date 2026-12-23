@@ -5,7 +5,7 @@
 // lever et le vrai coucher, la qualité choisie sur CET appareil, la hauteur de
 // l'en-tête (le soleil et la lune restent dessous) et les cartes sur lesquelles
 // la pluie rebondit.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lireQualiteCiel, EVT_QUALITE_CIEL } from './wxpresets.js';
 import './ciel.js';
 
@@ -14,7 +14,8 @@ import './ciel.js';
  * bannière n'en sont pas, comme dans la maquette. */
 const PLOC = '.grid-qscenes > button, .o-piece, .o-rail-col > *';
 
-export default function WeatherGL({ condition = 'partlycloudy', heure = null, lever = null, coucher = null, sombre = false }) {
+export default function WeatherGL({ condition = 'partlycloudy', heure = null, lever = null, coucher = null, sombre = false, onVu = null }) {
+  const hote = useRef(null);
   const [qualite, setQualite] = useState(lireQualiteCiel);
   const [marge, setMarge] = useState(0);
   useEffect(() => {
@@ -22,6 +23,15 @@ export default function WeatherGL({ condition = 'partlycloudy', heure = null, le
     window.addEventListener(EVT_QUALITE_CIEL, relis);
     return () => window.removeEventListener(EVT_QUALITE_CIEL, relis);
   }, []);
+  /* La première image du ciel : l'Accueil ne le montre qu'à ce moment. Sur une qualité fixe ou sans WebGL, elle est
+   * dessinée avant cet effet. */
+  useEffect(() => {
+    const el = hote.current;
+    if (!el || !onVu) return undefined;
+    if (el.vu) { onVu(); return undefined; }
+    el.surVu = onVu;
+    return () => { el.surVu = null; };
+  }, [onVu]);
   useEffect(() => {
     const hdr = document.querySelector('.loggia-hdr');
     if (!hdr) return undefined;
@@ -65,7 +75,7 @@ export default function WeatherGL({ condition = 'partlycloudy', heure = null, le
     return () => { ro.disconnect(); effacer(); };
   }, [sombre]);
   return (
-    <loggia-ciel aria-hidden="true" meteo={condition} heure={heure == null ? 'auto' : String(heure)}
+    <loggia-ciel ref={hote} aria-hidden="true" meteo={condition} heure={heure == null ? 'auto' : String(heure)}
       lever={lever == null ? undefined : String(lever)} coucher={coucher == null ? undefined : String(coucher)}
       qualite={qualite} data-ploc={PLOC} data-marge-haut={String(marge)} />
   );

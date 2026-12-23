@@ -7,6 +7,8 @@
      que les pages changeaient, et une date fausse vaut moins que pas de date. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://alardware.github.io/loggia/</loc></url>
+  <url><loc>https://alardware.github.io/loggia/fr/</loc></url>
+  <url><loc>https://alardware.github.io/loggia/en/</loc></url>
   <url><loc>https://alardware.github.io/loggia/legal/mentions-legales.html</loc></url>
   <url><loc>https://alardware.github.io/loggia/legal/confidentialite.html</loc></url>
   <url><loc>https://alardware.github.io/loggia/legal/cgu.html</loc></url>

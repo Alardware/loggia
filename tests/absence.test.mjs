@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DASHBOARD } from './monolithe.mjs'; // l'Accueil en entier (ADR 0283)
 
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR', languages: ['fr-FR'] }, configurable: true });
@@ -125,4 +126,44 @@ test('l’Accueil la montre en tête du rail, hors édition, et le bandeau la di
   assert.ok(DASHBOARD.includes("if (absence && !editMode) renduRail.unshift(<CarteAbsence key=\"absence\" absence={absence} />);"));
   assert.ok(DASHBOARD.includes('const absence = useAbsence(dashHass, !editMode);'));
   assert.ok(DASHBOARD.includes('faits={absence && faits ? { ...faits, txt: [...faits.txt, phraseAbsence(absence)] } : faits}'));
+});
+
+/* ── Gardée d'une ouverture à l'autre (23/12, ADR 0396) ── */
+const avecStockage = (f) => {
+  const avant = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'), m = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) } });
+  try { f(m); } finally { if (avant) Object.defineProperty(globalThis, 'localStorage', avant); else delete globalThis.localStorage; }
+};
+const ETATS = (retour = '2026-11-05T17:00:00Z') => ({ 'person.a': { state: 'home', last_changed: retour }, 'person.b': { state: 'home', last_changed: '2026-11-05T17:30:00Z' } });
+
+test('ce qu’on a lu reparaît à l’ouverture suivante, pour ce compte et ce retour-là seulement', () => avecStockage(() => {
+  const res = { debut: T - 7 * H, fin: T - H, faits: [{ genre: 'sonnette', id: 'event.x', nom: 'Porte', famille: null, fois: [T - 3 * H] }] };
+  const cle = A.cleAbsence(ETATS(), personnes, 'compte-1');
+  assert.equal(A.lireGarde(cle), null, 'rien de gardé');
+  A.ecrireGarde(cle, res);
+  assert.deepEqual(A.lireGarde(cle), { res });
+  assert.equal(A.lireGarde(A.cleAbsence(ETATS('2026-11-05T17:45:00Z'), personnes, 'compte-1')), null, 'un autre retour : l’ancienne absence ne se remontre pas');
+  assert.equal(A.lireGarde(A.cleAbsence(ETATS(), personnes, 'compte-2')), null, 'un autre compte peut masquer d’autres entités');
+}));
+
+test('« rien à dire » se garde aussi ; un contenu illisible ou sans clé ne vaut rien', () => avecStockage((m) => {
+  const cle = A.cleAbsence(ETATS(), personnes, 'c');
+  A.ecrireGarde(cle, null);
+  assert.deepEqual(A.lireGarde(cle), { res: null });
+  for (const casse of ['{', 'null', JSON.stringify({ cle, res: {} }), JSON.stringify({ cle, res: { debut: 1, fin: 2 } }), JSON.stringify({ cle })]) {
+    m.set('loggia-absence-lue', casse);
+    assert.equal(A.lireGarde(cle), null, casse);
+  }
+  assert.equal(A.cleAbsence(null, personnes), '');
+  assert.equal(A.cleAbsence(ETATS(), null), '');
+  m.clear(); A.ecrireGarde('', { debut: 1 });
+  assert.equal(m.size, 0);
+}));
+
+test('la présence se lit sans attendre l’index ; ce qui s’est passé, avec lui', () => {
+  const src = readFileSync(new URL('../src/accueil/absence.jsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('const p = lirePresence(h);\n    presence.current = { sig, p };'));
+  assert.ok(src.includes('  }, [actif, api, sig]);'), 'la présence ne dépend pas de l’index');
+  assert.ok(src.includes('enRoute.then(abs => lireFaits(h, abs))'), 'et n’est lue qu’une fois');
+  assert.ok(src.includes('  }, [actif, api, sig, indexPret]);'));
 });

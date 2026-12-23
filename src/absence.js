@@ -88,6 +88,28 @@ export function derniereAbsence(series, ids, absent, maintenant = Date.now()) {
   return encoreFraiche(derniere, maintenant) ? derniere : null;
 }
 
+/* Ce que cet écran a lu de la dernière absence, d'une ouverture à l'autre (23/12, ADR 0396) : la carte paraît avec le
+ * premier écran au lieu d'arriver deux secondes après. La clé dit QUI regarde et DEPUIS QUAND chacun est là : un départ,
+ * un retour ou un autre compte la change, et l'ancienne lecture ne sert plus. */
+const CLE_GARDE = 'loggia-absence-lue';
+export function cleAbsence(S, sujets, compte = '') {
+  if (!S || !sujets) return '';
+  return [String(compte || ''), ...sujets.ids.map(id => id + '=' + ((S[id] && S[id].state) || '') + '@' + ((S[id] && S[id].last_changed) || ''))].join('|');
+}
+/** `{ res }` (res peut être null : rien à dire), ou null quand rien n'est gardé pour cette clé. */
+export function lireGarde(cle) {
+  try {
+    const g = cle ? JSON.parse(localStorage.getItem(CLE_GARDE) || 'null') : null;
+    if (!g || g.cle !== cle) return null;
+    if (g.res === null) return { res: null };
+    return Number.isFinite(g.res.debut) && Number.isFinite(g.res.fin) && Array.isArray(g.res.faits) ? { res: g.res } : null;
+  } catch { return null; }
+}
+export function ecrireGarde(cle, res) {
+  if (!cle) return;
+  try { localStorage.setItem(CLE_GARDE, JSON.stringify({ cle, res: res || null })); } catch { /* écran sans stockage : relue à chaque ouverture */ }
+}
+
 export const encoreFraiche = (abs, maintenant = Date.now()) => !!abs && maintenant - abs.fin <= FRAICHEUR_MS;
 
 /** Ce qu'on écoute pendant l'absence : `{ id: { genre, nom, famille? } }`. `porte` : les entités de la porte

@@ -7,6 +7,8 @@ contraste sur le site pour que ce soit bien lisible. » Seconde tranche du
 travail ouvert par l'ADR 0062 ; plan proposé en trois options, réponse : « ok
 pour le plan A » — le site ET l'application, sans audit complet du référentiel.
 
+*Complétée par l'ADR [0415](0415-la-demo-parle-au-visiteur-une-page-de-presentation.md) (23/12).*
+
 ## Contexte
 
 Mesuré avant d'écrire :

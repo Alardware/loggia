@@ -3,7 +3,11 @@
  * La règle vit dans `absence.js` ; ici, la lecture et la carte. Deux lectures de l'historique au plus, et seulement
  * quand quelqu'un part ou rentre : la présence sur sept jours, puis, s'il y a eu une absence, ce qui s'est passé
  * pendant. Les machines viennent des cycles que le serveur garde déjà (`loggia/prises/etat`). Fermée d'un geste, la
- * carte ne revient qu'après le départ suivant — « fermée » est retenu par cet écran. */
+ * carte ne revient qu'après le départ suivant — « fermée » est retenu par cet écran.
+ *
+ * Elle arrivait deux secondes après le reste et poussait tout le rail (23/12, ADR 0396). La présence se lit donc dès le
+ * premier rendu, sans attendre l'index ; ce qu'on a lu est gardé par cet écran, pour ce compte et ce retour-là, et
+ * reparaît tout de suite à l'ouverture suivante ; et le squelette de la page l'attend un peu (`PATIENCE_MS`). */
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import { Ico } from '../icones.jsx';
@@ -11,13 +15,15 @@ import { Fi } from '../ui.jsx';
 import { CARTE_RAIL } from '../styles.js';
 import { getHass, LOGGIA_INDEX, plateformeDe, secAlarm } from '../state.js';
 import { masqueDe } from '../app/noyau.jsx';
+import { useTenir } from '../squelettes.jsx';
+import { PATIENCE_MS } from '../premierecran.js';
 import { useLecturePrises } from '../prisesetat.js';
 import { NOMS_PRISE, TYPES_PRISE } from '../prises.js';
 import { evenementsPorte, ICONES_DETECTION } from '../evenement.js';
 import { ICONES_ATTENTION } from '../attention.js';
 import {
   LECTURE_MS, MAX_LIGNES, lireHistorique, sujetsAbsence, avecEtatActuel, derniereAbsence, encoreFraiche,
-  entitesAbsence, faitsAbsence, faitsCycles, trierFaits, texteFait, heureDe,
+  entitesAbsence, faitsAbsence, faitsCycles, trierFaits, texteFait, heureDe, cleAbsence, lireGarde, ecrireGarde,
 } from '../absence.js';
 
 const CLE_VUE = 'loggia-absence-vue';
@@ -40,14 +46,20 @@ async function series(h, ids, t0, t1) {
   return out;
 }
 
-async function lire(h) {
+/** La dernière absence finie, ou null : l'historique des personnes seulement, sans l'index. */
+async function lirePresence(h) {
   const S = h.states;
   const maintenant = Date.now();
   const sujets = sujetsAbsence(S, secAlarm());
   if (!sujets) return null;
   const presence = avecEtatActuel(await series(h, sujets.ids, maintenant - LECTURE_MS, maintenant), S, sujets.ids);
-  const abs = derniereAbsence(presence, sujets.ids, sujets.absent, maintenant);
+  return derniereAbsence(presence, sujets.ids, sujets.absent, maintenant);
+}
+
+/** Ce qui s'est passé pendant : l'index dit la sonnette, le colis et les entités masquées. */
+async function lireFaits(h, abs) {
   if (!abs) return null;
+  const S = h.states;
   const entites = entitesAbsence(S, { porte: evenementsPorte(LOGGIA_INDEX), plateforme: plateformeDe, masque: masqueDe });
   const ids = Object.keys(entites).sort();
   const s = ids.length ? await series(h, ids, abs.debut, abs.fin) : {};
@@ -68,19 +80,42 @@ export function useAbsence(hass, actif = true) {
   /* Sans tableau : à chaque rendu, avant l'effet de lecture déclaré plus bas (le motif de `useEtatServeur`). */
   useEffect(() => { hRef.current = hass; });
   const [res, setRes] = useState(() => (MEMOIRE && MEMOIRE.sig === sig ? MEMOIRE.res : null));
+  // On sait quoi dire (ou qu'il n'y a rien à dire) : le squelette de la page n'attend plus la carte.
+  const [su, setSu] = useState(() => !!(MEMOIRE && MEMOIRE.sig === sig));
   const [vue, setVue] = useState(lireVue);
   const prises = useLecturePrises(actif && !!res);
+  const presence = useRef(null);
+  useTenir(actif && api && !!sig && !su, PATIENCE_MS);
+  // Lue il y a peu pour la même présence : l'état initial l'a déjà reprise.
+  const recente = () => !!MEMOIRE && MEMOIRE.sig === sig && Date.now() - MEMOIRE.t < RELIRE_MS;
+  // D'abord ce que cet écran avait gardé, et la présence, qui n'a pas besoin de l'index.
   useEffect(() => {
-    if (!actif || !api || !sig || !indexPret) return undefined;
+    if (!actif || !api || !sig || recente()) return;
+    const h = hRef.current || getHass();
+    if (!h || !h.states) return;
+    const garde = MEMOIRE && MEMOIRE.sig === sig ? null : lireGarde(cleAbsence(h.states, sujetsAbsence(h.states, secAlarm()), h.user && h.user.id));
+    // Gardée, mais relue quand même : `t` à zéro.
+    if (garde) { MEMOIRE = { sig, t: 0, res: garde.res }; setRes(garde.res); setSu(true); }
+    const p = lirePresence(h);
+    presence.current = { sig, p };
+    // Personne n'est parti : rien à attendre de l'index. Un échec se dit à la lecture suivante.
+    p.then(abs => { if (!abs) setSu(true); }).catch(() => {});
+  }, [actif, api, sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!actif || !api || !sig || !indexPret || recente()) return undefined;
     let mort = false;
-    // Lue il y a peu pour la même présence : l'état initial l'a déjà reprise.
-    if (MEMOIRE && MEMOIRE.sig === sig && Date.now() - MEMOIRE.t < RELIRE_MS) return undefined;
     const h = hRef.current || getHass();
     if (!h || !h.states) return undefined;
-    lire(h).then(r => { MEMOIRE = { sig, t: Date.now(), res: r }; if (!mort) setRes(r); })
-      .catch(() => { /* l'historique ne répond pas : la carte attend le prochain départ ou retour */ });
+    const enRoute = presence.current && presence.current.sig === sig ? presence.current.p : lirePresence(h);
+    presence.current = null;
+    enRoute.then(abs => lireFaits(h, abs)).then(r => {
+      MEMOIRE = { sig, t: Date.now(), res: r };
+      ecrireGarde(cleAbsence(h.states, sujetsAbsence(h.states, secAlarm()), h.user && h.user.id), r);
+      if (!mort) setRes(r);
+    }).catch(() => { /* l'historique ne répond pas : la carte attend le prochain départ ou retour */ })
+      .finally(() => { if (!mort) setSu(true); });
     return () => { mort = true; };
-  }, [actif, api, sig, indexPret]);
+  }, [actif, api, sig, indexPret]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!actif || !res || !encoreFraiche(res) || vue === String(res.fin)) return null;
   const nomMachine = (id, type) => NOMS_PRISE()[type] || ((S && S[id] && S[id].attributes && S[id].attributes.friendly_name) || id);
   const lignes = trierFaits([...res.faits, ...faitsCycles(prises && prises.etat, res, nomMachine)]);

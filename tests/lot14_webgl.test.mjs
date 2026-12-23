@@ -304,6 +304,25 @@ test('le soleil suit le VRAI lever : à 7 h 48, levé si le jour commence à 7 h
   } finally { desinstalle(); }
 });
 
+test('le ciel dit quand sa première image est là, une seule fois (23/12)', () => {
+  installe();
+  try {
+    let fois = 0;
+    const { el } = monteCompile();
+    el.surVu = () => { fois++; };
+    if (!el.vu) { assert.equal(E.images, 0, 'rien n’est annoncé avant la première image'); avance(100); }
+    assert.ok(el.vu && E.images > 0, 'une image dessinée : l’Accueil peut montrer le ciel');
+    avance(300);
+    assert.ok(fois <= 1, 'annoncé une seule fois');
+    demonte(el);
+    // Sans WebGL : le dégradé de secours vaut une première image, dessinée avant que l'hôte n'écoute.
+    const s = new Ciel(); let annonce = 0; s.surVu = () => { annonce++; };
+    s.setAttribute('meteo', 'sunny');
+    s.secours(); s.secours();
+    assert.ok(s.vu && annonce === 1);
+  } finally { desinstalle(); }
+});
+
 test('la couleur du fond se lit aussi en rgb() : le thème « Suivre HA » ne donne pas toujours #rrggbb', () => {
   installe();
   try {

@@ -49,7 +49,8 @@ test('la page du paquet HACS reste nue : tout ce qui suit ne vit que sur le site
 test('l’en-tête du site : une description, une adresse canonique, des données structurées valides', () => {
   const t = lire('site', '_tete.html');
   const desc = (t.match(/<meta name="description" content="([^"]+)"/) || [])[1] || '';
-  assert.ok(desc.length >= 70 && desc.length <= 200, 'description de ' + desc.length + ' caractères');
+  // ASSERTION MODIFIÉE (23/12, ADR 0415) : 160 au plus, au lieu de 200 — au-delà, un moteur de recherche la coupe.
+  assert.ok(desc.length >= 70 && desc.length <= 160, 'description de ' + desc.length + ' caractères');
   assert.ok(t.includes('<link rel="canonical" href="' + SITE + '" />'));
   for (const p of ['og:title', 'og:description', 'og:url', 'og:image', 'og:locale']) assert.ok(t.includes('property="' + p + '"'), p);
   // Rien ne se CHARGE d'ailleurs : l'adresse canonique et l'image de partage
@@ -163,7 +164,9 @@ test('llms.txt et le plan du site nomment chaque page', () => {
     assert.ok(l.includes('](' + SITE + 'legal/' + p + ')'), 'llms.txt oublie ' + p);
     assert.ok(plan.includes('<loc>' + SITE + 'legal/' + p + '</loc>'), 'le plan du site oublie ' + p);
   }
-  assert.equal(plan.split('<loc>').length - 1, LEGALES.length + 1, 'le plan du site nomme une page qui n’existe plus');
+  // ASSERTION MODIFIÉE (23/12, ADR 0415) : la démo, les pages légales, et les deux pages de présentation.
+  for (const l2 of ['fr', 'en']) assert.ok(l.includes('](' + SITE + l2 + '/)') && plan.includes('<loc>' + SITE + l2 + '/</loc>'), 'présentation oubliée : ' + l2);
+  assert.equal(plan.split('<loc>').length - 1, LEGALES.length + 3, 'le plan du site nomme une page qui n’existe plus');
 });
 
 test('le site annonce les langues que Loggia parle VRAIMENT — les sept, pas deux', async () => {
