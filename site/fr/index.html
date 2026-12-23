@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Loggia — tableau de bord Home Assistant automatique</title>
+  <meta name="description" content="Un tableau de bord libre et gratuit pour Home Assistant, qui se remplit tout seul : pièces, énergie, sécurité. Sur tablette, téléphone et ordinateur." />
+  <link rel="canonical" href="https://alardware.github.io/loggia/fr/" />
+  <link rel="alternate" hreflang="fr" href="https://alardware.github.io/loggia/fr/" />
+  <link rel="alternate" hreflang="en" href="https://alardware.github.io/loggia/en/" />
+  <link rel="alternate" hreflang="x-default" href="https://alardware.github.io/loggia/en/" />
+  <link rel="icon" href="../logo.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Loggia" />
+  <meta property="og:title" content="Loggia — le tableau de bord Home Assistant qui se remplit tout seul" />
+  <meta property="og:description" content="Libre et gratuit. Une démonstration se manipule dans le navigateur, sans rien installer." />
+  <meta property="og:url" content="https://alardware.github.io/loggia/fr/" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:locale:alternate" content="en_GB" />
+  <meta property="og:image" content="https://alardware.github.io/loggia/partage.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="L’Accueil de Loggia sur un ordinateur : l’état de la maison, les scénarios et les pièces." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <link rel="stylesheet" href="../presentation.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Loggia Dashboard",
+    "alternateName": "Loggia",
+    "description": "Tableau de bord libre et gratuit pour Home Assistant, qui se remplit d’après les zones, les appareils et les entités de l’installation.",
+    "url": "https://alardware.github.io/loggia/fr/",
+    "applicationCategory": "HomeApplication",
+    "operatingSystem": "Home Assistant 2024.7 ou plus récent",
+    "inLanguage": ["fr", "en", "de", "nl", "it", "es", "pl"],
+    "isAccessibleForFree": true,
+    "license": "https://github.com/Alardware/loggia/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/Alardware/loggia/releases",
+    "sameAs": ["https://github.com/Alardware/loggia"],
+    "screenshot": "https://alardware.github.io/loggia/images/fr/accueil.webp",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+    "author": { "@type": "Person", "name": "Guillaume Alard", "url": "https://github.com/Alardware" }
+  }
+  </script>
+</head>
+<body>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+
+  <div class="ciel">
+    <header class="tete large">
+      <a class="marque" href="./"><img src="../logo.png" alt="" width="34" height="34" />Loggia</a>
+      <nav aria-label="Menu">
+        <ul>
+          <li><a href="#installation">Installation</a></li>
+          <li><a href="https://github.com/Alardware/loggia" rel="noopener">GitHub</a></li>
+          <li><a href="../en/" hreflang="en" lang="en">English</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <div class="ouverture large">
+      <h1>Le tableau de bord Home Assistant qui se remplit tout seul.</h1>
+      <p class="chapo">Loggia lit les zones et les appareils que Home Assistant connaît déjà, et en fait un écran pour toute la maison. Il est libre, gratuit, et s’utilise sur tablette murale, téléphone et ordinateur.</p>
+      <p class="actions">
+        <a class="bouton" href="../?lang=fr">Essayer la démo</a>
+        <a href="#installation">L’installer avec HACS</a>
+      </p>
+    </div>
+
+    <div class="large">
+      <div class="maison">
+        <img class="ecran" src="../images/fr/accueil.webp" width="1800" height="1125" fetchpriority="high" alt="L’Accueil de Loggia sur un ordinateur : l’état de la maison sous un ciel de fin de journée, les scénarios, les pièces avec leur température, et ce qui s’est passé pendant l’absence." />
+        <img class="poche" src="../images/fr/telephone.webp" width="640" height="1385" alt="Le même Accueil sur un téléphone, avec la navigation en bas de l’écran." />
+      </div>
+      <p class="legende">Captures de la démo&nbsp;: une maison fictive, avec de fausses données.</p>
+    </div>
+  </div>
+
+  <main id="contenu">
+    <section class="large" aria-labelledby="passage">
+      <h2 id="passage">Chaque appareil trouve sa carte</h2>
+      <p class="intro">Vous rangez un appareil dans une zone de Home Assistant. Loggia reconnaît ce que c’est et pose la carte qui convient, dans la bonne pièce. Ce qui n’existe pas chez vous n’apparaît pas&nbsp;; ce que vous ajoutez plus tard apparaît sans rien toucher.</p>
+      <ul class="passage">
+        <li><p><code>light</code><br />Un plafonnier, dans la zone Salon</p><img src="../images/fr/lampe.webp" width="536" height="368" loading="lazy" alt="Carte du plafonnier : allumé, à 71 %, avec son curseur." /></li>
+        <li><p><code>climate</code><br />Un poêle et son thermostat</p><img src="../images/fr/chauffage.webp" width="536" height="368" loading="lazy" alt="Carte du poêle : 21 degrés dans la pièce, consigne à 20, avec les boutons moins et plus." /></li>
+        <li><p><code>cover</code><br />Un volet roulant</p><img src="../images/fr/volet.webp" width="536" height="368" loading="lazy" alt="Carte du volet : ouvert à 100 %, il ferme à 20 h 54, avec les boutons monter, arrêter et descendre." /></li>
+        <li><p><code>media_player</code><br />Une enceinte</p><img src="../images/fr/enceinte.webp" width="536" height="368" loading="lazy" alt="Carte de l’enceinte : Clair de lune de Debussy en lecture, volume à 35 %." /></li>
+      </ul>
+    </section>
+
+    <section class="large" aria-labelledby="vues">
+      <h2 id="vues">Toute la maison, vue par vue</h2>
+      <div class="vue">
+        <img src="../images/fr/energie.webp" width="1400" height="973" loading="lazy" alt="La vue Énergie : 1,38 kilowatt consommé en direct, la production solaire, la batterie et les totaux du jour, du mois et de l’année." />
+        <div>
+          <h3>Énergie</h3>
+          <p>Elle reprend le tableau de bord Énergie de Home Assistant&nbsp;: le compteur, le solaire, la batterie et les appareils que vous y suivez.</p>
+        </div>
+      </div>
+      <div class="vue inverse">
+        <img src="../images/fr/securite.webp" width="1400" height="973" loading="lazy" alt="La vue Sécurité : portes, fenêtres, mouvements et caméras, puis l’alarme, les sirènes et les personnes présentes." />
+        <div>
+          <h3>Sécurité</h3>
+          <p>L’alarme, les caméras, les ouvertures et les personnes. Une fumée, un gaz ou une fuite d’eau passe en tête de l’écran dès qu’un capteur se déclenche.</p>
+        </div>
+      </div>
+      <dl class="autres">
+        <div><dt>Accueil</dt><dd>La maison d’un coup d’œil&nbsp;: pièces, météo, caméras, points à surveiller.</dd></div>
+        <div><dt>Pièces</dt><dd>Vos zones, chacune avec ses appareils et son journal des dernières vingt-quatre heures.</dd></div>
+        <div><dt>Objets</dt><dd>Les appareils par familles&nbsp;: lumières, volets, chauffage, prises, médias, robots, capteurs.</dd></div>
+        <div><dt>Scénarios</dt><dd>Huit sont proposés d’après vos appareils. Vous ajoutez les vôtres.</dd></div>
+      </dl>
+    </section>
+
+    <section class="large" aria-labelledby="installation">
+      <h2 id="installation">L’installer</h2>
+      <p class="intro">Il vous faut Home Assistant 2024.7 ou plus récent, et <a href="https://hacs.xyz" rel="noopener">HACS</a>.</p>
+      <ol class="etapes">
+        <li><div><h3>Ajouter le dépôt</h3><p>Dans HACS, menu ⋮ puis <em>Dépôts personnalisés</em>&nbsp;: <code>https://github.com/Alardware/loggia</code>, type <em>Intégration</em>.</p></div></li>
+        <li><div><h3>Télécharger</h3><p>Ouvrez «&nbsp;Loggia Dashboard&nbsp;», téléchargez, puis redémarrez Home Assistant.</p></div></li>
+        <li><div><h3>Ajouter l’intégration</h3><p>Paramètres, Appareils et services, <em>Ajouter une intégration</em>, Loggia. Il apparaît dans le menu latéral.</p></div></li>
+      </ol>
+      <p class="actions">
+        <a class="bouton" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=Alardware&amp;repository=loggia&amp;category=integration" rel="noopener">Ouvrir dans mon HACS</a>
+        <a href="https://github.com/Alardware/loggia/blob/main/README.fr.md#installation" rel="noopener">Le guide complet, installation manuelle comprise</a>
+      </p>
+    </section>
+
+    <section class="large fin" aria-labelledby="questions">
+      <h2 id="questions">Avant de l’installer</h2>
+      <div class="questions">
+        <div><h3>Faut-il écrire du YAML&nbsp;?</h3><p>Non. Il n’y a ni tableau de bord à écrire, ni carte à ajouter. Le rangement et le thème se règlent à l’écran, et chaque type d’écran garde le sien.</p></div>
+        <div><h3>Et ce qu’il ne devine pas&nbsp;?</h3><p>Certains appareils n’ont pas d’équivalent standard dans Home Assistant&nbsp;: un radiateur fil pilote ou certains distributeurs de croquettes, par exemple. Vous les désignez une fois, depuis la page concernée.</p></div>
+        <div><h3>Que devient mon tableau de bord actuel&nbsp;?</h3><p>Il ne bouge pas. Loggia s’ouvre comme un panneau de plus dans le menu latéral.</p></div>
+        <div><h3>Mes données sortent-elles de chez moi&nbsp;?</h3><p>Loggia n’a pas de télémétrie. Il tourne dans votre Home Assistant, et vos réglages y restent. Le <a href="https://github.com/Alardware/loggia/blob/main/README.fr.md#vos-données" rel="noopener">détail est écrit ici</a>.</p></div>
+        <div><h3>Qui peut commander quoi&nbsp;?</h3><p>Chaque commande passe par Home Assistant, avec les droits du compte connecté. Chaque compte a son profil, et un mode enfant existe.</p></div>
+        <div><h3>Dans quelles langues&nbsp;?</h3><p>Sept&nbsp;: français, anglais, allemand, néerlandais, italien, espagnol et polonais.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="large">
+      <p>Loggia est un projet personnel de Guillaume Alard, publié sous <a href="https://github.com/Alardware/loggia/blob/main/LICENSE" rel="noopener">licence MIT</a>. Il n’est affilié ni à Home Assistant, ni à l’Open Home Foundation, ni à Nabu Casa.</p>
+      <p><a href="https://github.com/Alardware/loggia/releases" rel="noopener">Versions</a>, <a href="https://github.com/Alardware/loggia/issues" rel="noopener">signaler un problème</a>, <a href="https://ko-fi.com/alardware" rel="noopener">soutenir le projet</a>, <a href="../legal/mentions-legales.html">mentions légales</a>, <a href="../legal/confidentialite.html">confidentialité</a>, <a href="../legal/accessibilite.html">accessibilité</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

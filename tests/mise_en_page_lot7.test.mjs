@@ -89,8 +89,9 @@ test('aucune fenêtre ne porte aria-modal : la région d’annonce du toast doit
 test('le badge de la démo parle la langue de la démo', () => {
   const demo = lire('src', 'demo.js');
   const table = demo.slice(demo.indexOf('const BADGE = {'), demo.indexOf('};', demo.indexOf('const BADGE = {')));
-  for (const l of ['fr', 'en', 'de', 'nl', 'it', 'es', 'pl']) assert.match(table, new RegExp('\\n    ' + l + ": \\['[^']+', '[^']+'\\],"), l + ' manque');
-  assert.ok(demo.includes('const [texteBadge, texteLien] = BADGE[LANGUE_DEMO] || BADGE.fr;'));
+  for (const l of ['fr', 'en', 'de', 'nl', 'it', 'es', 'pl']) assert.match(table, new RegExp('\\n    ' + l + ": \\['[^']+', '[^']+', '[^']+'\\],"), l + ' manque');
+  // ASSERTION MODIFIÉE (23/12, ADR 0415) : un troisième texte, le lien vers la page de présentation.
+  assert.ok(demo.includes('const [texteBadge, texteLien, textePage] = BADGE[LANGUE_DEMO] || BADGE.fr;'));
   assert.ok(demo.includes('badge.textContent = texteBadge;') && demo.includes('lien.textContent = texteLien;'));
   assert.ok(demo.includes("lien.hreflang = 'fr';"), 'les pages légales n’existent qu’en français');
 });

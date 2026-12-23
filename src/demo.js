@@ -8159,7 +8159,10 @@ export function installerDemo(langue) {
   el.hass = {
     states,
     connected: true,
-    language: 'fr',
+    /* La langue de la maison est celle de la démonstration (23/12). Écrite « fr » en dur, elle l'emportait sur celle du
+     * navigateur : sans `?lang=`, un visiteur anglais ou allemand avait le titre et les pièces dans sa langue, et tous les
+     * menus en français. */
+    language: LANGUE_DEMO,
     /* La course du soleil se calcule sur la POSITION declaree par Home
      * Assistant, et `SunArc` refuse de dessiner un arc faux sans elle : la
      * demonstration montrait donc une maison sans arc ni pastilles — « il
@@ -8652,15 +8655,15 @@ export function installerDemo(langue) {
    * ou polonaise. Les pages légales, elles, n'existent qu'en français
    * (`hreflang` le dit au lien). */
   const BADGE = {
-    fr: ['Démonstration — données factices', 'Mentions légales'],
-    en: ['Demo — sample data', 'Legal notice'],
-    de: ['Demo — Beispieldaten', 'Impressum'],
-    nl: ['Demo — fictieve gegevens', 'Juridische informatie'],
-    it: ['Demo — dati fittizi', 'Note legali'],
-    es: ['Demostración — datos ficticios', 'Aviso legal'],
-    pl: ['Demonstracja — fikcyjne dane', 'Nota prawna'],
+    fr: ['Démo — données factices', 'Mentions légales', 'Présentation'],
+    en: ['Demo — sample data', 'Legal notice', 'About Loggia'],
+    de: ['Demo — Beispieldaten', 'Impressum', 'Über Loggia'],
+    nl: ['Demo — fictieve gegevens', 'Juridische informatie', 'Over Loggia'],
+    it: ['Demo — dati fittizi', 'Note legali', 'Presentazione'],
+    es: ['Demo — datos ficticios', 'Aviso legal', 'Presentación'],
+    pl: ['Demo — fikcyjne dane', 'Nota prawna', 'O Loggii'],
   };
-  const [texteBadge, texteLien] = BADGE[LANGUE_DEMO] || BADGE.fr;
+  const [texteBadge, texteLien, textePage] = BADGE[LANGUE_DEMO] || BADGE.fr;
   const badge = document.createElement('div');
   badge.textContent = texteBadge;
   badge.style.cssText = 'position:fixed;left:50%;bottom:calc(10px + var(--o-navh, 0px) + min(var(--o-navh, 0px), 18px));transform:translateX(-50%);z-index:99999;padding:6px 14px;border-radius:999px;background:#13233d;background:color-mix(in srgb, var(--o-accent, #4f8cff) 16%, var(--o-bg, #0b101b));border:1px solid rgba(77,163,255,.4);color:#eaf0fb;color:var(--o-text, #eaf0fb);font:700 12px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none;';
@@ -8689,8 +8692,15 @@ export function installerDemo(langue) {
     lien.hreflang = 'fr';
     // Le rembourrage rendu par la marge : une cible de 28 px sans grossir le badge.
     lien.style.cssText = 'pointer-events:auto;color:inherit;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;padding:6px 4px;margin:-6px -4px;';
+    /* La page qui dit ce qu'est Loggia (`site/fr/`, `site/en/`, ADR 0415) : la démonstration montre une maison, elle
+     * n'explique rien. En français pour la démo française, en anglais pour les autres langues. */
+    const page = document.createElement('a');
+    page.hreflang = LANGUE_DEMO === 'fr' ? 'fr' : 'en';
+    page.href = './' + page.hreflang + '/';
+    page.textContent = textePage;
+    page.style.cssText = lien.style.cssText;
     badge.textContent = '';
-    badge.append(texte, lien);
+    badge.append(texte, page, lien);
     // Pas de point entre les deux : à la ligne, il resterait seul en tête.
     badge.style.display = 'flex';
     badge.style.flexWrap = 'wrap';
