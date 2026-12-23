@@ -72,7 +72,9 @@ for (const [langue, h] of Object.entries(PAGES)) {
 
   test('présentation ' + langue + ' : chaque fichier existe, chaque image se décrit, rien ne se charge d’ailleurs', () => {
     for (const [, src] of h.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) {
-      const nom = src.replace('../', '');
+      // La page est un cran sous la racine du site : une image s'y prend toujours par « ../ », et une seule fois.
+      assert.ok(src.startsWith('../') && !src.includes('..', 2), 'chemin inattendu : ' + src);
+      const nom = src.slice(3);
       assert.ok(existsSync(join(RACINE, 'site', nom)) || existsSync(join(RACINE, 'public', nom)), 'image absente : ' + src);
     }
     for (const [balise] of h.matchAll(/<img\b[^>]*>/g)) {
