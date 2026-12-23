@@ -104,7 +104,7 @@ suivre le plafond.
 
 ## Suite du 23 décembre : le ciel et « Pendant votre absence » partent avec le reste
 
-*23 décembre 2026 — sa réponse « Chargement » à la liste de ce qui arrivait encore après le squelette.*
+*23 décembre 2026 — appliqué (v3.104.1) — sa réponse « Chargement » à la liste de ce qui arrivait encore après le squelette.*
 
 **Le problème.** Une fois le squelette parti, quatre choses bougeaient encore : le ciel s'allumait d'un coup ; « Pendant
 votre absence » s'insérait en tête du rail et le poussait ; sa phrase faisait passer l'en-tête du téléphone sur deux
