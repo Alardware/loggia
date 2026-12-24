@@ -103,10 +103,48 @@ test('sans le squelette d’index.html, rien à attendre', () => {
   assert.ok(page.pret() && estLeve());
 });
 
-test('un appareil rapide, dessiné avant que le squelette ne se montre, part aussitôt', () => {
+/* ASSERTION MODIFIÉE (23/12, sa vidéo de la tablette) : ce test voulait qu'un appareil rapide lève le squelette au premier
+ * dessin, « écran déjà prêt ». À cet instant, aucune réponse de Home Assistant n'est arrivée : l'Accueil se montrait
+ * incomplet et se remplissait sous les yeux, sans squelette. Il attend désormais comme les autres. */
+test('un appareil rapide, dessiné avant que le squelette ne se montre, attend quand même ses données', () => {
+  horloge.aller(250);
+  const decouverte = tenir();
+  appMontee();
+  assert.ok(!page.pret(), 'dessiné n’est pas rempli : le squelette reste');
+  horloge.avancer(500);
+  assert.ok(!page.pret(), 'la découverte n’a pas répondu');
+  decouverte();
+  horloge.avancer(200);
+  page.ajouter(120); // les scénarios arrivent
+  horloge.avancer(CALME_MS - 1);
+  assert.ok(!page.pret(), 'une vague vient d’arriver');
+  horloge.avancer(1);
+  assert.ok(page.pret(), 'premier écran entier');
+});
+
+test('un appareil rapide où tout est déjà là ne garde pas le squelette : le temps du calme, rien de plus', () => {
   horloge.aller(250);
   appMontee();
-  assert.ok(page.pret(), 'personne n’a vu le squelette : on ne cache pas un écran déjà prêt');
+  horloge.avancer(CALME_MS);
+  assert.ok(page.pret());
+});
+
+test('les réglages puis le profil redessinent l’écran : aucun trou entre les deux tenues ne le laisse partir', () => {
+  horloge.aller(300);
+  const profil = tenir();
+  const scenarios = tenir(PATIENCE_MS);
+  appMontee();
+  horloge.avancer(200);
+  scenarios(); // une première rangée, sous l'ancien profil
+  horloge.avancer(CALME_MS * 3);
+  assert.ok(!page.pret(), 'le profil n’est pas choisi : le calme ne suffit pas');
+  profil(); // l'arbre est remonté : l'ancienne rangée part, la nouvelle attend sa réponse
+  const relue = tenir(PATIENCE_MS);
+  horloge.avancer(CALME_MS * 2);
+  assert.ok(!page.pret(), 'la rangée des Scénarios n’est pas encore revenue');
+  relue();
+  horloge.avancer(CALME_MS);
+  assert.ok(page.pret());
 });
 
 test('il tient tant qu’un morceau attend, puis part après le calme', () => {
@@ -207,10 +245,20 @@ test('le branchement du 23/12 : le ciel et « Pendant votre absence » partent a
   assert.ok(css.includes('html.loggia-calme .o-wx3d-fondu { transition: none; }'));
 });
 
+test('le branchement du 23/12, tablette rapide : le profil et les Scénarios tiennent, rien ne se fie au temps mis à dessiner', () => {
+  const app = MONOLITHE;
+  assert.ok(app.includes('useTenir(!(profilSu || questionAppareil || discovery.echec));'), 'la question de l’appareil et l’échec le relâchent : ils doivent se voir');
+  assert.match(app, /profilRepris\.current = true;\n\s*setProfilSu\(true\);/, 'le profil choisi, et le changement de profil, partent dans le même rendu');
+  assert.ok(app.includes('if (!state.available) { setProfilSu(true); reessayer(); return; }'), 'sans réglages de serveur, aucun profil à attendre');
+  assert.ok(app.includes("useTenir(!repondu && !!(hass && typeof hass.callWS === 'function'), PATIENCE_MS);"), 'la rangée des Scénarios, bornée');
+  assert.ok(!/MONTRE_MS|maintenant\(\) </.test(lire('src', 'premierecran.js')), 'plus de départ au temps écoulé');
+});
+
 test('le branchement : la découverte, l’accueil des nouveaux, l’erreur, les cases vides, la grille d’Objets', () => {
   const app = MONOLITHE;
   assert.ok(app.includes('useTenir(!(loggiaRuntime.ready || discovery.echec) && !showOnboarding);'), 'la découverte tient, pas son échec : son bandeau doit se voir');
-  assert.ok(app.includes('useEffect(() => { if (showOnboarding) lever(); }, [showOnboarding]);'));
+  // ASSERTION MODIFIÉE (23/12) : il levait dès la découverte, avant de savoir par les réglages du serveur si l'accueil a lieu.
+  assert.ok(app.includes('useEffect(() => { if (showOnboarding && profilSu) lever(); }, [showOnboarding, profilSu]);'));
   assert.ok(app.includes('useEffect(() => { appMontee(); }, []);'));
   assert.ok(lire('src', 'boot.jsx').includes('    lever();\n'), 'l’écran de secours se voit');
   for (const f of [['cartes', 'compose.jsx'], ['cartes', 'eauborne.jsx']]) {

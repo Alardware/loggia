@@ -93,6 +93,7 @@ test('« Home Assistant n’est pas joignable » attend un vrai échec', () => {
 
 test('la rangée des scénarios garde sa place — vide — jusqu’à la réponse du composant', () => {
   let reponse = { tous: [], etat: null, err: '', noms: {}, enCours: null, lancer: () => {} };
+  let tenue = null;
   const memoire = new Map();
   const faux = { getItem: (k) => (memoire.has(k) ? memoire.get(k) : null), setItem: (k, v) => memoire.set(k, String(v)) };
   const ScenariosAccueil = evaluer(morceau('function ScenariosAccueil(', '\n}'), {
@@ -106,6 +107,8 @@ test('la rangée des scénarios garde sa place — vide — jusqu’à la répon
     FeuilleDepart: () => null,
     // Le rangement hors édition (05/11, étape 5) : sans pointeur, il ne pose rien.
     useRangerLibre: () => null,
+    // Le squelette de la page (23/12, ADR 0396) : la rangée le tient jusqu'à la réponse, bornée.
+    useTenir: (actif, auPlus) => { tenue = [actif, auPlus]; }, PATIENCE_MS: 1500,
   }, 'ScenariosAccueil');
   const CONNECTE = { callWS: () => new Promise(() => {}) };
   const rendu = (hass = CONNECTE) => renderToStaticMarkup(createElement(ScenariosAccueil, { hass, onNav: () => {} }));
@@ -113,6 +116,7 @@ test('la rangée des scénarios garde sa place — vide — jusqu’à la répon
 
   // Premier passage sur cet appareil : on ne sait rien, rien n'est réservé.
   let html = rendu();
+  assert.deepEqual(tenue, [true, 1500], 'sans réponse, la rangée tient le squelette, 1,5 s au plus');
   assert.ok(!html.includes('grid-qscenes'), 'sans indice, une réserve pousserait un Accueil sans scénario');
   assert.ok(html.includes('visibility:hidden'), 'le lien de l’en-tête attend la réponse, caché : il changeait de texte sous les yeux');
 
@@ -125,11 +129,13 @@ test('la rangée des scénarios garde sa place — vide — jusqu’à la répon
   // Sans connexion, aucune réponse ne viendra : la réserve partait à 4 s et
   // la page remontait de 94 px (relecture du lot 14).
   assert.ok(!rendu({}).includes(RESERVE), 'une réserve sans connexion : elle part à la panne et fait sauter la page');
+  assert.equal(tenue[0], false, 'sans connexion, la rangée ne tient pas le squelette');
 
   // La réponse : la vraie rangée, plus de réserve, l'en-tête visible.
   reponse = { ...reponse, etat: { scenarios: [] }, tous: [{ id: 'a', nom: 'Réveil' }, { id: 'b', nom: 'Nuit' }] };
   html = rendu();
   assert.ok(!html.includes('aria-hidden="true" style="overflow-x:scroll"'), 'la réserve reste après la réponse');
+  assert.equal(tenue[0], false, 'la réponse relâche le squelette');
   assert.equal((html.match(/<button type="button">/g) || []).length, 2, 'les deux scénarios');
   assert.ok(!html.includes('visibility:hidden') && html.includes('2 scénarios'), 'l’en-tête et son lien, visibles');
 
@@ -137,6 +143,7 @@ test('la rangée des scénarios garde sa place — vide — jusqu’à la répon
   reponse = { tous: [], etat: null, err: 'Scénarios indisponibles.', noms: {}, enCours: null, lancer: () => {} };
   html = rendu();
   assert.ok(!html.includes('grid-qscenes') && html.includes('Scénarios indisponibles.') && !html.includes('visibility:hidden'));
+  assert.equal(tenue[0], false, 'un refus aussi : le message doit se voir');
 
   // Les flèches se mesurent avant la peinture : elles naissent avec la rangée.
   assert.ok(morceau('function ScenariosAccueil(', '\n}').includes('useLayoutEffect(() => {\n    const el = rangee.current;'),

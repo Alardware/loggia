@@ -655,7 +655,7 @@ export default function App() {
         // Le composant peut n'etre pas encore pret alors que `hass` l'est : on
         // retente aussi dans ce cas, sinon un demarrage de Home Assistant
         // laisserait l'appareil en mode local jusqu'au rechargement suivant.
-        if (!state.available) { reessayer(); return; }
+        if (!state.available) { setProfilSu(true); reessayer(); return; }
         appliquer(h, state);
       });
     };
@@ -1274,6 +1274,10 @@ export default function App() {
    * administrateur pour enregistrer le lien. `null` tant qu'il n'a pas
    * répondu ; -1 pour un composant qui ne connaît pas la commande. */
   const [profilServeur, setProfilServeur] = useState(null);
+  /* Le profil de cet écran est choisi, ou ne le sera pas (aucun serveur) : le squelette de la page n'attend plus que lui
+   * (plus bas). Les réglages puis le profil remontent chacun tout l'arbre (la clé `srv:…`) : montré avant eux, l'Accueil
+   * perdait ses Scénarios et changeait de nom sous les yeux (tablette, 23/12). */
+  const [profilSu, setProfilSu] = useState(false);
   useEffect(() => {
     if (!serverOk) return undefined;
     const h = getHass();
@@ -1300,6 +1304,7 @@ export default function App() {
         if (candidats.length) { setQuestionAppareil(candidats); return; }
       }
       profilRepris.current = true;
+      setProfilSu(true);
       // Ensuite QUI REGARDE : le profil du compte, relié par le serveur
       // (ADR 0276), sinon rapproché ici ; la fiche de l'écran après.
       const duCompte = (profilServeur >= 0 && profilServeur < users.length) ? profilServeur : profilDuCompte;
@@ -1405,9 +1410,13 @@ export default function App() {
   /* Le squelette de la page part sur un premier écran entier (premierecran.js, 21/12). Il tient tant que la découverte
    * n'a pas répondu — ailleurs qu'à l'Accueil, la vue reste vide jusque-là —, part aussitôt devant l'accueil de la
    * première installation, et commence d'attendre le calme une fois ce premier écran dessiné dessous. Une découverte
-   * en échec ne le tient plus : son bandeau doit se voir. */
+   * en échec ne le tient plus : son bandeau doit se voir.
+   * Il tient aussi tant que le profil n'est pas choisi (23/12) : les réglages du serveur, puis le profil du compte,
+   * redessinent tout l'écran. La question « quel est cet appareil ? » le relâche : elle attend une réponse. L'accueil de
+   * la première installation, de même, ne le lève qu'une fois les réglages lus — avant, on ne sait pas s'il a lieu. */
   useTenir(!(loggiaRuntime.ready || discovery.echec) && !showOnboarding);
-  useEffect(() => { if (showOnboarding) lever(); }, [showOnboarding]);
+  useTenir(!(profilSu || questionAppareil || discovery.echec));
+  useEffect(() => { if (showOnboarding && profilSu) lever(); }, [showOnboarding, profilSu]);
   useEffect(() => { appMontee(); }, []);
 
   return (

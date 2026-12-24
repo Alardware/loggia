@@ -68,9 +68,10 @@
        vide, du fond seul. Ces formes grises tiennent la place de l'Accueil — barre latérale et barre du haut sur
        ordinateur, salutation, tuiles, scénarios, pièces, rail à droite dès 1 180 px, barre du bas au tactile et au
        téléphone —, les mêmes seuils que l'application (820 px, `pointer: coarse`, 1 180 et 1 440 px). Aucun texte ni
-       chiffre : rien d'inventé (ADR 0394). Elles n'apparaissent qu'après 0,3 s, pour qu'un appareil rapide ne voie
-       pas d'éclair gris — le délai est l'animation elle-même, avec son remplissage : quand index.css coupe toutes
-       les animations (« réduire les animations »), elles s'affichent aussitôt, et jamais ne restent invisibles.
+       chiffre : rien d'inventé (ADR 0394). Elles n'apparaissent qu'après 0,3 s ; un
+       appareil rapide les voit aussi, tant que ses données ne sont pas là (23/12). Le délai est l'animation
+       elle-même, avec son remplissage : quand index.css coupe toutes les animations (« réduire les animations »),
+       elles s'affichent aussitôt, et jamais ne restent invisibles.
        Loggia se dessine DESSOUS, invisible et sans appui possible, et elles ne partent que sur `loggia-pret`, quand
        le premier écran est entier (premierecran.js, 21/12) : elles partaient au premier dessin dans `#root` — la
        barre latérale —, et les cartes arrivaient ensuite une à une sous les yeux. Au plus 12 s, quoi qu'il arrive :
