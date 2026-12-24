@@ -132,7 +132,7 @@ lecture, il part au même moment qu'avant, à 0,2 s près, et la carte arrive en
 
 ## Suite du 23 décembre, au soir : un appareil rapide attend aussi
 
-*23 décembre 2026 — sa remarque, vidéo de la tablette à l'appui : « sur tablette le chargement est toujours le même, pas
+*23 décembre 2026 — appliqué (v3.104.2) — sa remarque, vidéo de la tablette à l'appui : « sur tablette le chargement est toujours le même, pas
 de squelette ».*
 
 **Le problème.** Un appareil qui avait dessiné Loggia moins de 0,4 s après le début de la page levait le squelette
