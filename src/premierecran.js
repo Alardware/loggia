@@ -8,7 +8,8 @@
  * remplissait sous les yeux en plusieurs vagues : ce qu'il devait justement éviter.
  *
  * Désormais Loggia se dessine sous le squelette, invisible (`#root`, index.html), et il ne part que lorsque :
- *   - plus personne ne le TIENT : la découverte, un squelette de vue ou de fiche encore monté, la case vide d'une carte
+ *   - plus personne ne le TIENT : la découverte, les réglages du serveur et le profil du compte (App.jsx), la rangée
+ *     des Scénarios, un squelette de vue ou de fiche encore monté, la case vide d'une carte
  *     dont le morceau n'est pas arrivé, une grille d'Objets qui ne remplit pas encore l'écran (`tenir`, `useTenir`) ;
  *   - et l'écran est CALME : aucun élément n'a été ajouté dans la partie visible depuis `CALME_MS`. C'est ce qui
  *     attend les sections de l'Accueil sans les nommer une à une : chacune qui arrive relance l'attente. Un texte qui
@@ -18,13 +19,17 @@
  * ne répond pas, et l'écran se montre tel qu'il est, comme avant — on ne revient pas aux 5 s d'écran figé. Le
  * travail, lui, ne change pas et ne bloque pas plus : il se fait sous le squelette, qui pulse sur le compositeur.
  *
+ * Un appareil RAPIDE attend comme les autres (23/12). Loggia dessinée avant que le squelette ne se montre (0,3 s,
+ * index.html) le faisait partir aussitôt : « personne ne l'a vu, l'écran est déjà prêt ». Il ne l'était pas — au premier
+ * dessin, aucune réponse de Home Assistant n'est jamais arrivée. Sur une tablette au code déjà en cache, l'Accueil se
+ * montrait donc vide et se remplissait par vagues pendant plus d'une seconde, sans squelette. Le temps mis à dessiner
+ * ne dit rien de ce qui manque : seules les tenues et le calme le disent.
+ *
  * Rien de tout cela n'existe après : ce module ne sert qu'au démarrage. Une fois levé, `tenir` ne fait plus rien. */
 
 const CALME_MS = 350;
 const PLAFOND_PAGE_MS = 4000;
 const PLAFOND_MIN_MS = 1500;
-// Le squelette ne se montre qu'à partir de 0,3 s (index.html) ; une marge pour le premier dessin de la page.
-const MONTRE_MS = 400;
 // Au plus tant d'éléments ajoutés regardés par vague : de quoi savoir si l'une touche l'écran, sans mesurer une grille.
 const REGARDES = 24;
 
@@ -88,9 +93,6 @@ export function appMontee() {
   const r = racine();
   // Sans le script d'index.html (pas de squelette), rien à attendre.
   if (!r || !r.classList.contains('loggia-squelette')) { lever(); return; }
-  /* Un appareil rapide a dessiné Loggia avant que le squelette ne se montre (0,3 s après la page, index.html) :
-   * personne ne l'a vu, on ne cache pas un écran déjà prêt à paraître. Il part aussitôt, comme avant. */
-  if (maintenant() < MONTRE_MS) { lever(); return; }
   plafond = setTimeout(lever, Math.max(PLAFOND_PAGE_MS - maintenant(), PLAFOND_MIN_MS));
   const cible = document.getElementById('root');
   if (cible && typeof MutationObserver !== 'undefined') {
@@ -128,7 +130,8 @@ export function reinitialiser() {
   tenues = 0; leve = false; monte = false; derniere = 0;
 }
 
-/** Ce que le squelette accorde au plus au ciel et à « Pendant votre absence », depuis le premier dessin de l'Accueil. */
+/** Ce que le squelette accorde au plus au ciel, à « Pendant votre absence » et à la rangée des Scénarios, depuis
+ *  le premier dessin de chacun. */
 export const PATIENCE_MS = 1500;
 
 export const DELAIS = { CALME_MS, PLAFOND_PAGE_MS, PLAFOND_MIN_MS, PATIENCE_MS };

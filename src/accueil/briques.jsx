@@ -21,6 +21,8 @@ import { PlugIcon } from '../cartescustom/cartes.jsx';
 import { habillagePiece, TEINTES_PIECE, ICONES_PIECE } from '../app/pieces.jsx';
 import { useScenarios, PastilleScenario } from '../app/scenarios.jsx';
 import { FeuilleDepart } from '../app/depart.jsx';
+import { useTenir } from '../squelettes.jsx';
+import { PATIENCE_MS } from '../premierecran.js';
 import { BOUTON_COIN, boutonEdition, ChoixIcone, EditableCard } from '../edition/briques.jsx';
 import { CV_TYPE_NOMS, cvTypeDe, cvW, cvAvecW, cvRowsDe, cvAvecH, nomCv, CvTyped, FicheCarte, CarteAjoutSheet, ChipsEditSheet } from '../cartescustom/galerie.jsx';
 
@@ -439,6 +441,9 @@ function ScenariosAccueil({ hass, edit = false, onNav = null }) {
    * l'Accueil ne réserve rien). L'en-tête attend la réponse, caché :
    * « Tous les scénarios » devenait « 9 scénarios » sous les yeux. */
   const repondu = !!(sc.etat || sc.err);
+  /* Au démarrage, la rangée tient le squelette de la page jusqu'à sa réponse (23/12) : relue après chaque montage, elle
+   * disparaissait puis revenait quand le profil du compte redessinait l'Accueil. */
+  useTenir(!repondu && !!(hass && typeof hass.callWS === 'function'), PATIENCE_MS);
   const [rangeeVue] = useState(() => { try { return localStorage.getItem('loggia-scnrangee') === '1'; } catch { return false; } });
   const pleine = sc.etat ? (nScenarios ? '1' : '0') : null;
   useEffect(() => { if (pleine) { try { localStorage.setItem('loggia-scnrangee', pleine); } catch { /* stockage refusé : la rangée sautera, comme avant */ } } }, [pleine]);

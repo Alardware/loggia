@@ -646,8 +646,9 @@ seulement si l'intégration Open Plantbook publie ses actions.
 la hauteur qu'il prendra, sans texte ni chiffre. Elles n'apparaissent qu'après un court délai, pulsent en opacité
 seulement, restent immobiles sous « réduire les animations » et « Animations réduites », et disparaissent dès que le
 contenu est là. Au démarrage, le squelette de la page ne part qu'une fois le premier écran entier, d'un bloc, et au plus
-4 s après le début du chargement ; le ciel et « Pendant votre absence » partent avec lui, attendus 1,5 s au plus. Une feuille chargée tout entière à la demande et les surcouches (assistant, code, accueil des nouveaux)
-n'en ont pas : un cadre provisoire rejouerait leur ouverture une seconde fois.
+4 s après le début du chargement, sur un appareil rapide comme sur un lent ; le ciel, « Pendant votre absence » et la
+rangée des Scénarios partent avec lui, attendus 1,5 s au plus. Une feuille chargée tout entière à la demande et les
+surcouches (assistant, code, accueil des nouveaux) n'en ont pas : un cadre provisoire rejouerait leur ouverture une seconde fois.
 
 **Pourquoi.** Sur une tablette murale ou un téléphone lent, une vue met plusieurs secondes à arriver : un écran vide fait
 croire que rien ne se passe, et un chiffre inventé le temps du chargement trompe (ADR 0394). Un écran qui se remplit

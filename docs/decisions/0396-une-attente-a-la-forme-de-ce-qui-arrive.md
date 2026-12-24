@@ -82,8 +82,8 @@ chaque réponse de Home Assistant retardée de 150 à 600 ms :
 - **Plafond** : jamais plus de 4 s après le début du chargement de la page, et au moins 1 s après le premier dessin de
   Loggia si son code a tardé. Passé ce délai, l'écran se montre tel qu'il est, comme avant : pas de retour à l'écran
   figé de 5 s. Une garde CSS rend l'écran à 12 s, même sans script (`osp-fin`, `osp-racine`).
-- Il part **aussitôt** : sur un appareil qui a tout dessiné avant que le squelette ne se montre (0,3 s), devant
-  l'accueil de la première installation, sur l'écran d'erreur (`boot.jsx`) et quand la découverte échoue (son bandeau
+- Il part **aussitôt** : sur un appareil qui a tout dessiné avant que le squelette ne se montre (0,3 s ; retiré le
+  23/12, voir plus bas), devant l'accueil de la première installation, sur l'écran d'erreur (`boot.jsx`) et quand la découverte échoue (son bandeau
   doit se voir).
 - Rien de tout cela ne vit après le démarrage : une fois levé, `tenir` ne fait plus rien et l'observateur est coupé.
 - Écarté : un plafond compté depuis la réponse de la découverte (+1,5 s, 6 s au plus). Il gardait le squelette 5,2 à
@@ -130,8 +130,52 @@ après, deux au téléphone et deux à la tablette : décalage cumulé après le
 0,028 → 0 ; aucun élément visible ajouté ensuite ; le squelette ne part pas plus tard. Avec un historique à 2,5 s par
 lecture, il part au même moment qu'avant, à 0,2 s près, et la carte arrive ensuite, cette fois-là seulement.
 
+## Suite du 23 décembre, au soir : un appareil rapide attend aussi
+
+*23 décembre 2026 — sa remarque, vidéo de la tablette à l'appui : « sur tablette le chargement est toujours le même, pas
+de squelette ».*
+
+**Le problème.** Un appareil qui avait dessiné Loggia moins de 0,4 s après le début de la page levait le squelette
+aussitôt : « personne ne l'a vu, l'écran est déjà prêt ». Dessiné n'est pas rempli : à cet instant, aucune réponse de Home
+Assistant n'est arrivée. Sur une tablette au code déjà en cache, l'Accueil se montrait incomplet et se remplissait par
+vagues, sans squelette. La même tablette passait d'un côté ou de l'autre du seuil d'une ouverture à l'autre. Les mesures
+précédentes ne l'avaient pas vu : processeur ralenti six fois, ou cache interdit, Loggia se dessinait toujours après 0,4 s ;
+et la démo n'a ni réglages de serveur ni profil de compte.
+
+Ces deux-là redessinent pourtant tout l'écran, l'un puis l'autre (la clé `srv:…` de `App.jsx`) : l'Accueil se montrait sous
+« Administrateur », puis le vrai profil arrivait, les Scénarios disparaissaient et revenaient avec leur réponse.
+
+**La décision.**
+
+- **Plus de départ au temps écoulé.** Seuls les tenues et le calme disent que l'écran est prêt.
+- **Le profil tient le squelette** (`profilSu`) : les réglages du serveur lus et le profil du compte choisi. Il ne tient plus
+  si le serveur ne donne pas de réglages (la démo, un composant absent), si la découverte échoue, ou devant la question
+  « Cet écran est-il l'un de ceux-ci ? », qui attend une réponse.
+- **La rangée des Scénarios tient le squelette** jusqu'à sa réponse, 1,5 s au plus, à chaque montage.
+- **L'accueil de la première installation** ne lève le squelette qu'une fois les réglages lus : avant, on ne sait pas s'il a
+  lieu.
+- Le plafond de 4 s ne change pas.
+
+**Ce que ça change.** Démo construite, code en cache, réponses retardées de 150 à 600 ms, réglages de serveur et profil de
+compte simulés :
+
+| Appareil | Vagues visibles après le départ | Décalage cumulé | Départ |
+|---|---|---|---|
+| Tablette | 5 → 0 | 0,25 → 0,00 | 0,4 s → 2,7 s |
+| Téléphone | 3 → 0 | 0,09 → 0,01 | 0,3 s → 2,5 s |
+| Ordinateur | 6 → 0 | 0,17 → 0,00 | 0,3 s → 2,6 s |
+| Objets, tablette | 3 → 0 | 0,21 → 0,01 | 0,2 s → 2,2 s |
+
+- Cinq autres tirages de délais à la tablette, jusqu'à 780 ms par réponse : 3 à 7 vagues → 0.
+- L'écran entier se montre 0,35 s après son dernier ajout, le temps du calme : c'est le prix, et l'écran partiel ne se voit
+  plus. Une maison qui répond en moins de 30 ms se montre à 1,3 s.
+- Processeur ralenti trois fois : 0 à 1 vague → 0, même départ (4,0 à 4,2 s).
+
+**Reste.** Processeur ralenti six fois, avec les réglages et le profil, le plafond lève le squelette avant la fin : une à six
+vagues le suivent encore, comme avant. L'effacer demanderait un plafond plus long, donc un écran figé plus longtemps.
+
 ## Tenu par
 
 `index.html` · `src/squelettes.jsx` · `src/premierecran.js` · `src/index.css` (`.o-squelette`) ·
 `tests/squelettes_1012.test.mjs` · `tests/premierecran_2112.test.mjs` · `docs/guide-ux.md`, règle 47. Depuis le 23/12 :
-`src/ciel.js` · `src/wx3d.jsx` · `src/absence.js` · `src/accueil/absence.jsx` · `tests/absence.test.mjs` · `tests/lot14_webgl.test.mjs`.
+`src/App.jsx` (`profilSu`) · `src/accueil/briques.jsx` (`ScenariosAccueil`) · `src/ciel.js` · `src/wx3d.jsx` · `src/absence.js` · `src/accueil/absence.jsx` · `tests/absence.test.mjs` · `tests/lot14_webgl.test.mjs`.
