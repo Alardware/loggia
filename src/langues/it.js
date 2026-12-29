@@ -5292,4 +5292,14 @@ export default {
   'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Quattro momenti della giornata, poi gli altri temi, ognuno chiaro e scuro.',
   'Autres thèmes': 'Altri temi',
   // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'Planning · court': 'Orario',
+  'Consigne · court': 'Obiettivo',
+  'la serrure reste verrouillée': 'la serratura resta bloccata',
+  'les serrures restent verrouillées': 'le serrature restano bloccate',
+  'la serrure reste déverrouillée': 'la serratura resta sbloccata',
+  'les serrures restent déverrouillées': 'le serrature restano sbloccate',
+  'la lecture ne reprend pas': 'la riproduzione non riprende',
+  'la lecture continue': 'la riproduzione continua',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };

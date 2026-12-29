@@ -5368,4 +5368,13 @@ export default {
   'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Cztery pory dnia, a potem pozostałe motywy, każdy jasny i ciemny.',
   'Autres thèmes': 'Inne motywy',
   // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'Planning · court': 'Plan',
+  'la serrure reste verrouillée': 'zamek pozostaje zamknięty',
+  'les serrures restent verrouillées': 'zamki pozostają zamknięte',
+  'la serrure reste déverrouillée': 'zamek pozostaje otwarty',
+  'les serrures restent déverrouillées': 'zamki pozostają otwarte',
+  'la lecture ne reprend pas': 'odtwarzanie nie zostanie wznowione',
+  'la lecture continue': 'odtwarzanie trwa nadal',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };

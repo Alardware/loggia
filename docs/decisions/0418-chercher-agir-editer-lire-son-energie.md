@@ -1,12 +1,12 @@
 # 0418 — Chercher, agir, éditer, lire son énergie
 
-*24 décembre 2026 — appliqué (v3.105.0) ; audit des utilisateurs du 24/12, points U10 à U23, demandés par le propriétaire*
+*24 décembre 2026 — appliqué (v3.105.0) ; audit d'usage de la démo du 24/12, points U10 à U23*
 
 *Suite de l'ADR [0417](0417-la-confiance-d-abord-panne-dite-annuler-honnete-retour.md).*
 
 ## Le problème
 
-Les mêmes huit personnes simulées, sur la démo du 24/12. Ces quatorze points ne faisaient pas douter de l'écran ; ils faisaient perdre du
+Le même audit d'usage, sur la démo du 24/12. Ces quatorze points ne faisaient pas douter de l'écran ; ils faisaient perdre du
 temps.
 
 - **U10.** « lampe » répondait « Aucun résultat » dans une maison pleine de lampes : la recherche ne lisait que des noms. Au doigt, elle

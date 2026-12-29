@@ -15,7 +15,8 @@ import { AppareilsReglages } from './appareils.jsx';
 import { appareilsConnus, ficheAppareil } from '../state.js';
 import { evenementsPorte, sonnetteEnGrand, CLE_SONNETTE_GRAND } from '../evenement.js';
 import {
-  Fi, LOOK_DEF, HIDDEN_VIEWS, readViewsCfg, writeViewsCfg, RondBascule, ListeChoix, ChampSuggere, CroixFeuille, NomFeuille, alerter
+  Fi, LOOK_DEF, HIDDEN_VIEWS, readViewsCfg, writeViewsCfg, RondBascule, ListeChoix, ChampSuggere, CroixFeuille, NomFeuille, alerter,
+  useCoucheRetour
 } from '../ui.jsx';
 import {
   cfgVal, cfgSet, getHass, loggiaEnt, LOGGIA_CFG, LOGGIA_RESOLVED, LOGGIA_INDEX, enHaids, plateformeDe, voisinsDe, medCompanion,
@@ -2212,6 +2213,23 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   /* Au téléphone, pas de sommaire ni de bouton retour (maquette v4) : des
    * onglets en puces, et la page s'ouvre sur Apparence. */
   const tab = !avecRail && tabEtat === 'hub' ? 'apparence' : tabEtat;
+  /* Le bouton Retour du téléphone sort de la section (29/12, ADR 0441), puis des Paramètres : il revient à la page d'ouverture, le sommaire
+   * ou, au téléphone, Apparence — d'un coup, quel que soit le nombre de sections visitées. Une section où l'on est arrivé d'ailleurs
+   * (Ctrl+K, le pont Zigbee, une page rechargée) EST la page d'ouverture : Retour y ramène là d'où l'on vient. */
+  const racineTab = avecRail ? 'hub' : 'apparence';
+  const arrivee = useRef(tab);
+  const parRetour = useRef(false);
+  useEffect(() => {
+    if (tab === racineTab) arrivee.current = 'hub';
+    if (!parRetour.current) return;
+    parRetour.current = false;
+    try {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      const puce = racineRef.current && racineRef.current.querySelector('nav [aria-current="page"]');
+      if (puce) puce.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } catch { /* un vieux moteur */ }
+  }, [tab, racineTab]);
+  useCoucheRetour(tab !== racineTab && tab !== arrivee.current, () => { parRetour.current = true; setTab(arrivee.current); });
   /* Le focus suit la section (audit du 03/10). La tuile du sommaire et le
    * retour « ‹ Paramètres » disparaissent avec l'écran qu'ils quittent : le
    * focus tombait sur <body>, et la tabulation repartait du haut de la page.

@@ -1,17 +1,17 @@
 # 0422 — Un collier GPS n'est pas une voiture
 
-*25 décembre 2026 — appliqué (v3.105.0) ; signalé par le propriétaire, sur une capture*
+*25 décembre 2026 — appliqué (v3.105.0) ; vu sur une capture d'écran*
 
 *Amende l'ADR [0386](0386-la-serrure-la-voiture-la-litiere-et-la-fontaine.md), A11 : ce qui fait reconnaître une voiture.*
 
 ## Le problème
 
-« Pourquoi ça me met une voiture là alors que ça ne l'est pas ? Si chez moi ça le fait, ça va le faire chez d'autres aussi. » La carte du
-collier GPS du chien était celle d'une voiture : la photo, et la précision de sa position écrite à la place de l'autonomie.
+La carte d'un collier GPS de chien était celle d'une voiture : la photo, et la précision de sa position écrite à la place de l'autonomie.
+Le défaut touchait toute maison qui a un traceur de ce genre.
 
 La règle demandait une distance et un indice : une position suffisait. Or un traceur a une position, une pile, et souvent une distance :
 la précision de son GPS (Invoxia), son altitude (Traccar). Sa vraie carte, celle du traceur (ADR 0318), ne se montrait plus : une voiture
-prend la place de toutes les entités de son appareil. L'ADR 0386 disait que rien ne changeait chez l'utilisateur ; c'était faux.
+prend la place de toutes les entités de son appareil. L'ADR 0386 disait que rien ne changeait pour les maisons déjà installées ; c'était faux.
 
 Un collier qui publie aussi sa charge aurait en plus fait dire au téléphone, le soir, qu'une voiture restait à brancher.
 

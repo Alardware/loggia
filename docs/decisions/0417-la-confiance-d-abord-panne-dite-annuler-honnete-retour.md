@@ -1,12 +1,12 @@
 # 0417 — La confiance d'abord : une panne se dit, « Annuler » est honnête, Retour revient en arrière
 
-*24 décembre 2026 — appliqué (v3.105.0) ; audit des utilisateurs du 24/12, points U1 à U9, choisis par le propriétaire*
+*24 décembre 2026 — appliqué (v3.105.0) ; audit d'usage de la démo du 24/12, points U1 à U9*
 
 *Complète les ADR [0330](0330-annuler-cinq-secondes-apres-un-geste-groupe.md) et [0145](0145-une-mise-a-jour-hacs-ne-casse-plus-l-ecran.md).*
 
 ## Le problème
 
-Huit personnes simulées ont utilisé la démo le 24/12. Neuf points touchaient la même chose : on ne pouvait pas croire l'écran.
+Un audit d'usage a parcouru la démo le 24/12, avec huit profils types. Neuf points touchaient la même chose : on ne pouvait pas croire l'écran.
 
 - **U1.** Un fichier qui n'arrive pas au démarrage laissait un écran vide, sans un mot ni un bouton.
 - **U2.** « Annuler » après « Je pars » laissait l'alarme armée sans le dire.

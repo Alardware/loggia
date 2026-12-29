@@ -35,6 +35,7 @@ import {
 
   cvId,
   onPaintReady,
+  useCoucheRetour,
   Barriere,
   Fi
 } from './ui.jsx';
@@ -1414,6 +1415,9 @@ export default function App() {
   }, [view, vuesSig, setView]);
   // Un droit retiré ferme le mode édition, comme le fait un changement de profil.
   useEffect(() => { if (!peutEditer) setEditMode(false); }, [peutEditer]);
+  /* Le bouton Retour du téléphone termine l'édition (29/12, ADR 0441), comme « Terminer » : tout est déjà enregistré, geste par geste. Il
+   * quittait la vue, et l'on retrouvait ses cartes encore en rangement. */
+  useCoucheRetour(editMode && peutEditer, () => setEditMode(false));
   const { entSheet, setEntSheet, assistantNs, assistantAttendu, assistantOuvert, setAssistantOuvert, questionVocale, setQuestionVocale, poserQuestion } = useAssistantApp({ editMode, hass, view });
   const { addUser, updateUser, deleteUser } = useComptesApp({ applyUser, haAdmin, hass, persistUsers, retirerUnProfil, userIdx, users });
 

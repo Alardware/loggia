@@ -28,11 +28,11 @@ const nomsLiens = () => { const o = {}; ((SCN_ETAT && SCN_ETAT.liens) || []).for
  * service standard ; un scénario composé, lui, ne peut rien sans lui. */
 /* Tout lancement passe ici — les cartes, la feuille « Avant de partir », les actions du moment, la recherche — et se
  * rattrape cinq secondes (06/11, étape 7 ; annuler.js) : les lumières, les volets, les thermostats reviennent comme
- * avant ; jamais l'alarme, les serrures ni les médias. */
+ * avant ; jamais l'alarme, les serrures ni les médias, et le bandeau le dit (`true` : ADR 0441). */
 function lancerScenario(h, id) {
   if (!h) return Promise.resolve(null);
   const s = scenarios().find(x => x.id === id);
-  return annulable(tr('{nom} lancé', { nom: nomScenario(s || { id }) }), () => lancerDirect(h, id));
+  return annulable(tr('{nom} lancé', { nom: nomScenario(s || { id }) }), () => lancerDirect(h, id), null, true);
 }
 function lancerDirect(h, id) {
   if (!h) return Promise.resolve(null);

@@ -8,7 +8,8 @@
  * la photo : la lampe, son niveau et son blanc ou sa couleur ; le volet, sa position ; le thermostat, son mode, son
  * préréglage ou sa consigne. Ni l'alarme, ni les serrures, ni les médias : on ne désarme pas, on ne déverrouille pas,
  * on ne relance pas une lecture d'un geste de rattrapage. Une alarme que ce geste a armée reste donc armée — et le bandeau le
- * dit, avec « Désarmer » (24/12, U2 ; `alarmeannuler.js`).
+ * dit, avec « Désarmer » (24/12, U2 ; `alarmeannuler.js`). Une serrure ou une lecture qu'il a changée reste comme il l'a mise, et le
+ * bandeau le dit aussi (29/12, ADR 0441 ; `resteannuler.js`).
  *
  * Un geste qui sait se défaire lui-même (le mode de la maison, que le serveur applique) passe SA fonction (`defaire`) :
  * pas de photo, et c'est elle qu'Annuler appelle. */
@@ -18,6 +19,7 @@ import { avancerLumieres } from './lumieresetat.js';
 import { lancerCourse } from './voletcourse.js';
 import { OUBLIER_OPTIMISTES } from './optimiste.js';
 import { alarmesDesarmees } from './alarmeannuler.js';
+import { avantSansRetour } from './resteannuler.js';
 
 export const DUREE_ANNULER_MS = 5000;
 export const EVENEMENT_ANNULABLE = 'loggia:annulable';
@@ -97,13 +99,16 @@ export function retoursDe(photo, S) {
  * Rend ce que rend le geste.
  * Un geste qui a sa façon de se défaire (`defaire` : un nom, le mode du chauffage) n'arme rien : l'annuler ne regarde pas l'alarme,
  * qu'un autre peut armer au même moment (29/12, ADR 0438).
+ * `large` : un scénario, une scène, un script, qui peuvent toucher une serrure ou une lecture (ADR 0441). Les autres gestes n'y
+ * touchent pas : une musique mise en pause au même moment, par quelqu'un d'autre, n'est pas la leur.
  */
-export function annulable(texte, geste, defaire = null) {
+export function annulable(texte, geste, defaire = null, large = false) {
   const h = getHass();
   const photo = defaire ? null : photographier(h && h.states);
   const alarmes = defaire ? [] : alarmesDesarmees(h && h.states);
+  const autres = large && !defaire ? avantSansRetour(h && h.states) : null;
   const annoncer = () => {
-    try { window.dispatchEvent(new CustomEvent(EVENEMENT_ANNULABLE, { detail: { texte, photo, defaire, alarmes } })); } catch { /* sans fenêtre */ }
+    try { window.dispatchEvent(new CustomEvent(EVENEMENT_ANNULABLE, { detail: { texte, photo, defaire, alarmes, autres } })); } catch { /* sans fenêtre */ }
   };
   const r = geste();
   if (r && typeof r.then === 'function') return r.then((v) => { annoncer(); return v; });

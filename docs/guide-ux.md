@@ -847,34 +847,36 @@ s'il le faut.
 **Pourquoi.** Une lampe restée allumée après « Lumières éteintes », une alarme restée armée après « Annulé » : on cesse de croire l'écran,
 et l'on va vérifier à la main.
 
-**Oui.** « Lumières éteintes, sauf 1 veilleuse » ; « Annulé · l'alarme reste armée », avec « Désarmer » ; « Fenêtre ouverte : il reprendra à la fermeture ».
+**Oui.** « Lumières éteintes, sauf 1 veilleuse » ; « Annulé · l'alarme reste armée · la serrure reste verrouillée », avec « Désarmer » ;
+« Fenêtre ouverte : il reprendra à la fermeture ».
 **Non.** Un « + » qui ne fait rien sans rien dire, ou « Lumières éteintes, sauf 1 veilleu… ».
 
-**Tenu par.** `src/chrome/bandeauannuler.jsx` › `BandeauAnnuler` · `src/lumieres.js` › `phraseEteintes` · ADR 0417 · `tests/confiance_2412.test.mjs`
+**Tenu par.** `src/chrome/bandeauannuler.jsx` › `BandeauAnnuler` · `src/lumieres.js` › `phraseEteintes` · `src/resteannuler.js` ›
+`restesDe` · ADR 0417, 0441 · `tests/confiance_2412.test.mjs`
 
 ### 59. Ce qui réveille tout le monde se confirme
 
 **La règle.** Déclencher une sirène demande un second appui dans les six secondes, partout où elle se commande : la carte pose la question à
-la place de son état. L'arrêter est immédiat.
+la place de son état. Un essai aussi : le bouton « Test sonore » garde son libellé et pose la question. L'arrêter est immédiat.
 
 **Pourquoi.** Un doigt posé par erreur sur une tablette murale ne doit pas réveiller la maison. Quand elle sonne, chaque appui de trop compte.
 
 **Oui.** « Déclencher la sirène ? » sous le nom, puis le second appui.
 **Non.** Une fenêtre de confirmation au milieu de l'écran, ou une confirmation pour l'éteindre.
 
-**Tenu par.** `src/confirmersirene.js` › `useQuestionSirene` · ADR 0417 · `tests/confiance_2412.test.mjs`
+**Tenu par.** `src/confirmersirene.js` › `useQuestionSirene` · ADR 0417, 0441 · `tests/confiance_2412.test.mjs`
 
 ### 60. Retour défait une chose à la fois
 
 **La règle.** Le bouton Retour du téléphone ferme ce qui est ouvert, puis revient à la page précédente, puis seulement sort. Ce qui
-s'ouvre par-dessus la page s'y déclare. Une page ouverte depuis le menu commence en haut ; par Retour, elle reprend la hauteur où on l'a laissée.
+s'ouvre par-dessus la page s'y déclare, et aussi ce qui change son mode : l'édition, une section des Paramètres. Une page ouverte depuis le menu commence en haut ; par Retour, elle reprend la hauteur où on l'a laissée.
 
 **Pourquoi.** C'est le geste le plus appris d'un téléphone. S'il quitte l'application, on perd sa place et l'on n'ose plus s'en servir.
 
 **Oui.** Une nouvelle feuille passe par `BottomSheet`, ou appelle `useCoucheRetour`.
 **Non.** Un panneau qui couvre l'écran et que Retour ignore.
 
-**Tenu par.** `src/ui.jsx` › `useCoucheRetour` · `src/retour.js` › `creerRetour` · ADR 0417 · `tests/retour_2412.test.mjs`
+**Tenu par.** `src/ui.jsx` › `useCoucheRetour` · `src/retour.js` › `creerRetour` · ADR 0417, 0441 · `tests/retour_2412.test.mjs`
 
 ### 61. Une panne se dit, et n'offre que le bouton qui marche
 
@@ -954,14 +956,15 @@ Ce que d'autres appareils publient aussi, une position, une pile, une distance, 
 ### 67. Un texte se resserre avant de rapetisser
 
 **La règle.** Aucun texte ne descend sous 11 px. Une phrase trop longue rétrécit de 12 à 11 px, puis se resserre d'au plus 0,3 px par lettre,
-puis finit en « … ». Un bouton ne cède jamais sa taille à un mot. Une exception s'écrit dans le test, avec sa raison.
+puis finit en « … ». Un bouton ne cède jamais sa taille à un mot. Un mot trop long dans une langue y reçoit une forme courte (`trCourt`).
+Une exception s'écrit dans le test, avec sa raison.
 
 **Pourquoi.** Un téléphone se lit à bout de bras. À 8 px, « Aujourd'hui » n'était plus qu'un trait gris.
 
 **Oui.** « Consigne » en 11 px entre deux boutons de 44 px, en prenant les écarts vides.
 **Non.** `clamp(8px, …)` pour faire tenir un mot français, ou un bouton réduit pour lui faire de la place.
 
-**Tenu par.** `src/index.css` › `o-gab-phrase` · ADR 0424 · `tests/petits_defauts_2612.test.mjs`
+**Tenu par.** `src/index.css` › `o-gab-phrase` · ADR 0424, 0441 · `tests/petits_defauts_2612.test.mjs`
 
 ### 68. Un appareil, un dessin
 

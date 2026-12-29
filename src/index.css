@@ -1965,8 +1965,8 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
  *    prennent les boutons et leurs écarts) et sa longueur (`--o-n` ; 0,62 em par lettre
  *    majore Manrope en 800) ; un mot seul qui ne tient pas même à 11 px finit en « … » ;
  *  - l'étiquette garde 11 px, le plancher des textes ; un mot trop large d'après sa largeur
- *    estimée (`--o-larg`, en em, `emPhrase`) descend, jusqu'à 8 px : « Harmonogram »,
- *    « Programación », « Handmatig », jamais un mot français dès 360 px d'écran. Elle passe sur deux lignes entre deux mots s'il le faut, et s'efface
+ *    estimée (`--o-larg`, en em, `emPhrase`) descend, jusqu'à 8 px : jamais dès 360 px
+ *    d'écran, dans aucune langue (`motEtiquetteCourt`, ADR 0441). Elle passe sur deux lignes entre deux mots s'il le faut, et s'efface
  *    sous un mot de mode de plus de 13 lettres (`data-long`), que la rangée de 44 px ne loge
  *    pas en plus ;
  *  - le point du mode ne s'écrit que pour la carte large : la plaque porte sa couleur.

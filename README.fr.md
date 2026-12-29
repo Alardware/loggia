@@ -247,8 +247,9 @@ aide à le faire vivre :
 ## Crédits
 
 Polices Manrope (Mikhail Sharanda), Newsreader (Production Type), Outfit (The
-Outfit Project Authors), Roboto (The Roboto Project Authors) et Mona Sans (The
-Mona Sans Project Authors, GitHub), sous SIL Open Font License 1.1. Icônes de l'interface : [UIcons par Flaticon](https://www.flaticon.com/uicons).
+Outfit Project Authors), Roboto (The Roboto Project Authors), Mona Sans (The
+Mona Sans Project Authors, GitHub) et Figtree (The Figtree Project Authors), sous
+SIL Open Font License 1.1. Icônes de l'interface : [UIcons par Flaticon](https://www.flaticon.com/uicons).
 Icônes météo : Meteocons, de Bas Milius (`@bybas/weather-icons`), sous licence
 MIT. React et three.js, sous licence MIT ; Leaflet, pour la carte, sous licence
 BSD à deux clauses. Tout cela est embarqué : rien n'est chargé depuis ces sites.

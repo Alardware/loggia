@@ -5292,4 +5292,12 @@ export default {
   'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Vier Tageszeiten, dann die anderen Themes, jedes hell und dunkel.',
   'Autres thèmes': 'Weitere Themes',
   // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'la serrure reste verrouillée': 'das Schloss bleibt verriegelt',
+  'les serrures restent verrouillées': 'die Schlösser bleiben verriegelt',
+  'la serrure reste déverrouillée': 'das Schloss bleibt entriegelt',
+  'les serrures restent déverrouillées': 'die Schlösser bleiben entriegelt',
+  'la lecture ne reprend pas': 'die Wiedergabe geht nicht weiter',
+  'la lecture continue': 'die Wiedergabe läuft weiter',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };

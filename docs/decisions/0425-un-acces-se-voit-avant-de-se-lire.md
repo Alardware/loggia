@@ -1,7 +1,7 @@
 # 0425 — Un accès se voit avant de se lire
 
-*26 décembre 2026 — appliqué (v3.105.0) ; points C9 et C11 de l'audit par des utilisateurs simulés du 24/12, et le choix du
-propriétaire du 26/12 (« Je garde la 3D »)*
+*26 décembre 2026 — appliqué (v3.105.0) ; points C9 et C11 de l'audit d'usage de la démo du 24/12 ; la 3D choisie sur images
+le 26/12*
 
 *Complète l'ADR [0421](0421-le-bas-des-cartes-larges.md) (les objets en 3D). Remplace les dessins au trait de l'ADR
 [0388](0388-les-ouvertures-ont-leur-tuile-leur-popup-et-leur-rappel.md) et le vantail qui « respire » de l'ADR 0409. Revient sur un point de
@@ -40,7 +40,7 @@ recalculait ses styles à chaque fois, et la tablette n'avait plus de temps pour
 
 ## Écarté
 
-- **Garder les dessins au trait** pour les seules portes et fenêtres : proposé, le propriétaire a choisi la 3D partout.
+- **Garder les dessins au trait** pour les seules portes et fenêtres : proposé, puis écarté pour la 3D partout.
 - **Un portail coulissant** : Home Assistant ne dit pas si un portail coulisse ou pivote.
 - **Un vantail basculé qui « respire »** : une fenêtre basculée ne travaille pas ; le point ambre de son état bat déjà.
 - **Le chiffre en haut à droite sur les cartes larges** (point C4) : il ne serait plus à la même hauteur d'une carte à l'autre.

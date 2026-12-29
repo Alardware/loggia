@@ -523,7 +523,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
           * Exécuter, la serrure et l'alarme portent leur mot ET leur icône
           * (`o-cvact`) : sur une carte étroite, compacte ou standard, l'icône
           * remplace le mot (index.css) et le nom garde sa place (05/10). */}
-        {runnable && !dead && <button className="o-cvact" aria-label={tr('{geste} {nom}', { geste: runnable[2], nom: name })} title={runnable[2]} onClick={(e) => { e.stopPropagation(); const lancer = () => call(runnable[0], runnable[1]); if (dom === 'scene' || dom === 'script') annulable(tr('{nom} lancé', { nom: name }), lancer); else lancer(); }} style={{ position: 'relative', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={icoRun} size={14} /></span><span className="o-cvact-mot">{runnable[2]}</span></button>}
+        {runnable && !dead && <button className="o-cvact" aria-label={tr('{geste} {nom}', { geste: runnable[2], nom: name })} title={runnable[2]} onClick={(e) => { e.stopPropagation(); const lancer = () => call(runnable[0], runnable[1]); if (dom === 'scene' || dom === 'script') annulable(tr('{nom} lancé', { nom: name }), lancer, null, true); else lancer(); }} style={{ position: 'relative', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={icoRun} size={14} /></span><span className="o-cvact-mot">{runnable[2]}</span></button>}
         {dom === 'lock' && !dead && <button className="o-cvact" aria-label={tr('{geste} {nom}', { geste: s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller'), nom: name })} title={s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')} onClick={(e) => { e.stopPropagation(); /* À code (A4, ADR 0386) : la fiche le demande, la carte n'échoue pas en silence. */ if (a.code_format && onOpen) { onOpen(id); return; } call('lock', s === 'locked' ? 'unlock' : 'lock'); }} style={{ position: 'relative', borderRadius: 10, background: s === 'locked' ? 'rgba(var(--o-ok-rgb),.14)' : 'rgba(var(--o-warn2-rgb),.16)', border: 'none', color: s === 'locked' ? 'var(--o-ok)' : 'var(--o-warn2)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}><span className="o-cvact-ico"><Ico name={s === 'locked' ? 'unlock' : 'lock'} size={14} /></span><span className="o-cvact-mot">{s === 'locked' ? tr('Déverrouiller') : tr('Verrouiller')}</span></button>}
         {/* Alarme : le geste attendu, comme la serrure — armer quand elle
           * dort, désarmer sinon. Si le panneau réclame un code, le bouton
@@ -836,6 +836,10 @@ function CvSirene({ id, hass, label = null }) {
   // de plus — l'extinction, elle, part de Home Assistant.
   const finTestRef = useRef(0);
   useEffect(() => () => clearTimeout(finTestRef.current), []);
+  /* Le test réveille la maison autant qu'une alerte : un second appui dans les six secondes (29/12, ADR 0441), comme la bascule juste
+   * au-dessus. Échap ou un test déjà parti défont la question. */
+  const [testArme, armerTest] = useDemandeCoupure(!mort && !test);
+  const appuiTest = () => { armerTest(!testArme); if (testArme) tester(); };
   const tester = () => {
     if (mort || test || !hass || typeof hass.callWS !== 'function') return;
     setTest(true); setErreur('');
@@ -856,14 +860,14 @@ function CvSirene({ id, hass, label = null }) {
       <div style={{ marginTop: 10, flex: 1, display: 'flex', flexDirection: 'column' }}>
         <div style={RM_NAME}>{nom}</div>
         <div style={{ ...RM_SUB, color: qs.posee ? 'var(--o-text1)' : erreur ? 'var(--o-bad)' : mort ? 'var(--o-text3)' : col, ...(qs.posee ? { fontWeight: 700 } : null) }}>{qs.posee ? tr('Déclencher la sirène ?') : erreur || (mort ? tr('Indisponible') : on ? tr('Sirène active') : tr('Sirène au repos'))}</div>
-        <span className="o-vh" aria-live="polite">{qs.posee ? tr('Déclencher la sirène ?') : ''}</span>
+        <span className="o-vh" aria-live="polite">{qs.posee ? tr('Déclencher la sirène ?') : testArme ? tr('{action} ?', { action: tr('Test sonore (3 s)') }) : ''}</span>
         {/* Ce que l'entite expose (sonneries, volume) tient sur UNE ligne : en
           * tuiles, la carte montait a 223 px et entrainait toute sa rangee — le
           * format standard est de 184 px (retour du 17/09). */}
         {!mort && tuiles.length > 0 && <div style={RM_SUB}>{tuiles.map(([l, v]) => l + ' ' + v).join(' · ')}</div>}
         <div style={{ flex: 1 }} />
         {/* L'icône à 7 px du texte (audit du 12/11) : l'espace tapée entre les deux, seule, la collait au mot. */}
-        {!mort && <button type="button" onClick={tester} disabled={test} className="o-rmbtn" style={{ ...RM_BTN, marginTop: 11, width: '100%', opacity: test ? .6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}><Fi i="volume" size={12} />{test ? tr('Test en cours…') : tr('Test sonore (3 s)')}</button>}
+        {!mort && <button type="button" onClick={appuiTest} disabled={test} className="o-rmbtn" style={{ ...RM_BTN, ...(testArme ? { background: 'rgba(var(--o-bad-rgb),.16)', color: 'var(--o-bad)' } : null), marginTop: 11, width: '100%', opacity: test ? .6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}><Fi i="volume" size={12} />{test ? tr('Test en cours…') : testArme ? tr('{action} ?', { action: tr('Test sonore (3 s)') }) : tr('Test sonore (3 s)')}</button>}
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ import { LISERE } from '../styles.js';
 import { nombre } from '../format.js';
 import { commanderChauffage, useEtatChauffage, chauffageDe, refroidit } from '../chauffageetat.js';
 import { plaqueMode, estMuet, consigneVoisine, decalageEn, modeVoisin, enChauffe, phrasePlanning, consigneAtteinte, motMode, etiquetteCarte, mesureLisible, moduleMuet, modeDuModule, etatModule, couleurMode, motPreset } from '../chauffageecran.js';
-import { tr, trHA } from '../i18n.js';
+import { tr, trHA, trCourt } from '../i18n.js';
 import { LOGGIA_INDEX } from '../state.js';
 import { vanneDeLAppareil } from '../chauffageseuils.js';
 import { quandLumiere } from '../lumieres.js';
@@ -76,9 +76,9 @@ const RM_POINT = (c) => ({ width: 8, height: 8, borderRadius: '50%', flexShrink:
  * (`o-gab-etiquette`, index.css, que pose `ValeurEtiquette`) : 11 px, le
  * plancher des textes (ADR 0424). Sur une carte étroite, elle ne passe en
  * dessous que pour un mot trop large pour la place qui reste (`--o-larg`, sa
- * largeur estimée : « Harmonogram », « Programación »), et passe sur deux
- * lignes, ENTRE deux mots, si elle ne tient toujours pas, jamais sous les
- * boutons. Un mot ne se coupe jamais (revue du 14/10,
+ * largeur estimée) : `motEtiquetteCourt` l'évite dès 360 px d'écran, dans les
+ * sept langues (ADR 0441). Elle passe sur deux lignes, ENTRE deux mots, si elle
+ * ne tient toujours pas, jamais sous les boutons. Un mot ne se coupe jamais (revue du 14/10,
  * R8 : « CONSIG / NE » à 320 px) : un seul mot trop long finit en « … ». */
 // En casse de phrase (audit du 08/12, A6) : plus de capitales espacées, la graisse d'un nom.
 const RM_ETIQUETTE = (mot) => ({ fontWeight: 700, color: 'var(--o-text3)',
@@ -106,6 +106,9 @@ const phraseMuette = (st) => { const q = st ? quandLumiere(st.last_changed) : nu
 const plaqueChauffage = (o) => { const [fond, encre] = plaqueMode(o); return RM_ICO(fond, encre); };
 /* Le mot de l'étiquette sous la valeur (`etiquetteCarte`, chauffageecran.js). */
 const motEtiquette = (cle) => (cle === 'planning' ? tr('Planning') : cle === 'manuel' ? tr('Manuel') : cle === 'mode' ? tr('Mode') : tr('Consigne'));
+/* Le même, pour les 52 px d'une carte étroite (29/12, ADR 0441) : « Programación » ou « Harmonogram » n'y tenaient qu'à 8 px, et coupés.
+ * La langue qui en a besoin donne sa forme courte (« Horario », « Plan ») ; les autres, et le français, gardent le mot entier. */
+const motEtiquetteCourt = (cle) => (cle === 'planning' ? trCourt('Planning · court') : cle === 'manuel' ? trCourt('Manuel · court') : cle === 'mode' ? tr('Mode') : trCourt('Consigne · court'));
 /* La température de la pièce, en grand à droite du nom — 25 px / 800, et un
  * « ° » de 15 px un peu plus bas —, au format de la langue (« 20,9 ») ; au gris
  * doux quand le chauffage est éteint. Sans mesure lisible, rien : jamais un
@@ -320,6 +323,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
   const motDuMode = !parMode ? null : mort ? '—' : fenetre ? (motMode(ch.applique || ch.mode) || '—') : motMode('arret');
   const cleEtiquette = etiquetteCarte({ consigne: true, auPlanning, source: auPlanning ? ch.source : null, eteint });
   const etiquette = motEtiquette(cleEtiquette);
+  const court = motEtiquetteCourt(cleEtiquette);
   const etiquetteDite = cleEtiquette === 'planning' || cleEtiquette === 'manuel';
   /* Plus de `role="button"` autour de l'interrupteur et des − / + (lot 13 de
    * l'audit du 03/10, ADR 0074) : la fiche s'ouvre par la surface, nommée de
@@ -365,7 +369,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--o-pas-ecart, 8px)', marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)', '--o-mot': motLePlusLong(parMode ? motDuMode : consigne) }}>
         <button aria-label={tr('Baisser la consigne de {nom}', { nom })} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(-0.5); else setT(-0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="minus-small" size={16} /></button>
         {/* Le mot d'un mode s'écrit plein, comme celui d'un module ; la consigne d'un thermostat éteint, effacée. */}
-        <ValeurEtiquette valeur={parMode ? motDuMode : consigne} dit={parMode ? tr('Mode') : tr('Consigne')} etiquette={etiquette} lue={etiquetteDite}
+        <ValeurEtiquette valeur={parMode ? motDuMode : consigne} dit={parMode ? tr('Mode') : tr('Consigne')} etiquette={etiquette} court={court} lue={etiquetteDite}
           long={parMode && motLong(motDuMode)} couleur={parMode || !eteint ? 'var(--o-text)' : 'var(--o-text3)'} />
         <button aria-label={tr('Monter la consigne de {nom}', { nom })} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(0.5); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>
       </div>
@@ -462,16 +466,17 @@ const motLePlusLong = (mot) => String(mot).split(/\s+/).reduce((n, m) => Math.ma
  * décide (`lue` : Planning, Manuel). Leurs tailles vivent dans la feuille (`o-gab-valeur`, `o-gab-etiquette`) : celles de la maquette
  * sur une carte large ; sur une carte étroite, elles rétrécissent d'après la place qui reste et leur longueur, et l'étiquette passe en
  * minuscules. Un mot ne se coupe jamais : il passe à la ligne entre deux mots, sinon il finit en « … ». `long` : un mot de mode trop
- * long, qui efface l'étiquette d'une carte étroite (`data-long`). `point` : ce qui précède la valeur (le point d'un mode). Jamais
+ * long, qui efface l'étiquette d'une carte étroite (`data-long`). `court` : l'étiquette d'une carte étroite, quand la langue en a une plus courte. `point` : ce qui précède la valeur (le point d'un mode). Jamais
  * positionnée : un appui sur elle ouvre la fiche. */
-function ValeurEtiquette({ valeur, dit = null, etiquette, lue = false, long = false, point = null, couleur = 'var(--o-text)', kwh = false }) {
+function ValeurEtiquette({ valeur, dit = null, etiquette, court = etiquette, lue = false, long = false, point = null, couleur = 'var(--o-text)', kwh = false }) {
   return (
     <div style={kwh ? { ...RM_VALEUR, textAlign: 'right' } : RM_VALEUR_PAS}>
       <div style={{ ...RM_VALEUR_LIGNE, ...(kwh ? { justifyContent: 'flex-end' } : null), color: couleur }}>
         {point}
         <span className="o-gab-valeur" data-kwh={kwh ? '' : undefined} style={MOT_MODE(valeur)}>{dit != null && <span className="o-vh">{dit + ' '}</span>}{valeur}</span>
       </div>
-      <div aria-hidden={lue ? undefined : 'true'} className="o-gab-etiquette" data-long={long ? '' : undefined} style={RM_ETIQUETTE(etiquette)}>{etiquette}</div>
+      <div aria-hidden={lue ? undefined : 'true'} className="o-gab-etiquette" data-long={long ? '' : undefined} style={RM_ETIQUETTE(court)}>
+        {court === etiquette ? etiquette : <><span className="o-seul-large">{etiquette}</span><span className="o-seul-etroit">{court}</span></>}</div>
     </div>
   );
 }
@@ -641,6 +646,7 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
    * d'écran devant la valeur (`o-vh`) : l'étiquette ne les répète pas. */
   const cleEtiquette = etiquetteCarte({ consigne: !estModule, auPlanning, source: auPlanning ? ch.source : null, eteint });
   const etiquette = motEtiquette(cleEtiquette);
+  const court = motEtiquetteCourt(cleEtiquette);
   const etiquetteDite = cleEtiquette === 'planning' || cleEtiquette === 'manuel';
   const piece = mesureLisible(z.current);
   return (
@@ -679,7 +685,7 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
         {/* Le point du mode ne s'écrit que pour la carte large : la plaque de l'icône porte déjà sa couleur. Un mot de plus de 13 lettres
           * (« Frost protection », « Ochrona przed zamarzaniem ») tient sur deux lignes ou plus d'une carte étroite : son étiquette s'y efface
           * (`motLong`, `data-long`), la rangée garde ses 44 px. */}
-        <ValeurEtiquette valeur={estModule ? motDuMode : consigne} dit={estModule ? tr('Mode') : tr('Consigne')} etiquette={etiquette} lue={etiquetteDite}
+        <ValeurEtiquette valeur={estModule ? motDuMode : consigne} dit={estModule ? tr('Mode') : tr('Consigne')} etiquette={etiquette} court={court} lue={etiquetteDite}
           long={estModule && motLong(motDuMode)} couleur={estModule || !eteint ? 'var(--o-text)' : 'var(--o-text3)'}
           point={estModule && !mort && motMode(mode) ? <span aria-hidden="true" className="o-chauffage-point o-seul-large" style={RM_POINT(couleurMode(mode))} /> : null} />
         <button aria-label={estModule ? tr('Mode plus chaud pour {nom}', { nom }) : tr('Monter la consigne de {nom}', { nom })} disabled={!monte} onClick={(e) => { e.stopPropagation(); if (estModule) ordonner(plus); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(monte ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>

@@ -349,7 +349,7 @@ test('− et + d’un chauffage : 44 px dès 142 px de contenu, puis ils cèdent
     for (const contenu of VUES.Objets) assert.ok(tient(mot, largeur, contenu), mot + ' à ' + contenu + ' px de contenu');
   }
   for (const mot of ['Consigne', 'Planning', 'Manuel']) for (const contenu of VUES.Objets.slice(0, 2)) assert.equal(etiquette(contenu, mot), 11, mot + ' : 11 px à ' + contenu);
-  // Ce qui finit encore en « … » : « Harmonogram » et « Programación », même à 8 px. ASSERTION MODIFIÉE (26/12, ADR 0424) : « Programma » tient maintenant à 320 px aussi.
+  // Ce qui finit encore en « … » : « Harmonogram » et « Programación », même à 8 px. ASSERTION MODIFIÉE (26/12, ADR 0424) : « Programma » tient maintenant à 320 px aussi. Une carte étroite montre désormais « Plan » et « Horario » (29/12, ADR 0441).
   for (const contenu of VUES.Objets) assert.ok(tient('Programma', 56, contenu), 'Programma à ' + contenu);
   for (const [mot, largeur] of [['Harmonogram', 69.2], ['Programación', 67.8]]) assert.ok(!tient(mot, largeur, VUES.Objets[0]), mot);
 });

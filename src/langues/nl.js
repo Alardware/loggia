@@ -5292,4 +5292,13 @@ export default {
   'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Vier momenten van de dag, dan de andere thema’s, elk in licht en donker.',
   'Autres thèmes': 'Andere thema’s',
   // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'Manuel · court': 'Manueel',
+  'la serrure reste verrouillée': 'het slot blijft vergrendeld',
+  'les serrures restent verrouillées': 'de sloten blijven vergrendeld',
+  'la serrure reste déverrouillée': 'het slot blijft ontgrendeld',
+  'les serrures restent déverrouillées': 'de sloten blijven ontgrendeld',
+  'la lecture ne reprend pas': 'het afspelen gaat niet verder',
+  'la lecture continue': 'het afspelen gaat door',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };
