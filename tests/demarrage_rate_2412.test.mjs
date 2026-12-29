@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const lire = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const HTML = lire('index.html');
-const SCRIPT = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes('__loggiaPanne'));
+const SCRIPT = HTML.split('<script>').slice(1).map(s => s.split('</script>')[0]).find(s => s.includes('__loggiaPanne'));
 const TEXTES = vm.runInNewContext('(' + /var T = (\{[\s\S]*?\n {6}\});/.exec(SCRIPT)[1] + ')');
 
 /** Laisse passer les promesses du script. */
