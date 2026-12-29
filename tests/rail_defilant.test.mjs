@@ -149,7 +149,8 @@ test('les bornes s’écrivent sans état React, une fois par trame', () => {
 });
 
 test('« appareils actifs » fait défiler la colonne, pas la page', () => {
-  const v = bloc(home, '  const voirMoment = () => {', NL + '  };');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U12 ; ADR 0418) : `voirSection(sec)`, que `voirMoment` appelle.
+  const v = bloc(home, '  const voirSection = (sec) => {', NL + '  };');
   const col = v.indexOf("const col = el && el.closest('.o-rail-col');");
   const defile = v.indexOf("col.scrollTo({ top: Math.max(0, el.offsetTop - 6), behavior: REDUCE_MOTION ? 'auto' : 'smooth' })");
   const repli = v.indexOf("el.scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'start' })");

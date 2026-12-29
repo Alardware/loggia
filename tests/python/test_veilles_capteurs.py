@@ -416,8 +416,11 @@ def test_ce_qui_n_est_plus_suivi_sort_de_signales(creer, monkeypatch):
 
     ASSERTION MODIFIEE (contre-relecture, point A) : « supprimee » veut dire
     sans etat ET absente du registre des entites ; le registre est donc pose
-    ici. Sans lui, on ne sait pas, et la cle reste."""
-    registre(monkeypatch, [Entree("sensor.p")])
+    ici. Sans lui, on ne sait pas, et la cle reste.
+
+    ASSERTION MODIFIEE (26/12, ADR 0423) : la pile porte un appareil. Sans lui
+    elle n'est pas suivie, et sa cle sort maintenant avec les autres."""
+    registre(monkeypatch, [Entree("sensor.p", device_id="d1")])
     v = creer({"batterie": {"actif": True, "seuil": 15},
                "consommables": {"actif": True, "seuil": 10, "capteurs": ["sensor.brosse"]},
                "co2": {"actif": True, "seuil": 1400, "capteurs": ["sensor.co2"]}},
@@ -500,5 +503,56 @@ def test_le_co2_decouvert_garde_sa_cle_tant_que_l_entite_existe(creer, monkeypat
     registre(monkeypatch, [Entree("sensor.co2_salon")])
     v = creer({"co2": {"actif": True, "seuil": 1400}}, {})
     v.signales = {"co2:sensor.co2_salon", "co2:sensor.vieux"}
+    lancer(v._async_co2())
+    assert v.signales == {"co2:sensor.co2_salon"}
+
+
+# ── 26/12, ADR 0423 : ce qu'on ne suit plus ne reste pas signale ────────────
+
+
+def test_un_appareil_desactive_ne_reste_pas_a_changer(creer, monkeypatch):
+    """Un appareil remplace puis DESACTIVE dans Home Assistant : ni etat, mais
+    toujours une entree au registre. La regle « encore au registre » (contre-
+    relecture, point A) gardait sa cle pour toujours, et l'Accueil disait
+    « Pile faible » d'un appareil debranche."""
+    v = creer({"batterie": {"actif": True, "seuil": 15}}, {"sensor.porte": pile(9)})
+    registre(monkeypatch, [Entree("sensor.porte", device_id="d1"),
+                           Entree("sensor.ancien", device_id="d2", disabled_by="device")])
+    v.signales = {"bat:sensor.ancien", "bat:sensor.porte"}
+    lancer(v._async_batteries())
+    assert v.signales == {"bat:sensor.porte"}
+    assert v._depot.contenu == {"signales": ["bat:sensor.porte"]}, "oubliee sur le disque aussi"
+    assert notifications(v) == []
+
+
+def test_un_appareil_desactive_puis_reactive_se_redit(creer, monkeypatch):
+    v = creer({"batterie": {"actif": True, "seuil": 15}}, {})
+    registre(monkeypatch, [Entree("sensor.p", device_id="d1", disabled_by="user")])
+    v.signales = {"bat:sensor.p"}
+    lancer(v._async_batteries())
+    assert v.signales == set()
+    registre(monkeypatch, [Entree("sensor.p", device_id="d1")])
+    v.hass.states.table["sensor.p"] = pile(8)
+    lancer(v._async_batteries())
+    assert len(notifications(v)) == 1 and v.signales == {"bat:sensor.p"}
+
+
+@pytest.mark.parametrize("champs", [{"hidden_by": "user"}, {"platform": "mobile_app"}, {"device_id": None}])
+def test_une_pile_qu_on_ne_suit_plus_perd_sa_cle(creer, monkeypatch, champs):
+    """Masquee, ou sortie des piles suivies : la veille ne la relit plus, donc
+    ne la rearmerait jamais, meme changee. Sa cle s'en va."""
+    v = creer({"batterie": {"actif": True, "seuil": 15}}, {"sensor.p": pile(8)})
+    registre(monkeypatch, [Entree("sensor.p", **{"device_id": "d1", **champs})])
+    v.signales = {"bat:sensor.p"}
+    lancer(v._async_batteries())
+    assert v.signales == set()
+    assert notifications(v) == [], "elle ne se redit pas non plus"
+
+
+def test_un_capteur_de_co2_desactive_ne_reste_pas_signale(creer, monkeypatch):
+    """Le meme menage sert au CO2 decouvert, au monoxyde et a l'entretien."""
+    v = creer({"co2": {"actif": True, "seuil": 1400}}, {})
+    registre(monkeypatch, [Entree("sensor.co2_salon"), Entree("sensor.co2_ancien", disabled_by="user")])
+    v.signales = {"co2:sensor.co2_salon", "co2:sensor.co2_ancien"}
     lancer(v._async_co2())
     assert v.signales == {"co2:sensor.co2_salon"}

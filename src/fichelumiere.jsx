@@ -40,6 +40,7 @@ import { texteRefus, raisonEchec } from './refus.js';
 import { dureePrise } from './prises.js';
 import { finMinuteur, poserMinuteurs, useHorloge } from './prisesetat.js';
 import { DUREES_MINUTEUR, AJOUTS_MINUTEUR, journalDuJour, PASTILLES_QUI, VEILLE_MS, personnesDe, motQui } from './prisesfiche.js';
+import { AutreDuree } from './minuteurlibre.jsx';
 import { minuitLocal } from './jourstat.js';
 import { capacitesLumiere, rgbDuBlanc, rgbDeLaTeinte, MODES_COULEUR, lumieresDe } from './lumieres.js';
 import { useEtatLumieres } from './lumieresetat.js';
@@ -73,25 +74,37 @@ function useVivant() {
  * le navigateur l'annule (`pointercancel`) et rien ne part ;
  * au clavier, les flèches (`kbSlider`, différé : une flèche tenue déplace le repère et UN ordre part au relâcher, B11). Pour le lecteur d'écran il porte toujours
  * une valeur (`aria-valuenow`, le minimum faute de mieux) ; `etat` — « Éteinte » —
- * dit ce que le minimum ne dit pas : la lampe n'est pas réglée là. */
-function CurseurPeint({ label, min, max, pas, valeur, piste, unite, etat = null, onCommit }) {
+ * dit ce que le minimum ne dit pas : la lampe n'est pas réglée là.
+ * `onApercu` (27/12, U40, ADR 0431) : la valeur sous le doigt, pour que le mot d'à côté la suive. Une fois l'ordre parti, le repère et le
+ * mot restent sur ce qu'on a choisi ; si la lampe n'a pas répondu au bout de `ATTENTE_LAMPE_MS`, ils redisent ce qu'elle est (`null`). */
+const ATTENTE_LAMPE_MS = 6000;
+function CurseurPeint({ label, min, max, pas, valeur, piste, unite, etat = null, onCommit, onApercu }) {
   const pos = (x) => ((Math.max(min, Math.min(max, x)) - min) / (max - min)) * 100 + '%';
+  const barre = useRef(null), vraie = useRef(valeur), attente = useRef(0);
+  vraie.current = valeur;
+  useEffect(() => () => clearTimeout(attente.current), []);
+  const montrer = (n, el = barre.current) => {
+    clearTimeout(attente.current);
+    barre.current = el;
+    const rep = el && el.querySelector ? el.querySelector('[data-repere]') : null, x = n == null ? vraie.current : n;
+    if (rep) { rep.style.left = pos(x == null ? min : x); rep.style.opacity = x == null ? '0' : '1'; }
+    onApercu(n);
+  };
+  const envoyer = (n) => { onCommit(n); clearTimeout(attente.current); attente.current = setTimeout(() => montrer(null), ATTENTE_LAMPE_MS); };
   const glisse = (e) => {
     e.preventDefault();
-    const el = e.currentTarget, rep = el.querySelector('[data-repere]'), r = el.getBoundingClientRect();
+    const el = e.currentTarget, r = el.getBoundingClientRect();
     const calc = (x) => Math.max(min, Math.min(max, Math.round((min + Math.max(0, Math.min(1, (x - r.left) / Math.max(1, r.width))) * (max - min)) / pas) * pas));
     let n = calc(e.clientX);
-    const peindre = () => { if (rep) { rep.style.left = pos(n); rep.style.opacity = '1'; } };
-    peindre();
+    montrer(n, el);
     try { el.setPointerCapture(e.pointerId); } catch { /* un doigt déjà parti */ }
-    el.onpointermove = (ev) => { n = calc(ev.clientX); peindre(); };
+    el.onpointermove = (ev) => { n = calc(ev.clientX); montrer(n, el); };
     const fin = () => { el.onpointermove = null; el.onpointerup = null; el.onpointercancel = null; };
-    el.onpointerup = () => { fin(); onCommit(n); };
-    el.onpointercancel = () => { fin(); if (rep) { rep.style.left = pos(valeur == null ? min : valeur); rep.style.opacity = valeur == null ? '0' : '1'; } };
+    el.onpointerup = () => { fin(); envoyer(n); };
+    el.onpointercancel = () => { fin(); montrer(null); };
   };
   return (
-    <span {...kbSlider(label, valeur, onCommit, { min, max, step: pas, unit: unite, etat, differe: true,
-      apercu: (n, el) => { const rep = el && el.querySelector ? el.querySelector('[data-repere]') : null; if (rep) { rep.style.left = pos(n); rep.style.opacity = '1'; } } })} onPointerDown={glisse}
+    <span {...kbSlider(label, valeur, envoyer, { min, max, step: pas, unit: unite, etat, differe: true, apercu: montrer })} onPointerDown={glisse}
       style={{ position: 'relative', display: 'flex', alignItems: 'center', height: 28, margin: '0 9px', cursor: 'ew-resize', touchAction: 'pan-y' }}>
       <span style={{ flex: 1, height: 12, borderRadius: 6, background: piste, margin: '0 -9px' }} />
       <span data-repere="" aria-hidden="true" style={{ position: 'absolute', top: 5, left: pos(valeur == null ? min : valeur), width: 18, height: 18, marginLeft: -9, borderRadius: '50%', boxSizing: 'border-box',
@@ -283,6 +296,10 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
   const inerte = v.muette || !!v.coupee;
   const connue = !!(H && H.states && H.states[id]);
   const reglage = v.on ? reglageLumiere(a) : null;
+  // Le mot du réglage suit le doigt (U40), écrit dans la page sans redessiner la fiche ; sans aperçu, celui de la lampe.
+  const motReglage = useRef(null), motVrai = useRef('');
+  motVrai.current = reglage ? reglage.etiquette : '';
+  const direReglage = (x) => { const r = x && reglageLumiere(x); if (motReglage.current) motReglage.current.textContent = r ? r.etiquette : motVrai.current; };
   // Éteinte, le mode que le carnet garde d'elle (B13) : un blanc, ou une couleur — `white` compris, sa puce vit avec les couleurs.
   const modeCarnet = v.dernierMode === 'color_temp' ? 'blancs' : v.dernierMode === 'white' || MODES_COULEUR.includes(v.dernierMode) ? 'couleurs' : null;
   // Le mode montré : celui qu'on a choisi, sinon celui du moment, sinon celui du carnet, sinon les blancs s'il y en a.
@@ -391,7 +408,7 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
         <div style={{ ...PANNEAU, padding: '14px 18px' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <span style={{ ...PETITES_CAPITALES, flex: 1 }}>{tr('Couleur')}</span>
-            {reglage && <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)' }}>{reglage.etiquette}</span>}
+            {reglage && <span ref={motReglage} style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)' }}>{reglage.etiquette}</span>}
           </div>
           {cap.blancs && cap.couleurs && (
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8, marginTop: 12 }}>
@@ -405,7 +422,8 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
           {cap.blancs && (<div className="o-lumiere-blancs" aria-hidden={!blancs} style={{ gridArea: '1 / 1', visibility: blancs ? 'visible' : 'hidden' }}>
             <div style={{ marginTop: 14 }}>
               <CurseurPeint label={tr('Température du blanc')} min={bornes.min} max={bornes.max} pas={50} unite="K" piste={degradeBlanc(bornes)}
-                valeur={reglage && reglage.mode === 'blancs' ? reglage.kelvin : null} etat={v.on ? null : tr('Éteinte')} onCommit={blanc} />
+                valeur={reglage && reglage.mode === 'blancs' ? reglage.kelvin : null} etat={v.on ? null : tr('Éteinte')} onCommit={blanc}
+                onApercu={(n) => direReglage(n == null ? null : { color_mode: 'color_temp', color_temp_kelvin: n })} />
             </div>
             <div aria-hidden="true" style={{ ...PETIT, display: 'flex', justifyContent: 'space-between', marginTop: 2 }}><span>{tr('Plus chaud')}</span><span>{tr('Plus froid')}</span></div>
             <div className="o-lumiere-blancs-grille" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
@@ -413,10 +431,9 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
                 const kb = blancBorne(k, bornes);
                 const choisi = !!reglage && reglage.mode === 'blancs' && Math.abs(reglage.kelvin - kb) < 150;
                 return (
-                  <button key={k} type="button" className="o-lumiere-blanc" aria-pressed={choisi} onClick={() => blanc(kb)}
+                  <button key={k} type="button" className="o-lumiere-blanc" data-teinte aria-pressed={choisi} onClick={() => blanc(kb)}
                     style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, minWidth: 0, padding: '0 4px',
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: 'rgb(' + rgbDuBlanc(kb).join(',') + ')', color: encre,
-                      outline: choisi ? '2px solid var(--o-text)' : 'none', outlineOffset: 2 }}>{puce}</button>
+                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: 'rgb(' + rgbDuBlanc(kb).join(',') + ')', color: encre }}>{puce}</button>
                 );
               })}
             </div>
@@ -428,15 +445,15 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
             )}
             <div style={{ marginTop: 14 }}>
               <CurseurPeint label={tr('Teinte')} min={0} max={360} pas={5} unite="°" piste={degradeTeinte()}
-                valeur={reglage && reglage.mode === 'couleurs' ? Math.round(reglage.teinte) : null} etat={v.on ? null : tr('Éteinte')} onCommit={teinte} />
+                valeur={reglage && reglage.mode === 'couleurs' ? Math.round(reglage.teinte) : null} etat={v.on ? null : tr('Éteinte')} onCommit={teinte}
+                onApercu={(n) => direReglage(n == null ? null : { color_mode: 'hs', hs_color: [n, 100] })} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
               {COULEURS_NOMMEES().map(([h, nom]) => {
                 const choisie = !!reglage && reglage.mode === 'couleurs' && !reglage.blanc && reglage.teinte != null && ecartTeintes(reglage.teinte, h) < 8;
                 return (
-                  <button key={h} type="button" aria-label={nom} title={nom} aria-pressed={choisie} onClick={() => teinte(h)}
-                    style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', padding: 0, minWidth: 0, background: 'rgb(' + rgbDeLaTeinte(h).join(',') + ')',
-                      outline: choisie ? '2px solid var(--o-text)' : 'none', outlineOffset: 2 }} />
+                  <button key={h} type="button" data-teinte aria-label={nom} title={nom} aria-pressed={choisie} onClick={() => teinte(h)}
+                    style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', padding: 0, minWidth: 0, background: 'rgb(' + rgbDeLaTeinte(h).join(',') + ')' }} />
                 );
               })}
             </div>
@@ -481,6 +498,8 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
                   {DUREES_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={inerte(v.on && libre)} onClick={() => { if (v.on && libre) minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n }); }} style={PUCE(v.on && libre)}>{dureePrise(n)}</button>)}
+                  {/* Une durée libre, comme la télé (24/12, audit des utilisateurs, U15 ; ADR 0418). */}
+                  <AutreDuree peut={v.on} libre={libre} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />
                 </div>
               )}
               {errMinuteur && <div role="alert" style={ALERTE}>{errMinuteur}</div>}

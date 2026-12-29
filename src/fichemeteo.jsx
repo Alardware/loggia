@@ -46,6 +46,7 @@ import { usePrevisions, fondTeinte, RGB_TON, ENCRE_TON } from './cartemeteo.jsx'
 import { capteurVigilance, niveauDe } from './vigilance.js';
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
 import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
+import { vif } from './ambrevif.js';
 
 // En casse de phrase (audit du 08/12, A6).
 const PETIT = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' };
@@ -305,7 +306,7 @@ export default function FicheMeteoContenu({ id, hass, epingle = null, onFiche = 
           </div>
           {phenomenes.map(p => (
             <div key={p.nom} style={{ ...RANGEE_SERREE, padding: '10px 16px', borderTop: filet(1) }}>
-              <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: NIVEAUX[p.niveau].encre }} />
+              <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: vif(NIVEAUX[p.niveau].encre) }} />
               <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, overflowWrap: 'break-word' }}>{p.nom}</span>
               <span style={{ fontSize: 13, fontWeight: 700, color: p.niveau === 'vert' ? 'var(--o-text1)' : NIVEAUX[p.niveau].encre }}>{NIVEAUX[p.niveau].mot()}</span>
             </div>

@@ -14,6 +14,7 @@
  */
 import { useState, useEffect, useRef } from 'react';
 import { Fi, Surface, nomCarte } from './ui.jsx';
+import { Ico } from './icones.jsx';
 import { tr } from './i18n.js';
 import { LISERE } from './styles.js';
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
@@ -24,7 +25,9 @@ import { nomZoneDe } from './state.js';
 import { nomGenre } from './composes.js';
 import { lireHistoriques } from './historiquegroupe.js';
 import { useHorloge } from './prisesetat.js';
-import { vueElectro, rappelPorte, etatDeElectro } from './electromenager.js';
+import { vueElectro, rappelPorte, etatDeElectro, estLinge, enMarche } from './electromenager.js';
+import { vif } from './ambrevif.js';
+import { PiedCarte } from './cartes/pied.jsx';
 
 const Sans = ({ children }) => children;
 const MINUTE = 60000;
@@ -65,7 +68,7 @@ function useVueElectro(c, hass, nom) {
 /** La barre du programme : le fond creux, l'avancement à la teinte de l'état. */
 const Barre = ({ pct, teinte, hauteur = 5 }) => (
   <span aria-hidden="true" style={{ display: 'block', flex: 1, minWidth: 0, height: hauteur, borderRadius: hauteur / 2, background: 'var(--o-well)', overflow: 'hidden' }}>
-    <span style={{ display: 'block', height: '100%', width: '100%', borderRadius: hauteur / 2, background: teinte, transform: 'translateX(' + (Math.max(0, Math.min(100, pct || 0)) - 100) + '%)', transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
+    <span style={{ display: 'block', height: '100%', width: '100%', borderRadius: hauteur / 2, background: vif(teinte), transform: 'translateX(' + (Math.max(0, Math.min(100, pct || 0)) - 100) + '%)', transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
   </span>
 );
 
@@ -76,7 +79,9 @@ export function CarteElectro({ c, hass, nom = null, chip = false, onOpen = null,
   const label = nomCarte(v.nom, v.phrase.texte, ch ? ch.nom + ' ' + ch.v : null);
   const teinte = v.etat === 'erreur' || v.etat === 'abandon' ? 'var(--o-bad-rgb)' : v.etat === 'pause' || v.etat === 'action' ? 'var(--o-warn-rgb)' : null;
   const fondCarte = teinte ? lavisCarte(teinte, .12, .03) : SURF_CARTE;
-  const plaque = (style, taille) => <span className={chip ? 'o-cvico' : undefined} style={style}><Glyphe id={v.ancre} size={taille}><Fi i={v.icone} size={taille} /></Glyphe></span>;
+  // Son programme en cours, l'icône bouge, au ralenti (ADR 0425) : le tambour tourne, l'eau tombe. Fini ou en pause, elle s'arrête.
+  const anime = v.etat === 'marche' && !v.mort ? 'lent' : false;
+  const plaque = (style, taille) => <span className={chip ? 'o-cvico' : undefined} style={style}><Glyphe id={v.ancre} size={taille} anime={anime}><Ico name={v.icone} size={taille} anime={anime} /></Glyphe></span>;
   if (chip) {
     return (
       <div className={'o-piece o-cvdense' + (v.mort ? ' o-panne' : '')} data-electromenager={v.etat || 'inconnu'}
@@ -93,26 +98,32 @@ export function CarteElectro({ c, hass, nom = null, chip = false, onOpen = null,
       </div>
     );
   }
+  /* Le bas (ADR 0421) : la barre du programme tant qu'il avance ; sinon le lave-linge et le sèche-linge montrent leur objet — le
+   * chiffre monte alors dans le coin —, les autres leur journée. */
+  const linge = !v.mort && v.avancement == null && estLinge(c, (hass && hass.states) || {}, v.nom);
   return (
-    <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} data-electromenager={v.etat || 'inconnu'}
+    <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} data-electromenager={v.etat || 'inconnu'} data-objet={linge ? 'linge' : undefined}
       style={{ ...RM_CARD_HAUT, position: 'relative', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE }}>
       {onOpen && <Surface onClick={onOpen} label={label} />}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {ch && <ChiffreNommeHaut v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
+        {ch && linge && <span data-coin="" className="o-seul-large" style={{ display: 'flex', alignItems: 'flex-start', height: 38, flexShrink: 0 }}><ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} /></span>}
       </div>
       <div style={RM_MILIEU}>
         <div style={RM_GAUCHE}>
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
+        {ch && !linge && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
       </div>
       {v.avancement != null && (
         <div data-barre="" style={{ marginTop: 'auto', paddingTop: 10, display: 'flex' }}>
           <Barre pct={v.avancement} teinte={encre} />
         </div>
       )}
+      {v.avancement == null && !v.mort && (linge ? <PiedCarte objet={'linge-' + (v.etat === 'marche' ? 'marche' : 'arret')} />
+        : <PiedCarte jour={[c.etat]} hass={hass} actif={enMarche} />)}
     </div>
   );
 }
@@ -137,7 +148,7 @@ export function FicheElectro({ c, hass, nom = null, onFiche = null, Glyphe = nul
   return (
     <div>
       <EnteteFiche nom={v.nom}
-        plaque={{ fond: v.plaque[0], encre: v.plaque[1], icone: v.icone, glyphe: Glyphe ? <Glyphe id={v.ancre} size={18}><Fi i={v.icone} size={18} /></Glyphe> : null }}
+        plaque={{ fond: v.plaque[0], encre: v.plaque[1], icone: v.icone, glyphe: Glyphe ? <Glyphe id={v.ancre} size={18}><Ico name={v.icone} size={18} /></Glyphe> : <Ico name={v.icone} size={18} /> }}
         sousNom={zone ? zone + ' · ' + genre : genre} />
       <div data-tete="" style={{ marginTop: 18, padding: 18, borderRadius: 18, background: fond, border: LISERE }}>
         <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.1, overflowWrap: 'anywhere', color: v.phrase.encre === 'var(--o-text2)' ? 'var(--o-text)' : v.phrase.encre }}>{v.phrase.texte}</div>

@@ -12,6 +12,7 @@
  */
 import { Fi } from '../ui.jsx';
 import { tr, locale } from '../i18n.js';
+import { vif } from '../ambrevif.js';
 
 export const TITRE_PANNEAU = { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: 'var(--o-text)', letterSpacing: '-.005em' };
 const DESC_PANNEAU = { fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, lineHeight: 1.45, marginTop: 3 };
@@ -97,7 +98,7 @@ export function Pastille({ niveau = 'neutre', point = false, icone = null, capit
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: capitales ? '4px 9px' : '6px 12px', borderRadius: capitales ? 8 : 999, flexShrink: 0, whiteSpace: 'nowrap', fontFamily: 'var(--o-font)', fontStyle: 'normal', lineHeight: 1.3,
       fontSize: 12, fontWeight: 700,
       background: t ? 'rgba(' + t[1] + ',.14)' : 'var(--o-s1)', color: col }}>
-      {point && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />}
+      {point && <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: vif(col) }} />}
       {icone && <Fi i={icone} size={12} color={col} />}
       {children}
     </span>

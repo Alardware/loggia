@@ -161,7 +161,8 @@ test('I6 — le geste et son annulation se disent, par une région montée en pe
 // ── I6 : la recherche, au lecteur d'écran ───────────────────────────────────
 
 test('I6 — la recherche suit le motif de la liste à suggestions : combobox, listbox, option choisie désignée', () => {
-  const e = lire('src/chrome/entete.jsx');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U10 ; ADR 0418) : la recherche vit dans son fichier, à la demande.
+  const e = lire('src/chrome/recherche.jsx');
   const debut = e.indexOf('function SearchSheet(');
   const corps = e.slice(debut, e.indexOf('\n}\n', debut));
   assert.ok(corps.includes('const idListe = useId();') && corps.includes("const idOption = (i) => idListe + '-o' + i;"));

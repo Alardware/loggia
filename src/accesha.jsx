@@ -17,6 +17,7 @@ import { Fi } from './ui.jsx';
 import { tr, trN } from './i18n.js';
 import { momentLisible } from './systemecalc.js';
 import { libelleRole, lignesAcces, messageRevocation, suiviDepuis } from './accesha.js';
+import { vif } from './ambrevif.js';
 
 const BOUTON = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10, border: 'none', cursor: 'pointer', flexShrink: 0, font: 'inherit', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: 'var(--o-s2)', color: 'var(--o-text)' };
 const BOUTON_ARME = { ...BOUTON, background: 'rgba(var(--o-warn2-rgb),.22)', color: 'var(--o-warn2)' };
@@ -180,7 +181,7 @@ export default function AccesHa({ hass }) {
         <div data-acces-alertes="" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {ambre.map(l => (
             <div key={l.cle} data-acces-alerte={l.cle} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, fontWeight: 700, color: 'var(--o-warn2)' }}>
-              <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, marginTop: 6, background: 'var(--o-warn2)' }} />
+              <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, marginTop: 6, background: vif('var(--o-warn2)') }} />
               <span style={{ flex: 1, minWidth: 0 }}>{l.texte}</span>
             </div>
           ))}

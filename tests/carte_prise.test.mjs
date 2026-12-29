@@ -155,7 +155,8 @@ test('allumée : la plaque et le lavis de son appareil, la phrase, la puissance,
   assert.ok(html.includes('<span>Aujourd’hui</span>') && html.includes('>0,42 kWh<'), '« Aujourd’hui » et ce que son compteur a compté');
   assert.ok(html.includes('class="o-prise-courbe"') && html.includes('viewBox="0 0 240 36"'), 'la courbe du jour');
   assert.ok(/<path d="M[\d.]+ 9 L[\d.]+ 0 L240 3\.[12]" /.test(html), 'deux moyennes (120 W, 160 W au sommet), puis la puissance du moment, à droite');
-  assert.ok(html.includes('fill:rgba(var(--o-piece-ambre-rgb),.22)') && html.includes('stroke:var(--o-piece-ambre);stroke-width:1.5'), 'l’aire et la ligne de la teinte');
+  // ASSERTION MODIFIÉE (25/12, ADR 0419) : en clair, la ligne prend l'ambre vif ; en sombre, le repli rend la même teinte.
+  assert.ok(html.includes('fill:rgba(var(--o-piece-ambre-rgb),.22)') && html.includes('stroke:var(--o-piece-ambre-vif, var(--o-piece-ambre));stroke-width:1.5'), 'l’aire et la ligne de la teinte');
   assert.ok(!html.includes('aria-label="Protégée"'), 'pas de cadenas sans protection');
   assert.ok(/role="switch" aria-checked="true"[^>]*aria-label="Éteindre Prise PC Bureau \(Atlas\)"/.test(html), 'la bascule rose');
 });
@@ -272,7 +273,7 @@ test('muette : le liseré de panne, la phrase en rouge, la bascule inerte, l’a
   assert.ok(html.includes('background:var(--o-s1);color:var(--o-text3)'), 'la plaque grise éteinte');
   assert.ok(html.includes('<svg') && !html.includes('fi-rr-bolt'), 'le glyphe de l’ordinateur, pas un éclair générique');
   assert.ok(html.includes('fill:var(--o-s2)') && html.includes('stroke:var(--o-text3);stroke-width:1.5'), 'sa journée jusqu’au silence, en gris comme sa plaque');
-  assert.ok(!html.includes('stroke:var(--o-piece-ambre)'), 'la couleur de ce qui vit');
+  assert.ok(!html.includes('stroke:var(--o-piece-ambre'), 'la couleur de ce qui vit');
 });
 
 test('sans mesure (une classe `outlet`, aucun capteur) : ni chiffre ni pied', async () => {
@@ -313,22 +314,24 @@ test('T10 : la ligne de commandes de la carte étroite — la bascule à gauche,
   assert.ok(nue.includes('role="switch"') && !nue.includes('o-gab-valeur'), 'sans mesure : la bascule seule');
 });
 
-test('T11 : la prise protégée étroite — une pastille, le cadenas et « Protégée », sans interrupteur ; un appui descend à la surface', async () => {
+// TITRE MODIFIÉ (26/12, ADR 0424) : il disait « le cadenas et “Protégée” » ; le mot réduisait les kWh à 10,6 px et « Aujourd'hui » à 8.
+test('T11 : la prise protégée étroite — une pastille, le cadenas seul, sans interrupteur ; un appui descend à la surface', async () => {
   const fx = maison();
   await poser(fx);
   const html = carte(fx, NAS);
   const ligne = ligneEtroite(html);
-  assert.ok(ligne.startsWith('<div class="o-seul-etroit" data-pastille=""'), 'la ligne d’une prise protégée : les kWh y ont une place à eux (index.css)');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : la place des kWh se pose dans la carte, comme pour une prise libre ; plus de `data-pastille`.
+  assert.ok(ligne.startsWith('<div class="o-seul-etroit"') && /^<div[^>]*--o-reserve:36px/.test(ligne), 'la ligne d’une prise protégée : la pastille (26), l’écart (8), 2 px d’air');
   assert.ok(/^<div[^>]*><span role="img" aria-label="Protégée" title="Protégée" class="o-gab-pastille" style="[^"]*height:26px;padding:0 7px;border-radius:9px;background:var\(--o-s1\);color:var\(--o-text2\)/.test(ligne),
     'la pastille : 26 px de haut, rayon 9, le gris doux ; nommée en permanence, le mot en bulle');
-  assert.ok(/<i aria-hidden="true" class="fi fi-rr-lock" style="font-size:12px/.test(ligne) && ligne.includes('<span aria-hidden="true" class="o-gab-pastille-mot"'),
-    'le cadenas de 12 px ; le mot caché au lecteur, qui peut s’effacer sans que le nom se perde');
+  assert.ok(/<i aria-hidden="true" class="fi fi-rr-lock" style="font-size:12px/.test(ligne) && !ligne.includes('o-gab-pastille-mot') && !ligne.includes('>Protégée<'),
+    'le cadenas de 12 px, seul, comme sur la carte large : son nom se lit, et sa bulle le dit'); // ASSERTION MODIFIÉE (26/12, ADR 0424)
   assert.ok(!ligne.includes('role="switch"'), 'pas d’interrupteur, même coupée : on la rallume dans la fiche');
   assert.equal((html.match(/role="switch"/g) || []).length, 1, 'une seule bascule dans le DOM : celle de la carte large');
   assert.ok(ligne.includes('<span class="o-vh">Aujourd’hui </span>—</span>'), 'à côté, les kWh du jour : « — » sans relevé');
   // Ni bouton ni positionnée : l'appui descend à la surface, qui ouvre la fiche, là où vit la demande en deux appuis.
   const i = APP.indexOf('className="o-gab-pastille"');
-  const pastille = APP.slice(APP.lastIndexOf('<span', i), APP.indexOf('</span></span>', i));
+  const pastille = APP.slice(APP.lastIndexOf('<span', i), APP.indexOf('</span>', i)); // ASSERTION MODIFIÉE (26/12, ADR 0424) : plus de mot dedans.
   assert.ok(i > 0 && !/onClick|position|tabIndex|role="switch"/.test(pastille), pastille);
 });
 
@@ -359,7 +362,8 @@ test('T17 : la forme courte ne vaut que si l’état se voit — protégée et C
   const nasCoupee = carte(coupee, NAS);
   assert.deepEqual(phrases(nasCoupee), [['o-gab-phrase', 'Coupée depuis le ' + date]], 'protégée, coupée, un autre jour : « Coupée depuis le … », en entier, pour les deux cartes');
   assert.ok(!nasCoupee.includes('>Depuis le '), 'jamais « Depuis le … » : la pastille « Protégée » ne dit pas qu’elle est coupée');
-  assert.ok(ligneEtroite(nasCoupee).startsWith('<div class="o-seul-etroit" data-pastille=""') && !ligneEtroite(nasCoupee).includes('role="switch"'), 'c’est bien la pastille, sans interrupteur, qui tient la place de la bascule');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : la pastille se reconnaît à sa classe.
+  assert.ok(ligneEtroite(nasCoupee).includes('class="o-gab-pastille"') && !ligneEtroite(nasCoupee).includes('role="switch"'), 'c’est bien la pastille, sans interrupteur, qui tient la place de la bascule');
   assert.equal(surface(nasCoupee), 'Prise NAS (Zephyr), Coupée depuis le ' + date, 'la surface dit la même phrase');
 
   // protégée, allumée, un autre jour : la forme courte — la plaque teintée et la puissance disent « allumée ».

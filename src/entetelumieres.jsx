@@ -30,7 +30,7 @@ import { tr, trN } from './i18n.js';
 import { Fi, useEtatServeur } from './ui.jsx';
 import { commanderService } from './actions.js';
 import { enPanne } from './outils.js';
-import { veilleusesDe, veilleusesLues, estEpargnee } from './lumieres.js';
+import { veilleusesDe, veilleusesLues, estEpargnee, phraseEteintes } from './lumieres.js';
 import { avancerLumieres, avanceDe, useAvancesLumieres } from './lumieresetat.js';
 import { annulable } from './annuler.js';
 
@@ -89,7 +89,10 @@ export default function EnteteLumieres({ hass, titre, ids }) {
   const S = (hass && hass.states) || {};
   const maintenant = Date.now();
   const { allumees, total } = compteLumieres(ids, S, maintenant);
-  const cibles = aEteindre(ids, S, veilleusesLues(etat, codeErr), maintenant);
+  const veilleuses = veilleusesLues(etat, codeErr);
+  const cibles = aEteindre(ids, S, veilleuses, maintenant);
+  // Ce qui restera allumé, le bandeau le dit (24/12, U5).
+  const restent = () => ids.filter(id => cibles.indexOf(id) < 0 && allumee(id, S[id], maintenant));
   return (
     <div className="o-lumieres-entete">
       <h2 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 400, color: 'var(--o-text2)' }}>{titre}</h2>
@@ -97,7 +100,7 @@ export default function EnteteLumieres({ hass, titre, ids }) {
         {allumees ? trN(allumees, '{n} allumée sur {t}', '{n} allumées sur {t}', { t: total }) : tr('Toutes éteintes')}
       </span>
       {cibles.length > 0 && (
-        <button type="button" ref={refPuce} onClick={() => annulable(tr('Lumières éteintes'), () => toutEteindre(hass, cibles))} aria-label={tr('Tout éteindre')} title={tr('Tout éteindre')} style={PUCE}>
+        <button type="button" ref={refPuce} onClick={() => annulable(phraseEteintes(restent(), S, veilleuses), () => toutEteindre(hass, cibles))} aria-label={tr('Tout éteindre')} title={tr('Tout éteindre')} style={PUCE}>
           <Fi i="power" size={12} /><span className="o-lumieres-tout-mot">{tr('Tout éteindre')}</span>
         </button>
       )}

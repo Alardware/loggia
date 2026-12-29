@@ -73,8 +73,10 @@ test('P13a : cinq dessins sans état passent par `memo` et gardent un nom lisibl
 });
 
 test('P4a : la lettre s’affiche d’abord, la liste suit la valeur différée', () => {
-  const debut = entete.indexOf('function SearchSheet(');
-  const corps = entete.slice(debut, entete.indexOf('\n}\n', debut));
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U10 ; ADR 0418) : la recherche vit dans son fichier, à la demande.
+  const recherche = lire('src', 'chrome', 'recherche.jsx');
+  const debut = recherche.indexOf('function SearchSheet(');
+  const corps = recherche.slice(debut, recherche.indexOf('\n}\n', debut));
   assert.ok(corps.includes('const qVue = useDeferredValue(q);'));
   assert.ok(corps.includes('const nq = sansAccents(qVue.trim());'), 'la liste se refait sur la valeur différée, pas sur la frappe');
   assert.ok(corps.includes('value={q} onChange={(e) => setQ(e.target.value)}'), 'le champ, lui, suit la frappe');
@@ -86,15 +88,18 @@ test('P4a : la lettre s’affiche d’abord, la liste suit la valeur différée'
 });
 
 test('P4a : les noms sans accents se préparent une fois — mêmes résultats, gardés dans la feuille', async () => {
-  const { appareilsRecherche } = await import('../src/chrome/entete.jsx');
+  const { appareilsRecherche } = await import('../src/chrome/recherche.jsx');
   const lampe = (id, nom, etat = 'off') => [id, { entity_id: id, state: etat, attributes: { friendly_name: nom } }];
   const hass = { states: Object.fromEntries([lampe('light.salon', 'Lampe du Séjour'), lampe('light.bureau', 'Lampe Bureau', 'on'), lampe('light.cuisine', 'Plafonnier')]) };
   const opts = { onNav: () => {}, droits: [] };
+  const parNom = (liste) => liste.filter(r => /lampe/i.test(r.label));
   const sans = appareilsRecherche('lampe', hass, opts);
   const noms = new Map();
   const avec = appareilsRecherche('lampe', hass, { ...opts, noms });
   assert.deepEqual(avec.map(r => [r.cle, r.label, r.run]), sans.map(r => [r.cle, r.label, r.run]));
-  assert.deepEqual(avec.map(r => r.cle), ['ent:light.salon', 'ent:light.bureau']);
+  // ASSERTION MODIFIÉE (24/12, U10) : le plafonnier, une lampe sans le mot dans son nom, suit les deux qui le portent.
+  assert.deepEqual(parNom(avec).map(r => r.cle), ['ent:light.salon', 'ent:light.bureau']);
+  assert.deepEqual(avec.map(r => r.cle), ['ent:light.salon', 'ent:light.bureau', 'ent:light.cuisine']);
   assert.equal(noms.get('Lampe du Séjour'), 'lampe du sejour', 'le nom se garde sans accents ni majuscules');
   assert.equal(noms.size, 3, 'chaque nom vu une fois');
   assert.deepEqual(appareilsRecherche('sejour', hass, { ...opts, noms }).map(r => r.cle), ['ent:light.salon'], 'la lettre suivante lit le cache');
@@ -143,11 +148,13 @@ test('P13b : Objets s’affiche par tranches, l’édition et les sections de Ca
 });
 
 test('P13b : la position gardée attend tant que la page grandit, et lâche au premier geste', () => {
-  const i = app.indexOf('const restaurer = () => {');
-  const bloc = app.slice(app.lastIndexOf('useEffect(() => {', i), app.indexOf('  }, []);', i));
+  // ASSERTION MODIFIÉE (24/12, ADR 0417) : la même attente sert le bouton Retour ; elle vit dans `reprendreHauteur` (retour.js).
+  const retour = lire('src', 'retour.js');
+  const bloc = retour.slice(retour.indexOf('export function reprendreHauteur('));
+  assert.ok(app.includes("const cle = 'loggia-defilement';") && app.includes('const lacher = reprendreHauteur(y);'), 'le rechargement passe par elle');
   assert.ok(bloc.includes("const GESTES_LACHER = ['wheel', 'touchstart', 'keydown', 'pointerdown'];"));
-  assert.ok(bloc.includes('if (y <= 0 || lache) return;'), 'un geste de l’utilisateur arrête l’attente');
+  assert.ok(bloc.includes('if (!(y > 0)) return () => {};') && bloc.includes('if (fini) return;'), 'un geste de l’utilisateur arrête l’attente');
   assert.ok(bloc.includes('if (h > hauteur) { hauteur = h; essais = 0; } else essais++;'), 'une page qui grandit remet le compte à zéro');
-  assert.ok(bloc.includes('if (essais > 24 || ++total > 250) return;'), 'quinze secondes au plus');
-  assert.ok(bloc.includes('GESTES_LACHER.forEach(g => window.removeEventListener(g, lacher));'), 'les écoutes partent avec l’effet');
+  assert.ok(bloc.includes('if (essais > 24 || ++total > 250) { finir(); return; }'), 'quinze secondes au plus');
+  assert.ok(bloc.includes('GESTES_LACHER.forEach(g => fenetre.removeEventListener(g, finir));') && bloc.includes('return finir;'), 'les écoutes partent avec l’effet');
 });

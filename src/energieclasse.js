@@ -20,6 +20,8 @@
  * et les prises que la découverte reconnaît déjà comptent.
  */
 
+import { fluxMaison } from './energiemaison.js';
+
 /** Seuil sous lequel « Autres, non mesuré » se tait : un reste d'arrondi n'est pas une consommation. */
 const RESTE_MIN_KWH = 0.005;
 /** Écart, en part, au-delà duquel une consommation « monte » ou « baisse » ; en deçà, elle est stable. */
@@ -70,27 +72,13 @@ export function ajouterPrises(appareils, prises) {
 }
 
 /**
- * F2. Les compteurs qui font le total de la maison, lus dans les préférences : `{ plus, moins, reseau }`. Le réseau
- * (ancien format `flow_from` / `flow_to`, et récent, une source par connexion), les panneaux, la batterie — énergies
- * seulement. `reseau` : le tableau déclare un compteur d'achat ; sans lui, le total n'est pas celui de la maison.
+ * F2. Les compteurs qui font le total de la maison, lus dans les préférences : `{ plus, moins, reseau }`. `reseau` : le
+ * tableau déclare un compteur d'achat ; sans lui, le total n'est pas celui de la maison.
  */
 export function sourcesMaison(prefs) {
-  const plus = new Set(), moins = new Set();
-  let reseau = false;
-  const liste = (x) => (Array.isArray(x) ? x : []);
-  for (const s of liste(prefs && prefs.energy_sources)) {
-    if (!s || typeof s !== 'object') continue;
-    if (s.type === 'grid') {
-      for (const f of [s, ...liste(s.flow_from)]) if (texte(f && f.stat_energy_from)) { plus.add(f.stat_energy_from); reseau = true; }
-      for (const f of [s, ...liste(s.flow_to)]) if (texte(f && f.stat_energy_to)) moins.add(f.stat_energy_to);
-    } else if (s.type === 'solar') {
-      if (texte(s.stat_energy_from)) plus.add(s.stat_energy_from);
-    } else if (s.type === 'battery') {
-      if (texte(s.stat_energy_from)) plus.add(s.stat_energy_from);
-      if (texte(s.stat_energy_to)) moins.add(s.stat_energy_to);
-    }
-  }
-  return { plus: [...plus].sort(), moins: [...moins].sort(), reseau };
+  const f = fluxMaison(prefs);
+  const unis = (...listes) => [...new Set(listes.flat())].sort();
+  return { plus: unis(f.achat, f.prod, f.decharge), moins: unis(f.vente, f.charge), reseau: f.achat.length > 0 };
 }
 
 /** L'instant de début d'une ligne de statistique : un nombre (ms), ou une date ISO. */

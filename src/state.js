@@ -1402,7 +1402,7 @@ export function estEtatPoele(id) {
  * `invoxia`, le nom que l'audit lui donnait. Un téléphone (`mobile_app`), un routeur (`unifi`, `ping`) n'en sont pas.
  * Tile, Tractive (collier) et Traccar Server (chantier du 20/11, F3 ; ADR 0381) : domaines lus dans leurs manifestes.
  * Restent dehors Traccar Client (`traccar`, une application de téléphone) et Bermuda, qui suit aussi les téléphones. */
-const TRACEURS_OBJETS = ['invoxia', 'invoxia_biotracker', 'tile', 'tractive', 'traccar_server'];
+export const TRACEURS_OBJETS = ['invoxia', 'invoxia_biotracker', 'tile', 'tractive', 'traccar_server'];
 /** Un traceur d'objet — un sac, un vélo, un chien —, reconnu à sa plateforme : un `device_tracker` qui n'est pas une personne (ADR 0318). */
 export const estTraceur = (id) => String(id).indexOf('device_tracker.') === 0 && TRACEURS_OBJETS.indexOf(plateformeDe(id)) >= 0;
 

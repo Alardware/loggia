@@ -48,13 +48,13 @@
  */
 import { useState, useEffect, useRef, useId } from 'react';
 import { tr, trN, locale } from './i18n.js';
-import { BottomSheet, cvName, useEtatServeur } from './ui.jsx';
+import { BottomSheet, cvName, useEtatServeur, Saisie } from './ui.jsx';
 import { compteOrdinaire } from './state.js';
 import { useOptimiste } from './optimiste.js';
 import { raisonEchec, enregistrerRefus } from './refus.js';
 import { REFUS_CHAUFFAGE } from './refuschauffage.js';
 import { commanderChauffage } from './chauffageetat.js';
-import { regimeMaison } from './chauffageecran.js';
+import { regimeMaison, motMode } from './chauffageecran.js';
 import { petitesCapitales } from './styles.js';
 import { annulable } from './annuler.js';
 
@@ -107,6 +107,64 @@ export function lendemainDe(maintenant, t = Date.now()) {
   if (m) return jourUtc(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1)));
   const d = new Date(t);
   return jourUtc(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() + 1)));
+}
+
+/* ── Qui suit les Vacances (24/12, audit des utilisateurs, U19 ; ADR 0418) ──
+ *
+ * La règle est celle du serveur (`_evaluer_un`, chauffage.py) : le mode de la maison ne part qu'aux chauffages dont le
+ * planning est ALLUMÉ — et ni à un appareil injoignable, ni à une climatisation qui refroidit, ni à un poêle que son
+ * programme commande (l'Arrêt excepté) ou qui chauffe à puissance fixe. Les autres gardent leur réglage : la feuille le
+ * dit AVANT de valider, avec leurs noms. « Suit », pas « baisse » : un planning à l'Arrêt remonte, lui, en Hors-gel. */
+// Le mode qu'un appareil prend quand il n'a pas celui qu'on lui demande : `REPLIS`, chauffage_familles.py.
+const REPLIS = { confort_1: ['confort'], confort_2: ['confort_1', 'confort'], eco: ['hors_gel'], hors_gel: ['eco'], arret: ['hors_gel', 'eco'] };
+
+/**
+ * `{ muet, mode, suivent, inchanges, sansPlanning }` : le mode des Vacances, les noms des chauffages qui le recevront et
+ * de ceux qui ne changeront pas (leur raison entre parenthèses quand le planning est allumé), et s'il en est un sans
+ * planning. `muet` : la phrase qui remplace le compte quand le moteur n'envoie aucun ordre. null sans chauffage connu.
+ */
+export function suiviVacances(etat) {
+  const tous = (etat && Array.isArray(etat.chauffages) ? etat.chauffages : []).filter(c => c && !(c.avertissements || []).includes('introuvable'));
+  if (!tous.length) return null;
+  const maison = etat.maison || {};
+  const mode = regimeMaison({ ...maison, mode: 'vacances' })[1];
+  const muet = etat.demarrage === false ? tr('Le planning de chauffe n’a pas démarré : il ne commande rien. Redémarrez Home Assistant.')
+    : etat.simulation ? tr('Observer sans agir : aucun appareil ne changera.') : null;
+  const bilan = { muet, mode, suivent: [], inchanges: [], sansPlanning: false };
+  for (const c of tous) {
+    const avis = c.avertissements || [];
+    // Piloté par un autre thermostat de la liste : c'est lui qui compte, une seule fois.
+    if (avis.includes('commande_par') && tous.some(x => x.entite === c.commande_par)) continue;
+    const nom = c.nom || c.entite || tr('Chauffage');
+    const pris = [mode, ...(REPLIS[mode] || [])].find(m => (c.modes || []).includes(m));
+    const raison = avis.includes('injoignable') ? tr('appareil injoignable')
+      : avis.includes('refroidit') ? tr('il refroidit')
+        : avis.includes('programme_appareil') && pris !== 'arret' ? tr('son programme')
+          : avis.includes('puissance_fixe') && pris !== 'arret' ? tr('manuel')
+            // Déjà en Vacances, changer la date n'efface pas ce qui a été repris à la main ; partir, si.
+            : maison.mode === 'vacances' && c.source === 'main' ? tr('reprise en main') : null;
+    if (c.planning !== true) { bilan.sansPlanning = true; bilan.inchanges.push(nom); }
+    else if (raison) bilan.inchanges.push(nom + ' (' + raison + ')');
+    else if (!pris || avis.includes('commande_par')) bilan.inchanges.push(nom);
+    else bilan.suivent.push(pris === mode ? nom : nom + ' (' + motMode(pris) + ')');
+  }
+  return bilan;
+}
+
+/** Les phrases du suivi, au-dessus de « Partir en vacances ». */
+export function LigneSuivi({ etat }) {
+  const s = suiviVacances(etat);
+  if (!s) return null;
+  if (s.muet) return <div className="o-suivi" style={{ ...PHRASE, marginTop: 0 }}>{s.muet}</div>;
+  const noms = (l) => l.join(', ');
+  return (
+    <div className="o-suivi" style={{ ...PHRASE, marginTop: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ color: 'var(--o-text1)' }}>{s.suivent.length === 0 ? tr('Aucun appareil ne suit les Vacances.')
+        : trN(s.suivent.length, '{n} appareil suit les Vacances, en {mode} : {noms}', '{n} appareils suivent les Vacances, en {mode} : {noms}', { mode: motMode(s.mode), noms: noms(s.suivent) })}</div>
+      {s.inchanges.length > 0 && <div style={{ color: 'var(--o-text1)' }}>{trN(s.inchanges.length, '{n} appareil ne change pas : {noms}', '{n} appareils ne changent pas : {noms}', { noms: noms(s.inchanges) })}</div>}
+      {s.sansPlanning && <div>{tr('Sans planning allumé, un chauffage garde son réglage.')}</div>}
+    </div>
+  );
 }
 
 /* Vivant tant que le composant est monté : une réponse revenue après son
@@ -217,7 +275,7 @@ const BOUTON = (envoi) => ({ width: '100%', padding: '12px 16px', minHeight: 44,
  * demande ferme la feuille ; refusée, la feuille reste ouverte et dit pourquoi
  * — la date se corrige sur place.
  */
-function FeuilleVacances({ hass, maison, maintenant, onPartir, fermer }) {
+function FeuilleVacances({ hass, etat, maison, maintenant, onPartir, fermer }) {
   const idJour = useId();
   const vivant = useVivant();
   const [jour, setJour] = useState(() => {
@@ -240,11 +298,13 @@ function FeuilleVacances({ hass, maison, maintenant, onPartir, fermer }) {
   };
   return (
     <div className="o-vacances" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Saisie v={jour} />
       <div>
         <label id={idJour + 'n'} htmlFor={idJour} style={{ ...petitesCapitales(10.5), display: 'block', marginBottom: 6 }}>{tr('Jusqu’au')}</label>
         <input id={idJour} aria-labelledby={idJour + 'n'} type="date" value={jour} min={demain} onChange={(e) => { setJour(e.target.value); setErr(''); }} style={CHAMP} />
         <div style={{ ...PHRASE, marginTop: 6 }}>{jour ? tr('Le jour du retour, la maison repasse au Planning dès minuit.') : tr('Sans date, la maison reste en Vacances jusqu’à ce qu’on la remette au Planning.')}</div>
       </div>
+      <LigneSuivi etat={etat} />
       {/* La simulation de présence (lot B3, ADR 0404) : elle dit si elle jouera, et le plan du jour — rien à régler ici. */}
       <LigneSimulation hass={hass} />
       {err && <div role="alert" style={{ ...ALERTE, marginTop: 0 }}>{err}</div>}
@@ -317,7 +377,7 @@ export default function BarreMaison({ hass, etat }) {
       {err && <div role="alert" style={ALERTE}>{err}</div>}
       {feuille && (
         <BottomSheet onClose={() => setFeuille(false)} title={tr('Vacances')}>
-          {(fermer) => <FeuilleVacances hass={hass} maison={maison} maintenant={etat && etat.maintenant} onPartir={(fin) => envoyer('vacances', fin)} fermer={fermer} />}
+          {(fermer) => <FeuilleVacances hass={hass} etat={etat} maison={maison} maintenant={etat && etat.maintenant} onPartir={(fin) => envoyer('vacances', fin)} fermer={fermer} />}
         </BottomSheet>
       )}
     </div>

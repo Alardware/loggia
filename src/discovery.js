@@ -168,17 +168,16 @@ export async function registresDuComposant(hass) {
 
 async function fetchRegistries(hass) {
   const errors = [];
+  // En même temps que les registres (28/12, ADR 0434) : elles n'en dépendent pas, et l'écran attend les deux.
+  const preferences = safeWSObj(hass, 'energy/get_prefs', errors);
   const duComposant = await registresDuComposant(hass);
-  if (duComposant) {
-    const energyPrefs = await safeWSObj(hass, 'energy/get_prefs', errors);
-    return { ...duComposant, energyPrefs, errors, source: 'composant' };
-  }
+  if (duComposant) return { ...duComposant, energyPrefs: await preferences, errors, source: 'composant' };
   const [areas, devices, entities, floors, energyPrefs] = await Promise.all([
     safeWS(hass, REG.areas, errors),
     safeWS(hass, REG.devices, errors),
     safeWS(hass, REG.entities, errors),
     safeWS(hass, REG.floors, errors),
-    safeWSObj(hass, 'energy/get_prefs', errors),
+    preferences,
   ]);
   return { areas, devices, entities, floors, energyPrefs, errors, services: {}, source: 'home-assistant' };
 }

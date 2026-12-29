@@ -103,7 +103,7 @@ export function Ouvertures({ ids, S, noms, pieces, briques, journee, maintenant,
             <span style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%' }}>
               {/* Le dessin de la tuile et de la popup d'une ouverture (ADR 0388), en petit (audit du 08/12, C7) : les rangées gardaient
                 * l'ancien, deux battants et un lavis jaune écrit en dur. */}
-              <Plaque><DessinOuverture type={dessinOuverture(a.device_class)} etat={muet ? 'muette' : ouvert ? 'ouverte' : 'fermee'} hauteur={28} /></Plaque>
+              <Plaque><DessinOuverture type={dessinOuverture(a.device_class)} etat={muet ? 'muette' : ouvert ? 'ouverte' : 'fermee'} hauteur={34} large={32} /></Plaque>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={NOM}>{noms.get(id)}</span>
                 {/* « boîtier ouvert » : le mot de l'Accueil et de la fiche d'un sabotage (« Boîtier ouvert »), en minuscule au milieu de la ligne. */}

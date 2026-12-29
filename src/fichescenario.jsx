@@ -4,16 +4,17 @@
  * jamais App.jsx : la vue Scénarios lui passe les briques des fiches de là-bas (`briques` : `ChoixIcone`, `FicheRangee`,
  * `RmBascule`, `boutonEdition`, `BOUTON_PETIT`).
  *
- * La fiche d'un scénario : nom, icône (quarante, par pages de dix), teinte,
- * nature — composé par Loggia, ou lié à une scène ou un script de Home
- * Assistant —, les actions (famille, geste, portée, pièce, valeur, moment),
- * sur l'Accueil ou non, masqué ou non ; « Remettre d'origine » pour un
+ * La fiche d'un scénario : nom, nature — composé par Loggia, ou lié à une
+ * scène ou un script de Home Assistant —, les actions (famille, geste, portée,
+ * pièce, valeur, moment), puis l'icône et sa teinte (27/12, U26), sur l'Accueil ou non, masqué ou non ; « Remettre d'origine » pour un
  * scénario de Loggia qu'on a touché, « Supprimer » pour un des siens.
  */
 import { useState, useEffect } from 'react';
 import { tr, trSens } from './i18n.js';
-import { BottomSheet, TitreFeuille, ListeChoix, Fi } from './ui.jsx';
+import { BottomSheet, TitreFeuille, ListeChoix, Fi, Saisie } from './ui.jsx';
+import { NOMS_ICONES_SCENARIO } from './nomsicones.js';
 import { estRefus, raisonEchec } from './refus.js';
+import { vif } from './ambrevif.js';
 import { GESTES_SCENARIO as GESTES_SCN, FAMILLES as FAMILLES_SCN, PORTEES as PORTEES_SCN, NOMS_INTEGRES, NOMS_FAMILLES, NOMS_GESTES, NOMS_PORTEES, NOMS_CONDITIONS,
   ICONES_FAMILLES, TEINTES_SCENARIO, ICONES_SCENARIO, teinteScenario, actionVide, scenarioVide, versEnregistrement, compterEtats, libelleEtats } from './scenarios.js';
 
@@ -37,6 +38,10 @@ const SUPPR_ARME = { background: 'var(--o-bad)', color: '#fff' };
 const puce = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 12px', borderRadius: 9, cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
   border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' });
 
+/* Les scénarios de Loggia dont le serveur trouve la pièce tout seul : celle de la télévision, celle de l'enceinte (scenarios.py, `piece_de`).
+ * Pour tout autre, « Une pièce » sans pièce choisie ne vise rien au lancement. */
+const PIECE_D_OFFICE = ['cinema', 'musique'];
+
 /* L'échec d'un enregistrement qui n'est pas un refus du serveur (audit du 10/12, I6) : la phrase traduite que lance
  * app/scenarios.jsx quand Home Assistant manque, sinon « Enregistrement impossible. » — le détail brut va à la console. */
 function echecLocal(e) {
@@ -52,12 +57,14 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
   const [s, setS] = useState(() => scenario ? { ...scenario, nom: scenario.nom || '', actions: (scenario.actions || []).map(a => ({ ...a })) } : scenarioVide());
   const maj = (patch) => setS(v => ({ ...v, ...patch }));
   const [nature, setNature] = useState(natureInitiale || (scenario && scenario.lien ? 'lie' : scenario && scenario.etats ? 'maison' : 'compose'));
+  const [natureDepart] = useState(nature);
   const [err, setErr] = useState('');
   const [attente, setAttente] = useState(false);
   /* Supprimer un scénario partait d'un seul toucher (audit du 12/11, lot 4, I2). Deux appuis, comme la feuille d'un profil :
-   * le premier arme le bouton, rouge plein et « Supprimer ? » (audit du 10/12, I2) ; sans second appui, il se désarme seul au bout de 4 s. */
-  const [armeSuppr, setArmeSuppr] = useState(false);
-  useEffect(() => { if (!armeSuppr) return undefined; const t = setTimeout(() => setArmeSuppr(false), 4000); return () => clearTimeout(t); }, [armeSuppr]);
+   * le premier arme le bouton, rouge plein et « Supprimer ? » (audit du 10/12, I2) ; sans second appui, il se désarme seul au bout de 4 s.
+   * « Remettre d'origine » fait de même (27/12, U30) : il effaçait d'un appui tout ce qu'on avait changé. `arme` : lequel des deux. */
+  const [arme, setArme] = useState('');
+  useEffect(() => { if (!arme) return undefined; const t = setTimeout(() => setArme(''), 4000); return () => clearTimeout(t); }, [arme]);
   /* « La maison telle qu'elle est » (06/11, étape 8 du rapport sur l'usage) : on règle lumières et volets à la main, on
    * ouvre la fiche, on donne un nom. L'état est lu au serveur (`capturer`, les règles d'un scénario composé : jamais une
    * veilleuse), montré ici, envoyé avec le scénario ; chaque choix — l'étendue, les familles — relit la maison. */
@@ -84,7 +91,17 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
   const choisirPiece = (p) => { setPieceCap(p); reprendre(familles, 'piece', p); };
   const t = teinteScenario(s);
   const nomIntegre = existant && scenario.integre ? NOMS_INTEGRES()[scenario.id] : '';
-  const valide = existant ? true : !!(s.nom || '').trim();
+  /* Ce qui manque pour enregistrer, dit sous le bouton grisé (27/12, U29) : un nom, une action, la pièce d'une action. Un scénario
+   * déjà là ne se voit réclamer que ce qu'on vient d'y toucher : le masquer ou le renommer passe toujours. */
+  const composeTouche = !existant || nature !== natureDepart || JSON.stringify(s.actions) !== JSON.stringify(scenario.actions || []);
+  const pieceDOffice = existant && (!!scenario.piece_effective || PIECE_D_OFFICE.includes(scenario.id));
+  const sansPiece = (a) => a.famille !== 'alarme' && a.portee === 'piece' && !a.piece && !pieceDOffice;
+  const manque = !existant && !(s.nom || '').trim() ? tr('Donnez un nom au scénario.')
+    : nature === 'lie' ? (s.lien ? '' : tr('Choisissez une scène ou un script.'))
+      : nature === 'maison' || !composeTouche ? ''
+        : !s.actions.length ? tr('Ajoutez au moins une action.')
+          : s.actions.some(sansPiece) ? tr('Choisissez une pièce.') : '';
+  const pret = !manque && !attente;
   // Sans `outline: none` (23/09, plan M7) : posé en style en ligne, il battait
   // la règle `:focus-visible` de la feuille et le champ focalisé ne se voyait
   // plus au clavier. L'anneau d'accent revient, ici comme ailleurs.
@@ -108,7 +125,7 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
     catch (e) { setErr(estRefus(e) ? raisonEchec(e) : echecLocal(e)); setAttente(false); }
   };
   const valider = (close) => {
-    if (!valide || attente || lecture === 'attente') return;
+    if (!pret || lecture === 'attente') return;
     const maison = nature === 'maison';
     if (maison && !(s.etats && Object.keys(s.etats).length)) { setErr(tr('Rien à retenir : aucune lumière ni aucun volet joignable.')); return; }
     const doc = versEnregistrement({ ...s, lien: nature === 'lie' ? s.lien : null, etats: maison ? s.etats : null,
@@ -117,7 +134,8 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
     envoyer(close, { enregistrer: doc });
   };
   const optionsLiens = [{ id: '', label: tr('Choisir…') }, ...liens.map(l => ({ id: l.haid, label: l.nom, sub: l.haid }))];
-  const optionsPieces = [{ id: '', label: tr('Pièce de la TV ou de l’enceinte') }, ...pieces.map(p => ({ id: p, label: p }))];
+  const optionsPieces = [{ id: '', label: pieceDOffice ? tr('Pièce de la TV ou de l’enceinte') : tr('Choisir…') }, ...pieces.map(p => ({ id: p, label: p }))];
+  const [nomsIcones] = useState(() => NOMS_ICONES_SCENARIO());
   const famillesNoms = NOMS_FAMILLES(), gestesNoms = NOMS_GESTES(), porteesNoms = NOMS_PORTEES(), conditionsNoms = NOMS_CONDITIONS();
   const nEtats = compterEtats(s.etats);
   const texteLecture = lecture === 'attente' ? tr('Lecture de la maison…') : lecture
@@ -144,26 +162,17 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ padding: '0 0 8px' }}>
+          {/* Ce qui se perdrait d'un geste à côté (27/12, U25, ADR 0432). L'état lu tout seul à l'ouverture n'est pas une saisie ; celui d'un
+            * scénario déjà gardé ne change que si on le demande, et se perdait sans un mot (29/12, ADR 0438). */}
+          <Saisie v={[{ ...s, etats: etatsInit ? s.etats : null }, nature, familles, etendue, pieceCap]} titre={existant ? tr('Abandonner les changements ?') : tr('Abandonner ce scénario ?')} />
           <TitreFeuille style={{ fontSize: 15, fontWeight: 700 }}>{existant ? tr('Modifier le scénario') : natureInitiale === 'maison' ? tr('Enregistrer la maison') : tr('Ajouter un scénario')}</TitreFeuille>
-          <div style={{ ...note, marginTop: 4 }}>{existant && scenario.integre ? tr('Un scénario de Loggia : modifiez-le, ou remettez-le d’origine.') : tr('Composez-le à partir de ce que la maison possède, ou liez une scène ou un script.')}</div>
+          <div style={{ ...note, marginTop: 4 }}>{existant && scenario.integre ? tr('Un scénario de Loggia : modifiez-le, ou remettez-le d’origine.')
+            : nature === 'maison' ? tr('Retient les lumières et les volets comme ils sont en ce moment.') : tr('Composez-le à partir de ce que la maison possède, ou liez une scène ou un script.')}</div>
 
-          <label htmlFor="o-scn-nom" style={etiquette}>{tr('Nom')}</label>
+          <label htmlFor="o-scn-nom" style={{ ...etiquette, display: 'block' }}>{tr('Nom')}</label>
           {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
           <input id="o-scn-nom" value={s.nom} onChange={(e) => maj({ nom: e.target.value })} placeholder={nomIntegre || tr('Apéro, Sieste, Devoirs…')}
             onKeyDown={(e) => { if (e.key === 'Enter') valider(close); }} style={champ} autoFocus={!existant} />
-
-          {/* Un scenario garde son icone cote serveur : pas de trait/plein ici,
-            * mais la bibliotheque entiere au lieu des quarante d'avant. */}
-          <ChoixIcone valeur={s.icone} onChoisir={(ic) => maj({ icone: ic })} suggerees={ICONES_SCENARIO} />
-
-          <div style={etiquette}>{trSens('Teinte · carte')}</div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {TEINTES_SCENARIO.map(x => { const on = x.id === s.teinte; return (
-              <button key={x.id} aria-pressed={on} onClick={() => maj({ teinte: x.id })} style={puce(on)}>
-                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, background: x.col, display: 'inline-block' }} />{tr(x.label)}
-              </button>
-            ); })}
-          </div>
 
           <div style={etiquette}>{tr('Nature')}</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -241,6 +250,21 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
             </>
           )}
 
+          {/* L'icône et la teinte APRÈS les actions (27/12, U26) : au téléphone, elles prenaient plus de la moitié du premier écran, et ce
+            * que fait le scénario commençait sous le bas. */}
+          {/* Un scenario garde son icone cote serveur : pas de trait/plein ici,
+            * mais la bibliotheque entiere au lieu des quarante d'avant. */}
+          <ChoixIcone valeur={s.icone} onChoisir={(ic) => maj({ icone: ic })} suggerees={ICONES_SCENARIO} noms={nomsIcones} />
+
+          <div style={etiquette}>{trSens('Teinte · carte')}</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {TEINTES_SCENARIO.map(x => { const on = x.id === s.teinte; return (
+              <button key={x.id} aria-pressed={on} onClick={() => maj({ teinte: x.id })} style={puce(on)}>
+                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, background: vif(x.col), display: 'inline-block' }} />{tr(x.label)}
+              </button>
+            ); })}
+          </div>
+
           <div style={{ marginTop: 8 }}>
             <FicheRangee premiere titre={tr('Sur l’Accueil')} desc={tr('Dans la rangée des scénarios de l’accueil et de la veille.')}
               droite={<RmBascule on={s.accueil !== false} nom={tr('Sur l’Accueil')} onToggle={() => maj({ accueil: s.accueil === false })} couleur={t.col} />} />
@@ -250,11 +274,12 @@ export default function FicheScenario({ scenario = null, pieces = [], liens = []
           {err && <div style={{ ...note, color: 'var(--o-bad)' }}>{err}</div>}
 
           <div style={{ display: 'flex', gap: 8, marginTop: 20, alignItems: 'center', flexWrap: 'wrap' }}>
-            {existant && scenario.integre && scenario.modifie && <button onClick={() => envoyer(close, { reinitialiser: scenario.id })} style={secondaire}>{tr('Remettre d’origine')}</button>}
-            {existant && !scenario.integre && <button onClick={() => { if (armeSuppr) envoyer(close, { supprimer: scenario.id }); else setArmeSuppr(true); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.45)', color: 'var(--o-bad)', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(armeSuppr ? SUPPR_ARME : null) }}><Fi i="cross-small" size={12} />{armeSuppr ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>}
+            {existant && scenario.integre && scenario.modifie && <button onClick={() => { if (arme === 'origine') envoyer(close, { reinitialiser: scenario.id }); else setArme('origine'); }} style={{ ...secondaire, transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(arme === 'origine' ? SUPPR_ARME : null) }}>{arme === 'origine' ? tr('{action} ?', { action: tr('Remettre d’origine') }) : tr('Remettre d’origine')}</button>}
+            {existant && !scenario.integre && <button onClick={() => { if (arme === 'suppr') envoyer(close, { supprimer: scenario.id }); else setArme('suppr'); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.45)', color: 'var(--o-bad)', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', ...(arme === 'suppr' ? SUPPR_ARME : null) }}><Fi i="cross-small" size={12} />{arme === 'suppr' ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>}
             <span style={{ flex: 1 }} />
-            <button onClick={() => valider(close)} disabled={!valide || attente} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 16px', borderRadius: 14, border: 'none', cursor: valide && !attente ? 'pointer' : 'default', fontSize: 13, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff', opacity: valide && !attente ? 1 : .45 }}><Fi i="plus" size={12} />{tr('Enregistrer')}</button>
+            <button onClick={() => valider(close)} disabled={!pret} aria-describedby={manque ? 'o-scn-manque' : undefined} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 16px', borderRadius: 14, border: 'none', cursor: pret ? 'pointer' : 'default', fontSize: 13, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff', opacity: pret ? 1 : .45 }}><Fi i="plus" size={12} />{tr('Enregistrer')}</button>
           </div>
+          {manque && <div id="o-scn-manque" style={{ ...note, textAlign: 'right' }}>{manque}</div>}
         </div>
       )}
     </BottomSheet>

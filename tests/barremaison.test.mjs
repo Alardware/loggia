@@ -112,7 +112,8 @@ test('les Vacances choisies disent leur fin : « Vacances jusqu’au 20 oct. »'
   // Sans date, jusqu'au retour au Planning : le mot seul.
   assert.equal(puces(rendre(etat({ mode: 'vacances', vacances_fin: null })))[2].mot, 'Vacances');
   // La date murale, comme « En ce moment » : la même aide (`regimeMaison`), pas une copie.
-  assert.ok(SOURCE.includes("import { regimeMaison } from './chauffageecran.js';") && SOURCE.includes("{m === 'vacances' && on && lu === 'vacances' ? regime[2] : mot}"));
+  // ASSERTION MODIFIÉE (24/12, U19) : la feuille des Vacances prend aussi `motMode`, pour nommer le mode que les appareils recevront.
+  assert.ok(SOURCE.includes("import { regimeMaison, motMode } from './chauffageecran.js';") && SOURCE.includes("{m === 'vacances' && on && lu === 'vacances' ? regime[2] : mot}"));
 });
 
 test('un compte ordinaire : l’Été grisé, avec sa raison — les trois autres lui restent', () => {

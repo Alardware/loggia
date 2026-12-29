@@ -40,6 +40,18 @@ export function rappelDe(etat, entite = null, maintenantMs = Date.now()) {
   return liste.find(r => r && (r.entite || null) === (entite || null) && Number(r.quand) * 1000 > maintenantMs) || null;
 }
 
+/**
+ * Le rappel que CETTE puce tient, ou null (24/12, U7 de l'audit). Le lave-vaisselle a parfois deux conseils — le soleil à 11 h, les
+ * heures creuses à 13 h — et un seul rappel (le serveur en garde un par appareil) : les deux puces disaient « Prévenu à 13:00 »,
+ * et un appui sur l'une annulait celui de l'autre. Le rappel est donc à la puce de sa `sorte` ; l'autre reste « Me prévenir », et
+ * un appui l'y déplace. Seule à l'écran pour cet appareil, une puce montre le rappel posé, quelle que soit sa sorte.
+ * `sortes` : celles des puces visibles pour cet appareil.
+ */
+export function rappelDeLaPuce(etat, entite, sorte, sortes = [sorte], maintenantMs = Date.now()) {
+  const r = rappelDe(etat, entite, maintenantMs);
+  return r && r.sorte && r.sorte !== sorte && sortes.indexOf(r.sorte) >= 0 ? null : r;
+}
+
 /** L'instant `ms` tombe-t-il dans les heures calmes `{ debut, fin }` (« 22:00 », « 07:00 ») ? Elles passent souvent minuit. */
 export function dansCalme(calme, ms) {
   const lire = (x) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(x || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -67,10 +79,10 @@ const JOUR_MS = 86400000;
 /**
  * Le dernier cycle, s'il a tourné en HEURES PLEINES : fini dans les dernières
  * vingt-quatre heures, et plus de la moitié de sa durée hors des heures creuses
- * (`plagesHc`, celles qui ont vraiment eu cours). `{ fin, surcout }` — ce qu'il
+ * (`plagesHc`, celles qui ont vraiment eu cours). `{ fin, surcout, hier }` — ce qu'il
  * a coûté de plus qu'en heures creuses, à deux tarifs connus (`prix`
  * `{ hc, hp }`) : ses kWh, au prorata du temps passé en heures pleines ; `null`
- * sans prix. `null` sinon.
+ * sans prix. `hier` : fini la veille — « fini à 13:15 », lu à 11:18, semblait à venir (27/12). `null` sinon.
  */
 export function dernierCycleHp(cycles, plagesHc, prix = null, maintenant = Date.now()) {
   const finis = (Array.isArray(cycles) ? cycles : [])
@@ -82,7 +94,7 @@ export function dernierCycleHp(cycles, plagesHc, prix = null, maintenant = Date.
   const hp = 1 - partDans(c.debut, c.fin, plagesHc);
   if (hp <= 0.5) return null;
   const surcout = prix && typeof c.kwh === 'number' && c.kwh > 0 && prix.hp > prix.hc ? c.kwh * hp * (prix.hp - prix.hc) : null;
-  return { fin: c.fin, surcout };
+  return { fin: c.fin, surcout, hier: new Date(c.fin).toDateString() !== new Date(maintenant).toDateString() };
 }
 
 /**

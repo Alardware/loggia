@@ -312,7 +312,8 @@ test('les puces de navigation choisies sont en bleu plein, texte blanc', () => {
   for (const [src, bout, nom] of sites) assert.ok(src.includes(bout), nom + ' : la puce choisie n’est plus en bleu plein');
   assert.ok(!APP.includes('function FichePuces({ options, valeur, onChoix, couleur'), 'les modes d’une fiche ont retrouvé leur couleur');
   // La zone garde son carré de couleur : il la relie à la carte.
-  assert.ok(ROBOT.includes('background: couleur, flexShrink: 0 }} />}'), 'la zone a perdu le repère de sa couleur');
+  // ASSERTION MODIFIÉE (25/12, ADR 0419) : le repère est un remplissage — un ambre y est vif en thème clair, les autres teintes ne changent pas.
+  assert.ok(ROBOT.includes('background: vif(couleur), flexShrink: 0 }} />}'), 'la zone a perdu le repère de sa couleur');
   assert.ok(!APP.includes("background: on ? 'rgba(var(--o-accent-rgb),.14)' : 'var(--o-s1)', color: on ? 'var(--o-accent-soft)' : 'var(--o-text1)' }}>"), 'un filtre pâle est revenu');
 });
 

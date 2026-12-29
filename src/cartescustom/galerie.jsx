@@ -1,13 +1,18 @@
 /* Les cartes des vues personnalisées et de l’Accueil : leur catalogue, leur aperçu, leurs feuilles.
- * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
+ * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. La galerie et les feuilles vivent
+ * dans edition/galeriecartes.jsx depuis le 24/12 (ADR 0418). */
 import { useState, useEffect, useMemo, useId, Suspense } from 'react';
 import { lazyRecharge } from '../recharge.js';
-import { getHass, enHaids, cfgVal, LOGGIA_RESOLVED } from '../state.js';
+import { getHass, enHaids, cfgVal, LOGGIA_INDEX, LOGGIA_RESOLVED } from '../state.js';
+import { camPrivee } from '../camcmd.js';
+import { Ico } from '../icones.jsx';
 import { enPanne } from '../outils.js';
-import { wattsDe, kwhDe } from '../unites.js';
+import { wattsDe } from '../unites.js';
 import { idsDe, sommeLue } from '../energieparts.js';
+import { useBilanJour } from '../bilanjour.js';
+import { useLoggia } from '../runtime.js';
 import { commander, estVanneCarte } from '../actions.js';
-import { cvName, Fi, ListeChoix, nomCarte, CV_DOM_ICON, cvDomain, BottomSheet, TitreFeuille, cvEstTpl, Surface, NomFeuille, CroixFeuille, EntPicker, TplForm, cvId, cvKey, personPicture } from '../ui.jsx';
+import { cvName, Fi, ListeChoix, nomCarte, CV_DOM_ICON, cvDomain, cvEstTpl, Surface, cvId, cvKey, personPicture } from '../ui.jsx';
 import { haWeatherMode, WxMini, WeatherIco, haWeatherLabel } from '../wxutil.jsx';
 import { appuiBascule } from '../prises.js';
 import { luminosite } from '../lumieres.js';
@@ -25,8 +30,8 @@ import { teinteClimat } from '../chauffageecran.js';
 import { heureJournal } from '../evenement.js';
 import { cleJour } from '../agenda.js';
 import { tr, locale, trN } from '../i18n.js';
-import { decMax, cvEstLumiere, useGardeSwitch, lavisCarte, hx, useAgenda, Segment } from '../app/noyau.jsx';
-import { RM_ICO, RM_NAME, RM_SUB, RmBascule } from '../cartes/briques.jsx';
+import { decMax, cvEstLumiere, useGardeSwitch, lavisCarte, hx, useAgenda } from '../app/noyau.jsx';
+import { RM_ICO, RM_NAME, RM_SUB } from '../cartes/briques.jsx';
 /* Le chiffre en haut à droite d'une carte au gabarit de la maison (règle 1) : l'heure de l'horloge, la température de la météo. */
 const GAB_CHIFFRE = { fontSize: 26, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 /* Le gabarit de la maison pour les cartes d'une vue perso (audit du 08/12, C8 ; règles 1 et 2). Standard (184) : l'icône en haut à
@@ -63,9 +68,11 @@ function GabaritCv({ icone, chiffre = null, nom, sous: sousProp = null, sousCoul
   );
 }
 import { useDemandeCoupure } from '../cartes/prise.jsx';
-import { useHistorique24, jusquAMaintenant, useDomainCards, FicheRangee } from '../appareils/fiches.jsx';
-import { CamSheet, CV_CADRE, texteDate, PlugIcon, cvIcoEntite, OUVRANT_DCS, ouvrantsDe, CvCard, CvAlarm } from './cartes.jsx';
+import { useQuestionSirene } from '../confirmersirene.js';
+import { useHistorique24, jusquAMaintenant } from '../appareils/fiches.jsx';
+import { CamSheet, PointCamera, CV_CADRE, texteDate, PlugIcon, cvIcoEntite, OUVRANT_DCS, ouvrantsDe, CvCard, CvAlarm } from './cartes.jsx';
 import { jourAgenda, APPAREIL_ACTIF } from '../accueil/briques.jsx';
+import { vif as peint } from '../ambrevif.js';
 
 /* Carte caméra STANDARD (1×1) du catalogue : le flux dans une case de
  * grille, badge « Direct » (traduit, audit du 08/12 C9 : il était écrit
@@ -76,17 +83,19 @@ function CvCamera({ id, hass, label = null }) {
   const st = hass && hass.states ? hass.states[id] : null;
   const nom = label || cvName(st, id);
   const online = !!st && st.state !== 'unavailable';
+  // L'objectif fermé (A8, ADR 0385) : « Privé », comme les tuiles de l'Accueil et de Sécurité — pas « Direct ».
+  const prive = camPrivee(LOGGIA_INDEX, (hass && hass.states) || {}, id);
   const vivant = !!(hass && hass.connection);
   const [grand, setGrand] = useState(false);
   return (
-    <div className={'o-piece' + (!online ? ' o-panne' : '')} style={{ position: 'relative', height: '100%', minHeight: 172, borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', background: 'var(--o-well2)', border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
+    <div className={'o-piece' + (!online && !prive ? ' o-panne' : '')} style={{ position: 'relative', height: '100%', minHeight: 172, borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', background: 'var(--o-well2)', border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
       {vivant
         ? <CamLive hass={hass} haid={id} online={online} nom={nom} />
         : <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--o-text3)' }}><Fi i="video-camera" size={30} /></div>}
       {/* Toute la carte agrandit, comme la tuile de l'Accueil (20/09). */}
       <button type="button" aria-label={tr('Agrandir') + ' ' + nom} onClick={() => setGrand(true)}
         style={{ position: 'absolute', inset: 0, zIndex: 2, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }} />
-      <div className="o-livebadge" style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 9px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 11, fontWeight: 700, color: '#fff' }}><span className="o-livedot" style={{ width: 6, height: 6, '--o-point-r': 3, borderRadius: '50%', background: 'var(--o-bad)' }} />{online ? tr('Direct') : tr('Hors ligne')}</div>
+      <div className="o-livebadge o-sombre" style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 9px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 11, fontWeight: 700, color: '#fff' }}><PointCamera direct={online && !prive} r={3} />{prive ? tr('Privé') : online ? tr('Direct') : tr('Hors ligne')}</div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '24px 12px 10px', background: 'linear-gradient(to top,rgba(0,0,0,.72),transparent)', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</span>
         <span style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0 }}><Fi i="expand" size={14} /></span>
@@ -165,29 +174,6 @@ function CvTemplateCard({ def, hass }) {
   );
 }
 
-/** Les cartes qui vont à une entité, la première étant proposée en premier.
- * Partout : COMPACTE (une ligne, contrôle primaire, rien dessous) et STANDARD
- * (les contrôles du domaine en dessous) — puis les spécialisées du domaine. */
-function cvTypesPour(id) {
-  const d = String(id).split('.')[0];
-  // La CHIP ferme chaque liste : c'est la plus petite carte du catalogue, une
-  // pastille pour une entité (retour 01/09).
-  // Le « gros interrupteur » a quitté le catalogue le 31/08/2026 (retour
-  // d'essai) — les cartes déjà posées continuent de se rendre (CvTyped).
-  if (d === 'light' || d === 'switch' || d === 'fan') return ['compacte', 'riche', 'journal', 'chip'];
-  if (d === 'cover' || d === 'climate' || d === 'media_player' || d === 'vacuum' || d === 'lawn_mower' || d === 'valve' || d === 'humidifier' || d === 'lock' || d === 'siren' || d === 'water_heater') return ['compacte', 'riche', 'journal', 'chip'];
-  if (d === 'scene' || d === 'script' || d === 'button' || d === 'input_button' || d === 'automation') return ['compacte', 'riche', 'chip'];
-  // La jauge a quitté le catalogue le 31/08/2026 (« il est moche ») — les
-  // cartes déjà posées continuent de se rendre (CvTyped).
-  if (d === 'sensor') return ['compacte', 'chiffre', 'graph', 'journal', 'chip'];
-  if (d === 'binary_sensor') return ['compacte', 'chiffre', 'journal', 'chip'];
-  if (d === 'person') return ['compacte', 'personne', 'journal', 'chip'];
-  if (d === 'weather') return ['compacte', 'meteo', 'chip'];
-  if (d === 'calendar') return ['agenda', 'calendrier', 'compacte', 'chip'];
-  if (d === 'alarm_control_panel') return ['compacte', 'alarme', 'alarmeseule', 'riche', 'chip'];
-  if (d === 'camera') return ['camera', 'compacte'];
-  return ['compacte', 'riche', 'chip'];
-}
 const CV_TYPE_NOMS = () => ({ compacte: tr('Compacte'), riche: tr('Standard'), gros: tr('Gros interrupteur'), chiffre: tr('Grand chiffre'), jauge: tr('Jauge'), graph: tr('Graphique 24 h'), journal: tr('Journal'), personne: tr('Présence'), meteo: tr('Météo'), agenda: tr('Agenda'), alarme: tr('Alarme'), horloge: tr('Horloge'), presence: tr('Présence maison'), ouvrants: tr('Ouvrants'), energiemaison: tr('Énergie maison'), air: tr('Qualité air'), alarmeseule: tr('Alarme (seule)'), activite: tr('Activité récente'), camera: tr('Caméra'), calendrier: tr('Calendrier'), localisation: tr('Localisation'), chips: tr('Chips (groupe)'), chip: tr('Chip') });
 
 /* Horloge : l'heure de la maison, sans entité — la carte se suffit. Au gabarit de la maison (audit du 08/12, C8) : l'icône en
@@ -289,7 +275,7 @@ function CvGauge({ id, hass, onOpen = null }) {
       <div style={{ position: 'relative', width: 120, height: 104, flexShrink: 0 }}>
         <svg width="120" height="120" viewBox="0 0 120 120" style={{ position: 'absolute', top: -4 }}>
           <path d={arc(1)} fill="none" stroke="var(--o-s1)" strokeWidth="9" strokeLinecap="round" />
-          {!mort && pct > 0.005 && <path d={arc(pct)} fill="none" stroke={col} strokeWidth="9" strokeLinecap="round" style={{ transition: 'stroke var(--o-dur) var(--o-courbe)' }} />}
+          {!mort && pct > 0.005 && <path d={arc(pct)} fill="none" stroke={peint(col)} strokeWidth="9" strokeLinecap="round" style={{ transition: 'stroke var(--o-dur) var(--o-courbe)' }} />}
         </svg>
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: 6 }}>
           <span style={{ fontSize: 25, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{valeur}</span>
@@ -325,7 +311,10 @@ function CvBigToggle({ id, hass, compacte = false }) {
   const [demande, setDemande] = useDemandeCoupure(on);
   const enDemande = gs.garde && on && demande;
   const nom = cvName(st, id);
+  // Une sirène demande un second appui avant de sonner (24/12, U3).
+  const qs = useQuestionSirene(id, st, on);
   const toggle = () => {
+    if (!qs.passe()) return;
     const geste = appuiBascule({ on, garde: gs.garde, enDemande });
     if (geste === 'demander') { setDemande(true); return; }
     setDemande(false);
@@ -339,11 +328,11 @@ function CvBigToggle({ id, hass, compacte = false }) {
         ...(on ? { background: lavisCarte(rgbTok) } : {}) }}>
       <GabaritCv compacte={compacte} nom={nom}
         icone={<span style={RM_ICO(on ? `rgba(${rgbTok},.2)` : 'var(--o-s1)', on ? txtCol : 'var(--o-text3)')}>{String(id).indexOf('switch.') === 0 && !lum ? <PlugIcon size={17} /> : <Fi i="power" size={16} />}</span>}
-        sousCouleur={enDemande ? 'var(--o-text1)' : on ? txtCol : 'var(--o-text3)'}>
-        {mort ? tr('Indisponible') : enDemande ? tr('Couper la prise ?') : on ? tr('Allumé') : tr('Éteint')}
+        sousCouleur={enDemande || qs.posee ? 'var(--o-text1)' : on ? txtCol : 'var(--o-text3)'}>
+        {mort ? tr('Indisponible') : enDemande ? tr('Couper la prise ?') : qs.posee ? tr('Déclencher la sirène ?') : on ? tr('Allumé') : tr('Éteint')}
       </GabaritCv>
       {/* La question s'annonce (point 13) ; le bouton porte alors le nom « Couper … ». */}
-      <span className="o-vh" aria-live="polite">{enDemande ? tr('Couper la prise ?') : ''}</span>
+      <span className="o-vh" aria-live="polite">{enDemande ? tr('Couper la prise ?') : qs.posee ? tr('Déclencher la sirène ?') : ''}</span>
     </button>
   );
 }
@@ -486,7 +475,7 @@ function CvChip({ id, hass, dc = null }) {
         style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minWidth: 0, height: 48, padding: '0 14px', borderRadius: 14, border: LISERE, cursor: 'pointer',
           background: vif ? hx(col, .16) : 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))',
           color: vif ? col : 'var(--o-text2)', boxShadow: 'var(--o-shadow,0 8px 20px rgba(0,0,0,.26))' }}>
-        <Fi i={cvIcoEntite(d, id, st, nom) || 'bolt'} size={15} color={vif ? col : 'var(--o-text3)'} />
+        <Ico name={cvIcoEntite(d, id, st, nom) || 'bolt'} size={15} color={vif ? col : 'var(--o-text3)'} />
         <span style={{ flex: 1, minWidth: 0, textAlign: 'left', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--o-text1)' }}>{nom}</span>
         {val ? <span style={{ fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{val}</span> : null}
       </button>
@@ -523,11 +512,12 @@ function CvChips({ x = null, hass, dc = null, demo = null }) {
     <div className="o-piece" style={{ ...CV_CADRE, height: '100%', justifyContent: 'center', overflow: 'hidden' }}>
       {/* Elles défilent plutôt que de rétrécir : une pastille illisible ne dit
         * rien, et la rangée doit tenir sur 88 px quelle que soit la largeur. */}
-      <div className="o-chipsrow" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', width: '100%' }}>
+      {/* `safe` (24/12, U14) : centrée tant qu'elle tient ; trop longue, elle part de la première, qu'on ne pouvait plus atteindre. */}
+      <div className="o-chipsrow" style={{ display: 'flex', alignItems: 'center', justifyContent: 'safe center', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', width: '100%' }}>
         {chips.length === 0 && <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Aucune pastille. Le crayon en ajoute.')}</span>}
         {chips.map((c, i) => {
           const st = { display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '7px 11px', borderRadius: 10, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, border: 'none', background: c.vif ? hx(c.col, .14) : 'var(--o-s1)', color: c.vif ? c.col : 'var(--o-text2)' };
-          const dedans = <>{<Fi i={c.ic} size={12} color={c.vif ? c.col : 'var(--o-text3)'} />}{c.txt}</>;
+          const dedans = <>{<Ico name={c.ic} size={12} color={c.vif ? c.col : 'var(--o-text3)'} />}{c.txt}</>;
           // Chaque pastille ouvre la fiche de son entité — la vitrine de la
           // bibliothèque est le seul cas sans fiche à ouvrir. Son nom dit
           // l'entité PUIS la valeur affichée (lot 13 de l'audit du 03/10) :
@@ -795,7 +785,7 @@ function CvAir({ hass }) {
         <div style={{ fontSize: 19, fontWeight: 800, marginTop: 1 }}>{air.co2V != null ? air.co2V : '—'}<span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', marginLeft: 5 }}>ppm CO₂</span></div>
         <div style={{ height: 5, borderRadius: 4, background: 'var(--o-bd1)', margin: '6px 0 7px', overflow: 'hidden' }}>
           {/* Une barre pleine décalée de ce qui manque, plus une largeur qui s'anime (audit du 10/12, H8). */}
-          <div style={{ height: '100%', width: '100%', background: col, borderRadius: 4, transform: `translateX(${Math.min(100, (air.co2V || 0) / 20) - 100}%)`, transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
+          <div style={{ height: '100%', width: '100%', background: peint(col), borderRadius: 4, transform: `translateX(${Math.min(100, (air.co2V || 0) / 20) - 100}%)`, transition: 'transform var(--o-dur-lente) var(--o-courbe)' }} />
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {tuile(tr('COV'), air.vocV != null ? air.vocV + ' ' + air.vocU : null)}
@@ -946,7 +936,9 @@ function CvEnergie({ hass, roles = null }) {
    * l'export, quand la vue Énergie dit 1000. */
   const maison = grid != null ? Math.max(0, Math.round((sol || 0) + grid)) : null;
   const part = maison && sol != null ? Math.round(Math.min(100, sol / maison * 100)) : null;
-  const jour = lit(EN.consoJour, kwhDe);
+  // Le même total que la vue Énergie, sous le même nom (24/12, U16) : la consommation, ou l'achat s'il manque une pièce.
+  const { energyPrefs = null } = useLoggia() || {};
+  const jour = useBilanJour(hass, EN, energyPrefs);
   const tuile = (l, v, c) => v != null && (
     <div style={{ flex: 1, minWidth: 0, padding: '5px 9px', borderRadius: 10, background: 'var(--o-s1)' }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l}</div>
@@ -972,7 +964,7 @@ function CvEnergie({ hass, roles = null }) {
         <div style={{ display: 'flex', gap: 8 }}>
           {tuile(tr('Solaire'), sol != null ? Math.round(sol) + ' W' : null, 'var(--o-ok)')}
           {tuile(tr('Réseau'), grid != null ? Math.round(grid) + ' W' : null, 'var(--o-accent-soft)')}
-          {tuile(tr("Aujourd'hui"), jour != null ? decMax(jour, 1) + ' kWh' : null)}
+          {tuile(jour.achatSeul ? tr('Achat du jour') : tr("Aujourd'hui"), jour.kwh != null ? decMax(jour.kwh, 1) + ' kWh' : null)}
         </div>
       </div>
     </div>
@@ -1109,22 +1101,29 @@ function CvCarte({ hass, gensDemo = null }) {
   );
 }
 
+const AVEC_NOM = ['compacte', 'riche', 'alarme', 'alarmeseule', 'camera'];
 /** La carte d'une entrée de vue custom, selon sa forme et son type. */
 function CvTyped({ x, hass, dc }) {
   if (cvEstTpl(x)) return <CvTemplateCard def={x} hass={hass} />;
   // La chaîne nue EST la compacte : une ligne, le contrôle primaire, rien dessous.
   if (typeof x === 'string') return <CvCard id={x} hass={hass} onOpen={dc.ouvrir} dense />;
-  const { t, id } = x;
+  /* `nom` : celui qu'on a donné à ce favori (24/12, audit des utilisateurs, U13 ; ADR 0418). Quatre cartes prennent un nom ; les
+   * autres lisent celui de l'appareil — on le leur donne dans une copie des états, rien n'est écrit. */
+  const { t, id, nom = null } = x;
+  if (nom && AVEC_NOM.indexOf(t) < 0 && hass && hass.states && hass.states[id]) {
+    const st = hass.states[id];
+    hass = { ...hass, states: { ...hass.states, [id]: { ...st, attributes: { ...st.attributes, friendly_name: nom } } } };
+  }
   /* Les cartes capteur ouvrent la fiche 24 h au clic — elles n'ont aucun
    * contrôle interne à protéger. Chacune est elle-même le bouton, nommée de ce
    * qu'elle affiche (lot 13 de l'audit du 03/10) : l'enveloppe d'ici
    * s'appelait « Ouvrir sensor.co2_sejour », l'identifiant épelé. */
   const ouvreCapteur = String(id).split('.')[0] === 'sensor' ? dc.ouvrir : null;
-  if (t === 'compacte') return <CvCard id={id} hass={hass} onOpen={dc.ouvrir} dense />;
+  if (t === 'compacte') return <CvCard id={id} hass={hass} onOpen={dc.ouvrir} label={nom} dense />;
   // La STANDARD : la carte riche des vues intégrées quand le domaine en a une
   // (volet à curseur, lumière au lavis, thermostat à consigne…) — la carte
   // générique pleine pour le reste (machines, prises…).
-  if (t === 'riche') return dc.card(id);
+  if (t === 'riche') return dc.card(id, nom);
   // Le gabarit compact ou standard des cartes refaites (audit du 08/12, C8) suit la hauteur que la carte occupe.
   const compacte = cvRowsDe(x) === 1;
   if (t === 'horloge') return <CvClock compacte={compacte} />;
@@ -1142,9 +1141,9 @@ function CvTyped({ x, hass, dc }) {
   if (t === 'personne') return <CvPerson id={id} hass={hass} onOpen={dc ? dc.ouvrir : null} compacte={compacte} />;
   if (t === 'meteo') return <CvWeather id={id} hass={hass} onOpen={dc ? dc.ouvrir : null} compacte={compacte} />;
   if (t === 'agenda') return <CvAgenda id={id} hass={hass} />;
-  if (t === 'alarme') return <CvAlarm id={id} hass={hass} />;
-  if (t === 'alarmeseule') return <CvAlarm id={id} hass={hass} sans />;
-  if (t === 'camera') return <CvCamera id={id} hass={hass} />;
+  if (t === 'alarme') return <CvAlarm id={id} hass={hass} label={nom} />;
+  if (t === 'alarmeseule') return <CvAlarm id={id} hass={hass} label={nom} sans />;
+  if (t === 'camera') return <CvCamera id={id} hass={hass} label={nom} />;
   if (t === 'calendrier') return <CvCalendrier id={id} hass={hass} onOpen={dc ? dc.ouvrir : null} />;
   if (t === 'localisation') return <CvCarte hass={hass} />;
   if (t === 'chip') return <CvChip id={id} hass={hass} dc={dc} />;
@@ -1201,7 +1200,7 @@ function biblioStates() {
     'sensor.biblio_hum': s(47, { friendly_name: tr('Humidité séjour'), unit_of_measurement: '%', device_class: 'humidity' }),
     'sensor.biblio_solaire': s(486, { friendly_name: tr('Production solaire'), unit_of_measurement: 'W', device_class: 'power' }),
     'sensor.biblio_reseau': s(298, { friendly_name: tr('Achat réseau'), unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.biblio_conso_jour': s(7.4, { friendly_name: tr('Conso du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.biblio_conso_jour': s(7.4, { friendly_name: tr('Conso du jour'), unit_of_measurement: 'kWh', device_class: 'energy', last_reset: new Date(new Date().setHours(0, 0, 0, 0)).toISOString() }), // remis à zéro cette nuit : son état EST le total du jour (bilanjour.js)
     'camera.biblio_entree': s('idle', { friendly_name: tr('Caméra entrée') }),
     'camera.biblio_jardin': s('idle', { friendly_name: tr('Caméra jardin') }),
     'binary_sensor.biblio_mouvement': s('on', { friendly_name: tr('Mouvement couloir'), device_class: 'motion' }),
@@ -1272,204 +1271,19 @@ const cvAvecH = (x) => {
   const nu = sauf(x);
   return cvRowsDe(nu) === vise ? nu : { ...nu, h: vise };
 };
-/* Même entité, autre dessin : la largeur choisie survit au changement. */
-const cvRetype = (x, t) => {
-  const id = typeof x === 'string' ? x : x.id;
-  const large = cvW(x) === 2;
-  if (t === 'compacte' && !large) return id;
-  return { t, id, ...(large ? { w: 2 } : {}) };
-};
 /* Le type d'une entrée posée, pour cocher le bon dessin dans la feuille. */
 const cvTypeDe = (x) => (typeof x === 'string' ? 'compacte' : (x.t || 'compacte'));
 
 const EDIT_BTN = { width: 26, height: 26, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: 'var(--o-text1)', fontSize: 12, fontWeight: 700, padding: 0 };
 
-/* Les domaines qu'une carte accepte — l'inverse de `cvTypesPour`, pour la
- * galerie : une carte choisie d'abord ne doit proposer que les entités
- * qu'elle sait dessiner. `null` = toutes. */
-const CV_DOMAINES = {
-  graph: ['sensor'], chiffre: ['sensor', 'binary_sensor'], personne: ['person'], meteo: ['weather'],
-  agenda: ['calendar'], calendrier: ['calendar'], alarme: ['alarm_control_panel'], alarmeseule: ['alarm_control_panel'], camera: ['camera'],
-};
-/* La galerie : toutes les cartes de la maison, dans l'ordre où on les cherche.
- * `ex` est l'entité FICTIVE qui sert d'aperçu (états de la bibliothèque). */
-const CV_GALERIE = () => [
-  { t: 'compacte', lbl: tr('Compacte'), ex: 'light.biblio_rgb' },
-  { t: 'riche', lbl: tr('Standard'), ex: 'light.biblio_rgb' },
-  { t: 'graph', lbl: tr('Graphique 24 h'), ex: 'sensor.biblio_temp' },
-  { t: 'chiffre', lbl: tr('Grand chiffre'), ex: 'sensor.biblio_co2' },
-  { t: 'journal', lbl: tr('Journal'), ex: 'light.biblio_rgb' },
-  { t: 'personne', lbl: tr('Présence'), ex: 'person.biblio' },
-  { t: 'camera', lbl: tr('Caméra'), ex: 'camera.biblio_entree' },
-  { t: 'alarme', lbl: tr('Alarme'), ex: 'alarm_control_panel.biblio' },
-  { t: 'alarmeseule', lbl: tr('Alarme (seule)'), ex: 'alarm_control_panel.biblio' },
-  { t: 'calendrier', lbl: tr('Calendrier'), ex: 'calendar.biblio' },
-  { t: 'agenda', lbl: tr('Agenda'), ex: 'calendar.biblio' },
-  { t: 'meteo', lbl: tr('Météo'), ex: null },
-  { t: 'horloge', lbl: tr('Horloge'), ex: null, seule: true },
-  { t: 'presence', lbl: tr('Présence maison'), ex: null, seule: true },
-  { t: 'ouvrants', lbl: tr('Ouvrants'), ex: null, seule: true },
-  { t: 'energiemaison', lbl: tr('Énergie maison'), ex: null, seule: true },
-  { t: 'air', lbl: tr('Qualité air'), ex: null, seule: true },
-  { t: 'activite', lbl: tr('Activité récente'), ex: null, seule: true },
-  { t: 'localisation', lbl: tr('Localisation'), ex: null, seule: true },
-  { t: 'chip', lbl: tr('Chip'), ex: 'light.biblio_rgb' },
-  /* CHIPS (groupe) revient dans la galerie le 20/09 : la carte se rendait
-   * toujours, ses outils d'édition étaient branchés (crayon → « Composer les
-   * pastilles »), mais plus rien ne permettait de la POSER — on ne pouvait
-   * l'obtenir que par un agencement hérité. */
-  { t: 'chips', lbl: tr('Chips (groupe)'), ex: null, seule: true },
-];
-
-/* Un APERÇU de carte, au vrai gabarit (88 ou 184) et inerte : on regarde,
- * on ne pilote pas. Les vignettes de la galerie tournent sur les états
- * fictifs de la bibliothèque, celles d'une entité choisie sur ses vraies
- * données — ce qu'on voit est ce qu'on posera.
- *
- * Choisi, l'aperçu n'est PAS une puce (lot 15 de l’audit du 03/10) : le
- * bleu plein recouvrirait la carte qu'il montre. Il garde un cadre teinté,
- * un filet d'accent et `aria-pressed`. */
-function CarteApercu({ x, hass, dc, lbl, actif = false, onClick }) {
-  const h = cvRowsDe(x) === 1 ? 88 : 184;
-  return (
-    <div className="o-apercu" style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center', width: '100%', textAlign: 'left', padding: 8, borderRadius: 14, cursor: 'pointer', background: actif ? 'rgba(var(--o-accent-rgb),.14)' : 'var(--o-s2)', border: '1px solid ' + (actif ? 'var(--o-accent-fond)' : 'var(--o-bd2)') }}>
-      <span style={{ display: 'block', fontSize: 12, fontWeight: 700, color: actif ? 'var(--o-accent-soft)' : 'var(--o-text3)', margin: '0 2px 7px' }}>{lbl}</span>
-      {/* L'aperçu est INERTE aussi au clavier et au lecteur d'écran (lot 13 de
-        * l'audit du 03/10) : ses interrupteurs, curseurs et cartes-boutons se
-        * tabulaient DANS ce bouton, et leurs noms s'ajoutaient au sien. Le
-        * nom du choix est son libellé. `inert` en chaîne vide, comme le menu
-        * latéral : React 18 ne le connaît pas comme booléen.
-        *
-        * Et le choix n'ENGLOBE plus l'aperçu (relecture du lot 13, 04/10) :
-        * `ouvrir: null` n'y suffisait pas. La carte riche (`dc.card`) ferme
-        * sur son propre `ouvrir` et pose sa surface ; la chip, la caméra
-        * (« Agrandir »), l'alarme (ses modes), le volet, le thermostat ou le
-        * lecteur gardent leurs boutons — autant de <button> dans ce <button>,
-        * du HTML invalide que React signalait. Le geste passe par une
-        * `Surface` SŒUR, posée AVANT l'aperçu : une feuille donne son premier
-        * focus à son premier bouton, et un bouton inerte le refuse. Elle prend
-        * aussi le filet de 1 px (`inset: -1`), comme le bouton d'avant ;
-        * l'aperçu inerte laisse passer le clic jusqu'à elle. La racine centre
-        * sa colonne, comme le bouton : un aperçu de 88 px qu'un voisin de 184
-        * étire reste au milieu. `ouvrir: null` reste : une carte qui l'honore
-        * n'y pose pas une surface de plus. */}
-      <Surface popup={false} onClick={onClick} label={lbl} aria-pressed={actif} style={{ inset: -1 }} />
-      <span className="o-cvfit" inert="" style={{ display: 'block', height: h, pointerEvents: 'none', overflow: 'hidden', borderRadius: 'var(--o-radius,18px)' }}>
-        <CvTyped x={x} hass={hass} dc={{ ...dc, ouvrir: null }} />
-      </span>
-    </div>
-  );
-}
-
-/* L'éditeur d'une carte CHIPS : on compose la rangée, pastille par pastille.
- * Sans aucune entité, la carte résume la maison toute seule — c'est son état
- * de départ, et le vider y revient. */
-
-function ChipsEditSheet({ x, hass, onClose, onSave }) {
-  const S = (hass && hass.states) || {};
-  const [ids, setIds] = useState(Array.isArray(x.ids) ? x.ids : []);
-  const poser = (l) => { setIds(l); onSave({ ...x, ids: l.length ? l : undefined }); };
-  const bouger = (i, d) => { const l = ids.slice(); const j = i + d; if (j < 0 || j >= l.length) return; const t = l[i]; l[i] = l[j]; l[j] = t; poser(l); };
-  return (
-    <BottomSheet onClose={onClose}>
-      {() => (<>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-          <NomFeuille><span style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 700 }}>{tr('Composer les pastilles')}</span></NomFeuille>
-          <CroixFeuille />
-        </div>
-        {ids.length === 0
-          ? <div style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--o-s2)', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginBottom: 14 }}>{tr('Choisissez les pastilles de la rangée : sans elles, la carte reste vide.')}</div>
-          : <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
-              {ids.map((id, i) => (
-                <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 10, background: 'var(--o-s2)' }}>
-                  <Fi i={cvIcoEntite(String(id).split('.')[0], id, S[id], cvName(S[id], id)) || 'bolt'} size={13} color="var(--o-text2)" />
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cvName(S[id], id)}</span>
-                  <button onClick={() => bouger(i, -1)} aria-label={tr('Monter')} style={{ ...EDIT_BTN, opacity: i === 0 ? .35 : 1 }}><Fi i="angle-up" size={11} /></button>
-                  <button onClick={() => bouger(i, 1)} aria-label={tr('Descendre')} style={{ ...EDIT_BTN, opacity: i === ids.length - 1 ? .35 : 1 }}><Fi i="angle-down" size={11} /></button>
-                  <button onClick={() => poser(ids.filter(y => y !== id))} aria-label={tr('Retirer')} style={{ ...EDIT_BTN, background: 'var(--o-bad)', color: '#fff' }}><Fi i="cross-small" size={12} /></button>
-                </div>
-              ))}
-            </div>}
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', marginBottom: 8 }}>{tr('Ajouter une pastille')}</div>
-        <EntPicker hass={hass} exclude={ids} onPick={(id) => poser([...ids, id])} autoFocus />
-      </>)}
-    </BottomSheet>
-  );
-}
-
-/* La feuille d'AJOUT, commune aux vues personnalisées et aux Favoris.
- * Deux entrées comme Home Assistant : « Par entité » (on choisit l'appareil,
- * puis on VOIT les cartes qu'il accepte) et « Par carte » (la bibliothèque :
- * on choisit un dessin, puis l'entité qui ira dedans). Elle sert aussi à
- * CHANGER une carte posée : on lui passe l'entrée à remplacer. */
-function CarteAjoutSheet({ hass, onClose, onPose, remplace = null }) {
-  const [onglet, setOnglet] = useState('entite');
-  const [pick, setPick] = useState(remplace ? (typeof remplace === 'string' ? remplace : remplace.id) : null);
-  // Carte choisie AVANT son entité (galerie) : on attend alors l'entité.
-  const [carteAttente, setCarteAttente] = useState(null);
-  const dc = useDomainCards(hass);
-  // Maison fictive de la bibliothèque : les vignettes de la galerie vivent
-  // dessus, sans toucher à la vraie installation.
-  const [Sb] = useState(biblioStates);
-  const hb = useMemo(() => ({ states: Sb, connected: true, callService: () => {}, callApi: () => Promise.resolve([]), callWS: () => Promise.resolve(null) }), [Sb]);
-  const dcb = useDomainCards(hb);
-  const tab = (id, lbl) => (
-    <button onClick={() => { setOnglet(id); setPick(null); setCarteAttente(null); }} style={{ flex: 1, padding: '10px 8px', borderRadius: 10, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: onglet === id ? 'var(--o-accent-fond)' : 'transparent', color: onglet === id ? '#fff' : 'var(--o-text2)' }}>{lbl}</button>
-  );
-  const grille = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(190px,1fr))', gap: 10 };
-  return (
-    <BottomSheet onClose={onClose} onglets>
-      {close => (<>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-          <NomFeuille><span style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 700 }}>{remplace ? tr('Changer la carte') : tr('Ajouter une carte')}</span></NomFeuille>
-          <CroixFeuille />
-        </div>
-        {carteAttente ? (<>
-          {/* Carte choisie dans la galerie : reste à dire QUELLE entité. */}
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>{tr('Quelle entité pour cette carte ?')}</div>
-          <EntPicker hass={hass} exclude={[]} domaines={CV_DOMAINES[carteAttente] || null} autoFocus
-            onPick={(id) => { onPose(carteAttente === 'compacte' ? id : { t: carteAttente, id }); close(); }} />
-          <button onClick={() => setCarteAttente(null)} style={{ marginTop: 12, padding: '8px 14px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text2)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>{tr('Annuler')}</button>
-        </>) : pick ? (() => {
-          /* Entité choisie : on MONTRE les cartes qu'elle accepte, au vrai
-           * gabarit et avec ses vraies valeurs. */
-          const st = hass && hass.states ? hass.states[pick] : null;
-          const actuel = remplace ? cvTypeDe(remplace) : null;
-          return (
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>{tr('Quelle carte pour {nom} ?', { nom: cvName(st, pick) })}</div>
-              <div style={grille}>
-                {cvTypesPour(pick).map(t => (
-                  <CarteApercu key={t} lbl={CV_TYPE_NOMS()[t]} hass={hass} dc={dc} actif={actuel ? t === actuel : false}
-                    x={t === 'compacte' ? pick : { t, id: pick }}
-                    onClick={() => { onPose(remplace ? cvRetype(remplace, t) : (t === 'compacte' ? pick : { t, id: pick })); close(); }} />
-                ))}
-              </div>
-              {!remplace && <button onClick={() => setPick(null)} style={{ marginTop: 12, padding: '8px 14px', borderRadius: 10, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text2)', fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>{tr('Annuler')}</button>}
-            </div>
-          );
-        })() : (<>
-          {!remplace && <div style={{ display: 'flex', gap: 6, padding: 4, borderRadius: 14, background: 'var(--o-s2)', marginBottom: 14 }}>{tab('entite', tr('Par entité'))}{tab('carte', tr('Par carte'))}</div>}
-          {onglet === 'entite' ? (<>
-            <EntPicker hass={hass} exclude={[]} onPick={(id) => setPick(id)} autoFocus />
-            <div style={{ fontSize: 12, color: 'var(--o-text3)', fontWeight: 500, marginTop: 10 }}>{tr('Choisissez une entité : les cartes qu’elle accepte s’affichent ensuite.')}</div>
-          </>) : (<>
-            {/* La bibliothèque : chaque carte se voit avant d'être posée. */}
-            <div style={grille}>
-              {CV_GALERIE().filter(c => c.seule || c.ex).map(c => (
-                <CarteApercu key={c.t} lbl={c.lbl} hass={hb} dc={dcb}
-                  x={c.seule ? { t: c.t, id: c.t + ':apercu' } : (c.t === 'compacte' ? c.ex : { t: c.t, id: c.ex })}
-                  onClick={() => { if (c.seule) { onPose({ t: c.t, id: c.t + ':' + Date.now() }); close(); } else setCarteAttente(c.t); }} />
-              ))}
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', margin: '18px 0 8px' }}>{tr('Ou une carte template')}</div>
-            <TplForm hass={hass} onAdd={(t) => { onPose(t); close(); }} />
-          </>)}
-        </>)}
-      </>)}
-    </BottomSheet>
-  );
-}
+/* La galerie et les feuilles d'une carte posée, chargées à la demande (24/12, U14 ; ADR 0418) : le même nom, donc aucun appel
+ * ne change ; des flèches, la déclaration du vrai composant reste la seule à porter son nom (edition/coquilles.jsx). */
+const ChipsEditSheetDiffere = lazyRecharge(() => import('../edition/galeriecartes.jsx').then(m => ({ default: m.ChipsEditSheet })));
+const CarteAjoutSheetDiffere = lazyRecharge(() => import('../edition/galeriecartes.jsx').then(m => ({ default: m.CarteAjoutSheet })));
+const FicheCarteDiffere = lazyRecharge(() => import('../edition/galeriecartes.jsx').then(m => ({ default: m.FicheCarte })));
+const ChipsEditSheet = (props) => <Suspense fallback={null}><ChipsEditSheetDiffere {...props} /></Suspense>;
+const CarteAjoutSheet = (props) => <Suspense fallback={null}><CarteAjoutSheetDiffere {...props} /></Suspense>;
+const FicheCarte = (props) => <Suspense fallback={null}><FicheCarteDiffere {...props} /></Suspense>;
 
 /* Le nom LU d'une carte de vue personnalisée, et d'un favori de l'Accueil
  * qui en a le format. C'était le `nomCarte` local de CustomView (son
@@ -1481,46 +1295,10 @@ function nomCv(x, hass) {
   const id = cvId(x) || cvKey(x);
   const type = CV_TYPE_NOMS()[cvTypeDe(x)];
   if (String(id).indexOf('.') < 0) return type || id;
-  const nom = cvName(hass && hass.states && hass.states[id], id);
+  const nom = x.nom || cvName(hass && hass.states && hass.states[id], id);
   return cvTypeDe(x) === 'compacte' || !type ? nom : nom + ', ' + type;
 }
 
-/* La FICHE d'une carte posée (06/10), partagée par les vues personnalisées et
- * les favoris de l'Accueil. Elle reprend celle des vues de la maison, avec ce
- * qui a du sens ici : le dessin, la taille, la largeur, le retrait.
- *
- * Partagée et non recopiée : deux mécaniques pour un même geste finissent par
- * diverger — c'est exactement ce qu'on vient de corriger en donnant la tuile
- * des vues de la maison aux vues personnalisées. */
-function FicheCarte({ x, nom, sous, onTaille, onLargeur, onChanger, onRetirer, onClose }) {
-  const compacte = cvRowsDe(x) === 1;
-  return (
-    <BottomSheet onClose={onClose}>
-      {close => (<>
-        <TitreFeuille style={{ fontSize: 19, fontWeight: 700 }} marge={4}>{nom}</TitreFeuille>
-        {sous && <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', marginBottom: 14 }}>{sous}</div>}
-
-        <FicheRangee premiere titre={tr('Carte compacte')} desc={tr('Une rangée au lieu de deux : icône, nom, état et le contrôle.')}
-          droite={<RmBascule on={compacte} nom={tr('Carte compacte')} onToggle={() => onTaille(x)} couleur="var(--o-accent)" />} />
-
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', opacity: .78, margin: '18px 0 8px' }}>{tr('Largeur')}</div>
-        <Segment grandir value={cvW(x) === 2} onChange={() => onLargeur(x)} label={tr('Largeur')}
-          options={[{ id: false, label: tr('Simple') }, { id: true, label: tr('Double') }]} />
-        <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>{tr('Double : la carte prend deux emplacements côte à côte.')}</div>
-
-        <div style={{ display: 'flex', gap: 8, marginTop: 20, flexWrap: 'wrap' }}>
-          <button onClick={() => { close(); onChanger(x); }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text1)' }}>
-            <Fi i="pencil" size={12} />{cvTypeDe(x) === 'chips' ? tr('Composer les pastilles') : tr('Changer la carte')}</button>
-          <button onClick={() => { onRetirer(x); close(); }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.45)', color: 'var(--o-bad)' }}>
-            <Fi i="cross-small" size={12} />{tr('Supprimer')}</button>
-        </div>
-        <CroixFeuille />
-      </>)}
-    </BottomSheet>
-  );
-}
 // Configurable (Paramètres → Entités) : {name, haid} → la photo vient de
 // la personne Home Assistant correspondante.
 // Personnes suivies : choix de l'utilisateur, sinon celles que Home Assistant

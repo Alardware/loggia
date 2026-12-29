@@ -84,6 +84,7 @@ test('V4 : capitales du héros, rubriques du menu et jours du calendrier à 11 p
   assert.ok(a.includes("<span style={{ fontSize: 11, fontWeight: 700, color: sel ? 'inherit' : 'var(--o-text2)' }}>{majuscule(dow)}</span>"));
 });
 
+// ASSERTIONS MODIFIÉES (27/12, U36, ADR 0431) : `<main>` porte la classe du ciel ; plus aucune règle ne la cherche dans la page.
 test('V1, V2, V3, V6 : les règles du téléphone', () => {
   assert.ok(LOT7.includes('@media (max-width: 360px) { .o-nav-assist { width: 54px !important; } }'));
   assert.ok(lire('chrome/entete.jsx').includes('className="o-nav-assist"'));
@@ -92,7 +93,7 @@ test('V1, V2, V3, V6 : les règles du téléphone', () => {
   // Le voile : la couleur du fond du thème, jamais une couleur écrite, et pas sous un ciel sombre (texte blanc).
   const voile = LOT7.slice(LOT7.indexOf('.o-banniere::before'), LOT7.indexOf('}', LOT7.indexOf('.o-banniere::before')));
   assert.ok(voile.includes('color-mix(in srgb, var(--o-bg) 40%, transparent)') && !/#[0-9a-f]{3,6}\b|rgba?\(/i.test(voile), voile);
-  assert.ok(LOT7.includes('html.loggia-light main:has(.o-wx3d):not(:has(.o-wx3d-sombre)) .o-banniere::before'));
+  assert.ok(LOT7.includes('html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-banniere::before'));
   assert.ok(LOT7.includes('.o-chip-etat { font-size: 11px !important; }') && lire('accueil/briques.jsx').includes('<div className="o-chip-etat"'));
   // La recherche : un seul libellé à la fois, et chacun est traduit.
   const e = lire('chrome/entete.jsx');

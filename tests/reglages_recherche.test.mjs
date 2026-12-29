@@ -18,6 +18,8 @@ import { MONOLITHE } from './monolithe.mjs';
 
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR', languages: ['fr-FR'] }, configurable: true });
 const I = await import('../src/reglagesindex.js');
+// 27/12, ADR 0433 : sortie de l'index, que le démarrage tirait entier pour elle.
+const { oublierSectionSiQuittee } = await import('../src/quitterreglages.js');
 const lire = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const SOURCES = ['src/views/parametres.jsx', 'src/views/appareils.jsx', 'src/views/volets.jsx', 'src/views/fenetres.jsx', 'src/views/presence.jsx',
   'src/views/nuit.jsx', 'src/views/veilles.jsx', 'src/views/journal.jsx'].map(lire).join('\n');
@@ -125,7 +127,8 @@ test('le champ dans les deux formats, le saut vers la rangée, « Avancé » rep
 });
 
 test('Ctrl+K propose les réglages et y mène ; les rangées portent la classe que l’éclat allume', () => {
-  const ent = lire('src/chrome/entete.jsx');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U10 ; ADR 0418) : la recherche vit dans son fichier, à la demande.
+  const ent = lire('src/chrome/recherche.jsx');
   assert.ok(ent.includes("import { optionsReglages, sectionOuverte, demanderReglage, SECTIONS_REGLAGES } from '../reglagesindex.js';"));
   assert.ok(ent.includes('Object.keys(SECTIONS_REGLAGES).filter(s => sectionOuverte(s, droits))'), 'jamais d’une section fermée');
   assert.ok(ent.includes('act: (close) => { demanderReglage(o.id); onNav(\'parametres\'); close(); }'));
@@ -140,11 +143,11 @@ test('quitter les Paramètres les referme ; y rester ou y être mené garde la s
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { getItem: k => memoire.get(k) ?? null, setItem: (k, v) => memoire.set(k, v), removeItem: k => memoire.delete(k) } });
   try {
     memoire.set('loggia-par-section', 'apparence');
-    I.oublierSectionSiQuittee('parametres', 'parametres');
+    oublierSectionSiQuittee('parametres', 'parametres');
     assert.equal(memoire.get('loggia-par-section'), 'apparence', 'toucher à un réglage ne quitte pas la vue');
-    I.oublierSectionSiQuittee('accueil', 'parametres');
+    oublierSectionSiQuittee('accueil', 'parametres');
     assert.equal(memoire.get('loggia-par-section'), 'apparence', 'Ctrl+K pose la section avant de naviguer : on ne l’efface pas en arrivant');
-    I.oublierSectionSiQuittee('parametres', 'accueil');
+    oublierSectionSiQuittee('parametres', 'accueil');
     assert.equal(memoire.has('loggia-par-section'), false, 'on revient par la vue d’ensemble');
   } finally {
     if (vrai) Object.defineProperty(globalThis, 'sessionStorage', vrai); else delete globalThis.sessionStorage;

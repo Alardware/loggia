@@ -22,7 +22,7 @@ import { tr, trN } from './i18n.js';
 import { texteRefus } from './refus.js';
 // Fi vient de ui.jsx (lot 15 de l'audit du 03/10). La copie d'ici craignait un
 // cycle avec App.jsx : Fi n'y vit plus, et ui.jsx n'importe rien d'ici.
-import { Fi } from './ui.jsx';
+import { Fi, Bascule } from './ui.jsx';
 import { cfgVal, getHass } from './state.js';
 import { formatEcran } from './disposition.js';
 import { useCoarse, useWide } from './app/ecran.jsx';
@@ -92,7 +92,7 @@ export function etapesPremierLancement(codeDefini) {
   return ['bienvenue', 'trouve', ...(codeDefini ? [] : ['code']), 'ecran', 'pret'];
 }
 
-export default function Onboarding({ runtime, onDone, onSkip }) {
+export default function Onboarding({ runtime, onDone, onSkip, veille = 0, onVeille = null }) {
   const [codeDefini, setCodeDefini] = useState(() => cfgVal('loggia_admin_pin_defini', false) === true);
   const etapes = etapesPremierLancement(codeDefini);
   const [step, setStep] = useState(0);
@@ -287,6 +287,18 @@ export default function Onboarding({ runtime, onDone, onSkip }) {
                 </span>
               </div>
             ))}
+            {/* L'écran de veille, proposé à la tablette (24/12, audit des utilisateurs, U21 ; ADR 0418) : il se réglait dans
+              * Paramètres, coupé, et personne ne savait qu'il existait. Coupé ici aussi : c'est une proposition. */}
+            {format === 'tablette' && onVeille && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Fi i="moon" size={20} color="var(--o-text2)" />
+                <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>{tr('Écran de veille')}</span>
+                  <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('L’heure et la météo en grand, après 5 minutes sans toucher.')}</span>
+                </span>
+                <Bascule on={veille > 0} nom={tr('Écran de veille')} cb={() => onVeille(veille > 0 ? 0 : 5)} />
+              </div>
+            )}
           </div>
         )}
 

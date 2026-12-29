@@ -31,11 +31,13 @@ async function maison() {
 }
 const lecteur = (S) => (id) => { const n = S[id] ? parseFloat(S[id].state) : NaN; return Number.isFinite(n) ? n : null; };
 
-test('deux onduleurs : 1 840 W et 4,32 kWh, comme le capteur unique d’avant', async () => {
+test('deux onduleurs : 1 840 W, et leurs kWh du jour, comme le capteur unique d’avant', async () => {
   const { S, e } = await maison();
   assert.deepEqual(e.haids.solarNowParts, ['sensor.solaire_est_puissance', 'sensor.solaire_ouest_puissance']);
   assert.equal(sommeLue(idsDe(e.haids, 'solarNow'), lecteur(S)), 1840);
-  assert.equal(Math.round(sommeLue(idsDe(e.haids, 'prodJour'), lecteur(S)) * 100) / 100, 4.32);
+  // ASSERTION MODIFIÉE (24/12, U20) : les kWh du jour suivent l'heure (demo_energie_2412) ; la somme des deux reste celle du capteur unique.
+  assert.deepEqual(idsDe(e.haids, 'prodJour'), ['sensor.solaire_est_jour', 'sensor.solaire_ouest_jour']);
+  assert.ok(Math.abs(sommeLue(idsDe(e.haids, 'prodJour'), lecteur(S)) - lecteur(S)('sensor.production_jour')) < 0.02);
 });
 
 test('la batterie : 310 W rendus à la maison (positif chez Home Assistant), 78 %, 7,8 kWh', async () => {

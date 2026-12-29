@@ -371,14 +371,15 @@ chauffage, un volet qui bouge. Jamais les prises ni les interrupteurs.
 ### 27. « À surveiller » est sur le côté, et rare
 
 **La règle.** « À surveiller » vit sur le côté (le rail), pas dans la colonne principale. Un point d'attention doit être
-actionnable et rare. Une information de faible valeur (appareils hors ligne, chute d'entités) est du bruit.
+actionnable et rare. Une information de faible valeur (appareils hors ligne, chute d'entités) est du bruit. Un point s'en va avec ce
+dont il parle : un appareil désactivé dans Home Assistant n'a plus rien à surveiller.
 
 **Pourquoi.** Ce qui prend de la place pour rien finit par ne plus être lu, même quand c'est important.
 
 **Oui.** « Fenêtre ouverte, chauffage en marche » avec un bouton pour agir.
-**Non.** « 3 appareils hors ligne » en permanence au milieu de l'Accueil.
+**Non.** « 3 appareils hors ligne » en permanence au milieu de l'Accueil, ou la pile faible d'un appareil débranché, sous son nom technique.
 
-**Tenu par.** ADR 0025, 0028
+**Tenu par.** ADR 0025, 0028, 0423 · `tests/pile_desactivee_2612.test.mjs`
 
 ### 28. Le rail est une colonne qui défile seule
 
@@ -832,3 +833,237 @@ quand l'humidité redescend, puis disparaît.
 **Non.** Un « rappel » toutes les dix minutes, une notification par pièce, une famille allumée d'office, ou un « tout va bien » quand tout est revenu.
 
 **Tenu par.** `src/views/confortepisodes.jsx` › `ConfortReglages` · ADR 0413 · `tests/lotk_confort.test.mjs`
+
+## 18. La confiance
+
+### 58. Un geste dit ce qu'il n'a pas fait
+
+**La règle.** Un bouton qui a l'air actif répond toujours : il agit, ou il dit pourquoi il n'agit pas. Un geste groupé nomme ce qu'il a
+laissé de côté, et « Annuler » nomme ce qu'il ne défait pas, avec le bouton qui le ferait. La phrase se lit en entier, sur deux lignes
+s'il le faut.
+
+**Pourquoi.** Une lampe restée allumée après « Lumières éteintes », une alarme restée armée après « Annulé » : on cesse de croire l'écran,
+et l'on va vérifier à la main.
+
+**Oui.** « Lumières éteintes, sauf 1 veilleuse » ; « Annulé · l'alarme reste armée », avec « Désarmer » ; « Fenêtre ouverte : il reprendra à la fermeture ».
+**Non.** Un « + » qui ne fait rien sans rien dire, ou « Lumières éteintes, sauf 1 veilleu… ».
+
+**Tenu par.** `src/chrome/bandeauannuler.jsx` › `BandeauAnnuler` · `src/lumieres.js` › `phraseEteintes` · ADR 0417 · `tests/confiance_2412.test.mjs`
+
+### 59. Ce qui réveille tout le monde se confirme
+
+**La règle.** Déclencher une sirène demande un second appui dans les six secondes, partout où elle se commande : la carte pose la question à
+la place de son état. L'arrêter est immédiat.
+
+**Pourquoi.** Un doigt posé par erreur sur une tablette murale ne doit pas réveiller la maison. Quand elle sonne, chaque appui de trop compte.
+
+**Oui.** « Déclencher la sirène ? » sous le nom, puis le second appui.
+**Non.** Une fenêtre de confirmation au milieu de l'écran, ou une confirmation pour l'éteindre.
+
+**Tenu par.** `src/confirmersirene.js` › `useQuestionSirene` · ADR 0417 · `tests/confiance_2412.test.mjs`
+
+### 60. Retour défait une chose à la fois
+
+**La règle.** Le bouton Retour du téléphone ferme ce qui est ouvert, puis revient à la page précédente, puis seulement sort. Ce qui
+s'ouvre par-dessus la page s'y déclare. Une page ouverte depuis le menu commence en haut ; par Retour, elle reprend la hauteur où on l'a laissée.
+
+**Pourquoi.** C'est le geste le plus appris d'un téléphone. S'il quitte l'application, on perd sa place et l'on n'ose plus s'en servir.
+
+**Oui.** Une nouvelle feuille passe par `BottomSheet`, ou appelle `useCoucheRetour`.
+**Non.** Un panneau qui couvre l'écran et que Retour ignore.
+
+**Tenu par.** `src/ui.jsx` › `useCoucheRetour` · `src/retour.js` › `creerRetour` · ADR 0417 · `tests/retour_2412.test.mjs`
+
+### 61. Une panne se dit, et n'offre que le bouton qui marche
+
+**La règle.** Quand Loggia ne peut pas démarrer, l'écran dit ce qui se passe, réessaie tout seul et garde un bouton. Quand un fichier manque
+en cours d'usage, un seul bouton : « Recharger ».
+
+**Pourquoi.** Un écran noir sans un mot fait croire que tout est cassé. Un bouton qui ne peut pas marcher fait croire que rien ne marchera.
+
+**Oui.** « Loggia n'a pas pu démarrer. Un fichier n'est pas arrivé de Home Assistant. Nouvel essai dans 8 s. »
+**Non.** « Réessayer » à côté de « Recharger » quand seul le second peut réussir.
+
+**Tenu par.** `src/ui.jsx` › `Barriere` · ADR 0417 · `tests/demarrage_rate_2412.test.mjs`
+
+### 62. On cherche avec ses mots, pas avec les nôtres
+
+**La règle.** La recherche trouve un appareil par son nom, par sa pièce et par le mot courant de sa famille, dans la langue de l'écran. Un
+nouveau genre d'appareil apporte ses mots. Elle s'ouvre au doigt comme au clavier.
+
+**Pourquoi.** Personne ne se rappelle le nom donné à une ampoule il y a deux ans. On tape « lampe », et « Aucun résultat » fait croire
+qu'il n'y en a pas.
+
+**Oui.** « lampe salon » trouve « Plafonnier », dans le salon.
+**Non.** Une recherche qui exige le nom exact, ou qui n'existe qu'à la souris.
+
+**Tenu par.** `src/motscourants.js` › `repondeur` · `src/chrome/recherche.jsx` › `appareilsRecherche` · ADR 0418 · `tests/chercher_agir_2412.test.mjs`
+
+### 63. Ce qui parle d'une chose ouvre cette chose
+
+**La règle.** Une ligne qui nomme un appareil ouvre la fiche de cet appareil, pas la page où il se trouve quelque part. « 3 autres » montre
+les trois autres. Une ligne sans rien à ouvrir reste du texte, sans chevron.
+
+**Pourquoi.** Arriver sur une page de cent cartes, filtrée sur autre chose, oblige à rechercher ce qu'on venait de lire.
+
+**Oui.** « Pile faible, Détecteur d'entrée » ouvre ce détecteur ; « Sonnette » ouvre la caméra de la porte.
+**Non.** Une ligne qui mène à Objets sur le dernier filtre, ou un « 3 autres » qui ne se touche pas.
+
+**Tenu par.** `src/accueil/briques.jsx` › `CarteAttention` · `src/accueil/absence.jsx` › `CarteAbsence` · ADR 0418 · `tests/chercher_agir_2412.test.mjs`
+
+### 64. L'ambre qui remplit n'est pas l'ambre qui écrit
+
+**La règle.** Une jauge, une barre, un point, une courbe prennent l'ambre vif (`vif`). Un texte, une icône prennent l'ambre foncé, celui du
+jeton. Sur une étiquette pleine, l'écriture blanche demande l'ambre foncé.
+
+**Pourquoi.** Sur du blanc, l'ambre qui se lit est presque brun. Étalé sur une barre, il fait croire à une autre couleur : le soleil de
+l'Énergie était marron.
+
+**Oui.** `background: vif('var(--o-gold)')` pour la barre du solaire, `color: 'var(--o-warn)'` pour « Fenêtre ouverte ».
+**Non.** `background: 'var(--o-gold)'`, ou un texte en `rgb(var(--o-warn-rgb))`.
+
+**Tenu par.** `src/ambrevif.js` › `vif` · `src/contraste.js` › `garde` · ADR 0419 · `tests/ambre_vif_2512.test.mjs`
+
+### 65. Le bas d'une carte large dit quelque chose, ou reste vide
+
+**La règle.** Dans cet ordre : l'objet d'un appareil qu'on reconnaît à sa forme ; la barre d'un pourcentage déjà écrit sur la carte ; la
+bande du jour. Une seule des trois. Quand il n'y a rien à dire, la carte reste vide. Le nom passe avant l'objet et va à la ligne.
+
+**Pourquoi.** Une moitié de carte vide se remarque, mais un remplissage se lit comme une information. Une bande pleine du matin au soir
+n'apprend rien.
+
+**Oui.** Le radiateur : « Aujourd'hui, 4 h 05 », et les deux moments où il a chauffé.
+**Non.** Un dessin sur un interrupteur ordinaire, une bande sur un appareil allumé toute la journée, une lecture de l'historique par carte.
+
+**Tenu par.** `src/cartes/pied.jsx` › `PiedCarte` · `src/journeecarte.js` › `bandeDuJour` · ADR 0421 · `tests/cartes_remplies_2512.test.mjs`
+
+### 66. Dans le doute, la carte ordinaire
+
+**La règle.** Une carte dessinée pour un genre d'appareil (une voiture, une litière, une cuve) demande une preuve que lui seul peut donner.
+Ce que d'autres appareils publient aussi, une position, une pile, une distance, ne prouve rien. Sans preuve, la carte ordinaire.
+
+**Pourquoi.** Une carte ordinaire dit moins. Une carte qui se trompe de chose fait douter de toutes les autres.
+
+**Oui.** Un collier GPS a la carte d'un traceur : sa zone, sa pile, son dernier signal.
+**Non.** La photo d'une voiture sur le collier du chien, et la précision de son GPS lue comme une autonomie.
+
+**Tenu par.** `src/composes.js` › `composesDe` · `src/state.js` › `estTraceur` · ADR 0422 · `tests/collier_2512.test.mjs`
+
+### 67. Un texte se resserre avant de rapetisser
+
+**La règle.** Aucun texte ne descend sous 11 px. Une phrase trop longue rétrécit de 12 à 11 px, puis se resserre d'au plus 0,3 px par lettre,
+puis finit en « … ». Un bouton ne cède jamais sa taille à un mot. Une exception s'écrit dans le test, avec sa raison.
+
+**Pourquoi.** Un téléphone se lit à bout de bras. À 8 px, « Aujourd'hui » n'était plus qu'un trait gris.
+
+**Oui.** « Consigne » en 11 px entre deux boutons de 44 px, en prenant les écarts vides.
+**Non.** `clamp(8px, …)` pour faire tenir un mot français, ou un bouton réduit pour lui faire de la place.
+
+**Tenu par.** `src/index.css` › `o-gab-phrase` · ADR 0424 · `tests/petits_defauts_2612.test.mjs`
+
+### 68. Un appareil, un dessin
+
+**La règle.** Deux appareils différents n'ont pas la même icône. Le dessin vient du nom, puis de ce que l'appareil publie. Un appareil qu'on ne
+reconnaît pas garde l'icône générale de son genre ; l'icône choisie par l'utilisateur l'emporte toujours.
+
+**Pourquoi.** L'icône se voit avant le nom. Une même patte pour la litière et le distributeur oblige à lire les deux.
+
+**Oui.** Un bac pour la litière, un verre pour la fontaine, des vagues pour l'arrivée d'eau.
+**Non.** Un éclair pour un radiateur, une sirène et un programme de chauffe.
+
+**Tenu par.** `src/electromenager.js` › `iconeElectro` · `src/animauxvue.js` › `vueAnimal` · ADR 0424 · `tests/petits_defauts_2612.test.mjs`
+
+### 69. Un accès se voit avant de se lire
+
+**La règle.** Une serrure, une porte, une fenêtre, un garage et un portail montrent leur état par un objet en 3D. L'objet montre ce que
+l'appareil publie, jamais l'ordre qui vient de partir : pendant une manœuvre, il ne se dit ni ouvert ni fermé avant la confirmation.
+
+**Pourquoi.** Un dessin se croit plus vite qu'un mot. Un portail dessiné fermé pendant qu'il se ferme fait partir quelqu'un devant un portail ouvert.
+
+**Oui.** Un pêne qui ne sort qu'à « verrouillée » ; un garage qui attend à 90 % que l'appareil réponde ; rien pour un appareil muet.
+**Non.** « 100 % » pour un portail qui ne publie pas sa position ; la porte d'une maison sur la serrure d'une voiture.
+
+**Tenu par.** `src/acces.js` › `trajetAcces` · `src/dessinacces.jsx` · ADR 0425 · `tests/acces_dessines_2612.test.mjs`
+
+### 70. Ne bouge que ce qui travaille
+
+**La règle.** Un mouvement qui dure dit qu'un appareil travaille en ce moment, et il reste petit : la pochette, l'icône, le dessin d'une
+manœuvre. Il s'arrête avec le travail, hors de l'écran, sous la veille et avec « Animations réduites ». C'est la carte graphique qui le joue :
+il ne change que la place et la transparence, et ne redessine pas la page. Le signal d'un appareil muet et l'icône météo suivent la même règle.
+
+**Pourquoi.** Ce qui bouge attire l'œil. Si tout bouge, plus rien ne se remarque, et une tablette lente ne répond plus aux doigts.
+
+**Oui.** Le disque d'une enceinte en lecture ; le tambour d'un lave-linge en programme ; le garage pendant qu'il s'ouvre.
+**Non.** Une fenêtre basculée qui « respire » ; un décor animé derrière les cartes ; une image posée soixante fois par seconde depuis le code.
+
+**Tenu par.** `src/dessinacces.jsx` · `src/horsecran.js` · `src/signalpanne.js` · `src/wxcouches.jsx` · ADR 0425, 0426 et 0427 ·
+`tests/acces_dessines_2612.test.mjs` · `tests/signal_et_meteo_2612.test.mjs`
+
+### 71. Ce qui est posé sur le ciel se lit à toute heure
+
+**La règle.** Un texte, une icône ou un bouton posé sur le ciel de l'Accueil prend l'encre du ciel qu'il a derrière lui, pas celle du thème :
+blanche avec une ombre sur un ciel sombre, l'encre du thème sur un ciel clair. Un bouton y garde un fond à lui. Tout nouvel élément du bandeau
+ou de l'en-tête se vérifie le matin (le soleil se lève derrière le nom), à midi, au coucher, la nuit et sous l'orage, en clair et en sombre.
+
+**Pourquoi.** Le thème ne change pas quand la nuit tombe, le ciel si. Une encre grise faite pour un fond noir disparaît sur un ciel bleu.
+
+**Oui.** L'heure de l'en-tête en blanc sur un ciel de jour, en thème sombre.
+**Non.** « Fermer les volets » en encre sombre sur un ciel de nuit, en thème clair.
+
+**Tenu par.** `src/index.css` › `o-ciel-sombre` · ADR 0429, 0430 et 0431 · `tests/ciel_volume.test.mjs`
+
+### 72. En édition, rien ne part
+
+**La règle.** Le mode édition range et règle. Toucher une carte y ouvre sa fiche, ou ne fait rien ; jamais un scénario, une ambiance ou un
+appareil ne se commande depuis ce mode. Ce qu'un compte n'a pas le droit de modifier n'y montre pas de bouton. Le geste que le bandeau
+annonce — glisser une carte, la ranger aux flèches — marche dans toutes les vues qui le montrent.
+
+**Pourquoi.** On touche une carte pour la modifier, et la maison s'éteint. Un bouton qui refuse après coup fait remplir une fiche pour rien.
+
+**Oui.** « Modifier Je pars » au toucher de la carte ; les ambiances lumineuses grisées pendant qu'on range ; les flèches pour tout le monde.
+**Non.** Une carte qui lance son scénario pendant qu'on la déplace ; « Ajouter un scénario » montré à un compte que le serveur refuse.
+
+**Tenu par.** `src/app/scenarios.jsx` › `CarteScenario` · `src/vues/scenarios.jsx` · ADR 0430 · `tests/audit_suite_2712.test.mjs`
+
+### 73. Ce qu'on a saisi ne se perd pas d'un geste à côté
+
+**La règle.** Une fiche où l'on a écrit quelque chose demande avant de se fermer, quel que soit le geste : à côté, Échap, la poignée, la croix ou
+Retour. Le bouton bleu, le premier, garde la saisie ; celui qui l'abandonne passe dessous, en rouge. Une fiche intacte, ou revenue à son point
+de départ, se ferme sans rien demander ; enregistrer non plus ne demande rien. Un formulaire ouvert sur place suit la même règle : ouvrir un
+autre article demande d'abord, puis montre les champs de celui-ci. Un bouton « Enregistrer » grisé dit en dessous ce qui lui manque.
+
+**Pourquoi.** Sur un téléphone, le voile est à un doigt de la fiche. Dix réglages perdus d'un toucher ne se refont pas de bon cœur.
+
+**Oui.** « Abandonner ce scénario ? » avec « Continuer la saisie » en premier ; « Ajoutez au moins une action. » sous le bouton grisé.
+**Non.** Demander confirmation pour une fiche qu'on n'a fait que lire, ou pour une phrase à dire ; un champ ajouté à une fiche sans le déclarer
+(`<Saisie v={…} />`) ; un bouton grisé sans un mot.
+
+**Tenu par.** `src/ui.jsx` › `Saisie`, `useSaisie`, `BottomSheet` · ADR 0430 et 0432 · `tests/saisies_2712.test.mjs`, `tests/audit_suite_2712.test.mjs`
+
+### 74. Un appui répond tout de suite
+
+**La règle.** Commander un appareil ne redessine que ce qui change. Aucune règle de style ne cherche quelque chose dans toute la page : celui
+qui connaît la réponse la porte, par une classe à lui. On n'écrit pas sur la page une valeur qu'elle a déjà. Une nouvelle carte se mesure sur un
+appareil lent, pas seulement sur un ordinateur.
+
+**Pourquoi.** Une page de trois mille éléments refaite à chaque appui fait attendre un quart de seconde sur une tablette ancienne. On appuie
+une deuxième fois, et la lampe se rallume.
+
+**Oui.** `<main>` porte `o-ciel-sombre` quand le ciel est sombre.
+**Non.** `main:has(.o-wx3d-sombre)` ; réécrire la langue de la page à chaque rendu.
+
+**Tenu par.** `src/accueil/dashboard.jsx` › `o-ciel-la` · `src/i18n.js` · ADR 0426 et 0431 · `tests/audit_motion_2712.test.mjs`
+
+### 75. Le geste se voit pendant qu'on le fait
+
+**La règle.** Ce que le doigt déplace le suit, et ce qu'il choisit s'écrit tout de suite : la fiche descend avec lui et son voile s'éclaircit, le
+nom de la couleur change sous le curseur. Un geste vif compte autant qu'un geste long. Au lâcher, chaque carte glisse à sa nouvelle place. La
+commande, elle, ne part qu'au lâcher. Avec « Animations réduites », tout se range sans glisser.
+
+**Pourquoi.** Un écran qui ne répond qu'à la fin laisse deviner. Des cartes qui changent de place d'un coup obligent à chercher la sienne.
+
+**Oui.** « Vert » qui devient « Bleu » pendant qu'on fait glisser la teinte ; une fiche renvoyée d'un coup de pouce.
+**Non.** Une commande envoyée à chaque pixel ; une fiche à moitié remplie qui part d'un geste vif sans rien demander.
+
+**Tenu par.** `src/ui.jsx` › `BottomSheet` · `src/glisser.js` › `glisserAuxPlaces` · `src/fichelumiere.jsx` › `CurseurPeint` · ADR 0431 ·
+`tests/audit_motion_2712.test.mjs`

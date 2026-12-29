@@ -22,7 +22,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useId } from 'react';
 import { tr } from './i18n.js';
 import { LOGGIA_INDEX, cfgVal, cfgSet, compteOrdinaire } from './state.js';
-import { BottomSheet, TitreFeuille, ListeChoix, Fi, REDUCE_MOTION } from './ui.jsx';
+import { BottomSheet, TitreFeuille, ListeChoix, Fi, REDUCE_MOTION, Saisie } from './ui.jsx';
 import { LISERE, etiquette } from './styles.js';
 import { PANNEAU, TITRE, SOUS } from './fichekit.js';
 import { texteRefus, raisonEchec } from './refus.js';
@@ -210,6 +210,7 @@ function FeuilleAjoutSpotify({ ajoutees, onClose, onGarde }) {
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ padding: '0 0 8px' }}>
+          <Saisie v={[lien, nom]} />
           <TitreFeuille style={{ fontSize: 15, fontWeight: 700 }}>{tr('Ajouter une playlist Spotify')}</TitreFeuille>
           <label htmlFor={idLien} style={ETIQUETTE}>{tr('Lien Spotify')}</label>
           <input id={idLien} aria-label={tr('Lien Spotify')} value={lien} onChange={(e) => setLien(e.target.value)} placeholder={EXEMPLE_LIEN} inputMode="url" autoComplete="off" spellCheck={false} aria-invalid={lienFaux || undefined} style={CHAMP} autoFocus />

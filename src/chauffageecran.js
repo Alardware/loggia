@@ -31,6 +31,9 @@ const COULEURS = ['var(--o-text3)', 'var(--o-cyan)', 'var(--o-purple)', 'rgba(va
 const LAVIS_MODES = [null, 'var(--o-cyan-rgb)', 'var(--o-purple-rgb)', 'var(--o-warn2-rgb)', 'var(--o-warn2-rgb)', 'var(--o-warn2-rgb)'];
 // L'encre d'un mot écrit en grand : à .45, il ne se lirait plus — l'orange plein pour les trois Confort.
 const ENCRES = ['var(--o-text2)', 'var(--o-cyan)', 'var(--o-purple)', 'var(--o-warn2)', 'var(--o-warn2)', 'var(--o-warn2)'];
+// La même couleur que le point, en ICÔNE : l'orange des textes, à .45 et .7. Son compagnon « -rgb », lui, est l'orange vif des
+// remplissages en thème clair (ADR 0419).
+const ICONES = { confort_2: 'color-mix(in srgb, var(--o-warn2) 45%, transparent)', confort_1: 'color-mix(in srgb, var(--o-warn2) 70%, transparent)' };
 const rang = (mode) => ORDRE_MODES.indexOf(mode);
 // Une tuile d'« En ce moment » est toujours teintée : l'Arrêt y prend le gris.
 const GRIS = 'var(--o-text3-rgb)';
@@ -68,7 +71,7 @@ export function plaqueMode({ chauffe = false, froid = false, eteint = false, mod
   if (froid) return ['rgba(var(--o-cold-rgb),.2)', 'var(--o-cold)'];
   if (eteint) return ['var(--o-s1)', 'var(--o-text3)'];
   const lavis = rgbMode(mode);
-  return lavis ? ['rgba(' + lavis + ',.16)', couleurMode(mode)] : ['var(--o-s1)', 'var(--o-text1)'];
+  return lavis ? ['rgba(' + lavis + ',.16)', ICONES[mode] || couleurMode(mode)] : ['var(--o-s1)', 'var(--o-text1)'];
 }
 
 /**

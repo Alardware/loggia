@@ -70,8 +70,8 @@ describe('V', () => {
     const EXCEPTIONS = [
       ['src/views/reglesjour.jsx', "className={'fi fi-rr-' + m.ico} style={{ fontSize: 10"], // la taille d'une icône, pas d'un texte
       ['src/index.css', '.o-mesure-reperes { font-size: 9.5px !important; }'], // la carte étroite d'une mesure (reperesSerres)
-      ['src/index.css', '.rb-onglets:has(> .rb-onglet:nth-child(5)) > .rb-onglet { font-size: 10.5px; }'], // les cinq onglets du robot
-      ['src/index.css', '.rb-onglets:has(> .rb-onglet:nth-child(5)) > .rb-onglet { font-size: 9.5px; }'], // les mêmes, sous 360 px
+      // ASSERTION MODIFIÉE (26/12, ADR 0424) : les cinq onglets du robot passent à 11 px, resserrés ; restent ceux d'un écran de moins de 360 px.
+      ['src/index.css', '.rb-onglets:has(> .rb-onglet:nth-child(5)) > .rb-onglet { font-size: 9.5px; }'], // les cinq onglets du robot, sous 360 px
     ];
     const fautes = [];
     for (const [f, t] of fichiersV()) {

@@ -19,6 +19,7 @@
 import { tr, locale } from './i18n.js';
 import { dureeMinutes, heureCourte } from './format.js';
 import { PLATEFORMES_ELECTRO } from './composesboot.js';
+import { typeDePrise, TYPES_PRISE } from './prises.js';
 
 const MUETS = ['unavailable', 'unknown'];
 const domaine = (id) => String(id).split('.')[0];
@@ -100,6 +101,42 @@ export function electromenagerDe(ids, S, m) {
 
 /** L'état commun de l'appareil maintenant : null quand il ne répond plus ou quand la valeur n'est pas connue. */
 export const etatDeElectro = (c, S) => etatCommun(etatDe(S, c && c.etat));
+/** Un état brut de l'historique dit-il « en marche » ? */
+export const enMarche = (brut) => etatCommun(brut) === 'marche';
+
+/* « washer » se cache dans « dishwasher » : le mot entier, bordé d'un `_` ou d'un point. */
+const RE_LINGE = /(^|[^a-z])(washer|dryer|laundry)([^a-z]|$)/;
+
+/** Ce qu'un appareil publie de lui-même : ses entités d'état et de programme, et les valeurs qu'elles peuvent prendre. */
+const motsPublies = (c, S) => [c && c.etat, c && c.programme].filter(Boolean).flatMap(id => [id, ...(attrs(S, id).options || [])]).join(' ').toLowerCase();
+
+/** Un lave-linge ou un sèche-linge, celui que son objet dessine (ADR 0421) : ce que disent les programmes de l'appareil, sinon son
+ *  nom, dans les sept langues (`typeDePrise`). Un lave-vaisselle, un four : non. */
+export function estLinge(c, S, nom) {
+  return RE_LINGE.test(motsPublies(c, S)) || ['ll', 'sl'].indexOf(typeDePrise(nom || '', null, c && c.etat)) >= 0;
+}
+
+/* Ce que `typeDePrise` ne nomme pas : la cuisson. Les mots des programmes (« cooking_oven_program… ») et ceux d'un nom, à plat. */
+const CUISSON = [
+  ['microwave', /\b(microwave|micro ?ondes?|mikrowelle|magnetron|microonde|microondas|mikrofalowka|mikrofala)\b/],
+  ['oven', /\b(oven|four|backofen|ofen|forno|horno|piekarnik)\b/],
+  ['hood', /\b(hood|hotte|dunstabzug|dunstabzugshaube|afzuigkap|cappa|campana|okap)\b/],
+  ['cooktop', /\b(hob|cooktop|plaques?|kochfeld|kookplaat|piano cottura|placa|plyta)\b/],
+];
+const APPAREILS = ['lv', 'sl', 'll', 'frigo', 'cafe'];
+/** Le dessin d'un appareil (ADR 0424) : son nom d'abord — c'est le foyer qui l'a écrit —, puis ce que disent ses programmes ; `soap`,
+ *  l'icône de la famille, quand rien ne le nomme. Le lave-linge et le sèche-linge portaient le même flacon. */
+export function iconeElectro(c, S, nom) {
+  for (const texte of [nom, motsPublies(c, S)]) {
+    const type = typeDePrise(texte);
+    if (APPAREILS.indexOf(type) >= 0) return TYPES_PRISE[type].ico;
+    const plat = String(texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+    const cuisson = CUISSON.find(([, mots]) => mots.test(plat));
+    if (cuisson) return cuisson[0];
+  }
+  return 'soap';
+}
+
 /** L'appareil fait-il quelque chose — un programme en cours ? */
 export const electroActif = (c, S) => etatDeElectro(c, S) === 'marche';
 
@@ -204,7 +241,7 @@ export function vueElectro({ c, S, nom = null, hass = null, rappel = null, maint
     ? { v: watts, u: attrs(S, c.puissance).unit_of_measurement || 'W' } : null;
   const porteEtat = etatDe(S, c.porte);
   return {
-    genre: 'electromenager', nom: appareil, icone: 'soap', mort, etat, brut,
+    genre: 'electromenager', nom: appareil, icone: iconeElectro(c, S, appareil), mort, etat, brut,
     plaque: mort ? ETEINT : ton ? ton[0] : etat === 'eteint' ? ETEINT : GRIS,
     phrase: { texte, encre },
     // La ligne de la fin : « Fin à 16:40 · reste 1 h 12 ».

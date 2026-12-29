@@ -46,7 +46,8 @@ test('la croix commune : la taille et le fond de l’épingle ; elle ferme sa fe
   assert.ok(c.includes('const fermer = useContext(FermerCtx);') && c.includes('data-croix=""'));
   assert.ok(fonction(APP, 'BoutonEpingle').includes('width: 34, height: 34, borderRadius: 10'), 'l’épingle a changé de taille : la croix ne s’aligne plus sur elle');
   const b = fonction(UI, 'BottomSheet');
-  assert.ok(b.includes('<FermerCtx.Provider value={close}>'), 'la croix ne sait plus quelle feuille fermer');
+  // ASSERTION MODIFIÉE (27/12, ADR 0430) : la croix passe par la garde de la feuille (`demander`), qui ferme quand rien n'est saisi.
+  assert.ok(b.includes('<FermerCtx.Provider value={demander}>'), 'la croix ne sait plus quelle feuille fermer');
   assert.ok(!b.includes("aria-label={tr('Fermer')}"), 'la feuille dessine de nouveau sa croix à part, au-dessus de l’en-tête');
   // ASSERTION MODIFIÉE (audit du 09/12, A7) : un titre, un bouton, un nom : 800 devient 700.
   assert.ok(b.includes('{title ? <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }} marge={12}>{title}</TitreFeuille> : null}'), 'une feuille qui ne passe qu’un titre n’a plus sa ligne');
@@ -164,14 +165,16 @@ test('aucune autre croix : la commune, la commande d’un volet, le formulaire d
   assert.deepEqual(croix.sort(), ['src/articletodo.jsx × 1', 'src/chrome/bandeauannuler.jsx × 1', 'src/feuilleagenda.jsx × 1', 'src/formevenement.jsx × 1', 'src/nouveaurappel.jsx × 1']);
   assert.equal((lire('src', 'ui.jsx').match(/aria-label=\{tr\('Fermer la fiche'\)\}/g) || []).length, 1, 'la croix commune');
   const rap = readFileSync(join(RACINE, 'src', 'nouveaurappel.jsx'), 'utf8');
-  assert.ok(rap.includes("<button onClick={onClose} aria-label={tr('Fermer')}"), 'la croix du formulaire de rappel');
+  // ASSERTION MODIFIÉE (27/12, ADR 0432) : commencé, le formulaire demande avant de se fermer.
+  assert.ok(rap.includes("<button onClick={() => quitter(onClose)} aria-label={tr('Fermer')}"), 'la croix du formulaire de rappel');
   // ASSERTION MODIFIÉE (19/10) : la commande suit ce que le cover accepte (`gestesCover`) ; son nom dit toujours le volet.
   // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom passe par `tr('Fermer {nom}')`.
   assert.ok(APP.includes("<button aria-label={tr('Fermer {nom}', { nom })} title={tr('Fermer')} onClick={(e) => { e.stopPropagation(); envoyer(gestes.descendre, 0); }}"), 'la commande du volet');
   /* Le formulaire a quitte `App.jsx` le 02/10 : l'agenda du rail en avait
    * besoin, et un second formulaire aurait duplique sa validation. */
   const form = readFileSync(join(RACINE, 'src', 'formevenement.jsx'), 'utf8');
-  assert.ok(form.includes("<button onClick={onClose} aria-label={tr('Fermer')}"), 'la croix du formulaire d’événement');
+  // ASSERTION MODIFIÉE (27/12, ADR 0432) : commencé, le formulaire demande avant de se fermer.
+  assert.ok(form.includes("<button onClick={() => quitter(onClose)} aria-label={tr('Fermer')}"), 'la croix du formulaire d’événement');
   assert.ok(!APP.includes('FICHE_X') && !/<FicheEntete [^\n]*close=/.test(APP), 'l’en-tête des fiches a retrouvé sa croix à part');
 });
 

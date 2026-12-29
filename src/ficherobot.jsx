@@ -28,7 +28,7 @@
 import { useState, useEffect, useRef, useMemo, useId, Suspense } from 'react';
 import { lazyRecharge } from './recharge.js';
 import { tr, trSens, locale, comparerTextes } from './i18n.js';
-import { Fi, Bascule, BottomSheet, TitreFeuille, nomCarte, ListeChoix } from './ui.jsx';
+import { Fi, Bascule, BottomSheet, TitreFeuille, nomCarte, ListeChoix, Saisie } from './ui.jsx';
 import { LOGGIA_INDEX, loggiaEnt, vacOption, compteOrdinaire, cfgVal } from './state.js';
 import { commanderService } from './actions.js';
 import { useLoggia, useEntities } from './runtime.js';
@@ -53,6 +53,7 @@ import {
 } from './fichecommune.jsx';
 import { CADRE_TUILE, SOUS } from './fichekit.js';
 import DessinRobot from './dessinrobot.jsx';
+import { vif } from './ambrevif.js';
 
 /* Les refus d'un départ (`loggia/robots/lancer`, chantier IoT, I3 A) : un
  * robot muet ou déjà en route, des pièces que son intégration ne sait pas
@@ -110,7 +111,7 @@ const PuceOu = ({ on, inerte = false, couleur = null, onClick, children }) => (
     title={typeof children === 'string' ? children : undefined} aria-label={typeof children === 'string' ? children : undefined}
     style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 7, width: '100%', minWidth: 0, height: 44, padding: '0 12px', borderRadius: 10, border: 'none', cursor: inerte ? 'default' : 'pointer',
       boxSizing: 'border-box', textAlign: 'left', fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit', whiteSpace: 'nowrap', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : inerte ? 'var(--o-text2)' : 'var(--o-text1)' }}>
-    {couleur && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: couleur, flexShrink: 0 }} />}
+    {couleur && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: vif(couleur), flexShrink: 0 }} />}
     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</span>
   </button>
 );
@@ -149,7 +150,7 @@ function OngletAccueil({ vue, etat, zones, choisir, enRoute, toutChoisi, bascule
                 {avance.pct != null && (
                   <div role="progressbar" aria-label={avance.texte} aria-valuenow={avance.pct} aria-valuemin={0} aria-valuemax={100}
                     style={{ height: 4, borderRadius: 2, background: 'var(--o-s1)', overflow: 'hidden', marginBottom: 6 }}>
-                    <div style={{ width: avance.pct + '%', height: '100%', borderRadius: 2, background: etat.encre }} />
+                    <div style={{ width: avance.pct + '%', height: '100%', borderRadius: 2, background: vif(etat.encre) }} />
                   </div>
                 )}
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-text1)' }}>{avance.texte}</div>
@@ -260,7 +261,7 @@ const Puce = ({ on, children, onClick, disabled = false, couleur = null }) => (
       border: '1px solid ' + (on ? 'transparent' : 'var(--o-bd2)'),
       background: on ? 'var(--o-accent-fond)' : 'var(--o-s2)',
       color: on ? '#fff' : 'var(--o-text1)' }}>
-    {couleur && <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 3, background: couleur, flexShrink: 0 }} />}
+    {couleur && <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 3, background: vif(couleur), flexShrink: 0 }} />}
     {children}
   </button>
 );
@@ -369,6 +370,7 @@ function FeuillePlanning({ depart, neuf, zones, domaine, aDesAires, onEnregistre
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <Saisie v={p} />
           <TitreFeuille style={{ fontSize: 19, fontWeight: 700 }}>{neuf ? tr('Nouveau passage') : tr('Modifier le passage')}</TitreFeuille>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <span style={{ fontSize: 14.5, fontWeight: 700 }}>{tr('Heure')}</span>

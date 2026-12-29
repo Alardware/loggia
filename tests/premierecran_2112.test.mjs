@@ -259,7 +259,8 @@ test('le branchement : la découverte, l’accueil des nouveaux, l’erreur, les
   assert.ok(app.includes('useTenir(!(loggiaRuntime.ready || discovery.echec) && !showOnboarding);'), 'la découverte tient, pas son échec : son bandeau doit se voir');
   // ASSERTION MODIFIÉE (23/12) : il levait dès la découverte, avant de savoir par les réglages du serveur si l'accueil a lieu.
   assert.ok(app.includes('useEffect(() => { if (showOnboarding && profilSu) lever(); }, [showOnboarding, profilSu]);'));
-  assert.ok(app.includes('useEffect(() => { appMontee(); }, []);'));
+  // ASSERTION MODIFIÉE (28/12, ADR 0434) : l'attente du calme commence au dessin de l'écran, plus au montage de l'application.
+  assert.ok(app.includes('useEffect(() => { if (dessin) appMontee(); }, [dessin]);'));
   assert.ok(lire('src', 'boot.jsx').includes('    lever();\n'), 'l’écran de secours se voit');
   for (const f of [['cartes', 'compose.jsx'], ['cartes', 'eauborne.jsx']]) {
     assert.ok(lire('src', ...f).includes("style={chip ? { height: '100%' } : RM_CARD}><Attente /></div>;"), f.join('/') + ' : la case vide tient');

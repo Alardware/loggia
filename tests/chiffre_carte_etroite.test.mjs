@@ -12,8 +12,8 @@
  *  - la rangée du milieu, la MÊME grille (`RM_MILIEU`) dans les quatre cartes, et la place du
  *    chiffre dans cette grille — première rangée, deuxième colonne ;
  *  - le budget en hauteur : 38 + 10 + 32 + 2 + 15 + 9 + 44 = 150 px, celui du radiateur ;
- *  - la phrase sur UNE ligne, de 12 à 10,5 px d'après sa longueur : rejouée sur les phrases des
- *    sept langues, mesurées dans la démo — jamais coupée quand elle tient à 10,5 px.
+ *  - la phrase sur UNE ligne, de 12 à 11 px d'après sa longueur, puis resserrée (ADR 0424) : rejouée sur les
+ *    phrases des sept langues, mesurées dans la démo — jamais coupée quand elle tient ainsi.
  * Ce que seul un navigateur dit (les 184 px, un mot coupé, la position du chiffre) a été mesuré
  * dans la démo à 390, 360 et 320 px, en français, en allemand et en polonais (ADR 0197, 0188).
  *
@@ -49,6 +49,7 @@ register('data:text/javascript,' + encodeURIComponent([
   '}',
 ].join('\n')));
 const { emChiffre } = await import(new URL('../src/App.jsx?grille', import.meta.url).href);
+const { emPhrase } = await import('../src/cartes/briques.jsx');
 
 /** Le premier `@container (width < 188px) { … }` qui suit `marqueur` : ses règles, `{ sélecteur: déclarations }`. */
 function reglesEtroites(marqueur) {
@@ -184,15 +185,19 @@ const PHRASES = {
  * 14 px de rembourrage au téléphone (`.o-light-card`) : 146, 131 et 111 px. */
 const CONTENUS = { 390: 142, 360: 127, 320: 107 };
 const LUMIERE_OBJETS = { 390: 146, 360: 131, 320: 111 };
-// La taille minimale de la phrase, en px : le premier argument du `clamp(…)` de la feuille.
-const PLANCHER = 10.5;
+/* La taille minimale de la phrase, en px : le premier argument du `clamp(…)` de la feuille. ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, le plancher des textes, au lieu
+ * de 10,5 ; une phrase trop longue se resserre, d'au plus 0,29 px par lettre — la même place. `auPlusSerre` : sa largeur la plus petite, d'après
+ * celle mesurée à 12 px. */
+const PLANCHER = 11, SERRE = 0.29, LETTRE = 6.38;
+const auPlusSerre = (phrase, largeur) => largeur * PLANCHER / 12 - SERRE * phrase.length;
 
-test('la phrase d’une carte étroite : la même règle pour la lumière et le volet, de 12 à 10,5 px d’après sa longueur', () => {
+test('la phrase d’une carte étroite : la même règle pour la lumière et le volet, de 12 à 11 px d’après sa longueur, puis resserrée', () => {
   // ASSERTION MODIFIÉE (15/10) : la phrase étroite à 10,5 px — le plancher se lisait « 11 », et `(\d+)px` ne lit pas une décimale.
   const regle = /font-size: clamp\(([\d.]+)px, calc\(100cqi \/ \(([\d.]+) \* var\(--o-n, (\d+)\)\)\), (\d+)px\) !important;/;
   // ASSERTION MODIFIÉE (passe téléphone, tâche 3) : la phrase d'une lumière est celle de la grille commune.
   const [, bas, coefficient, repli, haut] = regle.exec(GABARIT['.o-gab-phrase']);
-  assert.deepEqual([bas, haut, repli, coefficient], [String(PLANCHER), '12', '20', '0.58'], 'de 12 à 10,5 px, 0,58 em par lettre, repli de 20 lettres sans longueur posée');
+  assert.deepEqual([bas, haut, repli, coefficient], [String(PLANCHER), '12', '20', '0.58'], 'de 12 à 11 px, 0,58 em par lettre, repli de 20 lettres sans longueur posée');
+  assert.ok(GABARIT['.o-gab-phrase'].includes('letter-spacing: clamp(-.' + String(SERRE).slice(2) + 'px, calc(100cqi / var(--o-n, 20) - ' + LETTRE + 'px), 0px);'), 'puis elle se resserre');
   // ASSERTION MODIFIÉE (passe téléphone, tâche 2) : la phrase du volet est celle de la grille commune (`o-gab-phrase`) — la même règle.
   assert.deepEqual(regle.exec(GABARIT['.o-gab-phrase']).slice(1), [bas, coefficient, repli, haut], 'la grille commune : la même');
   // `!important` : la phrase écrit déjà `fontSize: 12` en ligne, que la feuille ne battrait pas sans lui.
@@ -200,7 +205,7 @@ test('la phrase d’une carte étroite : la même règle pour la lumière et le 
   assert.ok(STYLES.includes('fontSize: 12, fontWeight: 500'), 'la phrase (`SOUS_CARTE`) écrit sa taille en ligne');
 });
 
-test('la phrase : 0,58 em par lettre majore toutes les phrases mesurées — jamais plus large que la carte quand elle tient à 10,5 px', () => {
+test('la phrase : 0,58 em par lettre majore toutes les phrases mesurées — jamais plus large que la carte quand elle tient en 11 px resserrés', () => {
   // ASSERTION MODIFIÉE (passe téléphone, tâche 3) : le majorant se lit dans la grille commune.
   assert.equal(Number(/calc\(100cqi \/ \(([\d.]+) \* var\(--o-n/.exec(GABARIT['.o-gab-phrase'])[1]), 0.58, 'le majorant lu dans la feuille');
   let lignes = 0, maxEm = 0;
@@ -217,10 +222,10 @@ test('la phrase : 0,58 em par lettre majore toutes les phrases mesurées — jam
       for (const [phrase, largeur] of phrases) {
         // ASSERTION MODIFIÉE (15/10) : la phrase étroite à 10,5 px — le modèle de la feuille plancher à `PLANCHER`, plus à 11.
         const taille = Math.max(PLANCHER, Math.min(12, contenu / (0.58 * phrase.length)));
-        const rendue = largeur * taille / 12;
-        assert.ok(taille >= PLANCHER && taille <= 12, 'la taille reste entre 10,5 et 12 px');
-        if (largeur * PLANCHER / 12 <= contenu) {
-          assert.ok(rendue <= contenu + 1e-9, ecran + ' px, ' + langue + ' « ' + phrase + ' » tient à 10,5 px (' + (largeur * PLANCHER / 12).toFixed(1) + ' px pour ' + contenu + '), mais la taille choisie, '
+        const rendue = largeur * taille / 12 + phrase.length * Math.min(0, Math.max(-SERRE, contenu / phrase.length - LETTRE));
+        assert.ok(taille >= PLANCHER && taille <= 12, 'la taille reste entre 11 et 12 px');
+        if (auPlusSerre(phrase, largeur) <= contenu) {
+          assert.ok(rendue <= contenu + 1e-9, ecran + ' px, ' + langue + ' « ' + phrase + ' » tient en 11 px resserrés (' + auPlusSerre(phrase, largeur).toFixed(1) + ' px pour ' + contenu + '), mais la taille choisie, '
             + taille.toFixed(2) + ' px, la fait de ' + rendue.toFixed(1) + ' px : coupée alors que la réduire suffisait');
         }
       }
@@ -228,10 +233,10 @@ test('la phrase : 0,58 em par lettre majore toutes les phrases mesurées — jam
   }
 });
 
-test('la phrase : ce qui finit encore en « … » à 10,5 px — la liste est écrite, pas devinée (français, allemand, polonais)', () => {
+test('la phrase : ce qui finit encore en « … » en 11 px resserrés — la liste est écrite, pas devinée (français, allemand, polonais)', () => {
   /* ASSERTION MODIFIÉE (15/10) : la phrase étroite à 10,5 px. Les listes d'avant, à 11 px : à 360 px, « Indisponible depuis hh:mm » en français, quatre phrases
    * allemandes, trois polonaises ; à 320 px, six françaises (« Allumée depuis hh:mm », 0,3 px de trop, en tête), six allemandes, huit polonaises. */
-  const coupees = (langue, contenu) => PHRASES[langue].filter(([, largeur]) => largeur * PLANCHER / 12 > contenu).map(([phrase]) => phrase);
+  const coupees = (langue, contenu) => PHRASES[langue].filter(([phrase, largeur]) => auPlusSerre(phrase, largeur) > contenu).map(([phrase]) => phrase);
   // À 390 px : aucune phrase française ; le jour le plus long d'une semaine fait encore « … » en allemand et en polonais.
   assert.deepEqual(coupees('fr', CONTENUS[390]), []);
   assert.deepEqual(coupees('de', CONTENUS[390]), ['Öffnet am Donnerstag um 20:54', 'Schließt am Donnerstag um 20:54']);
@@ -245,11 +250,11 @@ test('la phrase : ce qui finit encore en « … » à 10,5 px — la liste est �
   assert.deepEqual(coupees('fr', CONTENUS[320]), ['Allumée depuis 20:54', 'Indisponible depuis 20:54', 'Ouvre demain à 20:54', 'Ouvre dimanche à 20:54', 'Ferme demain à 20:54', 'Ferme dimanche à 20:54']);
   assert.equal(coupees('de', CONTENUS[320]).length, 6);
   assert.equal(coupees('pl', CONTENUS[320]).length, 8);
-  // Ce que 10,5 px ne sauve pas à 320 px : le lendemain d'un volet, en allemand et en polonais (122,1 et 125 px pour 107).
+  // Ce que resserrer ne sauve pas à 320 px : le lendemain d'un volet, en allemand et en polonais (122,1 et 125 px pour 107).
   assert.ok(coupees('de', CONTENUS[320]).includes('Öffnet morgen um 20:54') && coupees('pl', CONTENUS[320]).includes('Otworzy się jutro o 20:54'), 'le lendemain d’un volet reste coupé à 320 px, en allemand et en polonais');
   // « Allumée depuis hh:mm » est la phrase d'une LAMPE : sa carte a 111 px de contenu à 320 px (rembourrage de 14), et elle y tient.
-  const allumee = PHRASES.fr[0][1] * PLANCHER / 12;
-  assert.ok(allumee < LUMIERE_OBJETS[320] && LUMIERE_OBJETS[320] - allumee > 2.5, '« Allumée depuis hh:mm » : ' + allumee.toFixed(1) + ' px à 10,5 px pour ' + LUMIERE_OBJETS[320] + ' — elle tient à 320 px');
+  const allumee = auPlusSerre(...PHRASES.fr[0]);
+  assert.ok(allumee < LUMIERE_OBJETS[320] && LUMIERE_OBJETS[320] - allumee > 2.5, '« Allumée depuis hh:mm » : ' + allumee.toFixed(1) + ' px au plus serré pour ' + LUMIERE_OBJETS[320] + ' — elle tient à 320 px');
 });
 
 /* ── La grille commune (passe téléphone, tâche 2 ; ADR 0202, T4 à T8) ────────────────────────────────────────── */
@@ -269,12 +274,12 @@ test('la grille commune : la carte est le conteneur ; ce qui change de place s�
   assert.ok((CSS.match(/@container \(width < 188px\) \{/g) || []).length >= 1 && (CSS.match(/\.o-gabarit \{ container-type: inline-size; \}/g) || []).length === 1, 'un seul conteneur commun');
   // Les airs de la carte étroite : 10 px sous la plaque, 9 au-dessus du pied.
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : la carte étroite pose aussi la largeur des carrés d'un chauffage, leurs écarts et leur place (T9, T18).
-  assert.deepEqual(variables(GABARIT['.o-gabarit > *']), { '--o-milieu-haut': '10px', '--o-pied-haut': '9px', '--o-pas': 'clamp(28px, calc((100cqi - 8px - max(46px, 6.2px * var(--o-mot, 0))) / 2), 44px)', '--o-pas-ecart': '4px', '--o-reserve': 'calc(2 * var(--o-pas) + 8px)' });
+  assert.deepEqual(variables(GABARIT['.o-gabarit > *']), { '--o-milieu-haut': '10px', '--o-pied-haut': '9px', '--o-pas': 'clamp(28px, calc((100cqi - 8px - max(46px, 6.5px * var(--o-mot, 0) - 6px)) / 2), 44px)', '--o-pas-ecart': '4px', '--o-reserve': 'calc(2 * var(--o-pas) + 2px)' }); // ASSERTION MODIFIÉE (26/12, ADR 0424)
   // Le nom : 14 px / 600, interligne 16, deux lignes au plus, passé à la ligne entre deux mots (T7).
   assert.equal(GABARIT['.o-gab-nom'], 'font-size: 14px !important; font-weight: 600 !important; line-height: 16px; white-space: normal !important; overflow-wrap: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;');
   assert.ok(!/break-word|anywhere|word-break|hyphens/.test(bloc.replace(/\/\*[\s\S]*?\*\//g, '')), 'aucune règle de la grille ne coupe un mot');
-  // La phrase : une ligne, de 12 à 10,5 px (T8) — jamais deux lignes, le budget n'en a pas la place.
-  assert.equal(GABARIT['.o-gab-phrase'], 'line-height: 15px; font-size: clamp(10.5px, calc(100cqi / (0.58 * var(--o-n, 20))), 12px) !important;');
+  // La phrase : une ligne, de 12 à 11 px, puis resserrée (T8, ADR 0424) — jamais deux lignes, le budget n'en a pas la place.
+  assert.equal(GABARIT['.o-gab-phrase'], 'line-height: 15px; font-size: clamp(11px, calc(100cqi / (0.58 * var(--o-n, 20))), 12px) !important; letter-spacing: clamp(-.29px, calc(100cqi / var(--o-n, 20) - 6.38px), 0px);');
   // Le volet y est passé (tâche 2) : sa carte porte la classe, son nom et sa phrase les leurs, son petit volet et son pourcentage du bas ne s'écrivent que large.
   const volet = APP.slice(APP.indexOf('function RoomVoletCard('), APP.indexOf('\n}\n', APP.indexOf('function RoomVoletCard(')));
   for (const morceau of ["className={'o-rmcard o-gabarit' + (vue.muet ? ' o-panne' : '')}", 'className="o-gab-nom"', 'className="o-gab-phrase"', 'className="o-volet-dessin o-seul-large"',
@@ -319,31 +324,33 @@ test('le chiffre du haut : sa largeur en em (`emChiffre`) majore la mesure ; sa 
 
 /* ── Les carrés d'un chauffage et la place de sa valeur (passe téléphone, tâche 4 ; T2, T9, T18) ────────────────────────────────── */
 
-test('− et + d’un chauffage : 44 px dès 142 px de contenu, puis ils cèdent, jamais sous 28 px ; la valeur garde 46 px, et un mot long la place qu’il lui faut', () => {
+/* ASSERTION MODIFIÉE (26/12, ADR 0424) : la valeur prend les deux écarts de 4 px, moins 1 px d'air de chaque côté — 52 px au lieu de 46, sans un pixel de moins aux carrés. */
+test('− et + d’un chauffage : 44 px dès 142 px de contenu, puis ils cèdent, jamais sous 28 px ; la valeur a 52 px, et un mot long la place qu’il lui faut', () => {
   const regle = variables(GABARIT['.o-gabarit > *']);
-  assert.equal(regle['--o-pas'], 'clamp(28px, calc((100cqi - 8px - max(46px, 6.2px * var(--o-mot, 0))) / 2), 44px)');
-  assert.deepEqual([regle['--o-pas-ecart'], regle['--o-reserve']], ['4px', 'calc(2 * var(--o-pas) + 8px)']);
-  const pas = (contenu, mot = 0) => Math.min(44, Math.max(28, (contenu - 8 - Math.max(46, 6.2 * mot)) / 2));
-  const place = (contenu, mot = 0) => contenu - 2 * pas(contenu, mot) - 8;
+  assert.equal(regle['--o-pas'], 'clamp(28px, calc((100cqi - 8px - max(46px, 6.5px * var(--o-mot, 0) - 6px)) / 2), 44px)');
+  assert.deepEqual([regle['--o-pas-ecart'], regle['--o-reserve']], ['4px', 'calc(2 * var(--o-pas) + 2px)']);
+  const pas = (contenu, mot = 0) => Math.min(44, Math.max(28, (contenu - 8 - Math.max(46, 6.5 * mot - 6)) / 2));
+  const place = (contenu, mot = 0) => contenu - 2 * pas(contenu, mot) - 2;
   // Le tableau de la conception (§ 4.1) : Objets, Pièces, vue perso, à 390, 360 et 320 px.
   assert.deepEqual(VUES.Objets.map(c => pas(c)), [44, 36.5, 28]);
   assert.deepEqual(VUES.Pièces.map(c => pas(c)), [44, 39.5, 29.5]);
   assert.deepEqual(VUES['vue perso'].map(c => pas(c)), [42.5, 35, 28]);
-  assert.deepEqual(VUES.Objets.map(c => place(c)), [46, 46, 43]);
-  // T18 : un mot de mode trop long élargit sa place. Mesurés à 10 px / 800 : « Frostschutz » 59,2 px, « Wyłączone » 55.
-  for (const [mot, largeur] of [['Frostschutz', 59.2], ['Wyłączone', 55]]) {
+  assert.deepEqual(VUES.Objets.map(c => place(c)), [52, 52, 49]);
+  // T18 : un mot de mode trop long élargit sa place. Mesurés à 11 px / 800 (26/12) : « Frostschutz » 64,1 px, « Wyłączone » 58.
+  for (const [mot, largeur] of [['Frostschutz', 64.1], ['Wyłączone', 58]]) {
     for (const contenu of [VUES.Objets[0], VUES.Objets[1]]) assert.ok(place(contenu, mot.length) >= largeur, mot + ' à ' + contenu + ' px de contenu : ' + place(contenu, mot.length).toFixed(1) + ' px pour ' + largeur);
     assert.ok(place(VUES.Objets[2], mot.length) < largeur, mot + ' à 320 px : il finit encore en « … » — les carrés ne descendent pas sous 28 px');
   }
   assert.ok(pas(142, 'Frostschutz'.length) < 44 && pas(142, 'Éco'.length) === 44 && pas(142, '22,0°'.length) === 44, 'les carrés ne cèdent qu’à un mot long');
-  // L'étiquette, en minuscules et en 700 (mesurée à 10 px) : de 10 à 8 px, d'après la place qui reste.
-  const etiquette = (contenu, n) => Math.min(10, Math.max(8, place(contenu) / (0.63 * n)));
-  const tient = (mot, largeur, contenu) => largeur * etiquette(contenu, mot.length) / 10 <= place(contenu) + 0.05;
+  /* L'étiquette, en minuscules et en 700 (mesurée à 10 px) : 11 px, et moins, jusqu'à 8, pour un mot trop large d'après sa largeur estimée (`emPhrase`). */
+  const etiquette = (contenu, mot) => Math.min(11, Math.max(8, place(contenu) / emPhrase(mot)));
+  const tient = (mot, largeur, contenu) => (largeur / 10 - 0.02 * mot.length) * etiquette(contenu, mot) <= place(contenu) + 0.05;
   for (const [mot, largeur] of [['Consigne', 46.4], ['Planning', 42.7], ['Manuel', 35.7], ['Sollwert', 40.5], ['Zeitplan', 40.8], ['Nastawa', 41.7], ['Schedule', 45.9]]) {
     for (const contenu of VUES.Objets) assert.ok(tient(mot, largeur, contenu), mot + ' à ' + contenu + ' px de contenu');
   }
-  // Ce qui finit encore en « … » : « Programma » à 320 px ; « Harmonogram » et « Programación » partout, même à 8 px — comme aujourd'hui.
-  assert.ok(tient('Programma', 56, VUES.Objets[0]) && tient('Programma', 56, VUES.Objets[1]) && !tient('Programma', 56, VUES.Objets[2]));
+  for (const mot of ['Consigne', 'Planning', 'Manuel']) for (const contenu of VUES.Objets.slice(0, 2)) assert.equal(etiquette(contenu, mot), 11, mot + ' : 11 px à ' + contenu);
+  // Ce qui finit encore en « … » : « Harmonogram » et « Programación », même à 8 px. ASSERTION MODIFIÉE (26/12, ADR 0424) : « Programma » tient maintenant à 320 px aussi.
+  for (const contenu of VUES.Objets) assert.ok(tient('Programma', 56, contenu), 'Programma à ' + contenu);
   for (const [mot, largeur] of [['Harmonogram', 69.2], ['Programación', 67.8]]) assert.ok(!tient(mot, largeur, VUES.Objets[0]), mot);
 });
 
@@ -352,52 +359,43 @@ test('− et + d’un chauffage : 44 px dès 142 px de contenu, puis ils cèdent
  * Mesurés dans la démo (Manrope, 15/10) : un relevé de huit caractères (« 1,47 kWh », « 12,4 kWh » — des chiffres de même chasse)
  * fait 59,2 px en 13 px / 800 ; le mot de la pastille, en 11 px / 700, et « Aujourd’hui », en 10 px / 700, dans les sept langues. */
 const KWH = 59.2;
-const MOTS_PASTILLE = [['Protégée', 49.5], ['Protected', 53.4], ['Geschützt', 56.1], ['Beveiligd', 48.7], ['Protetta', 44.4], ['Protegido', 52.6], ['Chronione', 56.3]];
 const JOURS = [['Aujourd’hui', 56.5], ['Today', 28.7], ['Heute', 29.6], ['Vandaag', 41.8], ['Oggi', 22.6], ['Hoy', 18.8], ['Dziś', 20.7]];
 
-test('la ligne d’une prise : les kWh de 13 à 10,5 px dans ce que laisse la bascule ; protégée, la pastille, dont le mot s’efface sous 140 px', () => {
-  assert.equal(GABARIT['.o-gab-valeur[data-kwh]'], 'font-size: clamp(10.5px, calc((100cqi - var(--o-reserve)) / (0.6 * var(--o-n, 8))), 13px);');
-  assert.equal(GABARIT['.o-gabarit > [data-pastille]'], '--o-reserve: calc(100cqi - 51px);');
-  assert.equal(GABARIT['.o-gab-pastille-mot'], 'font-size: clamp(9.5px, calc((100cqi - 89px) / (0.63 * var(--o-n, 8))), 11px);');
-  assert.ok(CSS.includes('@container (width < 140px) {\n  .o-gab-pastille-mot { display: none; }\n  .o-gabarit > [data-pastille] { --o-reserve: 36px; }\n}'), 'sous 140 px de contenu, le cadenas seul');
+/* ASSERTION MODIFIÉE (26/12, ADR 0424) : les kWh gardent 11 px et se resserrent ; protégée, le cadenas seul — le mot « Protégée » les réduisait à 10,6 px, et « Aujourd'hui » à 8. */
+test('la ligne d’une prise : les kWh de 13 à 11 px dans ce que laisse la bascule ; protégée, le cadenas seul', () => {
+  assert.equal(GABARIT['.o-gab-valeur[data-kwh]'], 'font-size: clamp(11px, calc((100cqi - var(--o-reserve)) / (0.6 * var(--o-n, 8))), 13px); letter-spacing: clamp(-.29px, calc((100cqi - var(--o-reserve)) / var(--o-n, 8) - 6.6px), 0px);');
+  assert.equal(GABARIT['.o-gabarit > [data-pastille]'], undefined, 'plus de place à part');
+  assert.equal(GABARIT['.o-gab-pastille-mot'], undefined, 'ni de mot');
   // La carte : au gabarit, la puissance en haut, la place de sa bascule (46 px et 8 d'écart), et la ligne de commandes de 44 px sous ses 9 px d'air.
   const prise = APP.slice(APP.indexOf('function RoomPriseCard('), APP.indexOf('\n}\n', APP.indexOf('function RoomPriseCard(')));
-  for (const morceau of ["className={'o-rmcard o-gabarit' + (v.muet ? ' o-panne' : '')}", '{chiffre && <ChiffreHaut v={pp.v} u={pp.u} />}', "'--o-reserve': v.protegee ? undefined : '54px'",
+  for (const morceau of ["className={'o-rmcard o-gabarit' + (v.muet ? ' o-panne' : '')}", '{chiffre && <ChiffreHaut v={pp.v} u={pp.u} />}', "'--o-reserve': v.protegee ? '36px' : '54px'",
     "minHeight: 'calc(var(--o-pied-haut, 14px) + 44px)'", '<RmBascule className="o-seul-large"', 'className="o-prise-pied o-seul-large"']) {
     assert.ok(prise.includes(morceau), 'la carte d’une prise : ' + morceau);
   }
   // Les majorants tiennent : 0,6 em par caractère pour les kWh, 0,63 pour les mots.
   assert.ok(KWH / 13 / 8 <= 0.6);
-  for (const [mot, largeur] of [...MOTS_PASTILLE.map(([m, l]) => [m, l / 11]), ...JOURS.map(([m, l]) => [m, l / 10])]) assert.ok(largeur / mot.length <= 0.63, mot);
-  const kwh = (place) => Math.min(13, Math.max(10.5, place / (0.6 * 8)));
-  const etiquette = (place, n) => Math.min(10, Math.max(8, place / (0.63 * n)));
+  for (const [mot, largeur] of JOURS) assert.ok(emPhrase(mot) >= largeur / 10 - 0.02 * mot.length, mot);
+  const kwh = (place) => Math.min(13, Math.max(11, place / (0.6 * 8)));
+  const largeurKwh = (place) => KWH * kwh(place) / 13 + 8 * Math.min(0, Math.max(-0.29, place / 8 - 6.6));
+  const etiquette = (place, mot) => Math.min(11, Math.max(8, place / emPhrase(mot)));
   // Une prise libre : les kWh et « Aujourd’hui » tiennent dans ce que laisse la bascule, partout.
   for (const [vue, contenus] of Object.entries(VUES)) {
     for (const contenu of contenus) {
       const place = contenu - 54;
-      assert.ok(KWH * kwh(place) / 13 <= place, vue + ', ' + contenu + ' px : les kWh en ' + kwh(place).toFixed(2) + ' px font ' + (KWH * kwh(place) / 13).toFixed(1) + ' px pour ' + place);
-      for (const [mot, largeur] of JOURS) assert.ok(largeur * etiquette(place, mot.length) / 10 <= place, vue + ', ' + contenu + ' px : ' + mot);
+      assert.ok(largeurKwh(place) <= place, vue + ', ' + contenu + ' px : les kWh en ' + kwh(place).toFixed(2) + ' px font ' + largeurKwh(place).toFixed(1) + ' px pour ' + place);
+      for (const [mot, largeur] of JOURS) assert.ok((largeur / 10 - 0.02 * mot.length) * etiquette(place, mot) <= place, vue + ', ' + contenu + ' px : ' + mot);
     }
   }
   // Le tableau de la conception (§ 4.1) : 88, 73 et 53 px pour les kWh dans Objets — en 13, 13 et 11 px.
   assert.deepEqual(VUES.Objets.map(c => c - 54), [88, 73, 53]);
   assert.deepEqual(VUES.Objets.map(c => Math.round(kwh(c - 54) * 100) / 100), [13, 13, 11.04]);
-  // 10,5 et non 11 : une vue personnelle de 320 px laisse 50 px, et « 1,47 kWh » en fait 50,1 en 11 px.
-  assert.ok(KWH * 11 / 13 > VUES['vue perso'][2] - 54, 'en 11 px, il finissait en « … »');
-  // Protégée, à partir de 140 px de contenu : la pastille et son mot, l'écart, puis 51 px pour les kWh.
-  const taille = (contenu, n) => Math.min(11, Math.max(9.5, (contenu - 89) / (0.63 * n)));
+  // Une vue personnelle de 320 px laisse 50 px, et « 1,47 kWh » en fait 50,1 en 11 px : c'est là qu'il se resserre.
+  assert.ok(KWH * 11 / 13 > VUES['vue perso'][2] - 54 && largeurKwh(50) < 48, 'resserré, il tient');
+  // Protégée : le cadenas seul (26 px) et l'écart, partout ; les kWh ont le reste, en 13 px à 390 et 360 px d'écran, et « Aujourd’hui » ses 11 px.
   for (const [vue, contenus] of Object.entries(VUES)) {
-    for (const contenu of contenus.filter(c => c >= 140)) {
-      for (const [mot, largeur] of MOTS_PASTILLE) {
-        const rangee = 7 + 12 + 4 + largeur * taille(contenu, mot.length) / 11 + 7 + 8 + KWH * kwh(51) / 13;
-        assert.ok(rangee <= contenu, vue + ', ' + contenu + ' px : « ' + mot + ' » — ' + rangee.toFixed(1) + ' px');
-      }
-    }
-    // En dessous, le cadenas seul (26 px) et l'écart : les kWh ont le reste.
-    for (const contenu of contenus.filter(c => c < 140)) assert.ok(KWH * kwh(contenu - 36) / 13 <= contenu - 34, vue + ', ' + contenu + ' px');
+    for (const contenu of contenus) assert.ok(largeurKwh(contenu - 36) <= contenu - 34, vue + ', ' + contenu + ' px');
+    for (const contenu of contenus.slice(0, 2)) assert.deepEqual([kwh(contenu - 36), etiquette(contenu - 36, 'Aujourd’hui')], [13, 11], vue + ', ' + contenu + ' px');
   }
-  // La pastille garde son mot à 390 px dans Objets et dans une pièce ; jamais dans une vue personnelle (139 px).
-  assert.deepEqual(Object.values(VUES).map(c => c.map(x => x >= 140)), [[true, false, false], [true, false, false], [false, false, false]]);
 });
 
 /* ── Le ménage (passe téléphone, tâche 6 ; § 6 de la conception) ─────────────────────────────────────────────────── */

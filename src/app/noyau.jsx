@@ -160,7 +160,8 @@ const indexLu = () => !!(LOGGIA_INDEX && LOGGIA_INDEX.entityMeta);
 function useGardeSwitch(S, id, actif = true) {
   const sw = actif && String(id).indexOf('switch.') === 0 && !cvEstLumiere(id);
   const prise = sw && priseDe(S, id).prise;
-  const lu = indexLu();
+  // Une sirène se reconnaît à son nom : l'index n'a rien à en dire, et l'éteindre n'attend pas qu'il soit lu (24/12, U3).
+  const lu = indexLu() || (sw && estSirene(id, (S || {})[id]));
   const lecture = useEtatPrises(sw && (prise || !lu));
   return { prise, garde: sw && gardeDeSwitch(lecture, id, { reconnue: prise, indexLu: lu }) };
 }
@@ -531,9 +532,9 @@ function ctxCapteurs() {
 let PLANTES_LUES = null;
 function plantesDeLaMaison(S) {
   // `plantsCfg()` rend un tableau neuf à chaque appel : c'est son CONTENU (quelques lignes) qui fait la clé, pas son identité.
-  const cfg = plantsCfg(), cle = JSON.stringify(cfg) + '|' + locale();
-  if (!PLANTES_LUES || PLANTES_LUES.S !== S || PLANTES_LUES.ix !== LOGGIA_INDEX || PLANTES_LUES.cle !== cle) {
-    PLANTES_LUES = { S, ix: LOGGIA_INDEX, cle, p: plantesMaison(S || {}, ctxCapteurs(), cfg, comparerTextes) };
+  const cfg = plantsCfg(), cle = JSON.stringify(cfg) + '|' + locale(), K = composes(LOGGIA_INDEX);
+  if (!PLANTES_LUES || PLANTES_LUES.S !== S || PLANTES_LUES.ix !== LOGGIA_INDEX || PLANTES_LUES.cle !== cle || PLANTES_LUES.K !== K) {
+    PLANTES_LUES = { S, ix: LOGGIA_INDEX, cle, K, p: plantesMaison(S || {}, ctxCapteurs(), cfg, comparerTextes) };
   }
   return PLANTES_LUES.p;
 }

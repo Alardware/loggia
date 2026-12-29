@@ -19,12 +19,13 @@
  */
 import { useState, useMemo, useEffect, useRef, useCallback, Suspense } from 'react';
 import { tr, trN, locale } from './i18n.js';
-import { Fi } from './ui.jsx';
+import { Fi, useLaisser } from './ui.jsx';
 import { listesTodo, rangerTodos, joursDeRetard, deLaListe, ONGLETS_RAPPELS, peutCreer, peutCocher, peutSupprimer } from './todos.js';
 import { cfgVal, cfgSet } from './state.js';
 import { useOptimiste } from './optimiste.js';
 import { CARTE_RAIL } from './styles.js';
 import { lazyRecharge } from './recharge.js';
+import { encreDe } from './ambrevif.js';
 
 /* Chargés à la demande (ADR 0145, 0315) : le formulaire s'ouvre sur le « + »,
  * la carte des courses n'existe que s'il y a une liste d'achats. */
@@ -101,6 +102,9 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null, 
   const [ouvert, setOuvert] = useState(null);
   const [onglet, setOnglet] = useState('aujourdhui');
   const [nouveau, setNouveau] = useState(false);
+  const quitter = useLaisser();
+  // Une tâche à la fois : passer de l'une à l'autre quitte la première (27/12, ADR 0432). La clé, plus bas : chacune ses champs.
+  const ouvrir = (t) => (ouvert && ouvert.cle !== t.cle ? quitter(() => setOuvert(t)) : setOuvert(t));
   /* L'heure qui tourne fait passer une tâche en retard sans qu'on touche à
    * rien : on se relit toutes les minutes. */
   const [minute, setMinute] = useState(() => Date.now());
@@ -135,7 +139,7 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null, 
         {/* Le « + » n'existe que s'il y a une liste OÙ écrire : une liste en
           * lecture seule renverrait le geste refusé, sans un mot. */}
         {onAjouter && creables.length > 0 && (
-          <button type="button" onClick={() => setNouveau(v => !v)} aria-label={tr('Nouveau rappel')} aria-expanded={nouveau}
+          <button type="button" onClick={() => (nouveau ? quitter(() => setNouveau(false)) : setNouveau(true))} aria-label={tr('Nouveau rappel')} aria-expanded={nouveau}
             style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text1)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             <Fi i="plus" size={13} />
           </button>
@@ -146,7 +150,7 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null, 
         <Suspense fallback={null}><NouveauRappel hass={hass} listes={creables} onAjouter={onAjouter} onChange={onChange} onClose={() => setNouveau(false)} /></Suspense>
       )}
       {ouvert && (
-        <Suspense fallback={null}><ArticleTodo hass={hass} t={ouvert} onClose={() => setOuvert(null)} onChange={onChange} /></Suspense>
+        <Suspense fallback={null}><ArticleTodo key={ouvert.cle} hass={hass} t={ouvert} onClose={() => setOuvert(null)} onChange={onChange} /></Suspense>
       )}
 
       {/* Une puce par liste (`pucesliste.jsx`, chargé à la demande), sur UNE ligne ; la choisie, en bleu plein. */}
@@ -176,7 +180,7 @@ function Rappels({ hass = null, taches = null, onFait = null, onAjouter = null, 
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {montrees.map(t => <LigneRappel key={t.cle} t={t} onFait={onFait} cochable={peutCocher(S[t.listeId])} maintenant={new Date(minute)} onOuvrir={onChange && (peutCocher(S[t.listeId]) || peutSupprimer(S[t.listeId])) ? setOuvert : null} />)}
+        {montrees.map(t => <LigneRappel key={t.cle} t={t} onFait={onFait} cochable={peutCocher(S[t.listeId])} maintenant={new Date(minute)} onOuvrir={onChange && (peutCocher(S[t.listeId]) || peutSupprimer(S[t.listeId])) ? ouvrir : null} />)}
         {!montrees.length && (
           <div style={{ padding: 12, borderRadius: 12, background: 'var(--o-s2)', fontSize: 12.5, color: 'var(--o-text2)' }}>
             {onglet === 'aujourdhui' ? tr('Rien à faire aujourd’hui') : tr('Rien de prévu.')}
@@ -282,7 +286,7 @@ export function BandeauCollecte({ prochain = null, heureSortie = null, sorti = f
       background: sorti ? 'var(--o-s2)' : 'rgba(' + teinte + ',.10)',
       border: '1px solid ' + (sorti ? 'transparent' : 'rgba(' + teinte + ',.38)') }}>
       <span aria-hidden="true" style={{ width: 38, height: 38, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: sorti ? 'rgba(var(--o-ok-rgb),.16)' : 'rgba(' + teinte + ',.18)', color: sorti ? 'var(--o-ok)' : 'rgb(' + teinte + ')' }}>
+        background: sorti ? 'rgba(var(--o-ok-rgb),.16)' : 'rgba(' + teinte + ',.18)', color: sorti ? 'var(--o-ok)' : encreDe(teinte) }}>
         <Fi i={sorti ? 'check' : 'trash'} size={16} />
       </span>
       {/* Un appui sur le texte ouvre les prochains passages de chaque bac (ADR 0401, C11). */}

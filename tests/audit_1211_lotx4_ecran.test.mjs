@@ -145,8 +145,9 @@ test('sa fiche : le mot, qui la coupe, plus aucune commande — et la rangée o�
 });
 
 test('la recherche n’offre pas « Basculer » pour une ampoule sans courant', () => {
-  const entete = lire('src/chrome/entete.jsx');
-  assert.ok(entete.includes("const togglable = !pont && !sirene && !garde && !coupeePar(st) && (dom === 'light' || dom === 'switch' || dom === 'fan');"));
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U10 ; ADR 0418) : la recherche vit dans son fichier, à la demande.
+  const recherche = lire('src/chrome/recherche.jsx');
+  assert.ok(recherche.includes("const togglable = !pont && !sirene && !garde && !coupeePar(st) && (dom === 'light' || dom === 'switch' || dom === 'fan');"));
 });
 
 // ── La liste « Alimentée par » ───────────────────────────────────────────────

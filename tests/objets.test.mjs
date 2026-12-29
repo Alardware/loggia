@@ -325,7 +325,8 @@ test('Objets : le distributeur est actif quand il distribue, et son appareil ne 
     'export async function load(url, ctx, next) {',
     "  if (!url.endsWith('/src/App.jsx?objets')) return next(url, ctx);",
     '  const r = await next(url.slice(0, -7), ctx);',
-    "  return { ...r, source: String(r.source) + ';export { objetsDeLaMaison, croqKeys };' };",
+    // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+    "  return { ...r, source: String(r.source) + ';export { croqKeys }; export { objetsDeLaMaison } from \"./vues/objets.jsx\";' };",
     '}',
   ].join('\n')));
   const { setLoggiaState } = await import('../src/state.js');

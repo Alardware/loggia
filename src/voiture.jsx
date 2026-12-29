@@ -2,9 +2,10 @@
  *
  * Chargées à la demande (`CarteVoiture`, `FicheVoiture` ; cartes/compose.jsx) : une maison sans voiture n'en télécharge rien.
  *
- *  - LA CARTE LARGE (184), le gabarit des cartes IoT : la plaque en haut, le pourcentage NOMMÉ à droite (« Batterie » ou
- *    « Carburant »), le nom 15 px SOUS la plaque, la phrase dessous (« En charge · 1 h 40 », « Verrouillée · 312 km »,
- *    « Ouverte »), et en bas la BARRE de la batterie, le trait de sa limite de charge quand la voiture la publie ;
+ *  - LA CARTE LARGE (184), le gabarit des cartes IoT : la plaque en haut, le pourcentage NOMMÉ dans l'autre coin (« Batterie »
+ *    ou « Carburant »), le nom 15 px SOUS la plaque, la phrase dessous (« En charge · 1 h 40 », « Verrouillée · 312 km »,
+ *    « Ouverte »), la voiture en grand (ADR 0420), et en bas la BARRE de la batterie, le trait de sa limite de charge quand la
+ *    voiture la publie ;
  *  - LA COMPACTE (88) : la plaque, le nom, la phrase, le pourcentage à droite, la barre en fil au bas ;
  *  - muette : la plaque grise, la phrase « Indisponible depuis 14:20 » en rouge, comme la borne.
  * La fiche : une feuille À ONGLETS, UNE croix (l'en-tête commun) — Voiture, Charge, Climat, Historique ; un onglet n'existe que
@@ -29,6 +30,7 @@ import { EnteteFiche, FicheOnglets, PanneauOnglet, PETITES_CAPITALES, filet, use
 import { PANNEAU, RANGEE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
 import DessinVoiture from './dessinvoiture.jsx';
 import { vueVoiture, idPrincipal, pointsDe, kmParJour, sessionsCharge } from './voiturevue.js';
+import { vif } from './ambrevif.js';
 
 // « Voir sur la carte » : la carte de HA, centrée sur la voiture, chargée à la demande, Leaflet compris (ADR 0321).
 const FeuilleCarte = lazyRecharge(() => import('./feuillecarte.jsx'));
@@ -54,7 +56,7 @@ function Barre({ v, haut = 6, trait = true }) {
   const limite = v.charge && v.charge.limite && v.charge.limite.unite === '%' ? Math.max(0, Math.min(100, v.charge.limite.n)) : null;
   return (
     <div aria-hidden="true" data-barre="" style={{ position: 'relative', height: haut, borderRadius: haut / 2, background: 'var(--o-well)' }}>
-      <div className={v.enCharge ? 'vo-remplit' : undefined} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: pct + '%', borderRadius: haut / 2, background: couleurBarre(v) }} />
+      <div className={v.enCharge ? 'vo-remplit' : undefined} style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: pct + '%', borderRadius: haut / 2, background: vif(couleurBarre(v)) }} />
       {trait && limite != null && limite < 100 && <div data-limite="" style={{ position: 'absolute', left: 'calc(' + limite + '% - 1px)', top: -3, bottom: -3, width: 2, borderRadius: 1, background: 'var(--o-text2)' }} />}
     </div>
   );
@@ -105,16 +107,11 @@ export function CarteVoiture({ c, hass, nom = null, chip = false, onOpen = null,
     <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} data-voiture=""
       style={{ ...RM_CARD_HAUT, position: 'relative', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE }}>
       {onOpen && <Surface onClick={onOpen} label={label} />}
-      {/* Le dessin de la voiture en filigrane, au-dessus de la barre, sans la borne (son choix B du 24/11) : il dit l'état d'un
-        * coup d'œil — le câble vert branchée, le courant qui coule en charge, une portière ouverte en ambre. Pas pour une muette. */}
-      {!v.mort && (
-        <span aria-hidden="true" data-filigrane="" style={{ position: 'absolute', right: 8, bottom: 26, width: 112, opacity: 0.6, pointerEvents: 'none' }}>
-          <DessinVoiture etat={etatDessin(v)} borne={false} largeur={112} />
-        </span>
-      )}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {ch && <ChiffreNommeHaut v={ch.v} u={ch.u} nom={ch.nom} couleur={couleurChiffre(ch)} />}
+        {/* La photo prend le bas à droite : le pourcentage monte dans le coin du haut, sur la carte large aussi (ADR 0420). */}
+        {ch && <span data-coin="" className="o-seul-large" style={{ display: 'flex', alignItems: 'flex-start', height: 38, flexShrink: 0 }}><ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={couleurChiffre(ch)} /></span>}
       </div>
       {/* Le nom sous la plaque, comme sur toutes les cartes (`RM_MILIEU`) ; sa colonne reste en haut (`RM_GAUCHE`). */}
       <div style={RM_MILIEU}>
@@ -122,8 +119,11 @@ export function CarteVoiture({ c, hass, nom = null, chip = false, onOpen = null,
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={couleurChiffre(ch)} />}
       </div>
+      {/* La voiture, EN GRAND et sans transparence, sans la borne (son choix du 25/12, ADR 0420 ; elle était en filigrane de 112 px) :
+        * elle dit l'état d'un coup d'œil — le câble vert branchée, le courant qui coule en charge, une portière ouverte. Pas pour une
+        * muette. Elle prend la place ENTRE le texte et la barre, et cède devant une phrase longue ou un nom sur deux lignes (`.vo-carte`). */}
+      {!v.mort && <span aria-hidden="true" data-photo="" data-long={v.phrase.texte.length > 22 ? '' : undefined} className="vo-carte"><DessinVoiture etat={etatDessin(v)} borne={false} largeur={320} /></span>}
       {!v.mort && ch && ch.batterie && <div data-pied="" style={{ marginTop: 'auto', paddingTop: 10 }}><Barre v={v} /></div>}
     </div>
   );

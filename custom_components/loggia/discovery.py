@@ -30,6 +30,7 @@ from homeassistant.helpers import (
     entity_registry as er,
 )
 
+from .appareils_registre import appareils_par_id
 from .chauffage_familles import PLATEFORME_BT, capteur_poele, commandes_par, famille
 from .meteo import role_meteo
 from .tarifs import role_tarif
@@ -148,7 +149,7 @@ def _appareils(hass: HomeAssistant, autorise: Any = None) -> list[dict[str, Any]
         permis = {e.device_id for e in er.async_get(hass).entities.values()
                   if e.device_id and e.disabled_by is None and autorise(e.entity_id)}
     sortie = []
-    for d in reg.devices.values():
+    for d in appareils_par_id(reg).values():
         if d.disabled_by is not None:
             continue
         if permis is not None and d.id not in permis:

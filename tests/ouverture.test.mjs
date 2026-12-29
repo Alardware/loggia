@@ -48,7 +48,8 @@ test('un geste pose son réglage, garde les autres, et s’efface revenu à rien
 
 test('le dessin et le genre suivent la classe', () => {
   assert.equal(O.dessinOuverture('door'), 'porte');
-  assert.equal(O.dessinOuverture('garage_door'), 'porte');
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : une porte de garage a son dessin.
+  assert.equal(O.dessinOuverture('garage_door'), 'garage');
   assert.equal(O.dessinOuverture('window'), 'fenetre');
   assert.equal(O.dessinOuverture('opening'), 'fenetre');
   assert.equal(O.auMasculin('opening'), true);

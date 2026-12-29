@@ -39,7 +39,8 @@ register('data:text/javascript,' + encodeURIComponent([
   "  if (!url.endsWith('/src/App.jsx?piles')) return next(url, ctx);",
   "  const r = await next(url.slice(0, -'?piles'.length), ctx);",
   // Passe bis (17/10, point 2) : `deriveNotifs`, pour que l'Accueil et la carte Piles soient jugés côte à côte.
-  "  return { ...r, source: String(r.source) + ';export { RoomPilesCard, FicheGroupe, PileRepere, RangeePile, jugerObjet, objetsDeLaMaison, estDehors, vueMesure, deriveNotifs };' };",
+  // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+  "  return { ...r, source: String(r.source) + ';export { RoomPilesCard, FicheGroupe, PileRepere, RangeePile, estDehors, vueMesure, deriveNotifs }; export { jugerObjet, objetsDeLaMaison } from \"./vues/objets.jsx\";' };",
   '}',
 ].join('\n')));
 const { setLoggiaState } = await import('../src/state.js');

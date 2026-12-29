@@ -121,7 +121,8 @@ test('§ 4 : la courbe — 24 heures en 400 × 120, les bandes hors du bon, les 
 
 test('§ 4 : sous la barre, le nom de la zone où l’on est, toujours ; les autres s’ils tiennent sous leur bande', () => {
   const co2 = M.motsBarre(barreMesure('co2', 1659));
-  assert.deepEqual(co2.map(m => [m.t, m.on]), [['Bon', false], ['Moyen', false], ['Confiné', true]]);
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : la jauge part de 400 ppm, la bande « Excellent » a la place de son nom.
+  assert.deepEqual(co2.map(m => [m.t, m.on]), [['Excellent', false], ['Bon', false], ['Moyen', false], ['Confiné', true]]);
   assert.ok(co2.every(m => m.pos > 0 && m.pos < 100));
   const temp = M.motsBarre(barreMesure('temp', 21.4));
   assert.deepEqual(temp.map(m => [m.t, m.on]), [['Idéal', true], ['Bon', false]]);

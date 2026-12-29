@@ -3,7 +3,7 @@
 import { useState, useMemo, useRef, useEffect, useCallback, Suspense } from 'react';
 import { formatEcran, vuePiecesDe, poserVuePieces, grilleDuFormat, poserGrille, sansPart } from '../disposition.js';
 import { cfgVal, cfgSet, accueilDuProfil, cfgRecue, appareilPropre, LOGGIA_RESOLVED, compteOrdinaire, plateformeDe, appareilDe, voisinsDe, nomAppareilDe, medPlayers, LOGGIA_INDEX, secAlarm, switchLights, ficheAppareil, enHaids, enBorne, enBornes } from '../state.js';
-import { CIEL_HA, CIEL_SOMBRES } from '../wxpresets.js';
+import { CIEL_HA, CIEL_SOMBRES, cielDe } from '../wxpresets.js';
 import { enPanne, gestesCover } from '../outils.js';
 import { uniteTemp } from '../unites.js';
 import { phraseRobot, phaseRobot } from '../robots.js';
@@ -24,7 +24,7 @@ import { sourceCollecte, prochaineCollecte, jourIso, sortiPour } from '../collec
 import { seuilCo2, pireCapteur, actionAerer, ventilationVeille, voletsDeLaZone } from '../air.js';
 import { TYPES_PRISE, dureePrise } from '../prises.js';
 import { lireEtatPrises, gardeDeSwitch } from '../prisesetat.js';
-import { veilleusesLues, estEpargnee } from '../lumieres.js';
+import { veilleusesLues, estEpargnee, phraseEteintes } from '../lumieres.js';
 import { lireLecteur, nomLecteur, phraseLecteur, compteLecteurs } from '../lecteur.js';
 import { WIDGETS_OPTION, prochainSoleil, styleDe, STYLES_WIDGETS, NOMS_STYLES } from '../horloge.js';
 import { useDerniersEvenements } from '../historique.jsx';
@@ -54,7 +54,7 @@ import { FeuilleHistorique } from '../edition/coquilles.jsx';
 import { PIECES, habillagePiece } from '../app/pieces.jsx';
 import { CarteAjout, BandeauEdition } from '../edition/briques.jsx';
 import { Header } from '../chrome/entete.jsx';
-import { zonesQuiChauffent } from '../vues/objets.jsx';
+import { zonesQuiChauffent } from '../cartes/chauffage.jsx';
 import { voletsCommandables } from '../vues/volets.jsx';
 import { ActionsMoment } from './actionsmoment.jsx';
 import { useAbsence, CarteAbsence } from './absence.jsx';
@@ -64,7 +64,7 @@ import { APPUI_LONG_MS, avalerProchainClic } from '../glisser.js';
 import { phraseAbsence } from '../absence.js';
 import { motCo2, zoneCo2, ChoixCamDispo, EDIT_BTN } from '../cartescustom/galerie.jsx';
 import { motPresence, initialesPersonne } from '../presence.js';
-import { PuceToutEteindre, ACC_CACHES_DEFAUT, ACC_AJOUTEES_DEFAUT, elaguerHisto, ACC_MAIN, ACC_RAIL, ACC_RENOMME, poserFantome, tailleParDefaut, cielSoleil, heureLocale, APPAREIL_ACTIF, LigneMoment, nomDuCycle, WeatherFx, Num, Skel, CartePieceEdition, PieceCard, FavorisAccueil, ScenariosAccueil, PlanPieces, CarteAttention, OngletsAccueil, ACC_NOMS, WeatherGL, FeuilleAgenda, FichePiece, BRIQUES_PIECE } from './briques.jsx';
+import { PuceToutEteindre, ACC_CACHES_DEFAUT, ACC_AJOUTEES_DEFAUT, elaguerHisto, ACC_MAIN, ACC_RAIL, ACC_RENOMME, poserFantome, tailleParDefaut, cielSoleil, heureLocale, APPAREIL_ACTIF, LigneMoment, HeureBandeau, nomDuCycle, WeatherFx, Num, Skel, CartePieceEdition, PieceCard, FavorisAccueil, ScenariosAccueil, PlanPieces, CarteAttention, OngletsAccueil, ACC_NOMS, WeatherGL, FeuilleAgenda, FichePiece, BRIQUES_PIECE } from './briques.jsx';
 import { annulable } from '../annuler.js';
 import { lazyRecharge } from '../recharge.js';
 import { SapinNoel } from '../sapin.jsx';
@@ -72,6 +72,7 @@ import { nomIntegration, integrationDeLaPanne } from '../nomsintegrations.js';
 import { statutEnPanne, statutsEnPanne } from '../borne.js';
 import { composes, quandComposes } from '../composesboot.js';
 import { soleilCouche } from '../nuitecran.js';
+import { vif, encreDe } from '../ambrevif.js';
 
 /* Les prochains passages de chaque bac : la feuille s'ouvre d'un appui sur le bandeau, et n'est chargée qu'à ce moment-là. */
 const FicheCollecte = lazyRecharge(() => import('../fichecollecte.jsx'));
@@ -737,7 +738,10 @@ function useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx }) {
   /* Le choix du ciel en édition : les icônes météo de Loggia (`WeatherIco`), plus huit emojis dont le dessin changeait
    * d'Android à Windows (audit du 08/12, A12). */
   const modes = [['sun', tr('Soleil')], ['partly', tr('Éclaircies')], ['clouds', tr('Nuageux')], ['wind', tr('Vent')], ['rain', tr('Pluie')], ['snow', tr('Neige')], ['storm', tr('Orage')], ['night', tr('Nuit')]];
-  return { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, modes };
+  /* Le soleil se lève DERRIÈRE le nom et les chiffres (27/12, U35, ADR 0430) : en thème sombre, le blanc s'y perdait. Une ombre douce passe
+   * derrière eux tant qu'il est de ce côté — entière jusqu'au tiers du jour, partie à la moitié —, et seulement s'il se voit. */
+  const levant = cielDe(cond3d).cover > 0.7 || arcCiel < -0.04 ? 0 : Math.round(Math.max(0, Math.min(1, (0.55 - arcCiel) / 0.2)) * 100) / 100;
+  return { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, levant, modes };
 }
 
 /* Les caméras de l’Accueil et leur dernier événement (ADR 0031).
@@ -859,9 +863,10 @@ function useRailAccueil({ a, wide }) {
     try { ro = new ResizeObserver(demander); ro.observe(el); ro.observe(document.body); } catch { /* sans ResizeObserver : défilement et redimensionnement suffisent */ }
     railFin.current = () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', demander); window.removeEventListener('resize', demander); if (ro) ro.disconnect(); };
   }, []);
-  const voirMoment = () => {
+  // `voirSection` : « En ce moment », ou « À surveiller » depuis la phrase du bandeau (24/12, audit des utilisateurs, U12 ; ADR 0418).
+  const voirSection = (sec) => {
     if (wide) {
-      const el = document.querySelector('[data-sec="moment"]');
+      const el = document.querySelector('[data-sec="' + sec + '"]');
       /* La colonne qui défile (04/10) : on la fait défiler ELLE, pas la page —
        * `scrollIntoView` emmenait aussi la fenêtre. Elle tient toujours à
        * l'écran : si elle ne défile pas, la section est déjà sous les yeux.
@@ -880,7 +885,8 @@ function useRailAccueil({ a, wide }) {
     }
     setPageDemandee(1);
   };
-  return { pageDemandee, setPageDemandee, pieceCo2Max, poserRail, voirMoment };
+  const voirMoment = () => voirSection('moment');
+  return { pageDemandee, setPageDemandee, pieceCo2Max, poserRail, voirMoment, voirSection };
 }
 
 /* Les lumières, les volets et le climat des pièces de l’Accueil.
@@ -994,6 +1000,8 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
    * sur « éteindre », et le bouton ne ferait plus rien. Pas de question ici : sa carte, sa fiche demandent. */
   // L'ordre parti (le moteur d'actions ne l'a pas refusé sur place), l'écran le montre d'avance ; `S` : les états d'AVANT le geste.
   const avancerSiParti = (r, ids, on, S) => { if (r != null) avancerLumieres(ids, on, S); return r; };
+  // Les lampes allumées de ces pièces que `ids` n'éteint pas : le bandeau les dit (24/12, U5).
+  const restentAllumees = (noms, ids) => [...new Set(noms.flatMap(n => (roomLightsOf(n) || []).filter(l => l.on).map(l => l.id)))].filter(id => ids.indexOf(id) < 0);
   const toggleRoomLights = (name) => {
     // Les veilleuses pas encore lues : on ne sait pas quoi épargner, rien ne part (B15).
     if (veilleuses == null) return;
@@ -1008,7 +1016,7 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     const ids = (svc === 'turn_off' ? libres : ms).map(l => l.id);
     if (!ids.length) return;
     // Rattrapable cinq secondes (06/11, étape 7).
-    annulable(svc === 'turn_off' ? tr('{piece} : lumières éteintes', { piece: name }) : tr('{piece} : lumières allumées', { piece: name }),
+    annulable(svc === 'turn_off' ? phraseEteintes(restentAllumees([name], ids), S, veilleuses, name) : tr('{piece} : lumières allumées', { piece: name }),
       () => avancerSiParti(commanderService(dashHass, ids, 'homeassistant', svc, { entity_id: ids }), ids, svc === 'turn_on', S));
   };
   /* « Tout éteindre » de l'en-tête des Pièces (sa maquette du 08/11) : les lampes allumées des pièces à l'écran, par les règles du
@@ -1021,7 +1029,7 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
     const gardee = (l) => String(l.id).indexOf('switch.') === 0 && !cvEstLumiere(l.id) && gardeDeSwitch(lecture, l.id, { reconnue: priseDe(S, l.id).prise, indexLu: indexLu() });
     return [...new Set(noms.flatMap(n => (roomMainsOf(n) || []).filter(l => l.on && !gardee(l)).map(l => l.id)))];
   };
-  const eteindrePieces = (ids) => annulable(tr('Lumières éteintes'),
+  const eteindrePieces = (ids, noms) => annulable(phraseEteintes(restentAllumees(noms, ids), (dashHass && dashHass.states) || {}, veilleuses),
     () => avancerSiParti(commanderService(dashHass, ids, 'homeassistant', 'turn_off', { entity_id: ids }), ids, false, (dashHass && dashHass.states) || {}));
   // ── Volets et clim par pièce : les minis des tuiles ──────────────────────
   // Agir sans ouvrir la pièce. Double chemin de rattachement, comme les
@@ -1236,20 +1244,13 @@ function ligneFaits(tete, faits, temperature) {
   return morceaux.join(', ');
 }
 
-function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, couleurAcc, editMode, faits, metricDiv, modes, nEnCours, onNav, onOpenRoom, ouvStat, pieceCo2Max, points, salut, setOverride, userName, voirMoment, wx, wxFx }) {
+function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, couleurAcc, editMode, faits, metricDiv, modes, nEnCours, onNav, onOpenRoom, ouvStat, pieceCo2Max, points, salut, setOverride, userName, voirMoment, voirSection, wx, wxFx }) {
   return (
         <div className="o-banniere" style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--o-radius,18px)', padding: '0 8px 14px' }}>
           {/* Le décor SVG remplaçait le ciel quand le mouvement est réduit. Le ciel
             * du 17/10 s'en charge lui-même (une image fixe) : le décor ne reste
             * que là où le ciel n'est pas monté — effets météo coupés. */}
           {REDUCE_MOTION && !wxFx && <WeatherFx weather={wx} />}
-          {editMode && (
-          <div style={{ position: 'absolute', bottom: 14, right: 18, display: 'flex', gap: 4, zIndex: 3 }}>
-            {modes.map(([id, title]) => (
-              <button key={id} onClick={() => setOverride(id)} title={title} aria-label={title} aria-pressed={wx === id} style={{ width: 26, height: 26, padding: 0, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: wx === id ? 'var(--o-bd1)' : 'transparent', opacity: wx === id ? 1 : .6, transition: 'background var(--o-dur) var(--o-courbe), opacity var(--o-dur) var(--o-courbe)' }}><WeatherIco wx={id} size={18} anime={false} /></button>
-            ))}
-          </div>
-          )}
           <div className="o-banner-row" style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 0, minWidth: 0 }}>
               {/* Le titre de la page, pour qui ne la voit pas : toutes les
                 * vues en ont un, l'Accueil n'en avait pas — son en-tête dit
@@ -1265,6 +1266,7 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
                 * dit deja le temps, la piece Exterieur le detaille. */}
               <div className="o-greet-ligne" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span className="o-greet-name" style={{ fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 28, fontWeight: 500, lineHeight: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomProfil(userName)}</span>
+                <HeureBandeau />
                 {/* Leur hauteur, réservée tant que la découverte n'a pas répondu (lot 14
                   * de l'audit du 03/10) : les personnes en viennent, et la ligne
                   * grandissait de 6 px à leur arrivée, poussant toute la page.
@@ -1296,7 +1298,8 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
                 * d'elle — un flex ne coupe pas un item, il le renvoie a la
                 * ligne. La pastille s'aligne donc sur la PREMIERE ligne, et le
                 * texte garde sa colonne. */}
-              <span className="o-greet-facts" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{attentionLigne && <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, marginTop: 5, background: couleurAcc, animation: animationNiveau(niveauMax(points)) }} />}<span style={{ flex: 1, minWidth: 0 }}>{ligneFaits(attentionLigne ? resumeAttention(points) : null, faits, a && a.inTemp != null ? fmtDegres(a.inTemp, a.inTempUnite) : null)}{faits.charge && !attentionLigne ? <Skel w={190} h={13} /> : null}</span></span>
+              {/* La phrase mène à ce qu'elle annonce (24/12, U12) : la carte « À surveiller » du rail, la seconde page au téléphone. */}
+              <span className="o-greet-facts" style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14, fontWeight: 500, color: 'var(--o-text2)', marginTop: 4 }}>{attentionLigne && <span style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, marginTop: 5, background: vif(couleurAcc), animation: animationNiveau(niveauMax(points)) }} />}<span style={{ flex: 1, minWidth: 0 }}>{ligneFaits(attentionLigne ? resumeAttention(points) : null, faits, a && a.inTemp != null ? fmtDegres(a.inTemp, a.inTempUnite) : null)}{faits.charge && !attentionLigne ? <Skel w={190} h={13} /> : null}</span>{attentionLigne && !editMode && <Surface popup={false} onClick={() => voirSection('attention')} label={resumeAttention(points)} style={{ inset: '-12px 0' }} />}</span>
               {/* Les actions du moment (04/11, étape 1) : ce qu'on fait d'habitude à cette heure-là, seulement si c'est utile. */}
               {!editMode && <ActionsMoment hass={a && a.hass} lumieres={(faits && faits.lum) || 0} />}
           </div>
@@ -1396,6 +1399,15 @@ function BanniereAccueil({a, actifsStat, alarmeTuile, attentionLigne, avatars, c
               </div>
             );
           })()}
+          {/* Essayer un autre ciel, en édition : sa rangée à elle, sous les chiffres (27/12, U33). Posées en absolu dans le coin, ces
+            * icônes recouvraient l'alarme et la consommation au téléphone, les médias sur ordinateur. */}
+          {editMode && (
+          <div role="group" aria-label={tr('Essayer un ciel')} className="o-essai-ciel o-doigt-serre">
+            {modes.map(([id, title]) => (
+              <button key={id} className="o-doigt" onClick={() => setOverride(id)} title={title} aria-label={title} aria-pressed={wx === id} style={{ width: 32, height: 32, padding: 0, borderRadius: 10, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: wx === id ? 'var(--o-bd1)' : 'transparent', opacity: wx === id ? 1 : .8, transition: 'background var(--o-dur) var(--o-courbe), opacity var(--o-dur) var(--o-courbe)' }}><WeatherIco wx={id} size={18} anime={false} /></button>
+            ))}
+          </div>
+          )}
         </div>
   );
 }
@@ -1457,7 +1469,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
                 <h2 style={sectionTitle}>{tr('Pièces')}</h2>
                 <div style={{ display: 'flex', alignItems: 'center', gap: serre ? 6 : 10, minWidth: 0 }}>
                   {!serre && <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{tr('{n} pièces', { n: piecesVues.length })}</span>}
-                  {!editMode && <PuceToutEteindre ids={lampesAEteindre(piecesVues.map(p => p.name))} mot={!etroitPieces} onEteindre={eteindrePieces} />}
+                  {!editMode && <PuceToutEteindre ids={lampesAEteindre(piecesVues.map(p => p.name))} mot={!etroitPieces} onEteindre={(ids) => eteindrePieces(ids, piecesVues.map(p => p.name))} />}
                   {etagesPuces}
                   {planActif && segmentPlan(serre)}
                 </div>
@@ -1610,7 +1622,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
             <div style={{ ...CARTE_RAIL, padding: '13px 15px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <span style={{ fontSize: 14, fontWeight: 700, flex: lien ? 1 : undefined }}>{title}</span>
-                {tag ? <span style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, background: `rgba(${tagCol},.14)`, color: `rgb(${tagCol})` }}><span style={{ width: 5, height: 5, borderRadius: '50%', background: `rgb(${tagCol})` }} />{tag}</span> : null}
+                {tag ? <span style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '3px 9px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', fontSize: 12, fontWeight: 700, background: `rgba(${tagCol},.14)`, color: encreDe(tagCol) }}><span style={{ width: 5, height: 5, borderRadius: '50%', background: `rgb(${tagCol})` }} />{tag}</span> : null}
                 {lien}
               </div>
               {sub ? <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500, margin: '2px 0 4px' }}>{sub}</div> : null}
@@ -1736,7 +1748,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
           const co2Action = co2Pire ? actionAerer({ ventilation: ventilationVeille(veillesEtat, etatsAcc), volets: voletsDeLaZone(LOGGIA_INDEX, etatsAcc, co2Pire.id) }) : null;
           const aerer = (act) => annulable(tr('Aération lancée'), () => commanderService(dashHass, act.ids, act.domaine, act.service, { entity_id: act.ids }));
           const secsRail = {
-            attention: points.length ? <CarteAttention points={points} onNav={onNav} /> : null,
+            attention: points.length ? <CarteAttention points={points} onNav={onNav} onOuvrir={dc.ouvrir} /> : null,
             meteo: meteoRailId ? <CarteMeteo hass={dashHass} onOpen={dc.ouvrir} /> : null,
             moment: railMoment, rappels: railRappels, agenda: railAgenda,
             // En option (ADR 0041) : `Sec` ne les monte que si on les a ajoutes.
@@ -1746,7 +1758,7 @@ function SectionsAccueil({ Sec, a, absence = null, agenda, ambianceDe, bandeauCo
           const renduMain = ordreDe('main').map(id => secsMain[id] ? Sec('main', id, secsMain[id]) : null).filter(Boolean);
           const renduRail = ordreDe('rail').map(id => secsRail[id] ? Sec('rail', id, secsRail[id]) : null).filter(Boolean);
           // « Pendant votre absence » (05/11, étape 3) : en tête du rail, hors édition, jusqu'à ce qu'on la ferme — pas une section qu'on range.
-          if (absence && !editMode) renduRail.unshift(<CarteAbsence key="absence" absence={absence} />);
+          if (absence && !editMode) renduRail.unshift(<CarteAbsence key="absence" absence={absence} onOuvrir={dc.ouvrir} />);
           // Mobile et tablette : deux onglets, « Maison » et « En ce moment ».
           if (!wide) return <OngletsAccueil maison={renduMain} moment={renduRail} edit={editMode} demande={pageDemandee} onDemande={() => setPageDemandee(null)} />;
           return (
@@ -1852,7 +1864,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
     );
   };
   const [pieceSheet, setPieceSheet] = useState(null); // { nom: '' (ajout) | 'Nom', compacte } ou null
-  const { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx });
+  const { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, levant, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx });
   const a = accueil; // données live (null → démo)
   // Les pièces affichées sont CELLES DE LA CONFIGURATION.
   //
@@ -1931,7 +1943,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
    * téléphone, le rail est la seconde page. Rien en édition. */
   const absence = useAbsence(dashHass, !editMode);
   const { ordinaire, veillesEtat, etatsAcc, points, couleurAcc, attentionLigne } = useAttentionAccueil({ a, dashHass, sante, sectionMasquee });
-  const { pageDemandee, setPageDemandee, pieceCo2Max, poserRail, voirMoment } = useRailAccueil({ a, wide });
+  const { pageDemandee, setPageDemandee, pieceCo2Max, poserRail, voirMoment, voirSection } = useRailAccueil({ a, wide });
   /* L'AMBIANCE de chaque piece (ADR 0029) : une passe sur les etats — lecteurs
    * en lecture, chauffage qui chauffe, portes et fenetres ouvertes — rangee
    * par zone, pour la ligne d'etat des cartes pieces. La piece se cherche par
@@ -2016,7 +2028,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
 
   const { ficheCh, setFicheCh, momentRows, nEnCours } = useMomentAccueil({ a, cyclesPrises, dashHass, dc, mLv, onNav, ordinaire });
   return (
-    <main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+    <main className={'loggia-main' + (wxFx && fondPret ? ' o-ciel-la' : '') + (wxFx && fondPret && cielSombre && cielVu ? ' o-ciel-sombre' : '')} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <Header />
       {/* Deux régions vivantes, et elles sont TOUJOURS montées.
         *
@@ -2062,6 +2074,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
         <div className={'o-wx3d' + (cielSombre && cielVu ? ' o-wx3d-sombre' : '') + (cielVu ? ' o-wx3d-vu' : '') + (cielVu === 'fondu' ? ' o-wx3d-fondu' : '')} aria-hidden="true">
           <Suspense fallback={null}><WeatherGL condition={cond3d} heure={heureForcee} lever={soleil.lever} coucher={soleil.coucher} sombre={cielSombre && !!cielVu} onVu={surCiel} /></Suspense>
           <div className="o-wx3d-veil" />
+          {levant > 0 && <div className="o-wx3d-levant" style={{ opacity: levant }} />}
         </div>)}
       <div className="loggia-content" style={{ position: 'relative', zIndex: 1, padding: '26px 28px 56px', display: 'flex', flexDirection: 'column', gap: 24 }}>
         {editMode && (
@@ -2098,7 +2111,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
           * plus bas que le titre des autres vues, qui n ont que celui de la
           * page. « Remonte Pieces au meme niveau que les autres vues, et fais
           * de meme pour l accueil. » Le bas garde le sien. */}
-        <BanniereAccueil a={a} actifsStat={actifsStat} alarmeTuile={alarmeTuile} attentionLigne={attentionLigne} avatars={avatars} couleurAcc={couleurAcc} editMode={editMode} faits={absence && faits ? { ...faits, txt: [...faits.txt, phraseAbsence(absence)] } : faits} metricDiv={metricDiv} modes={modes} nEnCours={nEnCours} onNav={onNav} onOpenRoom={onOpenRoom} ouvStat={ouvStat} pieceCo2Max={pieceCo2Max} points={points} salut={salut} setOverride={setOverride} userName={userName} voirMoment={voirMoment} wx={wx} wxFx={wxFx} />
+        <BanniereAccueil a={a} actifsStat={actifsStat} alarmeTuile={alarmeTuile} attentionLigne={attentionLigne} avatars={avatars} couleurAcc={couleurAcc} editMode={editMode} faits={absence && faits ? { ...faits, txt: [...faits.txt, phraseAbsence(absence)] } : faits} metricDiv={metricDiv} modes={modes} nEnCours={nEnCours} onNav={onNav} onOpenRoom={onOpenRoom} ouvStat={ouvStat} pieceCo2Max={pieceCo2Max} points={points} salut={salut} setOverride={setOverride} userName={userName} voirMoment={voirMoment} voirSection={voirSection} wx={wx} wxFx={wxFx} />
 
         {/* Les favoris sont une SECTION comme les autres depuis le 01/09 :
             déplaçable, masquable, et éditable en place (voir secsMain). */}

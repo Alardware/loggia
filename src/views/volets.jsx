@@ -20,6 +20,7 @@ import { puceHaute as puce } from '../styles.js';
 import { uniteTemp, deCelsius } from '../unites.js';
 import { mot, pourquoi } from '../journalmots.js';
 import { rafraichirVolets } from '../voletsetat.js';
+import { vif } from '../ambrevif.js';
 
 /* `champ` et `Nombre` vivent ici, et non dans le composant.
  *
@@ -327,7 +328,7 @@ export function VoletsReglages({ hass, cardSt }) {
         )}
         {etat.soleil && etat.soleil.azimut != null && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 12.5, color: 'var(--o-text2)', fontWeight: 500, margin: '14px -22px 0', padding: '12px 22px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: 'var(--o-lampe)' }} />
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: vif('var(--o-lampe)') }} />
             <span>
               {tr('En ce moment : soleil à {a}°, hauteur {e}°', { a: Math.round(etat.soleil.azimut), e: Math.round(etat.soleil.elevation) })}
               {' — '}{etat.abaisses && etat.abaisses.length ? trN(etat.abaisses.length, '{n} volet abaissé', '{n} volets abaissés') : tr('aucun volet abaissé')}

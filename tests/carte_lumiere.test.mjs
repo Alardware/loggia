@@ -250,9 +250,13 @@ test('§ 3.2 : la carte étroite — sous 188 px de contenu, celle de la grille 
     'le nom : 14 px / 600, deux lignes au plus, passé à la ligne entre deux mots — jamais dans un mot');
   /* ASSERTION MODIFIÉE (15/10) : la phrase étroite à 10,5 px. Le plancher était de 11 px ; à 320 px, « Allumée depuis hh:mm » y mesurait 113,3 px — 0,3 px de trop pour
    * les 113 px de contenu d'une carte de pièce, 2,3 pour les 111 d'Objets — et le « … » mangeait les minutes. À 10,5 px elle en prend 108,2. */
-  assert.ok(CSS.includes('  .o-gab-phrase { line-height: 15px; font-size: clamp(10.5px, calc(100cqi / (0.58 * var(--o-n, 20))), 12px) !important; }\n'),
-    'la phrase : une ligne, sur toute la largeur, de 12 à 10,5 px d’après sa longueur');
-  assert.ok(!/\.o-gab-phrase \{[^}]*(-webkit-line-clamp|white-space: normal)/.test(CSS), 'la phrase ne passe pas sur deux lignes : le budget en hauteur n’en a pas la place');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, le plancher des textes ; ses lettres se resserrent d'au plus 0,29 px, la place des 10,5 px d'avant.
+  assert.ok(CSS.includes('  .o-gab-phrase { line-height: 15px; font-size: clamp(11px, calc(100cqi / (0.58 * var(--o-n, 20))), 12px) !important; letter-spacing: clamp(-.29px, calc(100cqi / var(--o-n, 20) - 6.38px), 0px); }\n'),
+    'la phrase : une ligne, sur toute la largeur, de 12 à 11 px d’après sa longueur');
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : la carte LARGE d'une ouverture passe à la ligne avant son dessin ; l'interdit reste entier partout ailleurs.
+  const ETROIT = CSS.replace(/@container \(width >= 188px\) \{\n(?:  [^\n]*\n)+\}/g, '');
+  assert.notEqual(ETROIT, CSS, 'le bloc de la carte large est bien mis de côté');
+  assert.ok(!/\.o-gab-phrase \{[^}]*(-webkit-line-clamp|white-space: normal)/.test(ETROIT), 'la phrase ne passe pas sur deux lignes : le budget en hauteur n’en a pas la place');
 });
 
 /* ── Passe de finition 9 bis A ─────────────────────────────────────────────────── */

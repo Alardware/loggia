@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 from typing import Any
 
 # Les types de l'ecran (`TYPES_PRISE`), dans son ordre. « prise » ne pretend rien.
@@ -102,6 +103,12 @@ def aplati(texte: Any) -> str:
 def en_mots(texte: Any) -> str:
     """`enMots` de l'ecran : le texte reduit a ses mots, une espace entre deux,
     une espace aux deux bouts — « lave vaisselle » se cherche alors entier."""
+    return _en_mots(str(texte) if texte else "")
+
+
+@lru_cache(maxsize=4096)
+def _en_mots(texte: str) -> str:
+    """Garde : les memes noms se relisent a chaque lecture de l'etat (ADR 0435)."""
     return " " + SEPARATEURS.sub(" ", aplati(texte)).strip() + " "
 
 
@@ -111,6 +118,12 @@ def type_de_prise(nom: Any, impose: Any = None, indice: Any = "") -> str:
     « prise » a defaut."""
     if isinstance(impose, str) and impose in TYPES:
         return impose
+    return _type_devine(str(nom) if nom else "", str(indice) if indice else "")
+
+
+@lru_cache(maxsize=1024)
+def _type_devine(nom: str, indice: str) -> str:
+    """Garde aussi : l'etat le demande plusieurs fois par prise (ADR 0435)."""
     n = en_mots(aplati(nom) + " " + aplati(indice))
     for type_, mots in MOTS_PRISE:
         for mot in mots:
@@ -223,18 +236,18 @@ def _capteur(e: dict, tous: list[dict], sorties: list[dict], classe: str, nom_ap
         chiffres = [m for m in _mots_id(s) if m not in exclus and m.isdigit() and m.isascii()]
         return chiffres[-1] if chiffres else ""
 
+    # Decoupes une fois : `choix` se pose pour chaque sortie de l'appareil (ADR 0435).
+    leurs_mots = [(s, set(_mots(s.get("nom"))), canal(s)) for s in candidats]
+
     def choix(o: dict) -> str | None:
         siens = [m for m in _mots(o.get("nom")) if m not in exclus]
-
-        def score(s: dict) -> int:
-            mots = set(_mots(s.get("nom")))
-            return sum(1 for m in siens if m in mots)
-
-        meilleur = max([0] + [score(s) for s in candidats])
-        pairs = [s for s in candidats if score(s) == meilleur]
+        notes = [(sum(1 for m in siens if m in mots), s, son_canal) for s, mots, son_canal in leurs_mots]
+        meilleur = max([0] + [note for note, _, _ in notes])
+        pairs = [(s, son_canal) for note, s, son_canal in notes if note == meilleur]
         if len(pairs) > 1 or not meilleur:
-            pairs = [s for s in pairs if canal(s) == canal(o)]
-        return pairs[0]["entity_id"] if len(pairs) == 1 else None
+            le_sien = canal(o)
+            pairs = [(s, son_canal) for s, son_canal in pairs if son_canal == le_sien]
+        return pairs[0][0]["entity_id"] if len(pairs) == 1 else None
 
     c = choix(e)
     if c and any(o is not e and choix(o) == c for o in sorties):

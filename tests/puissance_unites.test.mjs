@@ -126,8 +126,9 @@ test('l’Accueil, la carte Énergie, les points d’attention et l’aperçu li
     'le bandeau de l’Accueil relit ses puissances brutes : « ↓ 1 W »');
   assert.ok(acc.includes('const power = numW(notifIds().dishwasher) || 0;'), 'le lave-vaisselle compare encore des kW à des seuils en watts');
   const cv = sansCommentaires(corps('CvEnergie'));
+  // ASSERTION MODIFIÉE (24/12, U16) : le total du jour vient du bilan de la maison (bilanjour.js), qui convertit chaque compteur en kWh.
   // ASSERTION MODIFIÉE (30/10, G3-D3) : tous les onduleurs, et le flux net nommé d'abord — toujours par `wattsDe`.
-  assert.ok(cv.includes("const sol = sommeLue(idsDe(EN, 'solarNow'), (id) => lit(id, wattsDe));") && cv.includes('const grid = net != null ? net : lit(EN.gridNow, wattsDe);') && cv.includes('const jour = lit(EN.consoJour, kwhDe);'),
+  assert.ok(cv.includes("const sol = sommeLue(idsDe(EN, 'solarNow'), (id) => lit(id, wattsDe));") && cv.includes('const grid = net != null ? net : lit(EN.gridNow, wattsDe);') && cv.includes('const jour = useBilanJour(hass, EN, energyPrefs);'),
     'la carte Énergie maison relit ses capteurs bruts');
   const notifs = sansCommentaires(corps('deriveNotifs'));
   assert.ok(!notifs.includes('numOf('), 'un seuil en watts lit encore la valeur brute');

@@ -173,7 +173,8 @@ test('la vue Sécurité : « Privé » à la place de « Hors ligne », sur le t
   const s = lire('src/views/securite.jsx');
   assert.ok(s.includes('const prive = camPrivee(LOGGIA_INDEX, S, c.haid);'));
   // ASSERTIONS MODIFIÉES (audit du 08/12, A6) : « Privé » et « Hors ligne » en casse de phrase, plus en capitales.
-  assert.ok(s.includes("return prive ? { ...tuile, online: true, tag: tr('Privé'), sub: <SousPrive /> } : tuile;"), 'privée : le tag et la sous-ligne disent Privé, la tuile n’est pas grisée comme une panne');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : la tuile sait qu'elle est privée, son point est gris et immobile comme celui d'une caméra éteinte.
+  assert.ok(s.includes("return prive ? { ...tuile, online: true, prive: true, tag: tr('Privé'), sub: <SousPrive /> } : tuile;"), 'privée : le tag et la sous-ligne disent Privé, la tuile n’est pas grisée comme une panne');
   assert.ok(s.includes('sub: sousCamera(online, ev),') && s.includes("tag: online ? tr('Direct') : tr('Hors ligne'),"), 'une vraie panne garde son « Hors ligne » (ligne épinglée par evenement.test.mjs)');
   assert.ok(s.includes('online: cameraEnLigne(c, S)'), 'le compteur garde la règle commune de l’Accueil (audit du 12/11)');
 });

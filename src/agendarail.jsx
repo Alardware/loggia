@@ -25,6 +25,7 @@ import { Fi, nomCarte } from './ui.jsx';
 import { cleJour, joursAgenda, comptesParJour, evenementsDuJour, debutDe, finDe } from './agenda.js';
 import { lazyRecharge } from './recharge.js';
 import { CARTE_RAIL } from './styles.js';
+import { vif } from './ambrevif.js';
 
 /* La couleur d'un calendrier. Home Assistant n'en donne aucune : on en dérive
  * une, STABLE, du nom de l'entité — le même agenda garde sa teinte d'une
@@ -129,7 +130,7 @@ export function CarteAgenda({ hass = null, evenements = null, jourChoisi = null,
         {/* Le prochain lever ou coucher, s'il y a un `sun.sun` : rien sans source. */}
         {lever && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 10, background: 'rgba(var(--o-gold-rgb),.12)', flexShrink: 0 }}>
-            <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--o-gold)' }} />
+            <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: '50%', background: vif('var(--o-gold)') }} />
             <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--o-gold)', fontVariantNumeric: 'tabular-nums' }}>{lever}</span>
           </div>
         )}

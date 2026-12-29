@@ -1,6 +1,6 @@
-/* Les vues chargées à la demande, posées sous leur en-tête : Énergie, Sécurité, Système, Paramètres ; et la vue indisponible.
+/* Les vues chargées à la demande, posées sous leur en-tête : Objets, Scénarios, Énergie, Sécurité, Système, Paramètres ; et la vue indisponible.
  * Sorti d’App.jsx tel quel (lot 5 de l’audit du 28/10, ADR 0283) : seuls les imports sont neufs. */
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { SqueletteVue } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { Fi, LOOK_DEF } from '../ui.jsx';
@@ -16,18 +16,40 @@ const SystemeContent = lazyRecharge(() => import('../views/systeme.jsx'));
  * de fichier. */
 const EnergieContent = lazyRecharge(() => import('../views/energie.jsx').then(m => ({ default: m.EnergieContent })));
 const SecuriteContent = lazyRecharge(() => import('../views/securite.jsx').then(m => ({ default: m.SecuriteContent })));
-/* ÉNERGIE PRÉPARÉE EN DOUCE (19/11, fluidité, point 5). Au premier tap, la vue chargeait son code puis celui de son
- * historique, chacun derrière un écran vide. Trois secondes après le démarrage, quand le navigateur n'a rien d'autre à
- * faire, son code se charge sans rien afficher (energie.jsx demande aussitôt l'historique) : le premier tap est
- * immédiat. Pas en mode « économie de données ». Un échec ne dit rien : le tap le redemandera, avec sa garde. */
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  const charger = () => {
-    const c = typeof navigator !== 'undefined' && navigator.connection;
-    if (c && c.saveData) return;
-    import('../views/energie.jsx').catch(() => {});
+/* OBJETS ET SCÉNARIOS, HORS DU DÉMARRAGE (27/12, ADR 0433). L'Accueil ne montre ni l'une ni l'autre. Elles gardent leur propre
+ * en-tête, et le repli le tient pendant l'attente. Une vue déjà préparée se monte D'UN COUP : `lazy` passe toujours par son repli,
+ * même quand le code est là, et l'en-tête se serait remonté sous le doigt. Le choix se fait au montage et n'en bouge plus : changer
+ * de composant en route perdrait le filtre choisi. */
+const vueDifferee = (charger) => {
+  let prete = null;
+  const Attendue = lazyRecharge(charger);
+  const Vue = (props) => {
+    const [Contenu] = useState(() => prete || Attendue);
+    return (
+      <Suspense fallback={<main className="loggia-main" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}><Header /><SqueletteVue /></main>}>
+        <Contenu {...props} />
+      </Suspense>
+    );
   };
-  const auCalme = () => setTimeout(() => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(charger, { timeout: 8000 }) : charger()), 3000);
-  if (document.readyState === 'complete') auCalme(); else window.addEventListener('load', auCalme, { once: true });
+  Vue.preparer = () => charger().then((m) => { prete = m.default; });
+  return Vue;
+};
+const ObjetsView = vueDifferee(() => import('./objets.jsx').then(m => ({ default: m.ObjetsView })));
+const ScenariosView = vueDifferee(() => import('./scenarios.jsx').then(m => ({ default: m.ScenariosView })));
+/* PRÉPARÉES EN DOUCE (Énergie le 19/11, fluidité, point 5 ; Objets et Scénarios le 27/12). Au premier tap, une vue chargeait son
+ * code — Énergie, puis celui de son historique —, chacun derrière un écran vide. Trois secondes après le démarrage, quand le
+ * navigateur n'a rien d'autre à faire, leur code se charge sans rien afficher (energie.jsx demande aussitôt l'historique) : le
+ * premier tap est immédiat. L'une APRÈS l'autre, chacune à un moment calme : évaluées ensemble, elles auraient figé une tablette
+ * lente. Pas en mode « économie de données ». Un échec ne dit rien : le tap le redemandera, avec sa garde. */
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const etapes = [ObjetsView.preparer, ScenariosView.preparer, () => import('../views/energie.jsx')];
+  const auCalme = (f) => (typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(f, { timeout: 8000 }) : setTimeout(f, 200));
+  const suivante = () => { const f = etapes.shift(); if (f) f().catch(() => {}).then(() => auCalme(suivante)); };
+  const preparer = () => setTimeout(() => {
+    const c = typeof navigator !== 'undefined' && navigator.connection;
+    if (!(c && c.saveData)) auCalme(suivante);
+  }, 3000);
+  if (document.readyState === 'complete') preparer(); else window.addEventListener('load', preparer, { once: true });
 }
 // Parametres : 1300 lignes ou l'on n'arrive que volontairement. Le formulaire
 // d'entites vient du meme morceau — il ne s'ouvre qu'en mode edition.
@@ -123,4 +145,4 @@ function ParametresView({ themeMode, loggiaTheme, haTheme, onMode, onPickTheme, 
   );
 }
 
-export { EnergieView, ViewEmpty, SecuriteView, SystemeView, ParametresView };
+export { ObjetsView, ScenariosView, EnergieView, ViewEmpty, SecuriteView, SystemeView, ParametresView };

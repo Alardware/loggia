@@ -12,6 +12,7 @@ import { tr, trN, locale } from './i18n.js';
 import { serviceDisponible } from './santesysteme.js';
 import { premierPlein, FENETRE_JOURS } from './disquepente.js';
 import { entreesParDomaine } from './journalbruit.js';
+import { vif } from './ambrevif.js';
 
 const estAdmin = (hass) => !!(hass && hass.user && hass.user.is_admin === true);
 const peutAppeler = (hass) => !!(hass && typeof hass.callService === 'function');
@@ -210,7 +211,7 @@ export function useVerifConfiguration(hass, actif) {
 
 /* ── S1 · les points à regarder ──────────────────────────────────────────── */
 
-const COULEUR_POINT = { bad: 'var(--o-bad)', warn: 'var(--o-warn2)', info: 'var(--o-text3)' };
+const COULEUR_POINT = { bad: 'var(--o-bad)', warn: vif('var(--o-warn2)'), info: 'var(--o-text3)' };
 
 /** Un point par zone, avec son lien. Les lignes « info » sont plus discrètes et ne comptent pas dans la pastille. */
 export function PanneauPoints({ points, onVoir, style }) {

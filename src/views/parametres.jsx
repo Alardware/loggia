@@ -23,7 +23,7 @@ import {
 import { conversationsDe, entiteChoisie, choixAssistant } from '../assistant.js';
 import { fuiteCalculee, pluieDeRobot } from '../attention.js';
 import {
-  CV_ICONS, cvInp, cvName, cvEstTpl, cvKey, TplForm, USER_COLORS, BottomSheet, EntPicker, FOND_PHOTO_CLE,
+  CV_ICONS, cvInp, cvName, cvEstTpl, cvKey, TplForm, USER_COLORS, BottomSheet, Saisie, EntPicker, FOND_PHOTO_CLE,
   lireFondPhoto, compresserImage
 } from '../ui.jsx';
 import { useLoggia } from '../runtime.js';
@@ -55,7 +55,7 @@ import { JournalReglages } from './journal.jsx';
 import { FriseJour } from './reglesjour.jsx';
 import { VersionsPrecedentes } from './versions.jsx';
 import { weatherEntity } from '../wxutil.jsx';
-import { lireQualiteCiel, ecrireQualiteCiel, niveauCielIci } from '../wxpresets.js';
+import { lireQualiteCiel, ecrireQualiteCiel, lireVitreCiel, ecrireVitreCiel, niveauCielIci } from '../wxpresets.js';
 import { CLE_VERRE, lireVerre, verreMesure, poserVerre } from '../verre.js';
 import { lireCalme, ecrireCalme } from '../calme.js';
 import { CLE_NUIT, CLE_ASSOMBRIR, lireNuit, poserNuit, suivreNuit, soleilCouche } from '../nuitecran.js';
@@ -1285,6 +1285,7 @@ function AdminPinEditor({ hass, admin = false, users = [], tel = false }) {
       )}
       {ouvert && (
         <BottomSheet onClose={fermer} title={defini ? tr('Changer le code') : tr('Définir le code')}>
+          <Saisie v={[np, cf]} />
           <div style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)', lineHeight: 1.45, marginBottom: 6 }}>{tr('De 4 à 8 chiffres. Haché par le composant, jamais affiché.')}</div>
           <Ligne titre={tr('Le code')} style={{ padding: '14px 0', borderTop: 'none' }}>
             <input aria-label={tr('Nouveau code')} value={np} onChange={e => { setNp(dg(e.target.value)); setMsg(null); }} inputMode="numeric" placeholder="••••" type="password" autoComplete="new-password" style={inp} />
@@ -1367,6 +1368,7 @@ function UserEditor({ user, onSave, onDelete, onClose, customViews = [] }) {
         {user ? tr("Modifier l'utilisateur") : tr('Nouvel utilisateur')}
       </span>
     )}>
+      <Saisie v={[name, role, c, vues, droits]} />
       <div style={{ ...etiquette(12), marginBottom: 6 }}>{tr('Nom')}</div>
       {/* Plus d'`autoFocus` (lot 13 de l'audit du 03/10) : la feuille pose
         * d'elle-même le focus sur son premier champ, ce nom. Un `autoFocus` le
@@ -1485,6 +1487,7 @@ function CvEditor({ cv, hass, onSave, onClose }) {
      * par son titre, Échap, le fond inerte, le focus rendu au bouton qui l'a
      * ouverte, et la croix à la place d'« Annuler ». */
     <BottomSheet onClose={onClose} title={cv ? tr('Modifier la vue') : tr('Nouvelle vue')}>
+      <Saisie v={[name, icon, ents]} />
       <div style={{ ...etiquette(12), marginBottom: 6 }}>{tr('Nom')}</div>
       <input aria-label={tr('Ma vue')} value={name} onChange={e => setName(e.target.value)} placeholder={tr('Ma vue')} style={inp} />
       <div style={{ ...etiquette(12), margin: '14px 0 6px' }}>{tr('Icône')}</div>
@@ -1884,7 +1887,9 @@ export function useEntConfig(hass) {
     Object.keys(m).forEach(d => m[d].sort());
     return m;
   }, [hass]);
-  return { ent, setEnt, entSet, saveEnt, dlists };
+  /* Un champ seul (un compteur, l'alarme, la météo) marque le formulaire touché, comme les listes (27/12, ADR 0432) : une
+   * configuration changée depuis un autre écran effaçait ce qu'on venait d'y taper. */
+  return { ent, setEnt: (f) => { setEntTouched(true); setEnt(f); }, entSet, saveEnt, dlists, touche: entTouched };
 }
 
 
@@ -2067,10 +2072,11 @@ export const VIEW_ENT_SECTIONS = {
 
 
 export function ViewEntSheet({ view, hass, onClose }) {
-  const { ent, setEnt, entSet, saveEnt, dlists } = useEntConfig(hass);
+  const { ent, setEnt, entSet, saveEnt, dlists, touche } = useEntConfig(hass);
   return (
     <BottomSheet onClose={onClose}>
       {() => (<>
+        <Saisie v={touche} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <NomFeuille><span style={{ flex: 1, minWidth: 0, fontSize: 19, fontWeight: 700 }}>{tr('Entités de cette vue')}</span></NomFeuille>
           <CroixFeuille />
@@ -2372,6 +2378,10 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   const [qualiteCiel, setQualiteCiel] = useState(lireQualiteCiel);
   const choisirQualiteCiel = (q) => { ecrireQualiteCiel(q); setQualiteCiel(q); };
   const ciIci = niveauCielIci();
+  // « Gouttes sur la vitre » : seulement là où le ciel en volume se dessine (ADR 0429).
+  const [vitreCiel, setVitreCiel] = useState(lireVitreCiel);
+  const basculerVitreCiel = () => { ecrireVitreCiel(!vitreCiel); setVitreCiel(!vitreCiel); };
+  const cielEnVolume = !!wxFx && (qualiteCiel === 'fixe' || (qualiteCiel === 'auto' && ciIci !== 'leger' && ciIci !== 'fixe'));
   const descCiel = qualiteCiel === 'leger' ? tr('30 images par seconde, nuages moins détaillés, moitié moins de pluie')
     : qualiteCiel === 'fixe' ? tr('Une image recalculée toutes les 2 minutes, sans animation')
       : ciIci === 'plein' ? tr('Suit la fluidité de l’appareil (ici : plein)')
@@ -3096,6 +3106,9 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
                 opts={[['auto', tr('Auto')], ['leger', tr('Léger')], ['fixe', tr('Fixe')]]}
                 onPick={choisirQualiteCiel} />
             </OptRow>
+            {cielEnVolume && <OptRow retrait title={tr('Gouttes sur la vitre')} desc={tr('Quand il pleut, des gouttes glissent sur l’image du ciel.')}>
+              <Tgl on={vitreCiel} cb={basculerVitreCiel} label={tr('Gouttes sur la vitre')} />
+            </OptRow>}
             <OptRow title={tr('Animations réduites')} desc={tr('Fige les icônes en marche, les flux d’énergie et les pulsations. Les fenêtres s’ouvrent comme avant.')}>
               <Tgl on={calme} cb={basculerCalme} label={tr('Animations réduites')} />
             </OptRow>
@@ -3222,6 +3235,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
               <LigneTel titre={tr('Liserés')} desc={tr('Un filet d’un pixel autour des cartes')}><BasculeTel on={!!look.hairline} cb={() => onLook({ hairline: !look.hairline })} nom={tr('Liserés')} /></LigneTel>
               <LigneTel titre={tr('Ombres portées')} desc={tr('Le relief des cartes')}><BasculeTel on={!!look.shadow} cb={() => onLook({ shadow: !look.shadow })} nom={tr('Ombres portées')} /></LigneTel>
               <LigneTel ici titre={tr('Ciel animé')} desc={tr('Les nuages de l’Accueil bougent lentement') + ' · ' + tr('Coupé, les icônes météo ne bougent plus non plus')}><BasculeTel on={!!wxFx} cb={onToggleWxFx} nom={tr('Effets météo animés')} /></LigneTel>
+              {cielEnVolume && <LigneTel ici titre={tr('Gouttes sur la vitre')} desc={tr('Quand il pleut, des gouttes glissent sur l’image du ciel.')}><BasculeTel on={vitreCiel} cb={basculerVitreCiel} nom={tr('Gouttes sur la vitre')} /></LigneTel>}
               <LigneTel ici titre={tr('Animations réduites')} desc={tr('Fige les icônes en marche, les flux d’énergie et les pulsations. Les fenêtres s’ouvrent comme avant.')}><BasculeTel on={calme} cb={basculerCalme} nom={tr('Animations réduites')} /></LigneTel>
             </LignesTel>
           </CarteTel>

@@ -123,8 +123,15 @@ function CustomView({ cv, hass, edit = false, onSave }) {
     setDragCle(null); setOrdreDrag(null);
   };
   const liste = ordreDrag || cv.ents;
-  const basculerW = (x) => setEnts(cv.ents.map(y => cvKey(y) === cvKey(x) ? cvAvecW(x) : y));
-  const basculerH = (x) => setEnts(cv.ents.map(y => cvKey(y) === cvKey(x) ? cvAvecH(x) : y));
+  /* Le nom, la taille et la largeur d'une carte se rangent dans son entrée. Une compacte y change de clé : sa fiche ouverte la suit (24/12,
+   * U13, ADR 0418 ; 29/12, ADR 0438), comme pour un favori de l'Accueil. Sans cela, le nom tapé ensuite ne visait plus aucune carte. */
+  const majCarte = (x, f) => {
+    const n = f(x);
+    setEnts(cv.ents.map(y => (cvKey(y) === cvKey(x) ? n : y)));
+    if (fiche && cvKey(fiche) === cvKey(x)) setFiche(n);
+  };
+  const basculerW = (x) => majCarte(x, cvAvecW);
+  const basculerH = (x) => majCarte(x, cvAvecH);
 
   /* L'AGENCEMENT, dans la forme qu'attend `EditableCard` (06/10). Les vues de
    * la maison éditent leurs cartes par une tuile qu'on attrape et qu'on clique
@@ -234,7 +241,7 @@ function CustomView({ cv, hass, edit = false, onSave }) {
         {!edit && !cv.ents.length && <div style={{ padding: '40px 0', textAlign: 'center', fontSize: 13, color: 'var(--o-text3)', fontWeight: 500 }}>{tr('Vue vide. Activez le crayon (en haut) pour ajouter des cartes.')}</div>}
         {fiche && (
           <FicheCarte x={de(cvKey(fiche)) || fiche} nom={nomCarte(de(cvKey(fiche)) || fiche)} sous={sousCarte(de(cvKey(fiche)) || fiche)}
-            onTaille={basculerH} onLargeur={basculerW}
+            hass={hass} onNom={majCarte} onTaille={basculerH} onLargeur={basculerW}
             onChanger={(y) => (cvEstTpl(y) ? setTplEdit(y) : cvTypeDe(y) === 'chips' ? setChipsEdit(y) : setRetype(y))}
             onRetirer={(y) => edCv.remove(cvKey(y))} onClose={() => setFiche(null)} />
         )}

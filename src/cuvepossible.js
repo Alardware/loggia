@@ -1,6 +1,6 @@
 /* ── Ce qui peut être une cuve (lot C2, ADR 0414) ──
  *
- * Séparé de `cuves.js` pour qu'Objets, chargé au démarrage, n'emporte que ces quelques lignes : quel capteur un administrateur peut
+ * Séparé de `cuves.js` pour qu'Objets n'emporte que ces quelques lignes : quel capteur un administrateur peut
  * désigner comme cuve, et lequel a sa carte dans Objets › Capteurs pour y arriver. Pur : ni React ni Home Assistant. */
 
 /** Une distance se lit en millimètres ou en centimètres ; ce qu'il faut pour la ramener au millimètre. */

@@ -92,7 +92,8 @@ test('§ 6.4 : l’en-tête commun — « Mode enfant · Lino », les appareils 
   const [entete] = de(m, 'EnteteFiche');
   assert.equal(entete.props.nom, 'Mode enfant · Lino');
   // ASSERTION MODIFIÉE (audit du 10/12, H4) : une virgule ou deux-points au lieu du point qui collait deux idées.
-  assert.equal(entete.props.sousNom, '2 appareils, code demandé pour modifier');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U22 ; ADR 0418) : sans code dans la maison, l'en-tête ne dit plus qu'on le demande.
+  assert.equal(entete.props.sousNom, '2 appareils, aucun code créé');
   assert.deepEqual([entete.props.plaque.icone, entete.props.plaque.fond], ['child-head', 'rgba(var(--o-accent-rgb),.16)'], 'la plaque de sa maquette, sur l’accent à 0,16');
   const ep = entete.props.epingle;
   const b = ep && ep.type && ep.type.name === 'RmBascule' ? ep : [].concat(ep && ep.props ? ep.props.children : []).flat().find(x => x && x.type && x.type.name === 'RmBascule');
@@ -105,6 +106,26 @@ test('§ 6.4 : l’en-tête commun — « Mode enfant · Lino », les appareils 
   const leve = contenu(s.hass, { etat: ETAT({ leve_jusqua: T / 1000 + 1800 }) });
   assert.equal(de(leve, 'EnteteFiche')[0].props.sousNom, 'Limites levées jusqu’à 18:50');
   assert.equal(SRC.split('<EnteteFiche nom=').length - 1, 1, 'un seul en-tête, le commun : sa croix en dernier');
+}));
+
+test('U22 : sans code dans la maison, l’en-tête le dit et le code se crée ici ; avec un code, il est demandé aux autres comptes', () => dans(async () => {
+  const s = serveur(REPONSE());
+  const m = contenu(s.hass);
+  const panneau = () => m.trouver(e => e.props && e.props['data-panneau'] === 'sans-code')[0];
+  assert.ok(texteDe(panneau()).includes('Cet écran est connecté en administrateur : qui le tient peut tout modifier.'), 'ce que l’absence de code change, dit sans détour');
+  bouton(m, 'Créer le code').props.onClick();
+  m.rendre();
+  const champs = m.trouver(e => e.type === 'input' && e.props.type === 'password');
+  assert.equal(champs.length, 2, 'le panneau du code, une seule fois : sous le bouton, pas aussi au pied');
+  champs[0].props.onChange({ target: { value: '4826' } }); m.rendre();
+  m.trouver(e => e.type === 'input' && e.props.type === 'password')[1].props.onChange({ target: { value: '4826' } }); m.rendre();
+  bouton(m, 'Enregistrer le code').props.onClick();
+  await attendre(); m.rendre();
+  assert.deepEqual(s.appels.filter(a => a.type === 'loggia/pin/definir').length, 1);
+  assert.equal(de(m, 'EnteteFiche')[0].props.sousNom, '2 appareils, code demandé aux autres comptes', 'le code créé, la phrase suit');
+  assert.ok(texteDe(panneau()).includes('Code administrateur mis à jour') && !texteDe(panneau()).includes('Créer le code'), 'la réussite se lit là où on l’a demandée');
+  // Un compte ordinaire est entré par le pavé : un code existe, la phrase d'avant est vraie pour lui.
+  assert.equal(de(contenu(serveur(REPONSE(), { admin: false }).hass, { admin: false }), 'EnteteFiche')[0].props.sousNom, '2 appareils, code demandé pour modifier');
 }));
 
 test('E13 : la demande en attente — « Lino demande 15 min de plus », l’appareil et l’heure, Refuser / Accorder 15 min → `enfant/repondre` ; l’état rendu remplace celui des cartes', () => dans(async () => {

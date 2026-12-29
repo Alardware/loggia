@@ -15,6 +15,8 @@ import { tr } from '../i18n.js';
 import { fmtPourcent } from '../format.js';
 import { useHass, estClair, useFlash, lavisCarte, SURF_CARTE } from '../app/noyau.jsx';
 import { RM_CARD, RM_ICO, GlypheCarte, RmBascule, RM_AMBRE, RM_MILIEU, RM_NAME, RM_SUB, RmJauge } from './briques.jsx';
+import { PiedCarte } from './pied.jsx';
+import { vif } from '../ambrevif.js';
 import { hassQuiConnait } from './mesure.jsx';
 
 /* ── La carte d'une lumière (chantier Lumières, § 3.1, 3.2 ; L3 à L7, L11) ────
@@ -189,7 +191,7 @@ function RoomLightCard({ id, hass, onOpen, label = null }) {
       </div>
       {/* La rangée du radiateur (`RM_MILIEU`) : le nom et la phrase à gauche, le pourcentage d'une carte large à droite, aligné sur leur bas.
         * Sur une carte étroite il se tait : le nom et la phrase prennent toute la largeur (`o-gab-nom`, `o-gab-phrase`) — la longueur de la
-        * phrase (`--o-n`) règle sa taille, de 12 à 10,5 px, et une lampe allumée l'écrit à son encre (T8, `--o-encre`), gardée lisible
+        * phrase (`--o-n`) règle sa taille, de 12 à 11 px, et une lampe allumée l'écrit à son encre (T8, `--o-encre`), gardée lisible
         * comme du texte sur son lavis. */}
       <div style={RM_MILIEU}>
         <div style={{ minWidth: 0 }}>
@@ -209,6 +211,8 @@ function RoomLightCard({ id, hass, onOpen, label = null }) {
             label={tr('Luminosité {nom}', { nom: v.nom })} onCommit={v.regler} onGlisse={v.suivre} rafale />
         </div>
       )}
+      {/* Sans variateur, pas de barre : la bande de sa journée, quand elle a éclairé (ADR 0421). */}
+      {!v.variable && !inerte && <PiedCarte jour={[id]} hass={hass} couleur={vif('var(--o-lampe)')} />}
     </div>
   );
 }

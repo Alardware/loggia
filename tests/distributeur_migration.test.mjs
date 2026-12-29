@@ -76,7 +76,8 @@ test('une seule écriture pour toutes les vues : la feuille « Entités de la vu
   assert.ok(VUES.length >= 7, VUES.join(','));
   // Chaque vue ouvre la MÊME feuille, dont le seul bouton d'écriture est `saveEnt`.
   const feuille = PARAM.slice(PARAM.indexOf('export function ViewEntSheet('), PARAM.indexOf('\n}\n', PARAM.indexOf('export function ViewEntSheet(')));
-  assert.match(feuille, /const \{ ent, setEnt, entSet, saveEnt, dlists \} = useEntConfig\(hass\);/);
+  // ASSERTION MODIFIÉE (27/12, ADR 0432) : la feuille lit aussi `touche`, pour demander avant de perdre une saisie.
+  assert.match(feuille, /const \{ ent, setEnt, entSet, saveEnt, dlists, touche \} = useEntConfig\(hass\);/);
   assert.match(feuille, /<button onClick=\{saveEnt\}/);
   assert.equal((PARAM.match(/loggia_feeder: feederAEcrire\(/g) || []).length, 1, 'un second écrivain de `loggia_feeder` ne recopierait peut-être pas l’ancienne liste');
   // …et cette écriture relit la clé AU MOMENT d'écrire, pas à l'ouverture de la feuille.

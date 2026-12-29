@@ -19,6 +19,7 @@ import { nombre } from './format.js';
 import { nomJour } from './robots.js';
 import { graduations, suitesPleines } from './stats.js';
 import { lireCouleur, contraste, composer, SEUILS } from './contraste.js';
+import { vif } from './ambrevif.js';
 
 const W = 1000, H = 300;
 /* Le nom court d'un jour en casse de phrase (« Lun. », plus « LUN. » en capitales espacées ; audit du 10/12, H1). */
@@ -162,8 +163,8 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
       <defs key="deg">
         {vraies.map((s, j) => (
           <linearGradient key={j} id={'lgA' + idGraphe + j} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: s.couleur, stopOpacity: 0.33 }} />
-            <stop offset="1" style={{ stopColor: s.couleur, stopOpacity: 0.02 }} />
+            <stop offset="0" style={{ stopColor: vif(s.couleur), stopOpacity: 0.33 }} />
+            <stop offset="1" style={{ stopColor: vif(s.couleur), stopOpacity: 0.02 }} />
           </linearGradient>
         ))}
       </defs>
@@ -188,7 +189,7 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
           return;
         }
         els.push(<path key={'l' + j + '-' + k} d={chemin(s.valeurs, is)} fill="none"
-          style={{ stroke: s.couleur, strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round', ...ns }} />);
+          style={{ stroke: vif(s.couleur), strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round', ...ns }} />);
       });
     });
     if (veille) {
@@ -207,8 +208,8 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
     <defs key="degB">
       {vraies.map((s, j) => (
         <linearGradient key={j} id={'lgB' + idGraphe + j} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" style={{ stopColor: s.couleur, stopOpacity: 0.72 }} />
-          <stop offset="1" style={{ stopColor: s.couleur, stopOpacity: 1 }} />
+          <stop offset="0" style={{ stopColor: vif(s.couleur), stopOpacity: 0.72 }} />
+          <stop offset="1" style={{ stopColor: vif(s.couleur), stopOpacity: 1 }} />
         </linearGradient>
       ))}
     </defs>
@@ -335,12 +336,12 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
               * valeur sur la courbe, pas seulement dans la bulle. */}
             <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: gauche.toFixed(2) + '%', width: 1, background: 'var(--o-bd1)', pointerEvents: 'none' }} />
             {vraies.map((s, j) => (s.valeurs[bulle] != null && isFinite(s.valeurs[bulle]) ? (
-              <span key={'d' + j} aria-hidden="true" style={{ position: 'absolute', left: gauche.toFixed(2) + '%', top: ((1 - s.valeurs[bulle] / haut) * 100).toFixed(2) + '%', width: 10, height: 10, borderRadius: '50%', background: s.couleur, boxShadow: '0 0 0 3px var(--o-surfB)', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
+              <span key={'d' + j} aria-hidden="true" style={{ position: 'absolute', left: gauche.toFixed(2) + '%', top: ((1 - s.valeurs[bulle] / haut) * 100).toFixed(2) + '%', width: 10, height: 10, borderRadius: '50%', background: vif(s.couleur), boxShadow: '0 0 0 3px var(--o-surfB)', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
             ) : null))}
           </>
         )}
         {isoles.map(p => (
-          <span key={p.cle} aria-hidden="true" style={{ position: 'absolute', left: p.gauche.toFixed(2) + '%', top: p.haut.toFixed(2) + '%', width: 7, height: 7, borderRadius: '50%', background: p.couleur, transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
+          <span key={p.cle} aria-hidden="true" style={{ position: 'absolute', left: p.gauche.toFixed(2) + '%', top: p.haut.toFixed(2) + '%', width: 7, height: 7, borderRadius: '50%', background: vif(p.couleur), transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
         ))}
         {bulle != null && (
           <div aria-hidden="true" style={{ position: 'absolute', top: 6, left: gauche.toFixed(2) + '%', transform: gauche > 62 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)', minWidth: 160, padding: '10px 12px', borderRadius: 12, background: 'var(--o-header)', border: 'var(--o-bw,1px) solid var(--o-bd2)', backdropFilter: 'blur(var(--o-flou-puce))', WebkitBackdropFilter: 'blur(var(--o-flou-puce))', boxShadow: 'var(--o-shadow)', pointerEvents: 'none', zIndex: 2 }}>
@@ -351,7 +352,7 @@ export function EnHistoBarres({ series = [], cases = [], unite = 'kWh', veille =
                 <>
                   {vraies.map(s => s.valeurs[bulle] != null && (
                     <div key={s.nom} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 0', fontSize: 12.5, fontWeight: 500, color: 'var(--o-text2)' }}>
-                      <span style={{ width: 8, height: 8, borderRadius: 3, background: s.couleur, flexShrink: 0 }} />
+                      <span style={{ width: 8, height: 8, borderRadius: 3, background: vif(s.couleur), flexShrink: 0 }} />
                       <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{s.nom}</span>
                       <span style={{ fontWeight: 800, color: 'var(--o-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{fmt(s.valeurs[bulle])}</span>
                     </div>
@@ -544,7 +545,7 @@ export function CalendrierMois({ cases = [], serie = null, rgb = 'var(--o-accent
                 opacity: aVenir ? 0.45 : 1,
                 boxShadow: memeJour(d) ? '0 0 0 1.5px var(--o-text)' : 'none',
                 display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: hauteur ? 11 : 10, fontWeight: 700, color: v != null ? (encreTexte(v) || 'var(--o-text)') : 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{d.getDate()}</span>
+              <span style={{ fontSize: 11, fontWeight: 700, color: v != null ? (encreTexte(v) || 'var(--o-text)') : 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>{d.getDate()}</span>
               {v != null && <span style={{ fontSize: hauteur ? 16 : 13, fontWeight: 800, lineHeight: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden' }}>{fmt(v)}</span>}
             </Case>
           );

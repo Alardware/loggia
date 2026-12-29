@@ -98,7 +98,8 @@ const classe = (m, c) => m.trouver(e => e.props && typeof e.props.className === 
 const attribut = (m, a) => m.trouver(e => e.props && e.props[a] === '')[0];
 const phrase = (m) => classe(m, 'o-gab-phrase');
 const plaque = (m) => m.trouver(e => e.props && e.props.style && e.props.style.width === 38)[0];
-const img = (m) => m.trouver(e => e.type === 'img')[0];
+// ASSERTION MODIFIÉE (26/12, ADR 0425) : la pochette d'une enceinte est un disque (`DisquePochette`), avec la même image ; une TV garde la sienne.
+const img = (m) => m.trouver(e => e.type === 'img' || (e.type && e.type.name === 'DisquePochette'))[0];
 const carte = (w, id) => monter(F.RoomMediaCard, { id, hass: w.hass(), onOpen: () => {} });
 
 test('M6, M8 : en lecture — la pochette dans la plaque, le titre et l’artiste, le lavis de la pochette, la surface qui dit tout', () => dans(() => {
@@ -349,7 +350,9 @@ test('M17, M13 : la compacte garde sa disposition — la phrase, la pochette dan
   assert.ok(m.texte().includes('Bin K’uchul Xibalba · Metal_Chaos'), 'la phrase de M6');
   assert.equal(img(m).props.src, ART, 'la pochette dans la plaque');
   const pastille = m.trouver(e => e.props && e.props.className === 'o-cvpastille')[0];
-  assert.deepEqual([pastille.props.style.background, pastille.props.style.overflow], ['rgba(var(--o-rose-rgb),.16)', 'hidden']);
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : le disque est rond, la plaque ne se voit plus derrière lui ; il tourne, puisqu'elle joue.
+  assert.equal(pastille.props.style.background, 'none');
+  assert.equal(img(m).props.tourne, true);
   assert.ok(m.arbre.props.style.background.startsWith('linear-gradient(180deg,rgba(var(--o-rose-rgb),0.16),rgba(var(--o-rose-rgb),0.03) 72%)'), 'le lavis de la pochette, 0,16 sur une compacte : ' + m.arbre.props.style.background);
   // ASSERTION MODIFIÉE (audit du 10/12, I10) : le nom est une phrase entière, `tr('Mettre en pause {nom}')`, plus un mot collé au nom.
   const mini = m.trouver(e => e.type === 'button' && e.props['aria-label'] === 'Mettre en pause Echo Dot - Chambre')[0];

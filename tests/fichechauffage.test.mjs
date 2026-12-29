@@ -84,6 +84,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { transformSync } from 'esbuild';
 
 import { MONOLITHE } from './monolithe.mjs'; // App.jsx et ce qui en sort (ADR 0282)
+
+/* ASSERTIONS MODIFIÉES (ADR 0419) : un point, une bande, un trait se remplissent à l'orange VIF du thème clair ; un mot et une icône
+ * gardent `var(--o-warn2)`. Onze assertions de ce fichier disent le remplissage. */
+const ORANGE_PLEIN = 'var(--o-warn2-vif, var(--o-warn2))';
 // La langue AVANT l'import : i18n et les dates la lisent au chargement.
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR', languages: ['fr-FR'] }, configurable: true });
 if (typeof globalThis.requestAnimationFrame !== 'function') {
@@ -259,7 +263,7 @@ test('les modes : du plus froid au plus chaud, la choisie en bleu plein — une 
   const choisie = p[5];
   assert.match(choisie.attrs, /background:var\(--o-accent-fond\);color:#fff/, 'bleu plein, texte blanc');
   // La couleur d'un mode n'est qu'un point.
-  assert.match(choisie.html, /<span aria-hidden="true" style="[^"]*background:var\(--o-warn2\)/);
+  assert.match(choisie.html, /<span aria-hidden="true" style="[^"]*background:var\(--o-warn2-vif, var\(--o-warn2\)\)/);
   assert.match(p[2].html, /background:var\(--o-purple\)/);
   assert.ok(!/background:(var\(--o-(bad|cold|cyan|orange|warn2|purple)\)|rgba\(var\(--o-warn2-rgb\),\.\d+\));color/.test(p.map(x => x.attrs).join(' ')), 'aucune puce teintée de son mode');
   /* ASSERTION MODIFIÉE (tâche 10 bis B) : la grille des modes n'est PAS un
@@ -592,7 +596,7 @@ test('Planning : la semaine en sept rangées, aujourd’hui marqué, les changem
   // Le lundi : cinq bandes (minuit dans l'Éco du dimanche), à la couleur de leur mode.
   const lundi = html.slice(html.indexOf('data-jour="0"'), html.indexOf('data-jour="1"'));
   assert.deepEqual([...lundi.matchAll(/data-bande="(\w+)"/g)].map(m => m[1]), ['eco', 'confort', 'eco', 'confort', 'eco']);
-  assert.match(lundi, /data-bande="confort" style="[^"]*background:var\(--o-warn2\)/);
+  assert.match(lundi, /data-bande="confort" style="[^"]*background:var\(--o-warn2-vif, var\(--o-warn2\)\)/);
   /* ASSERTIONS MODIFIÉES (tâche 10 bis C, cadre 3c) : les pastilles des
    * jours s'en vont — chaque rangée de la semaine est le bouton qui choisit
    * son jour, nommé en entier. Puis (son choix du 12/10, « Pastille bleue »,
@@ -1958,7 +1962,7 @@ test('un changement par rangée (3c) : l’heure en 17 px, le point et le mode, 
   }
   assert.deepEqual(rangees.map(r => r.id.slice(-4)), ['-c-0', '-c-1', '-c-2', '-c-3'], 'chacune son identifiant : le focus y revient');
   // La couleur d'un mode n'est qu'un point, ici comme ailleurs ; et jamais une liste native.
-  assert.match(p.corps, /data-changement="06:30"[\s\S]*?<span aria-hidden="true" style="[^"]*background:var\(--o-warn2\)/);
+  assert.match(p.corps, /data-changement="06:30"[\s\S]*?<span aria-hidden="true" style="[^"]*background:var\(--o-warn2-vif, var\(--o-warn2\)\)/);
   assert.ok(!/background:var\(--o-(bad|cold|warn2|purple|cyan)\);color/.test(p.corps), 'aucune rangée teintée de son mode');
   assert.ok(!html.includes('<select'), 'jamais une liste native');
   // Le jour entre dans la clé des rangées : la rangée dépliée du lundi n'est pas celle du mardi qui prend sa place.
@@ -2312,7 +2316,7 @@ test('Températures des modes (thermostat), sous les changements : − / + carr�
   assert.deepEqual(valeurs(html, 'temperature'), [['confort', '20 °C'], ['eco', '17 °C'], ['hors_gel', '7 °C']], 'jamais réglées : les défauts du serveur');
   assert.deepEqual(valeurs(html, 'deduite'), [['confort_1', '19 °C'], ['confort_2', '18 °C']]);
   // Chaque rangée : son point, son mot ; Confort −1 et −2 en lecture, leur valeur dans la colonne des autres.
-  assert.match(p.corps, /<div data-temperature="confort" style="[^"]*padding:12px 14px 12px 18px[^"]*"><span style="[^"]*display:inline-flex[^"]*"><span aria-hidden="true" style="[^"]*background:var\(--o-warn2\)/);
+  assert.match(p.corps, /<div data-temperature="confort" style="[^"]*padding:12px 14px 12px 18px[^"]*"><span style="[^"]*display:inline-flex[^"]*"><span aria-hidden="true" style="[^"]*background:var\(--o-warn2-vif, var\(--o-warn2\)\)/);
   const lecture = p.corps.slice(p.corps.indexOf('data-deduite="confort_1"'));
   assert.ok(lecture.includes('>Déduite du Confort, jamais sous l’Éco<') && !lecture.includes('<button'), 'en lecture : aucun bouton');
   assert.ok(lecture.includes('<span style="min-width:64px;text-align:center;font-size:17px;font-weight:800;white-space:nowrap;flex-shrink:0;margin-right:52px">19 °C</span>'), lecture.slice(0, 600));
@@ -2615,7 +2619,7 @@ test('Historique (3d) : la bande des modes appliqués — l’Arrêt laissé vid
   assert.deepEqual(declarations(b[1]), { position: 'relative', height: '6px', 'margin-top': '8px', 'border-radius': '3px', background: 'var(--o-s1)' });
   assert.deepEqual(traitsDe(c.corps), [
     ['eco', '0.00%', '47.92%', 'var(--o-purple)'],
-    ['confort', '47.92%', '8.33%', 'var(--o-warn2)'],
+    ['confort', '47.92%', '8.33%', ORANGE_PLEIN],
     ['eco', '56.25%', '14.58%', 'var(--o-purple)'],
     ['confort_1', '75.00%', '6.25%', 'rgba(var(--o-warn2-rgb),.7)'],
     ['confort_2', '84.38%', '7.29%', 'rgba(var(--o-warn2-rgb),.45)'],
@@ -2643,7 +2647,7 @@ test('Historique (3d) : le temps par mode — « sur 24 h », la barre de 10 px 
   const barre = /<div aria-hidden="true" style="display:flex;gap:2px;height:10px;margin-top:12px;border-radius:5px;overflow:hidden">((?:<span style="[^"]*"><\/span>)+)<\/div>/.exec(t.corps);
   assert.ok(barre, 'la barre');
   assert.deepEqual([...barre[1].matchAll(/style="flex:([\d.]+);background:([^"]*)"/g)].map(m => [Number(m[1]), m[2]]), [
-    [45, 'var(--o-text3)'], [900, 'var(--o-purple)'], [105, 'rgba(var(--o-warn2-rgb),.45)'], [90, 'rgba(var(--o-warn2-rgb),.7)'], [120, 'var(--o-warn2)'], [120, HACHURES_MAIN],
+    [45, 'var(--o-text3)'], [900, 'var(--o-purple)'], [105, 'rgba(var(--o-warn2-rgb),.45)'], [90, 'rgba(var(--o-warn2-rgb),.7)'], [120, ORANGE_PLEIN], [120, HACHURES_MAIN],
   ]);
   // La légende : deux colonnes ; le point, le mot, la durée en 800 — « 1 h 30 », « 45 min », « 15 h ».
   assert.ok(t.corps.includes('<div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px 18px;margin-top:14px">'));
@@ -2674,7 +2678,7 @@ test('Historique (3d) : un thermostat — sa consigne en tirets, en ESCALIER, co
   assert.ok(c.corps.includes('<span style="position:absolute;right:0;top:-7px">22°</span><span style="position:absolute;right:0;top:53px">19°</span><span style="position:absolute;right:0;top:113px">16°</span>'));
   const sp = /<path data-consigne="" d="([^"]*)" style="([^"]*)"><\/path><path data-mesure=""/.exec(c.corps);
   assert.ok(sp, 'la consigne, sous la mesure');
-  assert.deepEqual(declarations(sp[2]), { fill: 'none', stroke: 'var(--o-warn2)', 'stroke-width': '1.5', 'stroke-dasharray': '4 4', 'vector-effect': 'non-scaling-stroke' });
+  assert.deepEqual(declarations(sp[2]), { fill: 'none', stroke: ORANGE_PLEIN, 'stroke-width': '1.5', 'stroke-dasharray': '4 4', 'vector-effect': 'non-scaling-stroke' });
   /* 17 (Y 100) jusqu'à il y a 18 h, puis la marche à 20,5 (Y 30) ; coupée à
    * l'Arrêt (il y a 10 h), reprise à 21 (Y 20) ; coupée sans consigne (il y a
    * 6 h) puis muet ; reprise à 21, et la consigne du moment au bout (20,5). */
@@ -2683,13 +2687,13 @@ test('Historique (3d) : un thermostat — sa consigne en tirets, en ESCALIER, co
   assert.deepEqual(sp[1].match(/M[\d.]+ [\d.]+/g), ['M0.0 100.0', 'M266.7 20.0', 'M366.7 20.0'], 'éteint, sans consigne, muet : coupée');
   assert.ok(sp[1].endsWith('L400.0 20.0L400.0 30.0'), 'la consigne du moment');
   // La bande : la CHAUFFE, à l'orange ; le reste vide.
-  assert.deepEqual(traitsDe(c.corps), [['chauffe', '0.00%', '41.67%', 'var(--o-warn2)'], ['chauffe', '66.67%', '8.33%', 'var(--o-warn2)']]);
+  assert.deepEqual(traitsDe(c.corps), [['chauffe', '0.00%', '41.67%', ORANGE_PLEIN], ['chauffe', '66.67%', '8.33%', ORANGE_PLEIN]]);
   // Le temps de chauffe : « 12 h sur 24 h » ; Chauffe et Sans chauffe — un trou ne compte nulle part.
   const t = panneau(html, 'temps');
   assert.ok(t.corps.includes('>Temps de chauffe</div><div style="font-size:11.5px;font-weight:700;color:var(--o-text2)">12 h sur 24 h</div>'));
-  assert.deepEqual([...t.corps.matchAll(/style="flex:([\d.]+);background:([^"]*)"/g)].map(m => [Number(m[1]), m[2]]), [[720, 'var(--o-warn2)'], [480, 'var(--o-bd1)']]);
+  assert.deepEqual([...t.corps.matchAll(/style="flex:([\d.]+);background:([^"]*)"/g)].map(m => [Number(m[1]), m[2]]), [[720, ORANGE_PLEIN], [480, 'var(--o-bd1)']]);
   assert.deepEqual([...t.corps.matchAll(/<div data-part="(\w+)"[^>]*><span aria-hidden="true" style="([^"]*)"><\/span><span [^>]*>([^<]*)<\/span><span [^>]*>([^<]*)<\/span><\/div>/g)]
-    .map(m => [m[1], declarations(m[2]).background, m[3], m[4]]), [['chauffe', 'var(--o-warn2)', 'Chauffe', '12 h'], ['sans', 'var(--o-bd1)', 'Sans chauffe', '8 h']]);
+    .map(m => [m[1], declarations(m[2]).background, m[3], m[4]]), [['chauffe', ORANGE_PLEIN, 'Chauffe', '12 h'], ['sans', 'var(--o-bd1)', 'Sans chauffe', '8 h']]);
   // Un fil pilote n'a pas de consigne ; un VTherm non plus — sa bande, ce sont ses préréglages.
   assert.ok(!rendreHistorique(parLecture(LU_SONDE, LU_MODULE)).html.includes('data-consigne'));
   const presets = [[
@@ -2913,7 +2917,7 @@ test('le prochain changement se cherche sur la semaine APPLIQUÉE : un module sa
   const SANS_ECO = ['confort', 'confort_1', 'confort_2', 'hors_gel', 'arret'];
   const soir = etat({ maintenant: '2026-10-12T20:00:00+02:00', minute: [0, 1200] });
   const html = rendre({ ch: radiateur({ semaine: BUREAU, modes: SANS_ECO, mode: 'eco', applique: 'hors_gel', fin: '2026-10-12T22:00:00+02:00' }), etat: soir });
-  assert.ok(/data-rangee="prochain"[\s\S]*?background:var\(--o-warn2\)[^"]*"><\/span><span style="min-width:0;overflow-wrap:anywhere">Demain 13:30 · Confort</.test(html), 'demain 13:30, en Confort');
+  assert.ok(/data-rangee="prochain"[\s\S]*?background:var\(--o-warn2-vif, var\(--o-warn2\)\)[^"]*"><\/span><span style="min-width:0;overflow-wrap:anywhere">Demain 13:30 · Confort</.test(html), 'demain 13:30, en Confort');
   // Témoin : un module qui comprend l'Éco change bien à 22:00, vers le Hors-gel.
   assert.ok(rendre({ ch: radiateur({ semaine: BUREAU, mode: 'eco', fin: '2026-10-12T22:00:00+02:00' }), etat: soir }).includes('>22:00 · Hors-gel<'));
   assert.ok(SOURCE.includes('prochainDeLaSemaine(bandesAppliquees(bandesSemaine(ch.semaine, etat && etat.maison), ch), minute[0], minute[1])'));

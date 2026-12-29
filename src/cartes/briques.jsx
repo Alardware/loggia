@@ -8,6 +8,7 @@ import { CARTE_MAISON, ICONE_CARTE, NOM_CARTE, SOUS_CARTE } from '../styles.js';
 import { Ico } from '../icones.jsx';
 import { tr, trSens } from '../i18n.js';
 import { iconeChoisie } from '../app/noyau.jsx';
+import { vif } from '../ambrevif.js';
 
 /* Cartes de la vue Pièce — style Loggia, format de la maquette : tuiles de même hauteur,
    une seule grille, actions au pied de carte. Autonomes : pilotent une entité par son id. */
@@ -115,6 +116,11 @@ function RmBascule({ on, nom, onToggle, couleur = RM_BLEU, inerte = false, class
  * « dB », « °C », « µg/m³ », « km/h » —, de 0,3 (« l ») à 0,92 (« m »). */
 const EM_CHIFFRE = { ',': .3, '.': .3, '−': .52, '-': .4, '—': .76, '\u202f': .17, '\u00a0': .2, ' ': .2 };
 const EM_UNITE = { '%': .9, W: .98, k: .54, p: .63, m: .92, l: .3, x: .57, d: .63, B: .64, C: .75, F: .53, '°': .46, 'µ': .64, g: .63, '/': .44, '³': .41, h: .63 };
+/* La largeur d'un TEXTE, en em (Manrope 600 ; mesurée le 16/10, « Idéal · 47 % d’humidité » à 1 % près), plus 3 % de marge, qui couvrent
+ * aussi la graisse d'une étiquette (700 ; mesuré le 26/12). La feuille en tire la taille d'une phrase de carte large et celle d'une
+ * étiquette de carte étroite (`--o-larg`). Une lettre absente de la table compte 0,6 em, une capitale 0,68. */
+const EM_PHRASE = { i: .27, l: .27, j: .28, 'ł': .28, I: .27, '’': .27, "'": .24, '.': .29, ',': .29, '·': .25, ':': .33, ' ': .2, '\u00a0': .2, f: .37, r: .39, t: .42, 1: .42, '-': .42, m: .88, w: .79, M: .85, W: .96, '%': .9 };
+const emPhrase = (s) => Math.round([...String(s)].reduce((n, c) => n + (EM_PHRASE[c] || (c !== c.toLowerCase() ? .68 : .6)), 0) * 103) / 100;
 function emChiffre(v, u = null, degre = false) {
   const chiffres = [...String(v)].reduce((s, c) => s + (/\d/.test(c) ? .6 : EM_CHIFFRE[c] || .98), 0);
   const unite = degre ? .6 * .45 : [...String(u || '')].reduce((s, c) => s + (EM_UNITE[c] || .98), 0) * .545;
@@ -227,9 +233,9 @@ function RmJauge({ v, couleur, grade = null, actif = true, label = '', onCommit,
   const kb = actif ? kbSlider(label, val, commettre, { min, max: haut, ...(pas !== 1 ? { step: pas } : {}), etat: etat || (eteinte ? tr('Éteinte') : null), ...clavier }) : {};
   const dessin = (
     <>
-      <span data-fill style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGEUR_UTILE, borderRadius: piste / 2, background: grade || couleur, transform: decale(eteinte || val == null ? 0 : val), transition: 'transform var(--o-dur-rapide) var(--o-courbe)' }} />
+      <span data-fill style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: LARGEUR_UTILE, borderRadius: piste / 2, background: grade || vif(couleur), transform: decale(eteinte || val == null ? 0 : val), transition: 'transform var(--o-dur-rapide) var(--o-courbe)' }} />
       <span data-knob style={{ position: 'absolute', top: 0, bottom: 0, left: 6, width: LARGEUR_UTILE, pointerEvents: 'none', transform: glisseRepere(val == null ? min : val), opacity: val == null ? 0 : undefined, transition: 'transform var(--o-dur-rapide) var(--o-courbe)' }}>
-        <span style={{ position: 'absolute', left: 0, top: grand ? 7 : 5, bottom: grand ? 7 : 5, width: grand ? 4 : 3, borderRadius: 2, background: eteinte ? 'var(--o-text3)' : couleur }} />
+        <span style={{ position: 'absolute', left: 0, top: grand ? 7 : 5, bottom: grand ? 7 : 5, width: grand ? 4 : 3, borderRadius: 2, background: eteinte ? 'var(--o-text3)' : vif(couleur) }} />
       </span>
       {(eteinte == null || val == null || val < 95) && <span aria-hidden="true" style={{ position: 'absolute', right: 6, top: (piste - (grand ? 5 : 4)) / 2, width: grand ? 5 : 4, height: grand ? 5 : 4, borderRadius: '50%', background: 'var(--o-text3)', opacity: .6 }} />}
       {/* Le plafond du mode enfant (§ 6.1) : la zone hachurée jusqu'à la fin (le motif vit dans la feuille, `o-jauge-plafond` — passe bis du
@@ -319,7 +325,7 @@ function PileRepere({ n, onOuvrir = null }) {
 function JaugePile({ barres }) {
   return (
     <div className="o-jauge-pile" aria-hidden="true" style={{ marginTop: 12, marginRight: 5, position: 'relative', height: 20, display: 'flex', gap: 2, padding: 2, boxSizing: 'border-box', border: '1.5px solid var(--o-text3)', borderRadius: 6 }}>
-      {[0, 1, 2, 3, 4].map(i => <span key={i} style={{ flex: 1, borderRadius: 2, background: i < barres.n ? barres.c : 'var(--o-s1)' }} />)}
+      {[0, 1, 2, 3, 4].map(i => <span key={i} style={{ flex: 1, borderRadius: 2, background: i < barres.n ? vif(barres.c) : 'var(--o-s1)' }} />)}
       <span style={{ position: 'absolute', right: -6, top: 5, width: 3, height: 7, borderRadius: '0 2px 2px 0', background: 'var(--o-text3)' }} />
     </div>
   );
@@ -346,4 +352,4 @@ const GlypheCarte = ({ id, size = 19, anime = false, selon = null, children }) =
   return mien ? <Ico name={selon ? selon(mien) : mien} size={size} anime={anime} /> : children;
 };
 
-export { RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_ICO, RM_BTN, RM_NAME, RM_SUB, RM_MILIEU, RM_AMBRE, railBascule, RmBascule, EM_CHIFFRE, EM_UNITE, emChiffre, ChiffreHaut, RmJauge, BIN_ETATS, FAMILLES_BINAIRES, PileRepere, JaugePile, ROOM_GENERIQUES, GlypheCarte };
+export { RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_ICO, RM_BTN, RM_NAME, RM_SUB, RM_MILIEU, RM_AMBRE, railBascule, RmBascule, EM_CHIFFRE, EM_UNITE, emPhrase, emChiffre, ChiffreHaut, RmJauge, BIN_ETATS, FAMILLES_BINAIRES, PileRepere, JaugePile, ROOM_GENERIQUES, GlypheCarte };

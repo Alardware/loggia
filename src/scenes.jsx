@@ -28,7 +28,7 @@ import { sansAccents } from './outils.js';
 import { commander, commanderService } from './actions.js';
 import { hueScripts } from './lectures.js';
 import { dimmableLights, ctxLumieres, LOGGIA_INDEX } from './state.js';
-import { lumieresDe, veilleusesLues, sansEpargnees, capacitesLumiere } from './lumieres.js';
+import { lumieresDe, veilleusesLues, sansEpargnees, capacitesLumiere, phraseEteintes } from './lumieres.js';
 import { ordresAmbiance, luminositeAmbiance } from './lumieresfiche.js';
 import { annulable } from './annuler.js';
 
@@ -231,7 +231,14 @@ export default function ScenesContent({ hass }) {
       if (capacitesLumiere(id, (S && S[id] && S[id].attributes) || null).blancs) commander(hass, id, 'set_color_temp', BLANC_CHAUD_K);
     }
   });
-  const allOff = () => annulable(tr('Lumières éteintes'), () => {
+  /* Ce que le repli laisse allumé dans la pièce choisie, le bandeau le dit (24/12, U5) ; un script fait ce qu'il veut, et Loggia
+   * n'en sait rien. */
+  const restent = () => {
+    if (scriptSvc(hueScripts().allOff)) return [];
+    const eteintes = lampesRepli();
+    return dansLaPiece(lumieresDe(S || {}, ctxLumieres())).filter(id => eteintes.indexOf(id) < 0 && S[id] && S[id].state === 'on');
+  };
+  const allOff = () => annulable(phraseEteintes(restent(), S || {}, veilleuses), () => {
     setSel('');
     if (!sansScript('allOff')) return;
     const ids = lampesRepli();

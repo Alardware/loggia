@@ -2533,6 +2533,432 @@
    "attendu": null
   },
   {
+   "nom": "un collier GPS n'est pas une voiture : la precision de sa position est en metres (ADR 0422)",
+   "entrees": [
+    {
+     "id": "sensor.c_precision",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "distance",
+     "cle": "location_accuracy",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "sensor.c_pile",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "binary_sensor.c_charge",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "battery_charging",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "device_tracker.c_pos",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    }
+   ],
+   "etats": {
+    "sensor.c_precision": {
+     "state": "30",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "m"
+     }
+    },
+    "sensor.c_pile": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.c_charge": {
+     "state": "off",
+     "attributes": {
+      "device_class": "battery_charging"
+     }
+    },
+    "device_tracker.c_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "un traceur Invoxia n'est pas une voiture, a sa plateforme",
+   "entrees": [
+    {
+     "id": "sensor.c_precision",
+     "device": "collier",
+     "platform": "invoxia_biotracker",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "sensor.c_pile",
+     "device": "collier",
+     "platform": "invoxia_biotracker",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "binary_sensor.c_charge",
+     "device": "collier",
+     "platform": "invoxia_biotracker",
+     "classe": "battery_charging",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "device_tracker.c_pos",
+     "device": "collier",
+     "platform": "invoxia_biotracker",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    }
+   ],
+   "etats": {
+    "sensor.c_precision": {
+     "state": "2",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.c_pile": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.c_charge": {
+     "state": "off",
+     "attributes": {
+      "device_class": "battery_charging"
+     }
+    },
+    "device_tracker.c_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "un traceur Traccar : une altitude en metres n'est pas une autonomie",
+   "entrees": [
+    {
+     "id": "sensor.c_precision",
+     "device": "collier",
+     "platform": "traccar_server",
+     "classe": "distance",
+     "cle": "altitude",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "sensor.c_pile",
+     "device": "collier",
+     "platform": "traccar_server",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "binary_sensor.c_charge",
+     "device": "collier",
+     "platform": "traccar_server",
+     "classe": "battery_charging",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "device_tracker.c_pos",
+     "device": "collier",
+     "platform": "traccar_server",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    }
+   ],
+   "etats": {
+    "sensor.c_precision": {
+     "state": "120",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "m",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.c_pile": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.c_charge": {
+     "state": "off",
+     "attributes": {
+      "device_class": "battery_charging"
+     }
+    },
+    "device_tracker.c_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "un collier d'une autre marque, a deux kilometres de la maison : ni une position ni une charge ne font une voiture",
+   "entrees": [
+    {
+     "id": "sensor.c_precision",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "sensor.c_pile",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "binary_sensor.c_charge",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "battery_charging",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    },
+    {
+     "id": "device_tracker.c_pos",
+     "device": "collier",
+     "platform": "collier_gps",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Collier"
+    }
+   ],
+   "etats": {
+    "sensor.c_precision": {
+     "state": "2",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.c_pile": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.c_charge": {
+     "state": "off",
+     "attributes": {
+      "device_class": "battery_charging"
+     }
+    },
+    "device_tracker.c_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": null
+  },
+  {
+   "nom": "une voiture sans cle de traduction, en miles : ses portieres la disent",
+   "entrees": [
+    {
+     "id": "sensor.a_autonomie",
+     "device": "auto",
+     "platform": "mqtt",
+     "classe": "distance",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Auto"
+    },
+    {
+     "id": "sensor.a_batterie",
+     "device": "auto",
+     "platform": "mqtt",
+     "classe": "battery",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Auto"
+    },
+    {
+     "id": "binary_sensor.a_charge",
+     "device": "auto",
+     "platform": "mqtt",
+     "classe": "battery_charging",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Auto"
+    },
+    {
+     "id": "binary_sensor.a_porte",
+     "device": "auto",
+     "platform": "mqtt",
+     "classe": "door",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Auto"
+    },
+    {
+     "id": "device_tracker.a_pos",
+     "device": "auto",
+     "platform": "mqtt",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Auto"
+    }
+   ],
+   "etats": {
+    "sensor.a_autonomie": {
+     "state": "60",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "mi",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.a_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.a_charge": {
+     "state": "off",
+     "attributes": {
+      "device_class": "battery_charging"
+     }
+    },
+    "binary_sensor.a_porte": {
+     "state": "off",
+     "attributes": {
+      "device_class": "door"
+     }
+    },
+    "device_tracker.a_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "auto",
+      14
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
    "nom": "toner jaune a 4 % : encre presque vide (le tambour use n'en est pas une)",
    "entrees": [
     {

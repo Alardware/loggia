@@ -14,6 +14,7 @@ const css = readFileSync(join(RACINE, 'src', 'index.css'), 'utf8');
 const src = MONOLITHE;
 const regle = (sel) => { const d = css.indexOf(sel + ' {'); assert.ok(d >= 0, sel + ' introuvable'); return css.slice(d, css.indexOf('}', d) + 1); };
 
+// ASSERTIONS MODIFIÉES (27/12, U36, ADR 0431) : `<main>` porte la classe du ciel ; plus aucune règle ne la cherche dans la page.
 test('le ciel s’efface sur le fond du theme, quel qu’il soit', () => {
   /* Depuis le ciel du handoff du 17/10, le shader se fond LUI-MEME dans la
    * couleur du theme (`uFond`, lu sur `--o-bg`) et finit exactement sur elle :
@@ -44,19 +45,19 @@ test('le ciel s’efface sur le fond du theme, quel qu’il soit', () => {
   // Le ciel plein ecran (`o-sky-full`, `html.loggia-sky`) n'avait plus rien qui
   // l'allume : ses regles sont parties au lot 15 de l'audit du 03/10.
   assert.ok(!css.includes('o-sky-full') && !css.includes('loggia-sky'), 'plus de regle pour un ciel que rien n’allume');
-  assert.ok(css.includes('main:has(.o-wx3d) .loggia-hdr { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }'), 'au-dessus du ciel meteo, l’en-tete ne floute toujours pas');
+  assert.ok(css.includes('main.o-ciel-la .loggia-hdr { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }'), 'au-dessus du ciel meteo, l’en-tete ne floute toujours pas');
 });
 
 test('la barre du haut prend la teinte du theme, aux dosages de la maquette ; le voile ne voile plus', () => {
-  const d = css.indexOf('@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  main:has(.o-wx3d) .loggia-hdr');
+  const d = css.indexOf('@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  main.o-ciel-la .loggia-hdr');
   assert.ok(d >= 0, 'le bloc color-mix de la barre du haut');
   const bloc = css.slice(d, css.indexOf('\n}', d));
   // « Loggia Vues v2 » : 30 % du fond en sombre, 40 % en clair, 80 % en clair sous un ciel sombre.
-  assert.ok(bloc.includes('main:has(.o-wx3d) .loggia-hdr { background: color-mix(in srgb, var(--o-bg) 30%, transparent) !important; }'), 'la barre du haut, en sombre');
-  assert.ok(bloc.includes('html.loggia-light main:has(.o-wx3d) .loggia-hdr { background: color-mix(in srgb, var(--o-bg) 40%, transparent) !important; }'), 'en clair');
-  assert.ok(bloc.includes('html.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr { background: color-mix(in srgb, var(--o-bg) 80%, transparent) !important; }'), 'en clair, sous un ciel sombre');
+  assert.ok(bloc.includes('main.o-ciel-la .loggia-hdr { background: color-mix(in srgb, var(--o-bg) 30%, transparent) !important; }'), 'la barre du haut, en sombre');
+  assert.ok(bloc.includes('html.loggia-light main.o-ciel-la .loggia-hdr { background: color-mix(in srgb, var(--o-bg) 40%, transparent) !important; }'), 'en clair');
+  assert.ok(bloc.includes('html.loggia-light main.o-ciel-sombre .loggia-hdr { background: color-mix(in srgb, var(--o-bg) 80%, transparent) !important; }'), 'en clair, sous un ciel sombre');
   // Sans color-mix, un repli : rien ne casse.
-  assert.ok(css.includes('main:has(.o-wx3d) .loggia-hdr { background: rgba(11, 16, 27, .30) !important; }'), 'le repli');
+  assert.ok(css.includes('main.o-ciel-la .loggia-hdr { background: rgba(11, 16, 27, .30) !important; }'), 'le repli');
   // Le voile de la maquette : une ombre sous l'en-tete en sombre, rien en clair. Le ciel s'eclaire lui-meme.
   assert.ok(regle('.o-wx3d-veil').includes('linear-gradient(180deg, rgba(0,0,0,.18) 0%, transparent 26%)'), 'le voile sombre de la maquette');
   assert.ok(regle('html.loggia-light .o-wx3d-veil').includes('background: none;'), 'pas de voile en clair');
@@ -69,7 +70,7 @@ test('theme clair sous un ciel sombre : le texte pose sur le ciel passe au blanc
   // ASSERTION MODIFIÉE (23/12) : le calque le dit une fois le ciel dessiné ; avant, le texte passait au blanc sur la page claire.
   assert.ok(src.includes("className={'o-wx3d' + (cielSombre && cielVu ? ' o-wx3d-sombre' : '')"), 'le calque ne dit plus quand le ciel est sombre');
   for (const sel of ['.o-greet-hi', '.o-greet-facts', '.o-greet-name', '.o-banner-metrics div']) {
-    assert.ok(css.includes('html.loggia-light main:has(.o-wx3d-sombre) ' + sel), sel + ' reste fonce sur un ciel sombre');
+    assert.ok(css.includes('html.loggia-light main.o-ciel-sombre ' + sel), sel + ' reste fonce sur un ciel sombre');
   }
   assert.ok(css.includes('html.loggia-light .o-sur-ciel > h2 { color: rgba(255, 255, 255, .92) !important;'), 'les titres de section poses sur le ciel restent fonces');
   const hote = readFileSync(join(RACINE, 'src', 'wx3d.jsx'), 'utf8');

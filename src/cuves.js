@@ -14,7 +14,7 @@
  * garde le délai. Le serveur lit la même clé (`appareils_alertes.py`) ; elle est réservée aux administrateurs.
  * Pur : ni React ni Home Assistant. */
 
-// Ce qui peut être une cuve vit à part (`cuvepossible.js`) : Objets le lit au démarrage, sans charger le reste.
+// Ce qui peut être une cuve vit à part (`cuvepossible.js`) : Objets le lit sans charger le reste.
 import { UNITES_DISTANCE } from './cuvepossible.js';
 export { UNITES_DISTANCE, formeDeCuve, candidatCuve } from './cuvepossible.js';
 

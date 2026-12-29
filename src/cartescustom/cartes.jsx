@@ -13,14 +13,15 @@ import { cameraModes } from '../discovery.js';
 import { commanderService, estVanneCarte, commander } from '../actions.js';
 import { cleCamera } from '../present.js';
 import { Fi, BottomSheet, ListeChoix, CV_DOM_ICON, cvDomain, cvName, Surface, nomCarte, useEtatServeur, RondBascule } from '../ui.jsx';
-import { appuiBascule } from '../prises.js';
+import { appuiBascule, typeDePrise, TYPES_PRISE } from '../prises.js';
 import { luminosite, teinteDeCarte, phraseLumiere, lavisLumiere, capacitesLumiere } from '../lumieres.js';
-import { pourcentTexte } from '../lecteur.js';
+import { pourcentTexte, enDisque } from '../lecteur.js';
 import { iconeMesure, cleMesure } from '../confort.js';
 import { phraseChauffeEau, chauffeEauEnChauffe } from '../objets.js';
 import { motPresence } from '../presence.js';
 import { useOptimiste } from '../optimiste.js';
 import { useConfirmerOuverture } from '../confirmerouvrant.js';
+import { useQuestionSirene } from '../confirmersirene.js';
 import { CamLive } from '../camera.jsx';
 import { CamSousImage } from '../camdiffere.jsx';
 import { ICONES_ARMEMENT, couleurPile, CLASSES_OUVRANT } from '../attention.js';
@@ -44,13 +45,14 @@ import { CarteEauChaude } from '../cartes/eauborne.jsx';
 // La carte d'un traceur d'objet (ADR 0318) : chargée à la demande, elle s'abonne elle-même aux capteurs de son appareil.
 const CarteTraceur = lazyRecharge(() => import('../cartetraceur.jsx'));
 import { useVueLumiere } from '../cartes/lumiere.jsx';
-import { useVueLecteur, CarteEnfant } from '../cartes/media.jsx';
+import { useVueLecteur, CarteEnfant, DisquePochette } from '../cartes/media.jsx';
 import { useVueMesure, estMesure } from '../cartes/mesure.jsx';
 import { useVuePrise, useDemandeCoupure } from '../cartes/prise.jsx';
 import { useVueRobot } from '../cartes/robot.jsx';
 import { envoyerGeste } from '../cartes/volet.jsx';
 import { retenirModeVentilo, chargeAllumage } from '../ventilo.js';
 import { annulable } from '../annuler.js';
+import { vif } from '../ambrevif.js';
 
 /* Une FONCTION, pas une table.
  *
@@ -74,9 +76,9 @@ const CAMERAS = () => [
  * haut (audit du 08/12, C9), le redire en bas faisait deux fois le même mot.
  * Le meme mot partout — l'Accueil, la vue Securite, la fiche. `ev` vient
  * d'`evenementCamera`, ou vaut null. */
-const POINT_CAMERA = (fond) => ({ width: 7, height: 7, borderRadius: '50%', background: fond });
+const POINT_CAMERA = (fond) => ({ width: 7, height: 7, borderRadius: '50%', background: vif(fond) });
 function sousCamera(online, ev) {
-  if (!online) return <><span style={POINT_CAMERA('var(--o-bad)')} />{tr('Hors ligne')}</>;
+  if (!online) return <><span style={POINT_CAMERA('var(--o-text3)')} />{tr('Hors ligne')}</>;
   if (!ev) return null;
   if (ev.enCours) return <><span style={POINT_CAMERA(ev.genre === 'sonnette' ? 'var(--o-bad)' : ev.genre === 'colis' ? 'var(--o-accent)' : 'var(--o-warn)')} />{ev.libelle}</>;
   return <><Fi i={ev.icone} size={11} color="var(--o-lampe)" />{ev.libelle + ' · ' + depuis(ev.quand)}</>;
@@ -106,7 +108,7 @@ function tuileCamera(cam, i, hass) {
   };
   // Privée (A8, ADR 0385 ; camcmd.js) : « Privé », jamais « Hors ligne » — qu'on ne la confonde pas avec une panne.
   return camPrivee(LOGGIA_INDEX, (hass && hass.states) || {}, cam.haid)
-    ? { ...tuile, online: true, tag: tr('Privé'), sub: <><Fi i="lock" size={11} />{tr('Privé')}</> } : tuile;
+    ? { ...tuile, online: true, prive: true, tag: tr('Privé'), sub: <><Fi i="lock" size={11} />{tr('Privé')}</> } : tuile;
 }
 
 /* Fiche camera (maquettes du 14/09) : la tuile de l'Accueil en grand — meme
@@ -160,6 +162,11 @@ function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) 
     </BottomSheet>
   );
 }
+/* Le point du badge (ADR 0424) : vert, et qui bat, quand l'image est en direct ; gris et immobile hors ligne, ou l'objectif fermé. Il était
+ * rouge dans les trois cas : « Hors ligne » et « Direct » ne se distinguaient qu'à la lecture. Le liseré rouge d'une panne reste. */
+const PointCamera = ({ direct, r = 3.5 }) => (direct
+  ? <span className="o-livedot" style={{ width: 2 * r, height: 2 * r, '--o-point-r': r, borderRadius: '50%', background: 'var(--o-ok)' }} />
+  : <span style={{ width: 2 * r, height: 2 * r, borderRadius: '50%', background: 'var(--o-text3)' }} />);
 function CameraTile({ c, agrandir = true }) {
   const live = !!(c.haid && c.hass);
   const hhmm = live && c.online !== false ? heureImage(c.hass.states && c.hass.states[c.haid]) : null;
@@ -178,7 +185,7 @@ function CameraTile({ c, agrandir = true }) {
         <button type="button" aria-label={tr('Agrandir') + ' ' + (c.label || '')} onClick={() => setGrand(true)}
           style={{ position: 'absolute', inset: 0, zIndex: 2, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }} />
       )}
-      <div className="o-livebadge" style={{ position: 'absolute', top: 13, left: 13, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 12, fontWeight: 700, color: '#fff' }}><span className="o-livedot" style={{ width: 7, height: 7, '--o-point-r': 3.5, borderRadius: '50%', background: 'var(--o-bad)' }} />{c.tag}</div>
+      <div className="o-livebadge" style={{ position: 'absolute', top: 13, left: 13, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 12, fontWeight: 700, color: '#fff' }}><PointCamera direct={c.online !== false && !c.prive} />{c.tag}</div>
       {hhmm && <div className="o-camheure" style={{ position: 'absolute', top: 13, right: 14, fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,.85)', textShadow: '0 1px 4px rgba(0,0,0,.5)' }}>{hhmm}</div>}
       {/* Les classes portent les règles du téléphone (deux tuiles par ligne). */}
       <div className="o-campied" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '30px 16px 14px', background: 'linear-gradient(to top,rgba(0,0,0,.72),transparent)', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
@@ -240,9 +247,16 @@ function cvIcoEntite(dom, id, st, name) {
   // Une mesure de la table prend le glyphe de sa FAMILLE (correction bis du chantier Capteurs, point 9) : le bruit, le vent et les COV portaient le générique.
   if (dom === 'sensor') return iconeMesure(cleMesure(dc, a.unit_of_measurement)) || ({ pm10: 'smog', pm1: 'smog', aqi: 'smog', nitrogen_dioxide: 'smog', ozone: 'smog', volatile_organic_compounds: 'smog', volatile_organic_compounds_parts: 'smog', power: 'bolt', atmospheric_pressure: 'dashboard', energy: 'bolt', voltage: 'bolt', current: 'bolt', battery: 'battery-half', pressure: 'dashboard', gas: 'flame', moisture: 'raindrops' })[dc] || 'chart-line-up';
   if (dom === 'binary_sensor') return dc === 'door' ? (s === 'on' ? 'door-open' : 'door-closed') : ({ window: 'window-alt', garage_door: 'garage', motion: 'radar', occupancy: 'radar', presence: 'radar', smoke: 'smoke', moisture: 'raindrops', gas: 'flame', carbon_monoxide: 'flame' })[dc] || 'radar';
-  if (dom === 'cover') return (dc === 'garage' || dc === 'gate') ? 'garage' : dc === 'window' ? 'window-alt' : 'blinds';
+  if (dom === 'cover') return ({ garage: 'garage', gate: 'gate', window: 'window-alt' })[dc] || 'blinds';
   if (dom === 'media_player') return dc === 'tv' ? 'screen' : 'tv-music';
   if (dom === 'valve') return 'water';
+  /* Un interrupteur (ADR 0424) : un programme s'annonce par son icône (celle que pose Scheduler) ; un radiateur, une sirène, par leur nom —
+   * dans cet ordre, « Planning radiateur bureau » est un programme. Tous trois portaient l'éclair. */
+  if (dom === 'switch' || dom === 'input_boolean') {
+    if (a.icon === 'mdi:calendar-clock') return 'calendar-clock';
+    const genre = typeDePrise(name, null, id);
+    if (genre === 'radia' || genre === 'siren') return TYPES_PRISE[genre].ico;
+  }
   /* Serrure : la pastille dit l'ÉTAT, le bouton le GESTE (relecture du lot 16,
    * 05/10). Au téléphone le bouton passe en icône — le cadenas FERMÉ de
    * « verrouiller » — et la pastille, toujours fermée, faisait d'une porte
@@ -298,6 +312,8 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
    * rien ne s'abonne. */
   const vr = useVueRobot(hass, id, label, dom === 'vacuum' || dom === 'lawn_mower');
   const vdJoue = !!vd && vd.on && !vd.indispo && (vd.playing || vd.paused);
+  // La musique est un disque, comme sur la standard (ADR 0425).
+  const vdDisque = vdJoue && !!vd.l.art && enDisque(vd.l);
   // Dehors, rien n'est une alerte (C15, révisé le 16/10) : le mot de la zone, sans teinte.
   const tm = vm && vm.zone && !vm.zone.bon && !vm.dehors ? vm.zone : null;
   /* Un switch que l'index ne classe pas ENCORE (le chargement : le NAS s'affiche en switch ordinaire) suit la même règle que
@@ -344,6 +360,8 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   // Sans fiche à ouvrir (la compacte de l'appareil, dans SA fiche), elle demande sur place : deux appuis (A4). Coupée entre-temps, la question tombe (F4).
   const [demande, setDemande] = useDemandeCoupure(on);
   const enDemande = vp ? vp.on && demande : gs.garde && on && demande;
+  // Une sirène demande un second appui avant de sonner (24/12, U3).
+  const qs = useQuestionSirene(id, st, on);
   // Chaque domaine garde sa teinte des vues intégrées : lumière = la teinte de la VRAIE lumière, la règle de sa carte
   // (`teinteDeCarte` : un blanc par la table, plafonné à 4 000 K en thème clair, une couleur par son `rgb_color`), sinon l'or ;
   // climat = celle de ses cartes — l'accent bleu pour le reste.
@@ -380,6 +398,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   else if (vr) stateTxt = vr.phrase.texte;
   else if (vp) stateTxt = enDemande ? tr('Couper la prise ?') : vp.phrase;
   else if (enDemande) stateTxt = tr('Couper la prise ?');
+  else if (qs.posee) stateTxt = tr('Déclencher la sirène ?');
   /* Une personne, un traceur (G1-D8) : la zone où elle est, telle quelle ; « Inconnu » quand son traceur se tait — jamais
    * « Absent », ni « Indisponible » : un téléphone muet n'est pas une maison vide (presence.py). */
   else if (dom === 'person' || dom === 'device_tracker') stateTxt = motPresence(st);
@@ -415,6 +434,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   const basculerCompacte = () => {
     // Une lumière : `turn_on` / `turn_off` d'après l'état affiché, le geste d'abord (sa vue).
     if (vl) { vl.commander(!vl.on); return; }
+    if (!qs.passe()) return;
     if (!vp) {
       const geste = appuiBascule({ on, garde: gs.garde, ouvrable: !!onOpen, enDemande });
       if (geste === 'fiche') onOpen(id);
@@ -459,19 +479,19 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
       <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
         <span className="o-cvpastille" style={{ background: vl ? (on ? 'rgba(' + vl.couleurs.rgb + ',.22)' : 'var(--o-s1)') : vm ? (tm ? 'rgba(' + tm.rgb + ',.16)' : 'var(--o-s1)') : vp ? (on ? 'rgba(' + vp.tp.rgb + ',.16)' : 'var(--o-s1)') : vd ? (vdJoue ? 'rgba(' + vd.teinte + ',.16)' : 'var(--o-s1)') : vr ? (vr.travail ? 'rgba(' + vr.teinte[0] + ',.18)' : 'var(--o-s1)') : on && !neutre ? (teinte ? hx(teinte, .16) : 'rgba(var(--o-accent-rgb),.16)') : 'var(--o-s1)',
           color: vl ? (on ? vl.encre : 'var(--o-text3)') : vm ? (tm ? tm.c : vm.muette ? 'var(--o-text3)' : 'var(--o-text1)') : vp ? (on ? vp.tp.col : 'var(--o-text3)') : vd ? (vd.indispo || !vd.on ? 'var(--o-text3)' : 'var(--o-text1)') : vr ? (vr.panne ? 'var(--o-text3)' : vr.travail ? vr.teinte[1] : 'var(--o-text1)') : neutre ? 'var(--o-text1)' : on ? (teinteLu || 'var(--o-accent-soft)') : 'var(--o-text3)',
-          ...(vdJoue && vd.l.art ? { overflow: 'hidden' } : null) }}>{/* `Ico` et non `Fi` : une icone CHOISIE peut etre un dessin, que `Fi`
+          ...(vdDisque ? { background: 'none' } : vdJoue && vd.l.art ? { overflow: 'hidden' } : null) }}>{/* `Ico` et non `Fi` : une icone CHOISIE peut etre un dessin, que `Fi`
                   * aurait cherche dans la police et rendu vide. */}
           {/* La pochette d'un lecteur dans la plaque (M17), sinon son glyphe. */}
-          {vdJoue && vd.l.art ? <img src={vd.l.art} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          {vdDisque ? <DisquePochette src={vd.l.art} tourne={vd.playing} /> : vdJoue && vd.l.art ? <img src={vd.l.art} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : ico ? <Ico name={vue ? iconeSelonEtat(ico, vue) : ico} size={dense ? 15 : 17} /> : <PlugIcon size={dense ? 15 : 17} />}</span>
         <div className="o-cvtxt">
           <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-          <div style={{ fontSize: 12, fontWeight: enDemande ? 700 : 500, color: vl ? (vl.phrase.panne ? 'var(--o-bad)' : 'var(--o-text2)') : vm ? (vm.muette ? 'var(--o-bad)' : tm ? tm.c : 'var(--o-text2)') : vp ? (vp.muet ? 'var(--o-bad)' : enDemande ? 'var(--o-text1)' : 'var(--o-text2)') : vd ? vd.phrase.encre : vr ? vr.phrase.encre : enDemande ? 'var(--o-text1)' : neutre ? 'var(--o-text2)' : on ? (teinte ? teinteTxt : 'var(--o-accent-soft)') : 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: 12, fontWeight: enDemande || qs.posee ? 700 : 500, color: qs.posee ? 'var(--o-text1)' : vl ? (vl.phrase.panne ? 'var(--o-bad)' : 'var(--o-text2)') : vm ? (vm.muette ? 'var(--o-bad)' : tm ? tm.c : 'var(--o-text2)') : vp ? (vp.muet ? 'var(--o-bad)' : enDemande ? 'var(--o-text1)' : 'var(--o-text2)') : vd ? vd.phrase.encre : vr ? vr.phrase.encre : enDemande ? 'var(--o-text1)' : neutre ? 'var(--o-text2)' : on ? (teinte ? teinteTxt : 'var(--o-accent-soft)') : 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {sousTitre}
           </div>
           {/* La question d'une prise s'annonce (audit du 19/10, point 13). Toujours montée, vide (ADR 0107) : une région qui
             * apparaît déjà remplie ne dit rien. Après la phrase : la phrase reste le deuxième enfant. */}
-          <span className="o-vh" aria-live="polite">{enDemande ? tr('Couper la prise ?') : ''}</span>
+          <span className="o-vh" aria-live="polite">{enDemande ? tr('Couper la prise ?') : qs.posee ? tr('Déclencher la sirène ?') : ''}</span>
         </div>
         {/* La puissance d'une prise allumée et vivante, 12 px / 800, comme la pile d'un robot ; elle cède sur une
           * compacte étroite (index.css). Hors de la surface, un lecteur d'écran la lit après elle, quand elle se voit. */}
@@ -739,7 +759,7 @@ function ArmAnneau({ pct, col = 'var(--o-warn2)', r = 9 }) {
   const p = Math.max(0, Math.min(100, pct));
   return (
     <svg width="100%" height="100%" aria-hidden="true" focusable="false" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-      <rect x="0" y="0" width="100%" height="100%" rx={r} ry={r} fill="none" stroke={col} strokeWidth="3"
+      <rect x="0" y="0" width="100%" height="100%" rx={r} ry={r} fill="none" stroke={vif(col)} strokeWidth="3"
         pathLength="100" strokeDasharray="100" strokeDashoffset={100 - p}
         style={{ transition: 'stroke-dashoffset 1s linear' /* un temps qui s'écoule : linéaire, hors charte (voulu) */ }} />
     </svg>
@@ -783,7 +803,9 @@ function armChips(attrs, etat) {
  * secondes, TENUES PAR HOME ASSISTANT (`sirene.py`, ADR 0065) : par
  * `duration` quand la sirene le gere, sinon le composant l'eteint lui-meme.
  * L'onglet ne compte plus rien — fermer l'ecran pendant le test n'a plus
- * d'effet — et une sirene qui sonne pour de vrai ne se teste pas. */
+ * d'effet — et une sirene qui sonne pour de vrai ne se teste pas.
+ * L'interrupteur, lui, demande un second appui avant de la declencher (24/12,
+ * U3 ; `useQuestionSirene`) ; l'eteindre part tout de suite. */
 function CvSirene({ id, hass, label = null }) {
   const st = hass && hass.states ? hass.states[id] : null;
   const s = st ? st.state : null;
@@ -794,6 +816,8 @@ function CvSirene({ id, hass, label = null }) {
   // Une sirene en `switch` s'allume et s'eteint comme un interrupteur.
   const dom = String(id).split('.')[0];
   const call = (svc, data) => commanderService(hass, id, dom, svc, { entity_id: id, ...(data || {}) });
+  // `true` : cette carte est celle d'une sirene, meme choisie a la main et nommee autrement.
+  const qs = useQuestionSirene(id, st, on, true);
   const [test, setTest] = useState(false);
   const [erreur, setErreur] = useState('');
   // Le bouton se libere a la fin que le serveur annonce : un affichage, rien
@@ -815,11 +839,12 @@ function CvSirene({ id, hass, label = null }) {
     <div className={'o-piece' + (mort ? ' o-panne' : '')} style={{ ...CV_CADRE, height: '100%', minHeight: 172, overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={RM_ICO(on ? 'rgba(var(--o-bad-rgb),.16)' : 'var(--o-s1)', col)}><GlypheCarte id={id} size={16}><Fi i="bell-ring" size={16} /></GlypheCarte></span>
-        {!mort && <RmBascule on={on} nom={nom} onToggle={() => call(on ? 'turn_off' : 'turn_on')} />}
+        {!mort && <RmBascule on={on} nom={nom} onToggle={() => { if (qs.passe()) call(on ? 'turn_off' : 'turn_on'); }} />}
       </div>
       <div style={{ marginTop: 10, flex: 1, display: 'flex', flexDirection: 'column' }}>
         <div style={RM_NAME}>{nom}</div>
-        <div style={{ ...RM_SUB, color: erreur ? 'var(--o-bad)' : mort ? 'var(--o-text3)' : col }}>{erreur || (mort ? tr('Indisponible') : on ? tr('Sirène active') : tr('Sirène au repos'))}</div>
+        <div style={{ ...RM_SUB, color: qs.posee ? 'var(--o-text1)' : erreur ? 'var(--o-bad)' : mort ? 'var(--o-text3)' : col, ...(qs.posee ? { fontWeight: 700 } : null) }}>{qs.posee ? tr('Déclencher la sirène ?') : erreur || (mort ? tr('Indisponible') : on ? tr('Sirène active') : tr('Sirène au repos'))}</div>
+        <span className="o-vh" aria-live="polite">{qs.posee ? tr('Déclencher la sirène ?') : ''}</span>
         {/* Ce que l'entite expose (sonneries, volume) tient sur UNE ligne : en
           * tuiles, la carte montait a 223 px et entrainait toute sa rangee — le
           * format standard est de 184 px (retour du 17/09). */}
@@ -943,7 +968,7 @@ function CvAlarm({ id, hass, sans = false, message = null, label = null }) {
         {cpt && !svcVise && (
           <div aria-hidden="true" style={{ height: 4, borderRadius: 4, background: 'var(--o-s1)', overflow: 'hidden', margin: '8px 0 2px' }}>
             {/* La barre pleine glisse en transform, plus en largeur (audit du 10/12, H8). */}
-            <div style={{ height: '100%', width: '100%', transform: 'translateX(' + (Math.round((cpt.reste / cpt.total) * 100) - 100) + '%)', background: col, transition: 'transform 1s linear' /* un temps qui s'écoule : linéaire, hors charte (voulu) */ }} />
+            <div style={{ height: '100%', width: '100%', transform: 'translateX(' + (Math.round((cpt.reste / cpt.total) * 100) - 100) + '%)', background: vif(col), transition: 'transform 1s linear' /* un temps qui s'écoule : linéaire, hors charte (voulu) */ }} />
           </div>
         )}
         {/* Version « seule » : les chips descendent au pied de la carte,
@@ -1032,4 +1057,4 @@ function FeuilleCalendrier({ hass, onClose }) {
   );
 }
 
-export { CAMERAS, sousCamera, tuileCamera, CamSheet, CameraTile, FAN_FR, MenuDeroulant, cvIcoEntite, CvCard, CV_CADRE, PlugIcon, texteDate, armCompte, useSeconde, armChips, CvSirene, CvAlarm, SaisieCodeAlarme, OUVRANT_DCS, ouvrantsDe, FeuilleCalendrier };
+export { CAMERAS, sousCamera, tuileCamera, CamSheet, PointCamera, CameraTile, FAN_FR, MenuDeroulant, cvIcoEntite, CvCard, CV_CADRE, PlugIcon, texteDate, armCompte, useSeconde, armChips, CvSirene, CvAlarm, SaisieCodeAlarme, OUVRANT_DCS, ouvrantsDe, FeuilleCalendrier };

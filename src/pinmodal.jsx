@@ -7,7 +7,7 @@
  */
 import { useState, useEffect, useRef } from 'react';
 import { tr, trN } from './i18n.js';
-import { inerterAutour, Fi } from './ui.jsx';
+import { inerterAutour, Fi, useCoucheRetour } from './ui.jsx';
 import { cfgVal } from './state.js';
 
 /* Une touche qui porte une icône : centrée. */
@@ -80,6 +80,7 @@ export function PinModal({ hass, onClose, onSuccess, sousTitre = null }) {
   const boiteRef = useRef(null);
   const voileRef = useRef(null);
   useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
+  useCoucheRetour(true, onClose); // le bouton Retour du téléphone renonce, comme Échap
   // Focus dans la boite a l'ouverture, rendu a l'element d'origine ensuite —
   // sans quoi le clavier reste derriere la modale.
   useEffect(() => {

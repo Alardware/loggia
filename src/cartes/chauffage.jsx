@@ -5,8 +5,9 @@ import { uniteTemp, versCelsius, wattsDe, deCelsius } from '../unites.js';
 import { consigneClimat, pasConsigne } from '../consigne.js';
 import { commander, planAction as actionsPlan, actionCtx, commanderService } from '../actions.js';
 import { estRefus } from '../refus.js';
-import { Surface, nomCarte, Fi, BottomSheet, NomFeuille, CroixFeuille, RondBascule } from '../ui.jsx';
+import { cvDomain, Surface, nomCarte, Fi, BottomSheet, NomFeuille, CroixFeuille, RondBascule } from '../ui.jsx';
 import { useOptimiste } from '../optimiste.js';
+import { dire } from '../annuler.js';
 import { LISERE } from '../styles.js';
 import { nombre } from '../format.js';
 import { commanderChauffage, useEtatChauffage, chauffageDe, refroidit } from '../chauffageetat.js';
@@ -15,10 +16,11 @@ import { tr, trHA } from '../i18n.js';
 import { LOGGIA_INDEX } from '../state.js';
 import { vanneDeLAppareil } from '../chauffageseuils.js';
 import { quandLumiere } from '../lumieres.js';
-import { lavisCarte, estClimate, readZone, pilotFamille, dec, decMax } from '../app/noyau.jsx';
+import { lavisCarte, estClimate, climateZones, readZone, pilotFamille, dec, decMax } from '../app/noyau.jsx';
 import { useHistorique24, BoutonEpingle, Courbe24 } from '../appareils/fiches.jsx';
 import { MenuDeroulant } from '../cartescustom/cartes.jsx';
-import { RM_ICO, RM_CARD, GlypheCarte, RmBascule, railBascule, ChiffreHaut, RM_MILIEU, RM_NAME, RM_SUB, RM_BTN } from './briques.jsx';
+import { RM_ICO, RM_CARD, GlypheCarte, RmBascule, railBascule, ChiffreHaut, RM_MILIEU, RM_NAME, RM_SUB, RM_BTN, emPhrase } from './briques.jsx';
+import { vif } from '../ambrevif.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Le pont vers le moteur d'actions.
@@ -59,25 +61,28 @@ const RM_PAS = { flex: '0 0 auto', width: 'var(--o-pas, 44px)', height: 44, padd
  * entre les deux boutons — jamais sous eux ; un mot trop long y passe à la
  * ligne. Jamais positionnée : un appui sur elle ouvre la fiche. */
 const RM_VALEUR = { flex: '1 1 0%', minWidth: 0, textAlign: 'center', lineHeight: 1.15 };
+/* Sur une carte étroite, elle prend aussi les deux écarts de 4 px (`--o-pas-ecart`), que rien n'occupe : « Consigne » y tient à 11 px
+ * entre deux boutons de 44, sans leur prendre un pixel (ADR 0424). Sur une carte large, rien ne bouge. */
+const RM_VALEUR_PAS = { ...RM_VALEUR, margin: '0 calc(-1 * var(--o-pas-ecart, 0px))' };
 // La valeur en 15 px / 800, précédée pour un module du point de son mode (8 px, 6 px d'écart).
 const RM_VALEUR_LIGNE = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 15, fontWeight: 800 };
-const RM_POINT = (c) => ({ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: c });
+const RM_POINT = (c) => ({ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: vif(c) });
 /* L'étiquette, 3 px sous la valeur : Mode, Planning, Manuel, Consigne — en
  * petites capitales sur une carte large, en minuscules sur une carte étroite
  * (passe téléphone, T9). Elle reste sous la valeur : à 360 px, « 20,9° » (la
  * pièce) et « 20,0° » (la consigne) se retrouvaient côte à côte sans un mot
  * pour les distinguer (relecture de la partie A) ; seul un mot de mode trop
  * long l'efface (`motLong`, plus bas). Sa taille vient de la feuille
- * (`o-gab-etiquette`, index.css, que pose `ValeurEtiquette`), d'après
- * `--o-taille` — 10 px sur une carte large, 9 px et un espacement resserré
- * au-delà de neuf lettres (« Harmonogram », « Programación ») — et `--o-n`,
- * sa longueur : sur une carte étroite, elle rétrécit comme la valeur, de 10 à
- * 8 px, et passe sur deux lignes, ENTRE deux mots, si elle ne tient toujours
- * pas, jamais sous les boutons. Un mot ne se coupe jamais (revue du 14/10,
+ * (`o-gab-etiquette`, index.css, que pose `ValeurEtiquette`) : 11 px, le
+ * plancher des textes (ADR 0424). Sur une carte étroite, elle ne passe en
+ * dessous que pour un mot trop large pour la place qui reste (`--o-larg`, sa
+ * largeur estimée : « Harmonogram », « Programación »), et passe sur deux
+ * lignes, ENTRE deux mots, si elle ne tient toujours pas, jamais sous les
+ * boutons. Un mot ne se coupe jamais (revue du 14/10,
  * R8 : « CONSIG / NE » à 320 px) : un seul mot trop long finit en « … ». */
 // En casse de phrase (audit du 08/12, A6) : plus de capitales espacées, la graisse d'un nom.
 const RM_ETIQUETTE = (mot) => ({ fontWeight: 700, color: 'var(--o-text3)',
-  marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', '--o-taille': (mot.length > 9 ? 9 : 10) + 'px', '--o-n': Math.max(1, mot.length) });
+  marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', '--o-larg': emPhrase(mot || ' ') });
 /* Un mot de mode de plus de 13 lettres passe sur deux lignes ou plus d'une
  * carte étroite : la rangée de 44 px n'y loge plus son étiquette, qui s'efface
  * (`data-long`, index.css) — l'état de la carte dit le reste. Mesuré à 320 px :
@@ -131,6 +136,16 @@ function reprendreLaMain(hass, ch, quoi, annuler, signaler = (err) => { Promise.
     signaler(estRefus(e) ? e : Object.assign(new Error((e && e.message) || 'service'), { code: 'service_error' }));
   });
 }
+/* Une fenêtre ouverte passe avant tout : le moteur garde l'Arrêt (ou l'Éco) qu'elle impose, quoi qu'on demande. − , + et la bascule
+ * d'une carte ne disaient rien, et rien ne bougeait (24/12, U4 de l'audit) ; pire, la reprise en main se posait quand même, et le
+ * radiateur repartait, la fenêtre refermée, sur le Hors-gel voisin de l'Arrêt. L'appui RÉPOND maintenant, et n'envoie rien : le
+ * chauffage reprend seul à la fermeture. Choisir un mode exprès reste possible dans la fiche, qui montre la reprise posée. Rend
+ * vrai si l'appui a eu sa réponse. */
+function repondreFenetre(ch, auPlanning) {
+  if (!auPlanning || !ch || ch.source !== 'fenetre') return false;
+  dire(tr('Fenêtre ouverte : il reprendra à la fermeture'));
+  return true;
+}
 /** La bascule d'un MODULE fil pilote hors de sa carte : la mini de sa pièce, à
  * l'Accueil (03/11 — « les radiateurs des chambres n'apparaissent pas sur les
  * cartes de l'Accueil »). La règle de `basculer` (RoomPilotCard), sans son
@@ -149,6 +164,7 @@ export function basculeModule(hass, zone, etat) {
   const on = mode ? mode !== 'arret' : pilotFamille(st.state) !== 'off';
   const poser = (option) => commanderService(hass, zone.modeEnt, 'input_select', 'select_option', { entity_id: zone.modeEnt, option });
   return { on, froid: false, onToggle: () => {
+    if (repondreFenetre(ch, auPlanning)) return;
     const cible = on ? 'arret' : 'confort';
     if (auPlanning && Array.isArray(ch.modes) && ch.modes.indexOf(cible) >= 0) { reprendreLaMain(hass, ch, { mode: cible }, () => {}); return; }
     if (!auPlanning && ch && ch.options && ch.options[cible]) { poser(ch.options[cible]); return; }
@@ -202,7 +218,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
   const marche = ovOn != null ? ovOn : !off;
   const modeMarche = ['heat', 'auto', 'heat_cool', 'cool'].find(m => all.indexOf(m) >= 0) || all.find(m => m !== 'off') || 'heat';
   // Au planning, une reprise en main : Confort pour allumer, Arrêt pour éteindre.
-  const basculer = () => { const nv = !marche; setOvOn(nv); if (auPlanning) reprendreLaMain(hass, ch, { mode: nv ? 'confort' : 'arret' }, () => setOvOn(null)); else commander(hass, id, 'set_hvac_mode', nv ? modeMarche : 'off'); };
+  const basculer = () => { if (repondreFenetre(ch, auPlanning)) return; const nv = !marche; setOvOn(nv); if (auPlanning) reprendreLaMain(hass, ch, { mode: nv ? 'confort' : 'arret' }, () => setOvOn(null)); else commander(hass, id, 'set_hvac_mode', nv ? modeMarche : 'off'); };
   const nom = label || a.friendly_name || id;
   // Les bornes viennent de l'entite, pas d'une constante : la climatisation de
   // l'installation d'essai monte a 35, la ou le code plafonnait a 30. Le pas
@@ -221,7 +237,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
    * − / + y passent d'un cran de mode — à partir de celui qu'il REÇOIT
    * (`applique`, relecture de la partie B, point c). */
   const reprendreT = (d) => {
-    if (!reglable) return;
+    if (!reglable || repondreFenetre(ch, auPlanning)) return;
     if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d); if (m) reprendreLaMain(hass, ch, { mode: m }, () => {}); return; }
     const vise = consigneVoisine(target, d, a, uT);
     const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));
@@ -387,17 +403,17 @@ function zoneModeLabel(zone, mode) {
  * `RM_VALEUR_LIGNE`), sa taille choisie par la feuille (`o-gab-valeur`,
  * index.css, que pose `ValeurEtiquette`) d'après deux mesures posées ici :
  *  - `--o-taille`, celle d'une carte LARGE : les 15 px de la maquette, 12 ou
- *    10 px pour un mot long ;
+ *    11 px pour un mot long ;
  *  - `--o-n`, sa longueur : sur une carte ÉTROITE, la police se réduit,
- *    entre 10 et 15 px, pour que le mot tienne sur UNE ligne entre les deux
+ *    entre 11 et 15 px, pour que le mot tienne sur UNE ligne entre les deux
  *    boutons, qui lui cèdent de la place quand il est long — jamais sous
  *    28 px (`--o-mot`, passe téléphone, T18).
  * Un mot ne se coupe jamais (revue du 14/10, R8 : « Wyłączone » devenait
- * « Wyłączon / e » à 360 px) : celui qui ne tient pas même à 10 px finit en
+ * « Wyłączon / e » à 360 px) : celui qui ne tient pas même à 11 px finit en
  * « … », jamais par-dessus les boutons ; « Ochrona przed zamarzaniem », le
  * Hors-gel polonais (nouveau, à faire relire à Seba882), passe à la ligne entre
  * ses mots. La mise en page s'adapte au texte, jamais l'inverse. */
-const MOT_MODE = (mot) => ({ minWidth: 0, '--o-taille': (mot.length > 16 ? 10 : mot.length > 10 ? 12 : 15) + 'px', '--o-n': Math.max(1, mot.length),
+const MOT_MODE = (mot) => ({ minWidth: 0, '--o-taille': (mot.length > 16 ? 11 : mot.length > 10 ? 12 : 15) + 'px', '--o-n': Math.max(1, mot.length),
   lineHeight: mot.length > 10 ? 1.1 : 1.15, overflow: 'hidden', textOverflow: 'ellipsis' });
 /* La longueur du plus long mot d'une valeur (passe téléphone, T18) : sur une carte étroite, la place de la valeur s'élargit pour lui, et
  * − et + lui cèdent (`--o-mot`, index.css) — « Frostschutz », « Wyłączone » ne finissent plus en « … » à 390 et 360 px. */
@@ -412,7 +428,7 @@ const motLePlusLong = (mot) => String(mot).split(/\s+/).reduce((n, m) => Math.ma
  * positionnée : un appui sur elle ouvre la fiche. */
 function ValeurEtiquette({ valeur, dit = null, etiquette, lue = false, long = false, point = null, couleur = 'var(--o-text)', kwh = false }) {
   return (
-    <div style={kwh ? { ...RM_VALEUR, textAlign: 'right' } : RM_VALEUR}>
+    <div style={kwh ? { ...RM_VALEUR, textAlign: 'right' } : RM_VALEUR_PAS}>
       <div style={{ ...RM_VALEUR_LIGNE, ...(kwh ? { justifyContent: 'flex-end' } : null), color: couleur }}>
         {point}
         <span className="o-gab-valeur" data-kwh={kwh ? '' : undefined} style={MOT_MODE(valeur)}>{dit != null && <span className="o-vh">{dit + ' '}</span>}{valeur}</span>
@@ -444,6 +460,37 @@ function chauffeDeZone(S, zone, z = readZone(S, zone), { marche = z.mode !== 'of
   }
   const muette = !!(estClimate(zone) && (!S || !S[zone.haid] || estMuet(S[zone.haid].state)));
   return { muet: muette, watts: null, chauffe: enChauffe({ famille: 'zone', muet: muette, marche, mesure: z.current, consigne }) };
+}
+/* Ce qui chauffe parmi des objets d'Objets — l'en-tête du filtre Chauffage,
+ * « 5 appareils · 2 chauffent » (maquette « Cartes chauffage », 11/10) —,
+ * par LA règle de leurs cartes (`enChauffe`, relecture de la partie A), et
+ * non par l'« actif » d'Objets : un module sans capteur de puissance, en Éco,
+ * est actif, mais sa carte ne dit pas qu'il chauffe ; un thermostat éteint
+ * qui garde un `hvac_action` à `heating` non plus. Une zone se lit par l'aide
+ * de sa carte (`chauffeDeZone`), la zone décrite à la main comprise. */
+function chauffentParmi(objets, S) {
+  return objets.filter(o => {
+    if (o.type === 'zone' && o.zone) return chauffeDeZone(S, o.zone).chauffe;
+    // Un thermostat : la même panne que sur sa carte (`estMuet` : `unavailable`, `unknown`), la même marche.
+    const st = o.id && cvDomain(o.id) === 'climate' ? S[o.id] : null;
+    return !!st && enChauffe({ famille: 'thermostat', muet: estMuet(st.state), marche: st.state !== 'off', action: (st.attributes || {}).hvac_action });
+  }).length;
+}
+
+/* Les zones qui chauffent, pour « En ce moment » sur l'Accueil (plan 2 du
+ * chantier Chauffage, tâche 12) : chacune lue comme Objets la lit — un
+ * thermostat par l'entité de sa carte, une zone par sa carte — par LA règle
+ * des cartes (`chauffentParmi`) : un module à plus de 10 W mesurés, un
+ * thermostat qui chauffe vraiment, jamais le froid d'un climatiseur. Moins
+ * celles dont le planning de chauffe est ALLUMÉ, hors « Observer sans agir »
+ * (`auPlanning` des cartes) : elles ont leurs propres lignes (`lignesMoment`),
+ * et rien quand tout suit le planning (choix 15). */
+function zonesQuiChauffent(S, etat) {
+  return climateZones(S).filter(z => {
+    const ch = chauffageDe(etat, z.haid) || chauffageDe(etat, z.modeEnt);
+    if (ch && ch.planning && !etat.simulation) return false;
+    return chauffentParmi([estClimate(z) && z.haid && S[z.haid] ? { id: z.haid } : { type: 'zone', zone: z }], S) > 0;
+  });
 }
 function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
   const S = (hass && hass.states) || null;
@@ -507,6 +554,7 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
    * direct a le filet de `useOptimiste`, comme toute commande d'appareil. */
   const ordonnable = (m) => !!(m && ch && !mort && (auPlanning ? Array.isArray(ch.modes) && ch.modes.indexOf(m) >= 0 : ch.options && ch.options[m]));
   const ordonner = (m, annuler) => {
+    if (repondreFenetre(ch, auPlanning)) return;
     setOvMode(m);
     if (auPlanning) reprendreLaMain(hass, ch, { mode: m }, () => { setOvMode(null); if (annuler) annuler(); });
     else poserMode(ch.options[m]);
@@ -516,6 +564,7 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
   const modeArret = options.find(o => pilotFamille(o) === 'off') || 'off';
   const modeMarche = options.find(o => pilotFamille(o) === 'confort') || options.find(o => pilotFamille(o) !== 'off') || null;
   const basculer = () => {
+    if (repondreFenetre(ch, auPlanning)) return;
     const nv = !marche; setOvOn(nv);
     const cible = nv ? 'confort' : 'arret';
     if (ordonnable(cible)) { ordonner(cible, () => setOvOn(null)); return; }
@@ -640,7 +689,7 @@ function RoomPilotSheet({ zone, hass, onClose }) {
         <div className={mort ? 'o-panne' : undefined} style={{ position: 'relative', width: 230, height: 230, margin: '10px auto 0', borderRadius: mort ? '50%' : undefined }}>
           <svg width="230" height="230" viewBox="0 0 130 130" style={{ position: 'absolute', inset: 0, transform: 'rotate(135deg)' }}>
             <circle cx="65" cy="65" r={R} fill="none" stroke="var(--o-bd1)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC} 999`} />
-            <circle cx="65" cy="65" r={R} fill="none" stroke={col} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC * pct} 999`} style={{ transition: 'stroke-dasharray var(--o-dur-lente) var(--o-courbe)' }} />
+            <circle cx="65" cy="65" r={R} fill="none" stroke={vif(col)} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${ARC * pct} 999`} style={{ transition: 'stroke-dasharray var(--o-dur-lente) var(--o-courbe)' }} />
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ fontSize: 46, fontWeight: 800, letterSpacing: '-.02em', color: off ? 'var(--o-text3)' : 'var(--o-text)', lineHeight: 1 }}>{target != null ? <>{dec(target, 1)}<span style={{ fontSize: 25 }}>°</span></> : '—'}</div>
@@ -675,4 +724,4 @@ function RoomPilotSheet({ zone, hass, onClose }) {
   );
 }
 
-export { RM_INERTE, motLong, reprendreLaMain, RoomClimateCard, modesClimat, motModeClimat, MOT_MODE, motLePlusLong, ValeurEtiquette, chauffeDeZone, RoomPilotCard, RoomPilotSheet };
+export { RM_INERTE, motLong, reprendreLaMain, RoomClimateCard, modesClimat, motModeClimat, MOT_MODE, motLePlusLong, ValeurEtiquette, chauffeDeZone, chauffentParmi, zonesQuiChauffent, RoomPilotCard, RoomPilotSheet };

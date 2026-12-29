@@ -13,10 +13,12 @@ import { memesProps } from './memes.js';
 import { createPortal } from 'react-dom';
 import { getHass, cfgVal, cfgSet } from './state.js';
 import { rendreFocus } from './focus.js';
+import { RETOUR } from './retour.js';
 import { filtrerChoix, blocsChoix, placerMenu, SEUIL_RECHERCHE } from './choix.js';
 import { tr, comparerTextes } from './i18n.js';
 import { nombre } from './format.js';
 import { CARTE_MAISON, ICONE_CARTE, NOM_CARTE, SOUS_CARTE, etiquette } from './styles.js';
+import { vif } from './ambrevif.js';
 
 // Suit un min-width en live (layout PC : rail Accueil ≥ 1180 px)
 // ── Animations lot 1 : count-up, stagger d'entrée, jauges qui se remplissent ──
@@ -292,6 +294,7 @@ export function TplForm({ onAdd, hass = null, initial = null }) {
   }, [src, conn]);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Saisie v={[nom, src]} />
       <input aria-label={tr('Titre de la carte (optionnel)')} value={nom} onChange={e => setNom(e.target.value)} placeholder={tr('Titre de la carte (optionnel)')} style={cvInp} />
       <textarea aria-label={tr('Modèle Jinja')}
         value={src} onChange={e => setSrc(e.target.value)} rows={4} spellCheck={false}
@@ -341,7 +344,7 @@ export function Gauge({ pct, color, h = 4, track = 'var(--o-bd1)', style, liquid
     <div style={{ height: h, borderRadius: h, background: track, overflow: 'hidden', ...style }}>
       {/* Une barre pleine décalée de ce qui manque, dans une piste qui coupe (`overflow: hidden`) : la jauge se remplit par
         * `transform`, plus par une largeur qui recalcule la page à chaque image (audit du 10/12, H8). */}
-      <div className={liquid && !REDUCE_MOTION ? 'o-liquid' : undefined} style={{ height: '100%', width: '100%', background: color, borderRadius: h, transform: `translateX(${Math.max(0, Math.min(100, w || 0)) - 100}%)`, transition: REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)' }} />
+      <div className={liquid && !REDUCE_MOTION ? 'o-liquid' : undefined} style={{ height: '100%', width: '100%', background: vif(color), borderRadius: h, transform: `translateX(${Math.max(0, Math.min(100, w || 0)) - 100}%)`, transition: REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)' }} />
     </div>
   );
 }
@@ -557,10 +560,11 @@ export function NomFeuille({ children }) {
  * est déjà posée au-dessus.
  *
  * « Réessayer » réarme la barrière sans recharger : un état de Home Assistant
- * arrivé à moitié a souvent changé entre-temps. « Recharger » reste à côté,
- * parce qu'une vue chargée à la demande dont le fichier a disparu — une mise à
- * jour HACS pendant que la page était ouverte (ADR 0072) — ne se relit jamais
- * d'elle-même : `lazy` garde son échec. L'erreur part dans la console avec la
+ * arrivé à moitié a souvent changé entre-temps. « Recharger » reste à côté.
+ * Une vue chargée à la demande dont le fichier manque — une mise à jour HACS
+ * pendant que la page était ouverte (ADR 0072), un réseau coupé — ne se relit
+ * jamais d'elle-même : `lazy` garde son échec. Là, « Recharger » est seul (24/12,
+ * U6 ; `fichierManquant`, recharge.js). L'erreur part dans la console avec la
  * phrase de la racine : c'est là qu'on la cherche pour la corriger.
  *
  * Une classe : React ne confie la capture qu'à elles (`getDerivedStateFromError`). */
@@ -586,10 +590,13 @@ export class Barriere extends Component {
     /* Une barrière LOCALE (correction bis du chantier Capteurs, point 4) : ce qui casse rend la place à son repli — les sections
      * d'Objets › Capteurs, introuvables, à la grille ordinaire —, et la vue garde ses puces et ses cartes. */
     if (repli) return repli;
+    // Un fichier de Loggia manque (recharge.js) : « Réessayer » rejouerait le même échec. Un seul bouton, celui qui marche (24/12, U6).
+    const manque = !!err.fichierManquant;
     const vue = ou === 'vue';
     const titre = vue ? tr('Cette vue n’a pas pu s’afficher') : tr('Cette fiche n’a pas pu s’afficher');
     const styleTitre = { ...NOM_CARTE, whiteSpace: 'normal', margin: 0 };
     const bouton = { padding: '9px 15px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700 };
+    const premier = { border: 'none', background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)' };
     /* Une vue : une carte de la maison, liseré compris. Une feuille : son propre
      * contenu, en colonne — pas de surface, pas d'ombre, pas de liseré. */
     const cadre = vue
@@ -602,11 +609,11 @@ export class Barriere extends Component {
           * cherche après un changement de vue (`titreDeVue`, focus.js). Dans une
           * feuille sans titre, la ligne de titre le porte déjà, croix comprise. */}
         {vue ? <h1 style={styleTitre}>{titre}</h1> : titree ? <div style={styleTitre}>{titre}</div> : null}
-        <div style={{ ...SOUS_CARTE, marginTop: 0, whiteSpace: 'normal', lineHeight: 1.5 }}>{tr('Le reste de Loggia fonctionne. Le détail est parti dans la console du navigateur.')}</div>
-        <code style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--o-text3)', background: 'var(--o-s1)', borderRadius: 8, padding: '6px 9px', overflowWrap: 'anywhere', maxHeight: 96, overflowY: 'auto' }}>{String((err && err.message) || err)}</code>
+        <div style={{ ...SOUS_CARTE, marginTop: 0, whiteSpace: 'normal', lineHeight: 1.5 }}>{manque ? tr('Un fichier de Loggia n’est pas arrivé. Rechargez la page pour le reprendre.') : tr('Le reste de Loggia fonctionne. Le détail est parti dans la console du navigateur.')}</div>
+        {!manque && <code style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--o-text3)', background: 'var(--o-s1)', borderRadius: 8, padding: '6px 9px', overflowWrap: 'anywhere', maxHeight: 96, overflowY: 'auto' }}>{String((err && err.message) || err)}</code>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button type="button" onClick={this.reessayer} style={{ ...bouton, border: 'none', background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)' }}>{tr('Réessayer')}</button>
-          <button type="button" onClick={() => window.location.reload()} style={{ ...bouton, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text2)' }}>{tr('Recharger')}</button>
+          {!manque && <button type="button" onClick={this.reessayer} style={{ ...bouton, ...premier }}>{tr('Réessayer')}</button>}
+          <button type="button" onClick={() => window.location.reload()} style={{ ...bouton, ...(manque ? premier : { border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)', color: 'var(--o-text2)' }) }}>{tr('Recharger')}</button>
         </div>
       </div>
     );
@@ -643,7 +650,49 @@ export class Barriere extends Component {
  * qui pourrait les fermer ensemble. */
 export const FERMER_TOUT = 'loggia:fermer-feuilles';
 
+/* Ce que le bouton Retour du téléphone referme (audit du 24/12, U9 ; retour.js,
+ * ADR 0417) : une couche posée sur la page tant que `ouverte`. Les fiches, les
+ * menus, le tiroir de navigation et le pavé du code passent tous par ici. */
+export function useCoucheRetour(ouverte, fermer) {
+  const dernier = useRef(fermer);
+  dernier.current = fermer;
+  useEffect(() => (ouverte ? RETOUR.poserCouche(() => dernier.current()) : undefined), [ouverte]);
+}
+
+/* ── Une saisie ne se perd pas d'un geste à côté (27/12, ADR 0430, étendue à toutes les fiches par l'ADR 0432) ──
+ * Un formulaire dit ce qu'il a de saisi (`Saisie`, `useSaisie`) ; la feuille qui le porte tient le registre (`SaisieCtx`) et pose la
+ * question avant de partir (`laisser`), que ce soit par le voile, Échap, la poignée, la croix ou le bouton Retour. Revenu à son point
+ * de départ, il n'a plus rien à perdre. Une feuille qui se ferme d'elle-même (enregistrée, retour à l'accueil d'un écran oublié) ne
+ * demande rien. Hors d'une feuille (les rappels de l'Accueil), le registre est celui de la page. */
+const SaisieCtx = createContext(new Map());
+
+/** Part tout de suite et rend `true` si aucun des `titres` ne dit une saisie ; sinon pose la question, et rend `false`. Sans l'hôte des
+ * alertes (l'écran de secours), part quand même : mieux vaut perdre un texte que rester enfermé. */
+function laisser(titres, partir) {
+  const titre = [...titres].find(Boolean);
+  if (!titre) { partir(); return true; }
+  alerter({ titre, texte: tr('Ce que vous avez saisi n’est pas enregistré.'), action: { libelle: tr('Abandonner'), faire: partir, rester: tr('Continuer la saisie') }, repli: partir });
+  return false;
+}
+
+/** `v` : tout ce qui se saisit dans le formulaire, tel qu'il est à son ouverture puis à chaque rendu. Rend de quoi le quitter. */
+export function useSaisie(v, titre) {
+  const registre = useContext(SaisieCtx), moi = useId(), dit = JSON.stringify(v);
+  const [depart] = useState(dit);
+  const perdu = dit !== depart && (titre || tr('Abandonner la saisie ?'));
+  useEffect(() => { registre.set(moi, perdu); return () => { registre.delete(moi); }; }, [registre, moi, perdu]);
+  return (partir) => laisser([perdu], partir);
+}
+/** La même chose, à poser DANS la feuille quand les champs vivent dans le composant qui l'ouvre. */
+export function Saisie({ v, titre }) { useSaisie(v, titre); return null; }
+/** Pour ce qui ouvre un formulaire SUR PLACE : le fermer, ou en ouvrir un autre à sa place, passe par la même question. */
+export function useLaisser() { const registre = useContext(SaisieCtx); return (partir) => laisser(registre.values(), partir); }
+
+/* Une fiche qui a un champ mais aucun formulaire à perdre (une phrase à dire, un réglage gardé à mesure). Une recherche n'en est pas une. */
+const A_REMPLIR = 'input:not([type="search"]), textarea';
+
 export function BottomSheet({ onClose, children, opaque = false, onglets = false, title = null, large = false }) {
+  const [saisies] = useState(() => new Map());
   const [closing, setClosing] = useState(false);
   // Le filet (si l'animation ne se declenche pas) est ANNULE quand elle se
   // termine : sinon `onClose` partait deux fois a chaque fermeture (audit 18/09).
@@ -656,6 +705,15 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
    * n'arrive jamais, et la feuille restait figée 0,42 s, le temps du filet, avant de disparaître (audit des thèmes du
    * 13/11, V7). Elle se ferme tout de suite. */
   const close = () => { if (closing) return; setClosing(true); if (REDUCE_MOTION) { onClose(); return; } filet.current = setTimeout(onClose, 420); };
+  /* Retenue, la feuille reprend le clavier (27/12, ADR 0431) : un appui sur le voile le laissait à la page endormie, et Échap ne
+   * répondait plus après « Continuer la saisie ». */
+  const quitter = (partir) => {
+    const el = sheetRef.current;
+    if (closing) return true;
+    if (saisies.size && el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    return laisser(saisies.values(), partir);
+  };
+  const demander = () => quitter(close);
   /* Le retour à l'accueil ferme les feuilles OUVERTES, et il ne peut pas en
    * tenir la liste : elles naissent dans une dizaine d'endroits, dans des
    * composants qui ne se connaissent pas. Chacune s'auto-ferme donc sur un
@@ -666,6 +724,7 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
     window.addEventListener(FERMER_TOUT, surFermer);
     return () => window.removeEventListener(FERMER_TOUT, surFermer);
   });
+  useCoucheRetour(true, demander);
   const sheetRef = useRef(null);
   // Un `click` est emis sur l'ANCETRE COMMUN du mousedown et du mouseup. Une
   // selection de texte commencee dans un champ et relachee dehors le fait donc
@@ -712,18 +771,35 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
     return () => { clearTimeout(t); reveiller(); try { rendreFocus(prev, hote); } catch {} };
   }, []);
   // Glisser-fermer iOS : la feuille suit le doigt depuis la poignée ; > 120 px = fermeture, sinon rebond spring.
+  /* Un geste VIF la ferme aussi (27/12, U38, ADR 0431) : plus d'un demi-pixel par milliseconde au moment où le doigt part. Une fiche à
+   * remplir, elle, se tire toujours franchement, sauf si elle sait demander (`Saisie`). Le voile s'éclaircit à mesure qu'elle descend. */
   const dragClose = (e) => {
-    const el = sheetRef.current; if (!el || closing) return;
+    const el = sheetRef.current, voile = voileRef.current.style; if (!el || closing) return;
     e.preventDefault();
-    const y0 = e.clientY; let dy = 0;
-    const h = e.currentTarget;
+    const y0 = e.clientY; let dy = 0, vitesse = 0, t = e.timeStamp;
+    const h = e.currentTarget, haut = el.offsetHeight || 1;
+    voile.transition = 'none';
     el.style.animation = 'none'; el.style.transition = 'none';
     try { h.setPointerCapture(e.pointerId); } catch {}
-    h.onpointermove = (ev) => { dy = Math.max(0, ev.clientY - y0); el.style.transform = `translate(-50%, ${dy}px)`; };
-    const up = () => {
+    h.onpointermove = (ev) => {
+      const d = Math.max(0, ev.clientY - y0), dt = ev.timeStamp - t;
+      if (dt > 0) { vitesse = 0.4 * vitesse + 0.6 * (d - dy) / dt; t = ev.timeStamp; }
+      dy = d;
+      el.style.transform = `translate(-50%, ${dy}px)`;
+      voile.backgroundColor = `rgba(0,0,0,${0.32 * (1 - Math.min(1, dy / haut))})`;
+    };
+    const descendre = () => {
+      el.style.transition = 'transform var(--o-dur-rapide) var(--o-courbe)'; el.style.transform = 'translate(-50%, 108%)';
+      voile.animation = 'o-fadeOut var(--o-dur) var(--o-courbe) forwards';
+      setTimeout(onClose, 250);
+    };
+    const up = (ev) => {
       h.onpointermove = null; h.onpointerup = null; h.onpointercancel = null;
-      if (dy > 120) { el.style.transition = 'transform var(--o-dur-rapide) var(--o-courbe)'; el.style.transform = 'translate(-50%, 108%)'; setTimeout(onClose, 250); }
-      else { el.style.transition = REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)'; el.style.transform = 'translate(-50%, 0)'; }
+      const lance = ev.type === 'pointerup' && dy > 24 && vitesse > 0.5 && ev.timeStamp - t < 80 && (saisies.size || !el.querySelector(A_REMPLIR));
+      if (!(dy > 120 || lance) || !quitter(descendre)) {
+        el.style.transition = REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)'; el.style.transform = 'translate(-50%, 0)';
+        voile.transition = REDUCE_MOTION ? 'none' : 'background-color var(--o-dur) var(--o-courbe)'; voile.backgroundColor = 'rgba(0,0,0,.32)';
+      }
     };
     h.onpointerup = up; h.onpointercancel = up;
   };
@@ -754,7 +830,7 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
       onPointerDown={(e) => { e.stopPropagation(); partiDuVoile.current = e.target === e.currentTarget; }}
       onPointerMove={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
-      onClick={(e) => { if (e.target === e.currentTarget && partiDuVoile.current) close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget && partiDuVoile.current) demander(); }}
       style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.32)', backdropFilter: 'blur(calc(var(--o-flou-puce) / 3))', WebkitBackdropFilter: 'blur(calc(var(--o-flou-puce) / 3))', animation: closing ? 'o-fadeOut var(--o-dur) var(--o-courbe) forwards' : 'o-fadeIn var(--o-dur) var(--o-courbe)' }}>
       {/* Une boite de dialogue qui ecoute le clavier n'est pas une anomalie :
         * Echap la ferme et Tab y boucle, ce que la regle nomme justement
@@ -770,7 +846,7 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div ref={sheetRef} className={'o-sheet' + (opaque ? ' o-sheet-opaque' : '') + (onglets ? ' o-sheet-onglets' : '')} role="dialog" aria-labelledby={idTitre} tabIndex={-1} onClick={e => e.stopPropagation()}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+          if (e.key === 'Escape') { e.stopPropagation(); demander(); return; }
           // Piège de focus : Tab boucle dans la feuille — derrière, la page vit
           // encore, et le clavier s'y perdait sans le voir.
           if (e.key === 'Tab') {
@@ -798,14 +874,14 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
           * `TitreFeuille`, `FicheEntete`) ; elle ferme par ce contexte. Une
           * feuille qui ne passe qu'un `title` reçoit la ligne toute faite. */}
         <TitreCtx.Provider value={ctxTitre}>
-          <FermerCtx.Provider value={close}>
+          <SaisieCtx.Provider value={saisies}><FermerCtx.Provider value={demander}>
             {title ? <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }} marge={12}>{title}</TitreFeuille> : null}
             {/* Une barrière par feuille (audit du 03/10) : une fiche qui casse au
               * rendu ne prend plus la vue qui l'a ouverte, ni l'écran. La poignée,
               * Échap et le voile la referment comme avant ; `titree` évite une
               * seconde croix sous la ligne de titre déjà posée. */}
             <Barriere ou="feuille" titree={!!title}>{typeof children === 'function' ? children(close) : children}</Barriere>
-          </FermerCtx.Provider>
+          </FermerCtx.Provider></SaisieCtx.Provider>
         </TitreCtx.Provider>
       </div>
     </div>
@@ -820,7 +896,8 @@ export function BottomSheet({ onClose, children, opaque = false, onglets = false
  * traduit pas (« OK », « Annuler » dans la langue du navigateur). Une
  * feuille à la place : un titre, le message, la croix ; et, quand il y a
  * quelque chose à faire, UN bouton d'action au bleu plein — jamais un
- * « OK » ni un « Annuler » qui ne ferait que fermer.
+ * « OK » ni un « Annuler » qui ne ferait que fermer. Une exception : une
+ * action qui fait PERDRE une saisie (`rester`, 27/12, ADR 0430).
  *
  * `alerter` se lance de n'importe où, d'un rappel asynchrone aussi : un
  * événement que `HoteAlertes` reçoit. L'hôte est monté UNE fois, à côté de
@@ -832,7 +909,7 @@ const EVT_ALERTE = 'loggia:alerte';
 let hotesAlertes = 0;
 let numeroAlerte = 0;
 
-/** Montre une feuille d'alerte. `action` : `{ libelle, faire }`, le seul bouton.
+/** Montre une feuille d'alerte. `action` : `{ libelle, faire }`, le seul bouton — sauf `rester`, le mot du bouton qui ne perd rien.
  * `repli` : ce qui se fait sans feuille ; par défaut, `window.alert(texte)`. */
 export function alerter({ titre, texte, action = null, repli = null }) {
   const natif = repli || (() => { try { window.alert(texte); } catch { /* sans fenêtre : rien à dire */ } });
@@ -840,6 +917,7 @@ export function alerter({ titre, texte, action = null, repli = null }) {
   window.dispatchEvent(new CustomEvent(EVT_ALERTE, { detail: { id: ++numeroAlerte, titre, texte, action, repli: natif } }));
 }
 
+const BOUTON_ALERTE = { width: '100%', minHeight: 44, marginTop: 16, padding: '0 16px', borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' };
 export function FeuilleAlerte({ titre, texte, action, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
@@ -847,9 +925,12 @@ export function FeuilleAlerte({ titre, texte, action, onClose }) {
         <div>
           <TitreFeuille style={{ fontSize: 17, fontWeight: 700 }}>{titre}</TitreFeuille>
           <div role="alert" style={{ marginTop: 8, fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--o-text1)', overflowWrap: 'anywhere' }}>{texte}</div>
+          {/* `rester` (27/12, ADR 0430) : quand l'action fait PERDRE quelque chose, le bouton bleu, le premier et celui du clavier, est
+            * celui qui ne perd rien ; l'action passe dessous, en rouge. */}
+          {action && action.rester && <button type="button" onClick={close} style={BOUTON_ALERTE}>{action.rester}</button>}
           {action && (
             <button type="button" onClick={() => { close(); action.faire(); }}
-              style={{ width: '100%', minHeight: 44, marginTop: 16, padding: '0 16px', borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' }}>{action.libelle}</button>
+              style={action.rester ? { ...BOUTON_ALERTE, marginTop: 8, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-bad)' } : BOUTON_ALERTE}>{action.libelle}</button>
           )}
         </div>
       )}
@@ -950,7 +1031,8 @@ function OptionsPanneau({ base, options, value, actif, auClavier, onPointe, onCh
         onMouseMove={() => onPointe(i)} onClick={() => onChoisir(o)} title={o.sub ? o.label + ' — ' + o.sub : undefined}
         style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: o.sub ? '6px 10px' : '8px 10px', borderRadius: 10, border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12, fontWeight: on ? 700 : 500,
           background: on ? 'var(--o-accent-fond)' : survol ? 'var(--o-s2)' : 'transparent', color: on ? '#fff' : 'var(--o-text1)',
-          boxShadow: on && survol && auClavier ? 'inset 0 0 0 2px rgba(255,255,255,.45)' : 'none' }}>
+          // L'option visée au clavier porte le contour de tout le reste (24/12, U23) : l'accent, ou le blanc sur le bleu plein.
+          boxShadow: survol && auClavier ? 'inset 0 0 0 2px ' + (on ? '#fff' : 'var(--o-accent)') : 'none' }}>
         <span style={{ width: 13, display: 'inline-flex', flexShrink: 0 }}>{on ? <Fi i="check" size={12} color="#fff" /> : null}</span>
         {o.ico ? <span style={{ display: 'inline-flex', flexShrink: 0, color: on ? '#fff' : 'var(--o-text2)' }}>{o.ico}</span> : null}
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -1056,6 +1138,9 @@ export function ListeChoix({ value, options, onChange, label, style = null, chil
     document.addEventListener('keydown', onKey, true);
     return () => { document.removeEventListener('pointerdown', onDoc, true); document.removeEventListener('keydown', onKey, true); };
   }, [open]);
+
+  // Retour ne ferme que le menu, comme Échap : la fiche qui le contient reste.
+  useCoucheRetour(open, () => fermer(true));
 
   // Le focus, une fois par ouverture : le filtre sur un poste à souris ;
   // ailleurs la liste elle-même, sans faire surgir le clavier du téléphone.
@@ -1191,7 +1276,7 @@ export function ChampSuggere({ value, onChange, suggestions, label, id = null, p
   );
 }
 
-export const CV_DOM_ICON = { light: 'bulb', switch: 'bolt', input_boolean: 'bolt', fan: 'wind', sensor: 'chart-line-up', binary_sensor: 'radar', climate: 'thermometer-half', cover: 'blinds', media_player: 'tv-music', scene: 'sparkles', script: 'play', button: 'power', input_button: 'power', lock: 'shield-check', person: 'users', weather: 'cloud-sun', vacuum: 'broom', camera: 'video-camera', automation: 'bolt' };
+export const CV_DOM_ICON = { siren: 'bell-ring', schedule: 'calendar-clock', light: 'bulb', switch: 'bolt', input_boolean: 'bolt', fan: 'wind', sensor: 'chart-line-up', binary_sensor: 'radar', climate: 'thermometer-half', cover: 'blinds', media_player: 'tv-music', scene: 'sparkles', script: 'play', button: 'power', input_button: 'power', lock: 'shield-check', person: 'users', weather: 'cloud-sun', vacuum: 'broom', camera: 'video-camera', automation: 'bolt' };
 
 export const cvDomain = (id) => id.slice(0, id.indexOf('.'));
 

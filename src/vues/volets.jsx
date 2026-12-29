@@ -12,6 +12,7 @@ import { useLayoutEditor } from '../edition/disposition.jsx';
 import { Header } from '../chrome/entete.jsx';
 import { BandeauEdition, CarteAjout, EditableCard } from '../edition/briques.jsx';
 import { CardEditSheet, ComposeurCartes } from '../edition/coquilles.jsx';
+import { encreDe } from '../ambrevif.js';
 
 // Fond adaptatif de la bannière selon la météo : teinte colorée par-dessus la surface du thème (reste lisible en clair ET sombre).
 
@@ -33,7 +34,7 @@ function ViewHead({ titre, sous, badge, rgb = 'var(--o-ok-rgb)' }) {
       <span style={{ flex: 1 }} />
       {badge && (
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap',
-          background: `rgba(${rgb},.14)`, color: `rgb(${rgb})` }}>
+          background: `rgba(${rgb},.14)`, color: encreDe(rgb) }}>
           <span style={{ width: 6, height: 6, borderRadius: '50%', background: `rgb(${rgb})` }} />{badge}
         </span>
       )}

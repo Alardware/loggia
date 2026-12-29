@@ -34,6 +34,7 @@ import { wattsDe, kwhDe } from './unites.js';
 import { minuitLocal } from './jourstat.js';
 import { coutHoraire } from './tarif.js';
 import { TYPES_PRISE, NOMS_PRISE, ELECTROMENAGER, DEMANDE_PRISE_MS, typeDePrise, ligneDePrise, phrasePrise, puissancePrise, typeEcrit, kwhPrise, dureePrise } from './prises.js';
+import { AutreDuree } from './minuteurlibre.jsx';
 import { useEtatPrises, useMesuresPrise, prisesDe, gardeDePrise, finMinuteur, lireEtatPrises, poserEtatPrises, poserMinuteurs, rafraichirPrises, useHorloge } from './prisesetat.js';
 import {
   courbeJournee, bandesCycles, ligneCycle, etiquetteW, texteConfirmation, estZigbee, patchProtegee, patchType, patchPrevenir, fusionPrises, optionsType,
@@ -47,6 +48,7 @@ import RangeePompe from './pompefiche.jsx';
 import RangeeCompresseur from './compresseurfiche.jsx';
 // Le moment le moins cher et « Me prévenir » (07/11, usage étape 11).
 import { RangeeMomentEco } from './conseilsui.jsx';
+import { vif } from './ambrevif.js';
 
 /* Le contenu de la popup d'une vanne (fichevanne.jsx), pour la prise désignée comme vanne d'eau : chargé à la demande, seulement
  * quand une fiche de prise s'ouvre sur elle (passe bis de l'étape 3 IoT, point 9). Par vanne.jsx, le MÊME morceau que la carte : un
@@ -159,7 +161,7 @@ function CourbeJournee({ points, watts, maintenant, tp, cycles, cycle, ligne }) 
           <line x1="0" y1="0" x2="400" y2="0" vectorEffect="non-scaling-stroke" style={{ stroke: 'var(--o-bd1)', strokeWidth: 1 }} />
           <line x1="0" y1="110" x2="400" y2="110" vectorEffect="non-scaling-stroke" style={{ stroke: 'var(--o-bd1)', strokeWidth: 1 }} />
           {c.aire && <path d={c.aire} style={{ fill: 'rgba(' + tp.rgb + ',.22)' }} />}
-          {c.ligne && <path d={c.ligne} vectorEffect="non-scaling-stroke" style={{ fill: 'none', stroke: tp.col, strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }} />}
+          {c.ligne && <path d={c.ligne} vectorEffect="non-scaling-stroke" style={{ fill: 'none', stroke: vif(tp.col), strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }} />}
           <line x1={c.x} y1="0" x2={c.x} y2="110" vectorEffect="non-scaling-stroke" style={{ stroke: 'var(--o-text3)', strokeWidth: 1, strokeDasharray: '3 3' }} />
         </svg>
       </div>
@@ -547,6 +549,8 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
                   {DUREES_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={inerte(on && libre)} onClick={() => { if (on && libre) minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n }); }} style={PUCE(on && libre)}>{dureePrise(n)}</button>)}
+                  {/* Une durée libre, comme la lampe et la télé (24/12, audit des utilisateurs, U15 ; ADR 0418). */}
+                  <AutreDuree peut={on} libre={libre} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />
                 </div>
               )}
               {errMinuteur && <div role="alert" style={ALERTE}>{errMinuteur}</div>}

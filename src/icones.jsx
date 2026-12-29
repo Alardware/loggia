@@ -106,8 +106,9 @@ export const Ico = memo(function Ico({ name, size = 20, color = 'currentColor', 
     return (
       /* FIGE par defaut. Un dessin porte son mouvement ; s'il bougeait partout,
        * une grille de choix ou une liste de cartes deviendrait une fete foraine.
-       * On ne l'anime que la ou quelque chose travaille vraiment (`anime`). */
-      <svg aria-hidden="true" className={anime ? undefined : 'o-ico-fige'} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+       * On ne l'anime que la ou quelque chose travaille vraiment (`anime`) ; sur une carte, au ralenti (`anime="lent"`, ADR 0425) :
+       * l'apercu du choix d'une icone tourne en moins d'une seconde, une carte qu'on a sous les yeux deux heures, en trois. */
+      <svg aria-hidden="true" className={anime === 'lent' ? 'o-ico-lent' : anime ? undefined : 'o-ico-fige'} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
         strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', overflow: 'visible', ...style }}
         dangerouslySetInnerHTML={{ __html: OUVRE_GRANDI + corps + '</g>' }} />
     );

@@ -17,6 +17,7 @@ import { coverFerme, positionDe } from './voletecran.js';
 import { seriesRelues, GARDE_SERIE } from './releve.js';
 import { motPresence } from './presence.js';
 import { lireHistoriques } from './historiquegroupe.js';
+import { vif } from './ambrevif.js';
 
 /* L'heure qui avance, à la minute ronde (audit du 03/10). Un rafraîchissement
  * d'AFFICHAGE, rien d'autre : aucune commande ne part d'ici. Sans lui, un
@@ -187,7 +188,7 @@ export function RoomActivityCard({ hass, ids, titre = null, sous = null, max = 8
       <div style={{ display: 'flex', flexDirection: 'column' }}>
         {events.slice(0, max).map((e, i) => (
           <div key={(e.when || 0) + '|' + e.entity_id + '|' + i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none' }}>
-            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: actif(e) ? 'var(--o-warn)' : 'var(--o-text3)' }} />
+            <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: actif(e) ? vif('var(--o-warn)') : 'var(--o-text3)' }} />
             <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.name || (S[e.entity_id] && S[e.entity_id].attributes && S[e.entity_id].attributes.friendly_name) || e.entity_id}</span>
             <span style={{ fontSize: 12, fontWeight: 500, color: actif(e) ? 'var(--o-warn)' : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{e.state != null ? etatJournal(e.entity_id, e.state, S, dernieres.has(e)) : (e.message || '')}{e.n > 1 ? ' · ×' + e.n : '' /* « RAS · ×2 », plus « RAS ·×2 » (audit du 12/11) */}</span>
             <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', flexShrink: 0, minWidth: 38, textAlign: 'right', whiteSpace: 'nowrap' }}>{heureJournal(e.when)}</span>

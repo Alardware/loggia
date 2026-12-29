@@ -109,6 +109,10 @@ test('le dernier cycle, s’il a tourné en heures pleines, et ce qu’il a coû
   const soir = { debut: iso(le(7, 16, 36)), fin: iso(le(7, 19, 10)), kwh: 1.08 };
   const r = C.dernierCycleHp([{ debut: iso(le(6, 13, 40)), fin: iso(le(6, 16, 14)), kwh: 1.08 }, soir], plages, prix, le(7, 20));
   assert.equal(r.fin, le(7, 19, 10));
+  // Le jour (27/12) : « fini à 13:15 », lu à 11:18 le lendemain, semblait à venir.
+  assert.equal(r.hier, false);
+  assert.equal(C.dernierCycleHp([soir], plages, prix, le(8, 0, 5)).hier, true, 'passé minuit, c’était hier');
+  assert.equal(C.dernierCycleHp([soir], plages, prix, le(8, 11, 18)).hier, true);
   assert.ok(Math.abs(r.surcout - 1.08 * (0.2092 - 0.1605)) < 1e-9);
   // Sans deux prix : le fait, sans chiffre.
   assert.equal(C.dernierCycleHp([soir], plages, null, le(7, 20)).surcout, null);
@@ -182,7 +186,9 @@ test('un cycle fini en heures pleines se dit ; en heures creuses, « le bon mome
   const html = rendre({ moment: { sorte: 'hc', enCours: true, debut: Date.now() - 600e3, fin: finHc }, plagesHc: [{ debut: Date.now() - 600e3, fin: finHc }], prix: { hc: 0.1605, hp: 0.2092 } }, {});
   const h = (ms) => new Date(ms).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   assert.ok(html.includes('Heures creuses jusqu’à ' + h(finHc) + ' : le bon moment pour le lancer.'));
-  assert.ok(html.includes('Dernier cycle en heures pleines, fini à ' + h(fin) + ' : 0,05 € de plus qu’en heures creuses.'));
+  // Entre minuit et une heure, une heure plus tôt, c'était hier.
+  const jour = new Date(fin).toDateString() === new Date().toDateString() ? '' : 'hier ';
+  assert.ok(html.includes('Dernier cycle en heures pleines, fini ' + jour + 'à ' + h(fin) + ' : 0,05 € de plus qu’en heures creuses.'));
   assert.ok(!html.includes('Me prévenir'));
   // Un appareil en plein cycle n'a rien à lancer ; sans jour rouge ni moment, la section n'existe pas.
   await poserEtats({ prises: prisesLv({ cycle: { debut: iso(Date.now() - 600e3) } }), rappels: { rappels: [], maintenant: Date.now() / 1000, peut: true, calme: null } });

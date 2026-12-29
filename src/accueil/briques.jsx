@@ -23,8 +23,9 @@ import { useScenarios, PastilleScenario } from '../app/scenarios.jsx';
 import { FeuilleDepart } from '../app/depart.jsx';
 import { useTenir } from '../squelettes.jsx';
 import { PATIENCE_MS } from '../premierecran.js';
-import { BOUTON_COIN, boutonEdition, ChoixIcone, EditableCard } from '../edition/briques.jsx';
+import { BOUTON_COIN, boutonEdition, ChoixIcone, EditableCard, MotEdition, motsEdition } from '../edition/briques.jsx';
 import { CV_TYPE_NOMS, cvTypeDe, cvW, cvAvecW, cvRowsDe, cvAvecH, nomCv, CvTyped, FicheCarte, CarteAjoutSheet, ChipsEditSheet } from '../cartescustom/galerie.jsx';
+import { encreDe } from '../ambrevif.js';
 
 /* Tout module chargé à la demande passe par `lazyRecharge` (recharge.js,
  * audit du 03/10) : un fichier qu'une mise à jour HACS a retiré pendant que
@@ -598,9 +599,9 @@ function CartePieceEdition({ p, compacte, onModifier, onSupprimer, onTaille, reg
           {taille}
         </div>
         {reglable && (
-          <div style={{ position: 'relative', display: 'flex', gap: 6 }}>
-            <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier {x}', { x: p.name })} style={{ ...boutonEdition(false), ...serre }}>{tr('Modifier')}</button>
-            <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={confirme ? tr('{action} ?', { action: tr('Supprimer {x}', { x: p.name }) }) : tr('Supprimer {x}', { x: p.name })} style={{ ...boutonEdition(true), ...serre, ...rouge }}>{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>
+          <div className="o-ed-paire" data-mots={motsEdition()} style={{ position: 'relative', display: 'flex', gap: 6 }}>
+            <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier {x}', { x: p.name })} style={{ ...boutonEdition(false), ...serre }}><MotEdition i="pencil">{tr('Modifier')}</MotEdition></button>
+            <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={confirme ? tr('{action} ?', { action: tr('Supprimer {x}', { x: p.name }) }) : tr('Supprimer {x}', { x: p.name })} style={{ ...boutonEdition(true), ...serre, ...rouge }}><MotEdition i="trash">{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</MotEdition></button>
           </div>
         )}
       </div>
@@ -624,9 +625,9 @@ function CartePieceEdition({ p, compacte, onModifier, onSupprimer, onTaille, reg
         <div style={{ ...RM_SUB, color: p.col }}>{sous}</div>
       </div>
       {reglable && (
-        <div style={{ position: 'relative', display: 'flex', gap: 8, marginTop: 12 }}>
-          <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier {x}', { x: p.name })} style={boutonEdition(false)}>{tr('Modifier')}</button>
-          <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={confirme ? tr('{action} ?', { action: tr('Supprimer {x}', { x: p.name }) }) : tr('Supprimer {x}', { x: p.name })} style={{ ...boutonEdition(true), ...rouge }}>{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</button>
+        <div className="o-ed-paire" data-mots={motsEdition()} style={{ position: 'relative', display: 'flex', gap: 6, marginTop: 12 }}>
+          <button data-drag-ui="1" onPointerDown={stop} onClick={onModifier} aria-label={tr('Modifier {x}', { x: p.name })} style={boutonEdition(false)}><MotEdition i="pencil">{tr('Modifier')}</MotEdition></button>
+          <button data-drag-ui="1" onPointerDown={stop} onClick={supprimer} aria-label={confirme ? tr('{action} ?', { action: tr('Supprimer {x}', { x: p.name }) }) : tr('Supprimer {x}', { x: p.name })} style={{ ...boutonEdition(true), ...rouge }}><MotEdition i="trash">{confirme ? tr('{action} ?', { action: tr('Supprimer') }) : tr('Supprimer')}</MotEdition></button>
         </div>
       )}
     </div>
@@ -674,7 +675,7 @@ function LigneMoment({ icone, rgb, nom, sous, onOpen = null, fiche = false, acti
     <div className={ouvre ? 'o-ligne-moment' : undefined}
       style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 11, padding: '9px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', cursor: ouvre ? 'pointer' : 'default' }}>
       {ouvre && <Surface onClick={ouvre} label={nomCarte(nom, sous)} popup={fiche} />}
-      <span style={{ ...RM_ICO('rgba(' + rgb + ',.16)', 'rgb(' + rgb + ')'), width: 34, height: 34, borderRadius: 11 }}>{icone ? <Ico name={icone} size={15} /> : <PlugIcon size={15} />}</span>
+      <span style={{ ...RM_ICO('rgba(' + rgb + ',.16)', encreDe(rgb)), width: 34, height: 34, borderRadius: 11 }}>{icone ? <Ico name={icone} size={15} /> : <PlugIcon size={15} />}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
         <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div>
@@ -780,15 +781,36 @@ function OngletsAccueil({ maison, moment, edit = false, demande = null, onDemand
   );
 }
 
+/* « 3 autres », au bas d'une carte du rail (24/12, audit des utilisateurs, U12 ; ADR 0418) : un appui déplie le reste. C'était
+ * du texte, qui annonçait des lignes qu'on ne pouvait pas voir. */
+function LigneAutres({ n, onClick }) {
+  return <button type="button" className="o-autres" aria-expanded={false} onClick={onClick}>{tr('{n} autres', { n })}<Fi i="angle-down" size={10} /></button>;
+}
+
+/* L'heure, dans le bandeau de la tablette (24/12, audit des utilisateurs, U21 ; ADR 0418) : l'en-tête qui la porte est caché au
+ * doigt, et une tablette au mur n'a pas de barre d'état. Le téléphone a la sienne : la feuille de style ne la montre pas là. */
+function HeureBandeau() {
+  const [h, setH] = useState(() => Date.now());
+  useEffect(() => { const t = setTimeout(() => setH(Date.now()), 60050 - (h % 60000)); return () => clearTimeout(t); }, [h]);
+  return <time className="o-greet-name o-greet-heure">{new Date(h).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</time>;
+}
+
 /* « A SURVEILLER » (ADR 0028) : la carte qui n'existe que quand quelque
  * chose le merite — dans le rail, avec En ce moment et Rappels (choix de
  * l'utilisateur, 16/09). Une ligne par point, du plus grave au moins grave, chacune
  * vers la vue qui permet d'agir ; six au plus, puis « n autres ». Le lavis
- * et l'icone prennent la couleur du pire point. */
-function CarteAttention({ points, onNav = null }) {
+ * et l'icone prennent la couleur du pire point.
+ *
+ * Ce qui vit dans Objets ouvre SA fiche (24/12, audit des utilisateurs, U11 ; ADR 0418) : « Pile faible » menait à la page
+ * Objets, sur le dernier filtre utilisé — le chauffage, souvent, sans la pile. `onOuvrir` : l'Accueil le donne. */
+function CarteAttention({ points, onNav = null, onOuvrir = null }) {
   const niveau = niveauMax(points);
   const { col, rgb } = couleurNiveau(niveau);
-  const visibles = points.slice(0, 6);
+  const [tous, setTous] = useState(false);
+  const visibles = tous ? points : points.slice(0, 6);
+  // Une entité que Home Assistant ne connaît plus n'a pas de fiche à ouvrir : sa ligne garde Objets.
+  const S = (getHass() || {}).states || {};
+  const versFiche = (p) => !!(onOuvrir && p.vue === 'objets' && p.haid && S[p.haid]);
   const reste = points.length - visibles.length;
   return (
     <div style={{ background: `linear-gradient(180deg, rgba(${rgb},.10), transparent 60%), var(--o-surfA)`, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: '13px 15px', boxShadow: 'var(--o-shadow)' }}>
@@ -801,9 +823,10 @@ function CarteAttention({ points, onNav = null }) {
       </div>
       <div style={{ marginTop: 6 }}>
         {visibles.map(p => { const c = couleurNiveau(p.niveau); return (
-          <LigneMoment key={p.cle} icone={p.icone} rgb={c.rgb} nom={p.titre} sous={p.sous} onOpen={p.vue && onNav ? () => onNav(p.vue) : null} />
+          <LigneMoment key={p.cle} icone={p.icone} rgb={c.rgb} nom={p.titre} sous={p.sous} fiche={versFiche(p)}
+            onOpen={versFiche(p) ? () => onOuvrir(p.haid) : p.vue && onNav ? () => onNav(p.vue) : null} />
         ); })}
-        {reste > 0 && <div style={{ paddingTop: 8, fontSize: 12, fontWeight: 700, color: 'var(--o-text3)' }}>{tr('{n} autres', { n: reste })}</div>}
+        {reste > 0 && <LigneAutres n={reste} onClick={() => setTous(true)} />}
       </div>
     </div>
   );
@@ -868,15 +891,20 @@ function FavorisAccueil({ hass, edit = false }) {
   const vide = !liste.length;
 
   /* L'ÉDITION, comme partout ailleurs depuis le 06/10 : la carte devient une
-   * tuile qu'on clique pour ouvrir sa fiche. Les favoris n'ont jamais eu de
-   * glisser-déposer — la rangée défile — donc l'agencement ne sert ici qu'au
-   * clic, aux flèches du clavier et aux trois réglages. */
+   * tuile qu'on clique pour ouvrir sa fiche. L'agencement partagé ne sert ici
+   * qu'au clic, aux flèches du clavier et aux trois réglages : la rangée
+   * défile, et c'est `rangerFav` qui la glisse (27/12). */
   const [fiche, setFiche] = useState(null);
   const appuiRef = useRef(false);
   const parCle = new Map(eps.map(x => [cvKey(x), x]));
   const de = (cle) => parCle.get(cle);
   const sousCarte = (x) => CV_TYPE_NOMS()[cvTypeDe(x)] || null;
-  const majCarte = (x, f) => poser(eps.map(y => (cvKey(y) === cvKey(x) ? f(x) : y)));
+  // Nommée ou élargie, une compacte change de clé : sa fiche ouverte la suit (24/12, U13 ; ADR 0418).
+  const majCarte = (x, f) => {
+    const n = f(x);
+    poser(eps.map(y => (cvKey(y) === cvKey(x) ? n : y)));
+    if (fiche && cvKey(fiche) === cvKey(x)) setFiche(n);
+  };
   const edFav = {
     dragId: null,
     // Un appui venu d'un bouton n'est pas un appui sur la carte (retour 06/10).
@@ -902,8 +930,9 @@ function FavorisAccueil({ hass, edit = false }) {
   };
   /* RANGER hors édition (05/11, étape 5 du rapport sur l'usage) : un appui long — doigt ou souris — saisit le favori, on le
    * glisse sur la place d'un autre, il s'y pose au lâcher (`useRangerLibre`, glisser.js). Un toucher court ou un clic ouvrent
-   * toujours sa fiche ; les flèches du clavier rangent en édition. */
-  const rangerFav = useRangerLibre({ actif: !edit, onRanger: (cle, cible) => {
+   * toujours sa fiche. En édition, la carte se glisse comme partout ailleurs, et aux flèches du clavier (27/12, ADR 0430) ; saisie,
+   * elle n'ouvre pas sa fiche au lâcher (`onPrise`). */
+  const rangerFav = useRangerLibre({ edition: edit, onPrise: () => { appuiRef.current = false; }, onRanger: (cle, cible) => {
     const cles = liste.map(cvKey), i = cles.indexOf(cle), j = cles.indexOf(cible);
     if (i < 0 || j < 0) return;
     const ordre = [...liste];
@@ -926,14 +955,15 @@ function FavorisAccueil({ hass, edit = false }) {
       {vide && !edit
         ? null
         /* Les favoris DÉFILENT (retour 01/09) : ils s'ajoutent sans repousser
-         * le reste de l'accueil, et la rangée reste d'un seul tenant. */
-        : <div {...rangerFav} className="o-favrow" style={{ display: 'flex', gap: edit ? 16 : 10, overflowX: 'auto', scrollSnapType: 'x proximity' }}>
+         * le reste de l'accueil, et la rangée reste d'un seul tenant. En édition, `data-cartes` : la section laisse la main aux cartes
+         * (27/12) — elle captait l'appui, et toucher un favori n'ouvrait pas sa fiche. */
+        : <div {...rangerFav} data-cartes={edit ? '1' : undefined} className="o-favrow" style={{ display: 'flex', gap: edit ? 16 : 10, overflowX: 'auto', scrollSnapType: 'x proximity' }}>
             {liste.map(x => {
               const cle = cvKey(x);
               const taille = { width: cvW(x) === 2 ? 466 : 225, height: cvRowsDe(x) === 1 ? 88 : 184 };
               /* EN EDITION, la TUILE partagee : on la clique pour ouvrir sa
-               * fiche. La rangee defile, elle n'a pas de glisser — les
-               * fleches du clavier rangent les favoris. */
+               * fiche ; elle se glisse par la rangee (`rangerFav`), et les
+               * fleches du clavier la rangent aussi. */
               if (edit) {
                 return (
                   <div key={cle} className={'o-favtuile' + (cvW(x) === 2 ? ' o-favlarge' : '')} style={{ position: 'relative', flex: '0 0 auto', ...taille, scrollSnapAlign: 'start' }}>
@@ -960,6 +990,7 @@ function FavorisAccueil({ hass, edit = false }) {
           </div>}
       {fiche && (
         <FicheCarte x={de(cvKey(fiche)) || fiche} nom={nomCv(de(cvKey(fiche)) || fiche, hass)} sous={sousCarte(de(cvKey(fiche)) || fiche)}
+          hass={hass} cle="loggia_epingles" onNom={majCarte} onRelire={() => setEps(lireEpingles())}
           onTaille={(y) => majCarte(y, cvAvecH)} onLargeur={(y) => majCarte(y, cvAvecW)}
           onChanger={(y) => (cvTypeDe(y) === 'chips' ? setChipsEdit(y) : setRetype(y))}
           onRetirer={(y) => edFav.remove(cvKey(y))} onClose={() => setFiche(null)} />
@@ -1076,4 +1107,4 @@ function nomDuCycle(c, cycles, S) {
   return cycles.filter(x => x.type === c.type).length > 1 ? cvName(S[c.id], c.id) : NOMS_PRISE()[c.type];
 }
 
-export { WeatherGL, PlanPieces, FeuilleAgenda, WeatherFx, Num, Skel, tailleParDefaut, PieceCard, PuceToutEteindre, elaguerHisto, ScenariosAccueil, CartePieceEdition, FichePiece, BRIQUES_PIECE, jourAgenda, LigneMoment, OngletsAccueil, CarteAttention, ACC_MAIN, ACC_RAIL, ACC_AJOUTEES_DEFAUT, ACC_CACHES_DEFAUT, ACC_NOMS, ACC_RENOMME, FavorisAccueil, APPAREIL_ACTIF, poserFantome, sunInfo, cielSoleil, heureLocale, nomDuCycle };
+export { WeatherGL, PlanPieces, FeuilleAgenda, WeatherFx, Num, Skel, tailleParDefaut, PieceCard, PuceToutEteindre, elaguerHisto, ScenariosAccueil, CartePieceEdition, FichePiece, BRIQUES_PIECE, jourAgenda, LigneMoment, LigneAutres, HeureBandeau, OngletsAccueil, CarteAttention, ACC_MAIN, ACC_RAIL, ACC_AJOUTEES_DEFAUT, ACC_CACHES_DEFAUT, ACC_NOMS, ACC_RENOMME, FavorisAccueil, APPAREIL_ACTIF, poserFantome, sunInfo, cielSoleil, heureLocale, nomDuCycle };

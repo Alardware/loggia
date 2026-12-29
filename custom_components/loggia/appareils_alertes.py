@@ -112,6 +112,14 @@ _V = {
     "cable": _mots("charge_state_conn_charge_cable charger_connection_status"),
 }
 _EN_CHARGE = ("charging", "charge_in_progress")
+# Une voiture compte sa route en kilometres ou en miles ; en metres, c'est la precision d'un GPS, une altitude, une hauteur (ADR 0422).
+_UNITES_ROUTE = ("km", "mi")
+# Les plateformes de traceurs d'objets (src/state.js : TRACEURS_OBJETS) : un collier, un sac, un velo ne sont pas une voiture.
+_TRACEURS_OBJETS = ("invoxia", "invoxia_biotracker", "tile", "tractive", "traccar_server")
+# Les portieres, la trappe de charge (une `cover`, qui n'en est pas une) et les pneus, comme src/composes.js (OUVRANTS, V.trappeCover, PNEU).
+_OUVRANTS = ("door", "window", "opening", "garage_door")
+_TRAPPE_COVER = _mots("charge_state_charge_port_door_open charge_port charge_port_door charging_flap")
+_PNEU = re.compile("tire|tyre|tpms")
 
 
 def _premier(ids: list[str], ordre: list[str], tk) -> str | None:
@@ -132,16 +140,24 @@ def voiture_de(ids: list[str], etats: dict, entrees: dict[str, dict]) -> dict | 
     def de(domaine: str, classes: tuple | list | None = None) -> list[str]:
         return [i for i in ids if _domaine(i) == domaine and (not classes or cls(i) in classes)]
 
-    # Ni un robot (une tondeuse a un compteur et une position), ni un telephone (son podometre est une distance).
-    if de("vacuum") or de("lawn_mower") or any(entrees[i].get("platform") == "mobile_app" for i in ids):
+    # Ni un robot (une tondeuse a un compteur et une position), ni un telephone (son podometre est une distance), ni un traceur d'objet.
+    if (de("vacuum") or de("lawn_mower") or any(entrees[i].get("platform") == "mobile_app" for i in ids)
+            or any(entrees[i].get("platform") in _TRACEURS_OBJETS for i in de("device_tracker"))):
         return None
 
     def classe_etat(i: str) -> str:
         return _attrs(etats.get(i)).get("state_class") or ""
 
-    distances = de("sensor", ["distance"])
-    if not any(tk(i) in _V["autonomie"] or tk(i) in _V["compteur"] or classe_etat(i) not in ("total_increasing", "total")
-               for i in distances):
+    def de_route(i: str) -> bool:
+        return tk(i) in _V["autonomie"] or tk(i) in _V["compteur"]
+
+    def en_km(i: str) -> bool:
+        u = _attrs(etats.get(i)).get("unit_of_measurement")
+        return u in _UNITES_ROUTE if u else de_route(i)
+
+    # En kilometres ou en miles ; sans unite publiee, seulement une distance que sa cle nomme.
+    distances = [i for i in de("sensor", ["distance"]) if en_km(i)]
+    if not any(de_route(i) or classe_etat(i) not in ("total_increasing", "total") for i in distances):
         return None
     verrous = [i for i in de("lock") if tk(i) not in _V["trappe"]]
     batteries = [i for i in de("sensor", ["battery"]) if tk(i) not in _V["douze"]]
@@ -162,10 +178,15 @@ def voiture_de(ids: list[str], etats: dict, entrees: dict[str, dict]) -> dict | 
         "mouvement": (de("binary_sensor", ["moving"]) or [None])[0],
         "vitesse": (de("sensor", ["speed"]) or [None])[0],
     }
-    # Un INDICE FORT : une position, un verrou, une prise, une charge, ou une batterie de traction et un carburant que leur cle
-    # nomme. Une pile seule ne suffit pas - une station meteo en a une.
-    fort = v["position"] or v["verrou"] or v["verrous"] or v["prise"] or v["charge"] or batterie_nommee or v["carburant"]
-    return v if fort else None
+    # Un INDICE FORT, ce qu'une voiture est seule a avoir : un verrou, une prise, ou une batterie de traction et un carburant que leur
+    # cle nomme. Ni une pile, ni une position, ni une charge : un collier GPS a les trois (ADR 0422). Les deux dernieres ne comptent
+    # qu'avec une distance que sa cle nomme, des portieres ou des pneus.
+    if v["verrou"] or v["verrous"] or v["prise"] or batterie_nommee or v["carburant"]:
+        return v
+    ouvrants = de("binary_sensor", _OUVRANTS) or [i for i in de("cover", ["door"]) if tk(i) not in _TRAPPE_COVER]
+    pneus = [i for i in de("binary_sensor", ["problem"]) if _PNEU.search(tk(i))]
+    preuves = any(de_route(i) for i in distances) or ouvrants or pneus or len(de("sensor", ["pressure", "atmospheric_pressure"])) > 1
+    return v if (v["position"] or v["charge"]) and preuves else None
 
 
 def voiture_a_brancher(c: dict, etats: dict) -> int | None:

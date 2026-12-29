@@ -4,9 +4,9 @@
 // ce que Loggia lui passe : la condition de Home Assistant, l'heure, le vrai
 // lever et le vrai coucher, la qualité choisie sur CET appareil, la hauteur de
 // l'en-tête (le soleil et la lune restent dessous) et les cartes sur lesquelles
-// la pluie rebondit.
+// la pluie rebondit et que la foudre éclaire.
 import { useEffect, useRef, useState } from 'react';
-import { lireQualiteCiel, EVT_QUALITE_CIEL } from './wxpresets.js';
+import { lireQualiteCiel, lireVitreCiel, EVT_QUALITE_CIEL } from './wxpresets.js';
 import './ciel.js';
 
 /* Les cartes dont le haut reçoit les gouttes (« plocs » de la maquette, posés
@@ -17,9 +17,10 @@ const PLOC = '.grid-qscenes > button, .o-piece, .o-rail-col > *';
 export default function WeatherGL({ condition = 'partlycloudy', heure = null, lever = null, coucher = null, sombre = false, onVu = null }) {
   const hote = useRef(null);
   const [qualite, setQualite] = useState(lireQualiteCiel);
+  const [vitre, setVitre] = useState(lireVitreCiel);
   const [marge, setMarge] = useState(0);
   useEffect(() => {
-    const relis = () => setQualite(lireQualiteCiel());
+    const relis = () => { setQualite(lireQualiteCiel()); setVitre(lireVitreCiel()); };
     window.addEventListener(EVT_QUALITE_CIEL, relis);
     return () => window.removeEventListener(EVT_QUALITE_CIEL, relis);
   }, []);
@@ -52,7 +53,7 @@ export default function WeatherGL({ condition = 'partlycloudy', heure = null, le
    * ombre douce, tirées du thème (index.css). `o-sur-ciel` garde son sens : sur un ciel SOMBRE seulement. */
   useEffect(() => {
     const contenu = document.querySelector('.loggia-content');
-    const ciel = document.querySelector('.o-wx3d');
+    const ciel = document.querySelector('.o-wx3d'), gl = hote.current;
     const lignes = () => [...document.querySelectorAll('.loggia-content h2')].map((h) => h.parentElement);
     const effacer = () => lignes().forEach((l) => { l.classList.remove('o-sur-ciel'); l.classList.remove('o-ciel-titre'); });
     if (!contenu || !ciel) { effacer(); return undefined; }
@@ -63,20 +64,25 @@ export default function WeatherGL({ condition = 'partlycloudy', heure = null, le
       /* Sous un fond DÉGRADÉ ou une photo (Saphir, Acier, Brume…), le masque d'index.css efface le ciel dès 58 % de sa hauteur :
        * à 85 %, la nuit en thème clair, la ligne « Favoris » tombait sur le fondu déjà clair et s'écrivait en blanc dessus (≈ 1,2:1,
        * 14/12). Le blanc s'arrête donc là où le ciel masqué est encore sombre (72 %, mesuré dans la démo) ; plus bas, la ligne
-       * garde l'encre du thème et son halo clair (`o-ciel-titre` seul). Sans masque, rien ne change. */
+       * garde l'encre du thème et son halo clair (`o-ciel-titre` seul). Sans masque, rien ne change.
+       * Le ciel EN VOLUME dit lui-même où il s'éclaircit (`data-bas`, ciel.js) : plus haut que le ciel « Léger », et pas à la même
+       * hauteur sous l'orage, au crépuscule et la nuit. */
       const cs = getComputedStyle(ciel), masque = (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none';
-      const limSombre = masque ? c.top + c.height * 0.72 : lim;
+      const part = Math.min(masque ? 0.72 : 0.85, Number(gl && gl.dataset.bas) || 1), limSombre = c.top + c.height * part;
       lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-ciel-titre', (r.top + r.bottom) / 2 < lim); });
       if (sombre) lignes().forEach((l) => { const r = l.getBoundingClientRect(); l.classList.toggle('o-sur-ciel', (r.top + r.bottom) / 2 < limSombre); });
     };
     marque();
     const ro = new ResizeObserver(marque);
     ro.observe(contenu);
-    return () => { ro.disconnect(); effacer(); };
+    // Le ciel a changé de dessin ou de moment (il arrive, la nuit tombe, l'appareil peine et passe au « Léger ») : la limite n'est plus la même.
+    const mo = new MutationObserver(marque);
+    if (gl) mo.observe(gl, { attributes: true, attributeFilter: ['data-bas'] });
+    return () => { ro.disconnect(); mo.disconnect(); effacer(); };
   }, [sombre]);
   return (
     <loggia-ciel ref={hote} aria-hidden="true" meteo={condition} heure={heure == null ? 'auto' : String(heure)}
       lever={lever == null ? undefined : String(lever)} coucher={coucher == null ? undefined : String(coucher)}
-      qualite={qualite} data-ploc={PLOC} data-marge-haut={String(marge)} />
+      qualite={qualite} vitre={vitre ? 'oui' : undefined} data-ploc={PLOC} data-eclat="" data-marge-haut={String(marge)} />
   );
 }

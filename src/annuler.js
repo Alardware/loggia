@@ -7,7 +7,8 @@
  * et propose « Annuler » cinq secondes (`chrome/bandeauannuler.jsx`). Annuler remet comme avant ce qui a CHANGÉ depuis
  * la photo : la lampe, son niveau et son blanc ou sa couleur ; le volet, sa position ; le thermostat, son mode, son
  * préréglage ou sa consigne. Ni l'alarme, ni les serrures, ni les médias : on ne désarme pas, on ne déverrouille pas,
- * on ne relance pas une lecture d'un geste de rattrapage.
+ * on ne relance pas une lecture d'un geste de rattrapage. Une alarme que ce geste a armée reste donc armée — et le bandeau le
+ * dit, avec « Désarmer » (24/12, U2 ; `alarmeannuler.js`).
  *
  * Un geste qui sait se défaire lui-même (le mode de la maison, que le serveur applique) passe SA fonction (`defaire`) :
  * pas de photo, et c'est elle qu'Annuler appelle. */
@@ -16,6 +17,7 @@ import { commanderService } from './actions.js';
 import { avancerLumieres } from './lumieresetat.js';
 import { lancerCourse } from './voletcourse.js';
 import { OUBLIER_OPTIMISTES } from './optimiste.js';
+import { alarmesDesarmees } from './alarmeannuler.js';
 
 export const DUREE_ANNULER_MS = 5000;
 export const EVENEMENT_ANNULABLE = 'loggia:annulable';
@@ -93,17 +95,25 @@ export function retoursDe(photo, S) {
  * Faire un geste groupé qu'on pourra rattraper cinq secondes : la photo d'abord, le geste, puis le bandeau — après sa
  * réponse quand le geste rend une promesse, et seulement s'il a réussi ; un refus remonte tel quel à l'écoute globale.
  * Rend ce que rend le geste.
+ * Un geste qui a sa façon de se défaire (`defaire` : un nom, le mode du chauffage) n'arme rien : l'annuler ne regarde pas l'alarme,
+ * qu'un autre peut armer au même moment (29/12, ADR 0438).
  */
 export function annulable(texte, geste, defaire = null) {
   const h = getHass();
   const photo = defaire ? null : photographier(h && h.states);
+  const alarmes = defaire ? [] : alarmesDesarmees(h && h.states);
   const annoncer = () => {
-    try { window.dispatchEvent(new CustomEvent(EVENEMENT_ANNULABLE, { detail: { texte, photo, defaire } })); } catch { /* sans fenêtre */ }
+    try { window.dispatchEvent(new CustomEvent(EVENEMENT_ANNULABLE, { detail: { texte, photo, defaire, alarmes } })); } catch { /* sans fenêtre */ }
   };
   const r = geste();
   if (r && typeof r.then === 'function') return r.then((v) => { annoncer(); return v; });
   annoncer();
   return r;
+}
+
+/** Répondre à un appui qui ne change rien tout de suite, à la place d'« Annuler » et sans bouton (24/12, U4). */
+export function dire(texte) {
+  try { window.dispatchEvent(new CustomEvent(EVENEMENT_ANNULABLE, { detail: { texte, info: true } })); } catch { /* sans fenêtre */ }
 }
 
 /** Annuler : la fonction du geste s'il en a une, sinon les ordres de retour — les cartes le montrent tout de suite. Rend le nombre d'ordres. */

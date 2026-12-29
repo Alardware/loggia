@@ -123,7 +123,8 @@ test('I22 : le réservoir — 30 %, « ≈ 18 jours de réserve · 450 g », la 
   const t = ma.texte();
   assert.ok(t.includes('Réservoir') && t.includes('30') && t.includes('≈ 18 jours de réserve · 450 g'), t);
   const barre = ma.trouver(e => e.props && e.props['data-barre'] !== undefined)[0];
-  assert.deepEqual([barre.props.style.width, barre.props.style.background], ['30%', 'var(--o-piece-ambre)']);
+  // ASSERTION MODIFIÉE (25/12, ADR 0419) : une barre se remplit de l'ambre vif.
+  assert.deepEqual([barre.props.style.width, barre.props.style.background], ['30%', 'var(--o-piece-ambre-vif, var(--o-piece-ambre))']);
   assert.ok(!t.includes('Remettre le niveau'), 'témoin : pas de question avant l’appui');
   ma.appuyer(bouton(ma, 'Je l’ai rempli'));
   assert.ok(ma.texte().includes('Remettre le niveau à 100 % ?'), 'la question, à la place de la puce');

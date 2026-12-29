@@ -211,7 +211,8 @@ test('C5 : les pastilles du schéma Énergie prennent un puits du thème', () =>
 test('C6 : « Animations réduites » arrête aussi le purificateur, l’ouverture et le halo de l’Énergie', () => {
   const css = lire('src', 'index.css');
   assert.ok(css.includes('html.loggia-calme :is(.pu-pt, .pu-anime .pu-halo, .pu-pales) { animation: none; }'));
-  assert.ok(css.includes('html.loggia-calme .o-ouv-pouls { animation: none; }'));
+  // ASSERTION MODIFIÉE (26/12, ADR 0427) : ce qui bat est le disque derrière le point (`::before`), joué par la carte graphique ; il s'arrête toujours.
+  assert.ok(css.includes('html.loggia-calme .o-ouv-pouls::before { animation: none; }'));
   assert.ok(lire('src', 'views', 'energie.jsx').includes('!lireCalme()'));
 });
 

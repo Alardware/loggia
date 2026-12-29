@@ -51,7 +51,7 @@ export function poserReglage(table, id, patch) {
 }
 
 /** Le dessin d'une ouverture : la porte pour une porte et un garage, les deux vantaux pour une fenêtre et un ouvrant sans nom. */
-export const dessinOuverture = (classe) => (classe === 'door' || classe === 'garage_door' ? 'porte' : 'fenetre');
+export const dessinOuverture = (classe) => (classe === 'door' ? 'porte' : classe === 'garage_door' ? 'garage' : 'fenetre');
 /** Un ouvrant sans nom (`opening`) est « ouvert » ; une porte, une fenêtre, un garage, « ouverte » (`BIN_ETATS()`). */
 export const auMasculin = (classe) => classe === 'opening';
 /** Les mots, au genre de l'ouverture : `genre(classe)('Ouverte', 'Ouvert')`. */

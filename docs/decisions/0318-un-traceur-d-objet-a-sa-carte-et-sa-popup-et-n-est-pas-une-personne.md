@@ -2,6 +2,8 @@
 
 *1er novembre 2026 — appliqué (v3.97.0) (lot 13 de la revue du 31/10 : H2)*
 
+*Amendée par l'ADR [0423](0423-une-pile-qu-on-ne-suit-plus-n-est-pas-a-changer.md) (26/12) : l'état du traceur se lit dans la langue de l'écran.*
+
 ## Le problème
 
 Un traceur d'objet (Invoxia : un sac, un vélo, un chien) arrive dans Home Assistant comme un

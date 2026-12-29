@@ -122,12 +122,13 @@ test('un thermostat, planning éteint : la jauge commande l’appareil, sa consi
 test('au planning : la couleur du mode qu’il suit ; une reprise se dit « Manuel » ; son programme, non', () => avec(maison(), (S) => {
   const eco = rendre(S, thermostat({ planning: true, mode: 'eco', source: 'planning', fin: '2026-10-12T22:00:00+02:00' }));
   const arc = (html) => { const m = /<path data-arc="" d="[^"]*" fill="none" stroke-width="14" stroke-linecap="round" style="stroke:([^"]*)"/.exec(html); return m && m[1]; };
-  assert.ok(arc(eco) && arc(eco) !== 'var(--o-warn2)', 'l’arc, à la couleur de l’Éco : ' + arc(eco));
+  assert.ok(arc(eco) && arc(eco) !== 'var(--o-warn2-vif, var(--o-warn2))', 'l’arc, à la couleur de l’Éco : ' + arc(eco));
   assert.match(eco, /data-grand="" style="[^"]*">Éco</);
   const reprise = { mode: null, temperature: 21, fin: '2026-10-12T22:00:00+02:00', depuis: '2026-10-12T19:00:00+02:00', par: 'u1' };
   const main = rendre(S, thermostat({ planning: true, mode: null, source: 'main', fin: reprise.fin, reprise }));
   assert.match(main, /data-grand="" style="[^"]*color:var\(--o-warn2\)[^"]*">Manuel</, 'Manuel, à l’orange');
-  assert.equal(arc(main), 'var(--o-warn2)', 'une consigne à la main : l’arc orange');
+  // ASSERTION MODIFIÉE (ADR 0419) : l'arc se remplit à l'orange vif du thème clair ; le mot garde l'orange des textes.
+  assert.equal(arc(main), 'var(--o-warn2-vif, var(--o-warn2))', 'une consigne à la main : l’arc orange');
   assert.ok(main.includes('Reprendre le planning'));
   const programme = rendre(S, thermostat({ planning: true, mode: null, source: 'main', fin: reprise.fin, reprise: { ...reprise, programme: true } }));
   assert.ok(programme.includes('>Son programme<') && !/data-grand="" style="[^"]*">Manuel</.test(programme));

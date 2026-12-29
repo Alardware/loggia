@@ -187,8 +187,12 @@ test('la page LIVRÉE précharge son boot et ses polices, aux bonnes adresses', 
  * premier écran : leur logique reste au démarrage (1 057 823 → 1 060 705
  * octets, lots de décembre compris). Choix de l'utilisateur : la borne monte
  * plutôt que de repousser ces cartes à la demande. 1 065 000 → 1 075 000 :
- * la marge revient à environ 14 Ko. */
-const BUDGET_BOOT = 1_075_000;
+ * la marge revient à environ 14 Ko.
+ *
+ * Le 27/12 (ADR 0433), il restait 851 octets. Les vues Objets et Scénarios et l'index des réglages, que l'Accueil ne montre
+ * jamais, quittent le boot : 1 074 149 → 1 041 910 octets. La borne descend de 1 075 000 à 1 060 000, pas d'autant : elle
+ * n'aurait laissé que les 851 octets d'avant. La marge est d'environ 18 Ko, celle de décembre à peu de chose près. */
+const BUDGET_BOOT = 1_060_000;
 
 /* TEST AJOUTÉ (chantier IoT, tâche 10, 18/10) : le budget mesure TOUT ce que le démarrage charge. Un module du démarrage importé
  * aussi par un morceau à la demande — la démo important `phaseRobot` de robots.js — sortait du boot dans un morceau PARTAGÉ, que

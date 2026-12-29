@@ -16,7 +16,7 @@
  * `todo.remove_item`, `todo.remove_completed_items`. */
 import { useState, useEffect } from 'react';
 import { tr } from './i18n.js';
-import { Fi, DESSIN_CROIX, CROIX } from './ui.jsx';
+import { Fi, DESSIN_CROIX, CROIX, useSaisie } from './ui.jsx';
 import { peutCocher, peutSupprimer, peutDater, peutHeurer, peutDecrire } from './todos.js';
 import { libelleFrequence, retirerFrequence } from './recurrentes.js';
 
@@ -75,6 +75,7 @@ export default function ArticleTodo({ hass = null, t, onClose = null, onChange =
   const [description, setDescription] = useState(t.description || '');
   const [jour, setJour] = useState(t.echeance ? jourIso(t.echeance) : '');
   const [heure, setHeure] = useState(t.echeance && t.avecHeure ? p2(t.echeance.getHours()) + ':' + p2(t.echeance.getMinutes()) : '');
+  const quitter = useSaisie([titre, description, jour, heure]);
   const [arme, setArme] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -116,7 +117,7 @@ export default function ArticleTodo({ hass = null, t, onClose = null, onChange =
     <div style={{ marginBottom: 12, padding: 13, borderRadius: 16, background: 'var(--o-s1)', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tr('Modifier')} · {t.titre}</span>
-        <button type="button" onClick={onClose} aria-label={tr('Fermer')} className="o-doigt" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>
+        <button type="button" onClick={() => quitter(onClose)} aria-label={tr('Fermer')} className="o-doigt" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>
       </div>
 
       {modifiable && (

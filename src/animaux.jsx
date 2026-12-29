@@ -23,9 +23,11 @@ import { EnteteFiche, BoutonConfirme, PETITES_CAPITALES, filet } from './ficheco
 import { RM_CARD_HAUT, RM_GAUCHE, RM_ICO, RM_MILIEU, RM_NAME, RM_SUB, RmBascule } from './cartes/briques.jsx';
 import { ChiffreNomme, ChiffreNommeHaut } from './cartes/robot.jsx';
 import { SURF_CARTE, lavisCarte } from './app/noyau.jsx';
+import { vif } from './ambrevif.js';
 import { nomZoneDe } from './state.js';
 import { nomGenre } from './composes.js';
 import { vueAnimal } from './animauxvue.js';
+import { PiedCarte } from './cartes/pied.jsx';
 
 const Sans = ({ children }) => children;
 // La teinte du fond de la carte : le rouge d'un bac à vider, l'ambre de ce qui manque, le vert du travail ; sinon, au repos.
@@ -76,6 +78,9 @@ export function CarteAnimal({ c, hass, nom = null, chip = false, onOpen = null, 
         </div>
         {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} />}
       </div>
+      {/* Le bas (ADR 0421) : le pourcentage d'une fontaine en barre, les passages d'une litière sur sa journée. */}
+      {!v.mort && (v.pct != null ? <PiedCarte pct={v.pct} couleur={v.etat === 'filtre' || v.etat === 'remplir' ? vif('var(--o-warn)') : undefined} />
+        : <PiedCarte jour={v.passages} hass={hass} compteur dit="heure" />)}
     </div>
   );
 }

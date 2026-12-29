@@ -159,14 +159,15 @@ test('§ 3 : le chiffre en grand, son unité, sa famille en petites capitales �
 
 test('§ 3 : la barre — une bande par zone, la zone où l’on est en plein, le repère à la valeur, les chiffres dans l’unité du capteur', () => dans(() => {
   const b = de(carte('sensor.chambre_co2'), 'BarreMesure').props.barre;
-  assert.deepEqual([b.zones.length, b.i, b.pos], [5, 4, 95.2]);
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : la jauge du CO₂ part de l'air du dehors (400 ppm) ; 1 659 ppm est à 89,9 % au lieu de 95,2.
+  assert.deepEqual([b.zones.length, b.i, b.pos], [5, 4, 89.9]);
   const m = monter(F.BarreMesure, { barre: b });
   const bandes = m.trouver(e => e.props && e.props['data-bande'] != null);
   assert.deepEqual(bandes.map(e => e.props.style.background),
     ['rgba(var(--o-cold-rgb),0.28)', 'rgba(var(--o-ok-rgb),0.28)', 'rgba(var(--o-warn-rgb),0.28)', 'rgba(var(--o-warn2-rgb),0.28)', 'rgba(var(--o-bad-rgb),1)']);
   assert.deepEqual(bandes.map(e => e.props.style.flexGrow), b.zones.map(z => z.part), 'chaque bande, sa part de l’échelle');
   const rep = m.trouver(e => e.props && e.props['data-repere'] != null)[0].props.style;
-  assert.deepEqual([rep.left, rep.width, rep.height, rep.background], ['95.2%', 4, 16, 'var(--o-text)']);
+  assert.deepEqual([rep.left, rep.width, rep.height, rep.background], ['89.9%', 4, 16, 'var(--o-text)']);
   assert.equal(m.arbre.props['aria-hidden'], 'true', 'la phrase et le chiffre sont déjà dits : la barre ne se lit pas');
   assert.deepEqual(m.trouver(e => e.props && e.props.style && e.props.style.transform === 'translateX(-50%)').map(e => e.props.children), ['900', repere(1150), repere(1400), repere(1600)]);
   const f = de(carte('sensor.bureau_temperature'), 'BarreMesure').props.barre;

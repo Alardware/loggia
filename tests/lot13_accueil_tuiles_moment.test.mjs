@@ -34,6 +34,7 @@ const Surface = await composant('ui.jsx', 'Surface');
 const nomCarte = await composant('ui.jsx', 'nomCarte');
 const Fi = await composant('ui.jsx', 'Fi');
 const { fmtWatts } = await import(new URL('../src/format.js', import.meta.url));
+const { encreDe } = await import(new URL('../src/ambrevif.js', import.meta.url)); // l'encre d'une teinte (ADR 0419)
 
 /** Un morceau d'App.jsx, de `debut` jusqu'à `fin` compris. */
 function morceau(debut, fin, dans = src) {
@@ -57,7 +58,7 @@ const boutons = (html) => [...html.matchAll(/<button\b([^>]*)>/g)].map(m => Obje
   [...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(a => [a[1], a[2].replace(/&(amp|quot|#x27|lt|gt);/g, e => ENTITES[e])])));
 
 const RM_ICO = (bg, col) => ({ background: bg, color: col });
-const LigneMoment = evaluer(morceau('function LigneMoment(', '\n}'), { Surface, nomCarte, Fi, RM_ICO, Ico: () => null, PlugIcon: () => null }, 'LigneMoment');
+const LigneMoment = evaluer(morceau('function LigneMoment(', '\n}'), { Surface, nomCarte, Fi, RM_ICO, encreDe, Ico: () => null, PlugIcon: () => null }, 'LigneMoment');
 
 test('une ligne « En ce moment » et son geste : deux boutons voisins, plus de rôle bouton autour', () => {
   const html = renderToStaticMarkup(createElement(LigneMoment, { icone: 'music-alt', rgb: '1,2,3', nom: 'Lecteur salon', sous: 'Titre · Artiste',
@@ -110,7 +111,8 @@ test('les lignes qui ouvrent une fiche le disent, celles qui changent de vue non
   const chauffage = lignes.find(l => l.includes('key={l.cle}'));
   assert.ok(chauffage && chauffage.includes("onOpen={l.chauffage ? () => setFicheCh(l.chauffage) : onNav ? () => onNav('climat') : null} fiche={!!l.chauffage} />"), chauffage);
   const attention = morceau('function CarteAttention(', '\n}');
-  assert.ok(attention.includes('<LigneMoment ') && !/ fiche[ =]/.test(attention), '« À surveiller » mène à des vues, pas à des fiches');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U11 ; ADR 0418) : un point d'Objets ouvre sa fiche, et le dit ; les autres mènent à une vue.
+  assert.ok(attention.includes('<LigneMoment ') && attention.includes('fiche={versFiche(p)}') && attention.includes("p.vue === 'objets' && p.haid && S[p.haid]"), 'la fiche annoncée et la fiche ouverte suivent la même condition');
 });
 
 test('une tuile de la Sécurité s’appelle comme elle s’affiche', () => {

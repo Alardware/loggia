@@ -159,11 +159,16 @@ export function avalerProchainClic(doc) {
  * carte ni sa surface — ne saisit rien. La prise et la place visée se marquent
  * sur le DOM (`data-range`, index.css) : rien à redessiner pendant le geste,
  * et l'ordre ne s'écrit qu'au lâcher (`onRanger(cle, cible)` : la carte prend
- * la place de la cible). En édition, la vue ne pose pas ces gestes : les
- * siens restent.
+ * la place de la cible). En édition, les vues d'entités ne posent pas ces
+ * gestes : les leurs restent (`edition/disposition.jsx`).
+ *
+ * `edition` (27/12, ADR 0430) : les Scénarios et les favoris de l'Accueil n'ont pas cet outil-là, et le bandeau y promettait un
+ * glisser qui ne marchait pas. Ils rangent par celui-ci, aux mesures du mode édition : 200 ms au doigt, dès qu'elle bouge à la souris.
+ * `onPrise` : la carte vient d'être saisie — le lâcher ne sera pas un clic.
  */
 const SANS_PRISE = 'button, [role="switch"], [role="slider"], input, select, textarea, a[href]';
 const SEUIL_PRISE_PX = 10;
+const APPUI_EDITION_MS = 200, SEUIL_SOURIS_PX = 5;
 
 /* La copie qui suit le pointeur — la même que celle de l'Accueil (`poserFantome`) : le défilement du doigt coupé le temps du
  * geste, la page qui suit près des bords. */
@@ -177,17 +182,49 @@ function copieFlottante(el, x0, y0) {
   const rendre = bloquerDefilement(doc);
   const defileur = defileurAuto(el);
   return {
+    place: () => f.getBoundingClientRect(),
     suivre: (x, y) => { f.style.transform = 'translate(' + (x - x0) + 'px,' + (y - y0) + 'px) scale(1.02)'; defileur.viser(y); },
     lever: () => { defileur.arreter(); rendre(); try { f.remove(); } catch { /* deja partie */ } },
   };
 }
 
-/** Les gestes à poser sur une grille rangeable hors édition ; null quand `actif` est faux. */
-export function useRangerLibre({ onRanger, attribut = 'data-id', actif = true } = {}) {
+/* AU LÂCHER, CHAQUE CARTE GLISSE À SA NOUVELLE PLACE (27/12, U39, ADR 0431) : elles y sautaient en une image, et l'on ne voyait pas
+ * laquelle était allée où. On note où elles étaient — la prise, là où le doigt l'a laissée —, et quand la grille se range, chacune part
+ * de là. L'ordre des scénarios revient du serveur, un instant plus tard : on l'attend, chaque carte alors au repos à sa place. Rien ne
+ * bouge en mouvement réduit, celui du système ou celui de l'appareil, ni ce qui se passe hors de l'écran. */
+const ATTENTE_ORDRE_MS = 1500;
+function glisserAuxPlaces(g, sel) {
+  const doc = g.carte.ownerDocument, vue = doc.defaultView;
+  if (typeof MutationObserver === 'undefined' || !g.carte.animate || doc.documentElement.classList.contains('loggia-calme')
+    || vue.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const lire = () => new Map(Array.prototype.map.call(g.grille.querySelectorAll(sel), (el) => [el, el.getBoundingClientRect()]));
+  let avant = lire().set(g.carte, g.copie.place());
+  const veille = new MutationObserver(() => {
+    const partent = [];
+    lire().forEach((b, el) => {
+      const a = avant.get(el);
+      if (!a || Math.max(a.bottom, b.bottom) < 0 || Math.min(a.top, b.top) > vue.innerHeight) return;
+      if (Math.abs(a.left - b.left) + Math.abs(a.top - b.top) >= 1) partent.push([el, a.left - b.left, a.top - b.top]);
+    });
+    if (!partent.length) return;
+    veille.disconnect();
+    avant = null;
+    // La carte posée passe au-dessus des autres.
+    partent.forEach(([el, dx, dy]) => el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)', zIndex: el === g.carte ? 2 : 1 }, { transform: 'none', zIndex: el === g.carte ? 2 : 1 }],
+      { duration: 280, easing: 'cubic-bezier(.22,.61,.36,1)' }));
+  });
+  veille.observe(g.grille, { childList: true, subtree: true });
+  vue.requestAnimationFrame(() => { if (avant) avant = lire(); });
+  setTimeout(() => veille.disconnect(), ATTENTE_ORDRE_MS);
+}
+
+/** Les gestes à poser sur une grille rangeable ; null quand `actif` est faux. */
+export function useRangerLibre({ onRanger, attribut = 'data-id', actif = true, edition = false, onPrise = null } = {}) {
   const geste = useRef(null);
   const rappel = useRef(onRanger);
+  const prise = useRef(onPrise);
   /* Sans tableau : à chaque rendu, l'ordre écrit au lâcher est celui du moment (le motif de `useEtatServeur`). */
-  useEffect(() => { rappel.current = onRanger; });
+  useEffect(() => { rappel.current = onRanger; prise.current = onPrise; });
   if (!actif) return null;
   const sel = '[' + attribut + ']';
   const finir = (ranger) => {
@@ -196,12 +233,14 @@ export function useRangerLibre({ onRanger, attribut = 'data-id', actif = true } 
     if (!g) return;
     clearTimeout(g.minuteur);
     if (!g.copie) return;
+    const cible = g.cible && g.cible.getAttribute(attribut);
+    const range = ranger && cible && cible !== g.cle && rappel.current;
+    if (range) glisserAuxPlaces(g, sel);
     g.copie.lever();
     g.carte.removeAttribute('data-range');
     if (g.cible) g.cible.removeAttribute('data-range');
     avalerProchainClic(g.carte.ownerDocument);
-    const cible = g.cible && g.cible.getAttribute(attribut);
-    if (ranger && cible && cible !== g.cle && rappel.current) rappel.current(g.cle, cible);
+    if (range) range(g.cle, cible);
   };
   return {
     'data-rangeable': '',
@@ -213,23 +252,28 @@ export function useRangerLibre({ onRanger, attribut = 'data-id', actif = true } 
       const commande = t.closest(SANS_PRISE);
       if (commande && commande !== carte && carte.contains(commande) && !commande.classList.contains('o-surface')) return;
       const grille = e.currentTarget, doigt = e.pointerId, x0 = e.clientX, y0 = e.clientY;
-      const g = { cle: carte.getAttribute(attribut), carte, grille, x0, y0, cible: null, copie: null };
-      g.minuteur = setTimeout(() => {
+      const g = { cle: carte.getAttribute(attribut), carte, grille, x0, y0, cible: null, copie: null, souris: edition && e.pointerType === 'mouse' };
+      g.saisir = () => {
         if (geste.current !== g) return;
         try { carte.setPointerCapture(doigt); } catch { /* le pointeur est parti */ }
         try { if (navigator.vibrate) navigator.vibrate(35); } catch { /* pas de vibreur */ }
         try { const s = carte.ownerDocument.getSelection(); if (s) s.removeAllRanges(); } catch { /* rien de choisi */ }
         g.copie = copieFlottante(carte, x0, y0);
         carte.setAttribute('data-range', 'prise');
-      }, APPUI_LONG_MS);
+        if (prise.current) prise.current(g.cle);
+      };
+      if (!g.souris) g.minuteur = setTimeout(g.saisir, edition ? APPUI_EDITION_MS : APPUI_LONG_MS);
       geste.current = g;
     },
     onPointerMove: (e) => {
       const g = geste.current;
       if (!g) return;
       if (!g.copie) {
-        if (Math.abs(e.clientX - g.x0) > SEUIL_PRISE_PX || Math.abs(e.clientY - g.y0) > SEUIL_PRISE_PX) { clearTimeout(g.minuteur); geste.current = null; }
-        return;
+        const bouge = Math.max(Math.abs(e.clientX - g.x0), Math.abs(e.clientY - g.y0));
+        // Relâchée hors de la grille, la souris revient sans bouton : ce n'est plus un geste.
+        if (g.souris && !e.buttons) { geste.current = null; return; }
+        if (g.souris) { if (bouge < SEUIL_SOURIS_PX) return; g.saisir(); }
+        else { if (bouge > SEUIL_PRISE_PX) { clearTimeout(g.minuteur); geste.current = null; } return; }
       }
       g.copie.suivre(e.clientX, e.clientY);
       // Les places se lisent à chaque mouvement : la page défile près des bords, et rien ne bouge dans la grille.

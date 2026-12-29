@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import random
 import sys
 import time
 import types
@@ -22,7 +23,7 @@ from datetime import datetime
 
 import pytest
 
-from conftest import FauxStore, charger
+from conftest import FauxStore, VueAppareils, charger
 from test_chauffage import FuseauParis
 
 PARIS = FuseauParis()
@@ -266,7 +267,8 @@ def creer(monkeypatch, store_module, horloge):
         reg, etats = registres or reg, etats if etats is not None else etats_maison
         ev = sys.modules["homeassistant.helpers.event"]
         monkeypatch.setattr(sys.modules["homeassistant.helpers.entity_registry"], "async_get", lambda _h: reg)
-        monkeypatch.setattr(sys.modules["homeassistant.helpers.device_registry"], "async_get", lambda _h: reg)
+        monkeypatch.setattr(sys.modules["homeassistant.helpers.device_registry"], "async_get",
+                            lambda _h: types.SimpleNamespace(devices=VueAppareils(reg.devices)))
         depot = DepotDiffere(memoire)
         monkeypatch.setattr(sys.modules["homeassistant.helpers.storage"], "Store", lambda _h, _v, _c: depot)
         rdv, ecoutes, rapports = Rendezvous(horloge), [], []
@@ -498,6 +500,132 @@ def test_un_capteur_partage_par_deux_sorties_ne_fait_suivre_aucune(creer, monkey
     assert sorted(b.p.memoire) == [LV]
     lancer(b.p.async_enregistrer({"types": {"switch.multiprise_bouilloire": "sl"}}))
     assert b.ecoutes[-1][0] == [LV_W], "deux electromenagers sur un capteur : toujours aucun"
+
+
+# ── Le jugement garde (28/12, ADR 0435) ─────────────────────────────────────
+
+def compter(monkeypatch):
+    """Combien de fois la regle `est_prise` est posee, et sur quels interrupteurs."""
+    module = charger("prises")
+    vrai, vus = module.est_prise, []
+
+    def est_prise(entite, *args):
+        vus.append(entite["entity_id"])
+        return vrai(entite, *args)
+
+    monkeypatch.setattr(module, "est_prise", est_prise)
+    return vus
+
+
+def test_relire_l_etat_ne_rejuge_rien_tant_que_rien_ne_change(creer, monkeypatch):
+    """Chaque ecran relit l'etat a l'ouverture puis chaque minute : la maison
+    entiere etait rejugee a chaque fois, et Home Assistant fige le temps du
+    calcul. Un interrupteur hors du registre n'est pas garde : il n'a qu'un nom
+    a lire, et rien a croiser."""
+    vus = compter(monkeypatch)
+    b = creer()
+    assert LV in vus and NAS in vus
+    avant = b.etat()
+    vus.clear()
+    for _ in range(3):
+        assert b.etat() == avant
+    assert vus == ["switch.prise_garage"] * 3
+
+
+def test_un_changement_ne_rejuge_que_son_appareil(creer, monkeypatch):
+    vus = compter(monkeypatch)
+    b = creer()
+    vus.clear()
+    b.p.hass.states.table[NAS].attributes["friendly_name"] = "Lave-linge"
+    etat = b.etat()
+    assert [h for h in vus if h != "switch.prise_garage"] == [NAS]
+    assert b.p.prises[NAS]["nom"] == "Lave-linge" and etat["prises"][NAS]["type"] == "ll"
+
+
+def test_un_appareil_retire_quitte_ce_qui_est_garde(creer):
+    b = creer()
+    assert "d-nas" in b.p._juges
+    reg = sys.modules["homeassistant.helpers.entity_registry"].async_get(None)
+    for haid in [h for h, e in reg.entities.items() if e.device_id == "d-nas"]:
+        del reg.entities[haid]
+    assert NAS not in b.etat()["prises"] and "d-nas" not in b.p._juges
+
+
+def test_ce_qui_est_garde_vaut_toujours_ce_qu_on_recalculerait(creer, monkeypatch):
+    """Tout ce que la regle lit, change un par un, puis au hasard : apres chaque
+    changement, l'etat du module qui garde est celui d'un module qui n'a rien
+    garde. Tire au sort, mais toujours le meme sort."""
+    prefs = {"energy_sources": []}
+
+    async def async_get_manager(_hass):
+        return types.SimpleNamespace(data=prefs)
+
+    energie = types.ModuleType("homeassistant.components.energy.data")
+    energie.async_get_manager = async_get_manager
+    monkeypatch.setitem(sys.modules, "homeassistant.components.energy.data", energie)
+    reg, etats = maison()
+    reg.appareil("d-multi", "Tuya", "Power strip", *[entree(f"switch.multi_{i}") for i in range(4)],
+                 *[entree(f"sensor.multi_{i}_power", "power") for i in range(4)], entree("sensor.multi_energy", "energy"))
+    for i in range(4):
+        etats[f"switch.multi_{i}"] = FauxEtat("on", {"friendly_name": f"Multiprise sortie {i}"})
+        etats[f"sensor.multi_{i}_power"] = FauxEtat("0", {"friendly_name": f"Multiprise puissance {i}"})
+    # Un `select` dont les options, qui disent le fil pilote, ne sont pas encore publiees : rien d'autre ne bougera.
+    reg.entities["select.lv_mode"] = entree("select.lv_mode", unique_id="0x01_pilot_wire_mode_zigbee2mqtt")
+    reg.entities["select.lv_mode"].device_id = "d-lv"
+    etats["select.lv_mode"] = FauxEtat("unavailable")
+    b = creer(registres=reg, etats=etats)
+    table = b.p.hass.states.table
+
+    def comparer(quoi):
+        garde = b.etat()["prises"], dict(b.p.prises)
+        b.p._juges = {}
+        assert (b.etat()["prises"], dict(b.p.prises)) == garde, quoi
+        return garde[1]
+
+    # Un par un : chacun change vraiment la reponse, sinon l'essai ne prouve rien.
+    def lumiere():
+        lancer(b.p.store.async_set_shared("loggia_switchlights", ["switch.lumiere_exterieur", SEJOUR]))
+
+    def compteur():
+        prefs["energy_sources"].append({"type": "grid", "flow_from": [{"stat_energy_from": "sensor.prise_nas_energy"}]})
+
+    un_par_un = {
+        "le nom d'une prise": lambda: table["switch.multi_0"].attributes.update(friendly_name="Cafetière"),
+        "le nom d'un capteur": lambda: table["sensor.multi_1_power"].attributes.update(friendly_name="Autre chose 7"),
+        "le nom de l'appareil": lambda: setattr(reg.devices["d-multi"], "name_by_user", "Bloc 1"),
+        "un capteur retire": lambda: reg.entities.pop("sensor.multi_2_power"),
+        "un capteur desactive": lambda: setattr(reg.entities["sensor.multi_3_power"], "disabled_by", "user"),
+        "une categorie": lambda: setattr(reg.entities["switch.multi_3"], "entity_category", "config"),
+        "une classe": lambda: setattr(reg.entities["switch.radiateur_salon"], "device_class", "outlet"),
+        "une lumiere declaree": lumiere,
+        "un compteur de la maison": compteur,
+        "un module fil pilote": lambda: table["select.lv_mode"].attributes.update(options=NODON),
+        "le fabricant et le modele": lambda: (setattr(reg.devices["d-multi"], "manufacturer", "Zigbee2MQTT"),
+                                              setattr(reg.devices["d-multi"], "model", "Bridge")),
+    }
+    avant = comparer("au depart")
+    for quoi, changer in un_par_un.items():
+        changer()
+        apres = comparer(quoi)
+        assert apres != avant, quoi + " : l'essai ne change rien"
+        avant = apres
+
+    sort = random.Random(2812)
+    for n in range(150):
+        e = sort.choice(list(reg.entities.values()))
+        geste = sort.randrange(5)
+        if geste == 0:
+            table.setdefault(e.entity_id, FauxEtat("on")).attributes["friendly_name"] = sort.choice(
+                ["Multiprise 1", "Lave-linge", "Prise NAS", "puissance 2", "Sirène", ""])
+        elif geste == 1:
+            e.disabled_by = None if e.disabled_by else "user"
+        elif geste == 2:
+            e.entity_category = None if e.entity_category else "config"
+        elif geste == 3:
+            e.device_id = sort.choice([*reg.devices, None])
+        else:
+            e.device_class = sort.choice([None, "outlet", "power", "energy"])
+        comparer(f"tirage {n}")
 
 
 # ── Le cycle de l'electromenager (P3, spec 5), en temps simule ──────────────

@@ -8,7 +8,7 @@
  *  - sous le nom, l'ÉTAT : ouverte, un point ambre qui pulse et « Ouverte depuis 4 min » en ambre ; fermée, « Fermée » au gris ;
  *    muette, « Indisponible » au rouge de la panne ;
  *  - dessous, l'HEURE : « ouverte à 17:21 », « depuis 09:12 », « Pile faible : à changer », « plus de signal depuis 16:55 » ;
- *  - en bas à droite, le DESSIN (dessinouverture.jsx), 56 × 70 ;
+ *  - en bas à droite, le DESSIN en 3D (dessinouverture.jsx) ; sa taille est dans index.css (`--o-acces-h`) ;
  *  - ouverte, la carte entière passe à l'ambre (sa règle : la couleur d'une maquette s'applique EN ENTIER) — le lavis en biais, le
  *    liseré, la plaque ; muette, elle s'éteint à 0,6 et garde le liseré qui respire (`o-panne`, ADR 0048).
  * Fenêtre BASCULÉE (lot G, ADR 0409) : quand la poignée de son appareil dit « basculée » (basculee.js), l'état devient « Basculée depuis
@@ -32,6 +32,7 @@ import { couleurPile, niveauPile } from './attention.js';
 import { glyphePile } from './piles.js';
 import { vueTuileOuverture, dessinOuverture } from './ouverture.js';
 import DessinOuverture from './dessinouverture.jsx';
+import { vif } from './ambrevif.js';
 
 /** La pile du coin : le glyphe à son niveau (15 px) et « 100 % » ; muette, « — ». Le clic file vers la surface : il ouvre la popup. */
 function PileCoin({ n, muette }) {
@@ -76,12 +77,12 @@ export default function CarteOuverture({ id, hass, nom, ico = null, pile = null,
   const plaque = v.ouvert ? RM_ICO('rgba(var(--o-warn-rgb),.16)', 'var(--o-warn)') : v.muet ? RM_ICO('var(--o-s2)', 'var(--o-text3)') : RM_ICO('var(--o-s1)', 'var(--o-text3)');
   const encre = v.ouvert ? 'var(--o-warn)' : v.muet ? 'var(--o-bad)' : 'var(--o-text2)';
   return (
-    <div className={'o-rmcard o-gabarit o-ouverture' + (v.muet ? ' o-panne' : '')} data-ouverture={v.ton || 'calme'}
+    <div className={'o-rmcard o-gabarit o-ouverture' + (v.muet ? ' o-panne' : '')} data-ouverture={v.ton || 'calme'} data-type={dessinOuverture(classe)}
       style={{ ...RM_CARD_HAUT, position: 'relative', overflow: 'hidden', cursor: ouvrable ? 'pointer' : 'default', ...fond,
         border: v.ouvert ? 'var(--o-bw,1px) solid rgba(var(--o-warn-rgb),.5)' : LISERE, ...(v.muet ? { opacity: 0.6 } : null) }}>
       {ouvrable && <Surface onClick={() => onOpen(id)} label={nomCarte(nom, null, [v.etat, v.sous].filter(Boolean).join(', '))} />}
-      <span className="o-ouv-dessin" aria-hidden="true" style={{ position: 'absolute', right: 14, bottom: 10, pointerEvents: 'none' }}>
-        <DessinOuverture type={dessinOuverture(classe)} etat={v.muet ? 'muette' : v.bascule ? 'basculee' : v.ouvert ? 'ouverte' : 'fermee'} hauteur={70} />
+      <span className="o-ouv-dessin" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
+        <DessinOuverture type={dessinOuverture(classe)} etat={v.muet ? 'muette' : v.bascule ? 'basculee' : v.ouvert ? 'ouverte' : 'fermee'} />
       </span>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <span style={{ ...plaque, position: 'relative', pointerEvents: 'none' }}>{ico ? <Ico name={ico} size={17} /> : null}</span>
@@ -90,7 +91,7 @@ export default function CarteOuverture({ id, hass, nom, ico = null, pile = null,
       <div className="o-ouv-texte" style={{ marginTop: RM_SOUS_PLAQUE, position: 'relative', pointerEvents: 'none', minWidth: 0 }}>
         <div className="o-gab-nom" style={RM_NAME}>{nom}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 4, minWidth: 0 }}>
-          {v.ouvert && <span className="o-ouv-pouls" aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: 'var(--o-warn)' }} />}
+          {v.ouvert && <span className="o-ouv-pouls" aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: vif('var(--o-warn)') }} />}
           <span className="o-gab-phrase" style={{ '--o-n': String(v.etat).length + (v.ouvert ? 3 : 0), fontSize: 13, fontWeight: 500, color: encre, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.etat}</span>
         </div>
         {v.sous && <div className="o-gab-phrase o-ouv-sous" style={{ '--o-n': String(v.sous).length, fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.sous}</div>}

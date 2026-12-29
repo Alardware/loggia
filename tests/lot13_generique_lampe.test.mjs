@@ -129,8 +129,9 @@ test('la carte générique : une racine sans rôle, et la surface en premier enf
 test('la carte générique : son nom est le texte affiché, la mesure d’un capteur comprise', () => {
   const f = fonction('RoomGenericCard');
   // Les mêmes variables que l'écran : `nom`, `sub`, et la mesure en grand.
+  // ASSERTION MODIFIÉE (25/12, ADR 0421) : la ligne d'état se nomme (`data-phrase`) — à côté d'un objet, la feuille la fait passer à la ligne.
   // ASSERTION MODIFIÉE (12/11, audit) : le nom porte la classe de la grille commune (deux lignes sur la carte étroite, E6) ; la mesure s'écrit par `ChiffreHaut` et `ChiffreMesure` (E13) — les mêmes `mesure.v` et `mesure.u`.
-  assert.ok(f.includes('<div className="o-gab-nom" style={RM_NAME}>{nom}</div>') && f.includes('<div style={{ ...RM_SUB, color: couleur }}>{sub}</div>'), 'le nom et l’état affichés');
+  assert.ok(f.includes('<div className="o-gab-nom" style={RM_NAME}>{nom}</div>') && f.includes('<div data-phrase="" style={{ ...RM_SUB, color: couleur }}>{sub}</div>'), 'le nom et l’état affichés');
   assert.ok(f.includes('<ChiffreHaut v={mesure.v} u={mesure.u || null} />') && f.includes('<ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} />'), 'la mesure affichée en grand');
   assert.ok(f.includes("const valeur = mesure ? mesure.v + (mesure.u ? ' ' + mesure.u : '') : null;"), 'la mesure entre dans le nom, telle qu’affichée');
   /* ASSERTIONS MODIFIÉES (chantier Capteurs, tâche 4 ; C11) : le verdict d'une mesure de la table a quitté cette carte

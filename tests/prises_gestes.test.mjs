@@ -45,18 +45,21 @@ if (typeof globalThis.requestAnimationFrame !== 'function') {
   globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(Date.now()), 16);
   globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
 }
-const NOMS = ['RoomPriseCard', 'RoomGenericCard', 'CvCard', 'CvBigToggle', 'LigneEntite', 'EntetePrisesVive', 'appareilsRecherche', 'filtresEntite', 'useHass',
+const NOMS = ['RoomPriseCard', 'RoomGenericCard', 'CvCard', 'CvBigToggle', 'LigneEntite', 'EntetePrisesVive', 'filtresEntite', 'useHass',
   'useDomainCards', 'FichePrise', 'RoomSwitchSheet', 'deriveNotifs'];
 register('./jsx-hooks.mjs', import.meta.url);
 register('data:text/javascript,' + encodeURIComponent([
   'export async function load(url, ctx, next) {',
   "  if (!url.endsWith('/src/App.jsx?gestes')) return next(url, ctx);",
   '  const r = await next(url.slice(0, -7), ctx);',
-  "  return { ...r, source: String(r.source) + ';export { " + NOMS.join(', ') + " };' };",
+  // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+  "  return { ...r, source: String(r.source) + ';export { " + NOMS.filter((x) => x !== 'EntetePrisesVive').join(', ') + " }; export { EntetePrisesVive } from \"./vues/objets.jsx\";' };",
   '}',
 ].join('\n')));
 const { setLoggiaState } = await import('../src/state.js');
-const F = await import(new URL('../src/App.jsx?gestes', import.meta.url).href);
+// La recherche vit dans son fichier, à la demande (24/12, audit des utilisateurs, U10 ; ADR 0418).
+const { appareilsRecherche } = await import('../src/chrome/recherche.jsx');
+const F = { ...(await import(new URL('../src/App.jsx?gestes', import.meta.url).href)), appareilsRecherche };
 const E = await import('../src/prisesetat.js');
 const { comptePrises } = await import('../src/enteteprises.jsx');
 const FICHE = (await import('../src/ficheprise.jsx')).default;
@@ -995,7 +998,7 @@ test('audit, point 12 : Entrée sur une prise gardée ouvre SA fiche par-dessus 
   assert.deepEqual([ouvertes, fermees.length, w.appels], [[NAS], 1, []], 'la fiche, qui demande ; rien n’est coupé');
   const hote = APP_SRC.slice(APP_SRC.indexOf('const [fichePrise, setFichePrise] = useState(null);'));
   // ASSERTION MODIFIÉE (06/11, étape 9) : la fiche s'ouvre dans `FicheEntite`, qui pose son entité pour l'aide d'une panne (aidepanne.jsx).
-  assert.ok(hote.includes('onFiche={setFichePrise} />}') && hote.includes('<FichePrise id={fichePrise} hass={getHass()} onClose={() => setFichePrise(null)} /></FicheEntite.Provider>}'));
+  assert.ok(hote.includes('onFiche={setFichePrise} /></Suspense>}') && hote.includes('<FichePrise id={fichePrise} hass={getHass()} onClose={() => setFichePrise(null)} /></FicheEntite.Provider>}'));
 });
 
 test('audit, point 13 : « Couper la prise ? » s’annonce — une région polie, montée AVANT la question, sur la carte, la compacte et le gros interrupteur', () => dans(() => {
@@ -1010,7 +1013,8 @@ test('audit, point 13 : « Couper la prise ? » s’annonce — une région poli
   gros.appuyer(gros.arbre);
   assert.equal(texteDe(vive(gros)[0]), 'Couper la prise ?');
   const compacte = corpsDe('\nfunction CvCard(');
-  assert.ok(compacte.includes("<span className=\"o-vh\" aria-live=\"polite\">{enDemande ? tr('Couper la prise ?') : ''}</span>"), 'la compacte');
+  // ASSERTION MODIFIÉE (24/12, U3) : la même région annonce la question d'une sirène.
+  assert.ok(compacte.includes("<span className=\"o-vh\" aria-live=\"polite\">{enDemande ? tr('Couper la prise ?') : qs.posee ? tr('Déclencher la sirène ?') : ''}</span>"), 'la compacte');
 }));
 
 test('audit, point 9 : Échap défait la demande de la carte large — à la capture, arrêté', () => dans(({ d }) => {

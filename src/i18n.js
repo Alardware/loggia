@@ -471,7 +471,9 @@ export function preparerLangue(hass) {
   // lirait de l'anglais avec la prononciation francaise, et la cesure serait
   // celle du francais.
   try {
-    if (typeof document !== 'undefined') document.documentElement.lang = _code;
+    // Seulement quand elle change (27/12, U36, ADR 0431) : on passe ici à chaque rendu, et réécrire « fr » par-dessus « fr » faisait
+    // recalculer l'apparence de toute la page à chaque appui.
+    if (typeof document !== 'undefined' && document.documentElement.lang !== _code) document.documentElement.lang = _code;
   } catch { /* pas de DOM : rien a annoncer */ }
   return avant !== _code;
 }

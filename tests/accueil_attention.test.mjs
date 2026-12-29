@@ -23,10 +23,11 @@ test('« A surveiller » est une section du rail, la premiere, et n’existe que
   assert.ok(src.includes("const ACC_RAIL = ['attention', 'heure', 'meteo', 'co2', 'moment', 'rappels', 'agenda'];"), 'la section, en tete du rail');
   assert.ok(src.includes("const ACC_MAIN = ['favoris', 'scenes', 'pieces', 'cameras'];"), 'plus dans la colonne');
   assert.ok(src.includes("const ACC_NOMS = () => ({ attention: tr('À surveiller'), favoris: tr('Favoris'),"), 'son nom en edition');
-  assert.ok(src.includes('attention: points.length ? <CarteAttention points={points} onNav={onNav} /> : null,'), 'rien quand tout va bien');
+  assert.ok(src.includes('attention: points.length ? <CarteAttention points={points} onNav={onNav} onOuvrir={dc.ouvrir} /> : null,'), 'rien quand tout va bien');
   const c = bloc('function CarteAttention(', NL + '}');
-  assert.ok(c.includes('const visibles = points.slice(0, 6);') && c.includes("{tr('{n} autres', { n: reste })}"), 'six lignes, puis « n autres »');
-  assert.ok(c.includes('<LigneMoment key={p.cle} icone={p.icone} rgb={c.rgb} nom={p.titre} sous={p.sous} onOpen={p.vue && onNav ? () => onNav(p.vue) : null} />'), 'une ligne par point, vers la vue qui permet d’agir');
+  // ASSERTIONS MODIFIÉES (24/12, audit des utilisateurs, U11, U12 ; ADR 0418) : « n autres » déplie le reste ; ce qui vit dans Objets ouvre sa fiche.
+  assert.ok(c.includes('const visibles = tous ? points : points.slice(0, 6);') && c.includes('{reste > 0 && <LigneAutres n={reste} onClick={() => setTous(true)} />}'), 'six lignes, puis « n autres »');
+  assert.ok(c.includes('<LigneMoment key={p.cle} icone={p.icone} rgb={c.rgb} nom={p.titre} sous={p.sous} fiche={versFiche(p)}') && c.includes('onOpen={versFiche(p) ? () => onOuvrir(p.haid) : p.vue && onNav ? () => onNav(p.vue) : null} />'), 'une ligne par point, vers la vue qui permet d’agir');
   assert.ok(c.includes("{resumeAttention(points)}") && c.includes("<Fi i={niveau === 'danger' ? 'triangle-warning' : 'exclamation'}"), 'le resume et l’icone du pire niveau');
 });
 
@@ -41,7 +42,8 @@ test('la banniere porte la couleur du pire point, et se tait quand il n’y en a
   assert.ok(src.includes("role=\"status\">{attentionLigne ?"), 'le lecteur d’écran annonce une section masquée');
   // ASSERTION MODIFIÉE (audit du 10/12, H9) : le point perd son halo ; en danger, trois pulsations puis fixe — dites par
   // `animationNiveau` lui-même (attention.js, `PULSATIONS_DANGER`), pour tous les points.
-  assert.ok(src.includes("background: couleurAcc, animation: animationNiveau(niveauMax(points)) }} />"), 'la pastille suit — et ne bat qu’en danger, trois fois (v3.49.0)');
+  // ASSERTION MODIFIÉE (ADR 0419) : le point se remplit à l'ambre vif du thème clair.
+  assert.ok(src.includes("background: vif(couleurAcc), animation: animationNiveau(niveauMax(points)) }} />"), 'la pastille suit — et ne bat qu’en danger, trois fois (v3.49.0)');
 });
 
 test('les points viennent des etats, des cameras, du CO2 des pieces, du diagnostic en direct et du serveur', () => {

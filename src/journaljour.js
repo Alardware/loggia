@@ -29,7 +29,7 @@ const ICONES_JOURNAL = { personnes: 'user', ouvertures: 'door-open', alertes: 't
 export function iconeJournal(id, classe, etat, genre) {
   const dom = String(id || '').split('.')[0];
   if (dom === 'lock') return etat === 'locked' ? 'lock' : 'unlock';
-  if (dom === 'cover') return classe === 'garage' ? 'garage' : 'blinds';
+  if (dom === 'cover') return classe === 'garage' || classe === 'gate' ? classe : 'blinds';
   if (dom === 'alarm_control_panel') return 'shield-check';
   if (dom === 'binary_sensor' && OUVERTURES.has(classe)) return etat === 'off' ? 'door-closed' : 'door-open';
   if (classe === 'smoke' || classe === 'gas' || classe === 'carbon_monoxide') return 'smoke';

@@ -2,6 +2,8 @@
 
 *21 novembre 2026 — appliqué (v3.100.0) (chantier du 20/11, lot 6 : A4, A11, A12)*
 
+*Amendée par l'ADR [0422](0422-un-collier-gps-n-est-pas-une-voiture.md) (25/12) : une position ne suffit plus à faire une voiture.*
+
 ## Le problème
 
 Le 20/11, une revue de Loggia a cherché ce qui manquait pour des maisons équipées autrement que la sienne. Le 21/11, trois points

@@ -51,13 +51,15 @@ test('partout où l’on range en édition, un appui long range hors édition �
     'views/securite.jsx': ['<div ref={ed.gridRef} {...ranger} id=', '<Anim key={k} id={k}'],
     'views/voletsplan.jsx': ['<div ref={ed.gridRef} {...ranger} style=', '<Anim key={k} id={k}'],
     // ASSERTION MODIFIÉE (14/12, ADR 0408) : la carte d'un scénario reçoit aussi `onArreter` (arrêter le script en cours).
-    'vues/scenarios.jsx': ['<div {...ranger} className="grid-scenarios"', 'onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} sansDernier={edit}'],
+    'vues/scenarios.jsx': ['<div {...ranger} className="grid-scenarios"', 'onLancer={sc.lancer} onArreter={sc.arreter} dataId={s.id} edition={edit} onModifier={peutComposer ? setFiche : null} onDeplacer={edit ? (pas) => deplacer(s.id, pas) : null} sansDernier={edit}'], // ASSERTION MODIFIÉE (27/12, ADR 0430) : en édition, la carte ouvre sa fiche.
     'cartescustom/vue.jsx': ['<div ref={grilleRef} {...ranger} className="grid-custom"', "attribut: 'data-cvk'"],
-    'accueil/briques.jsx': ['<div {...rangerFav} className="o-favrow"', '<div ref={rangee} {...ranger} className="grid-qscenes"'],
+    'accueil/briques.jsx': ['<div {...rangerFav} data-cartes={edit ? \'1\' : undefined} className="o-favrow"', '<div ref={rangee} {...ranger} className="grid-qscenes"'],
   };
   for (const [f, attendus] of Object.entries(VUES)) {
     const s = lire(f);
-    assert.ok(/useRangerLibre\(\{ (attribut: 'data-cvk', )?actif: !edit, /.test(s), f + ' : hors édition seulement');
+    // ASSERTION MODIFIÉE (27/12, ADR 0430) : les Scénarios rangent aussi par cet outil EN édition ; les autres vues gardent le leur.
+    assert.ok(f === 'vues/scenarios.jsx' ? s.includes('useRangerLibre({ edition: edit, onRanger:')
+      : /useRangerLibre\(\{ (attribut: 'data-cvk', )?actif: !edit, /.test(s), f + ' : hors édition');
     for (const a of attendus) assert.ok(s.includes(a), f + ' : ' + a);
   }
   for (const f of ['vues/objets.jsx', 'vues/piece.jsx', 'views/energie.jsx', 'views/securite.jsx', 'views/voletsplan.jsx']) {
@@ -71,5 +73,6 @@ test('partout où l’on range en édition, un appui long range hors édition �
   const g = lire('glisser.js');
   assert.ok(g.includes("if (commande && commande !== carte && carte.contains(commande) && !commande.classList.contains('o-surface')) return;"),
     'une commande de la carte ne saisit rien — la carte elle-même ou sa surface, si');
-  assert.ok(g.includes('}, APPUI_LONG_MS);') && g.includes('avalerProchainClic(g.carte.ownerDocument);'));
+  // ASSERTION MODIFIÉE (27/12, ADR 0430) : 200 ms en édition.
+  assert.ok(g.includes('setTimeout(g.saisir, edition ? APPUI_EDITION_MS : APPUI_LONG_MS)') && g.includes('avalerProchainClic(g.carte.ownerDocument);'));
 });

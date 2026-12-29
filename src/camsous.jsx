@@ -17,12 +17,13 @@ import { useOptimiste } from './optimiste.js';
 import { ListeChoix } from './ui.jsx';
 import { lireHistoriques } from './historiquegroupe.js';
 import { positionsDe, detecteursHeure, pointsDe, tranchesHeure, phraseHeure, FENETRE_HEURE } from './camsous.js';
+import { vif } from './ambrevif.js';
 
 /* Au-delà de huit positions, une liste à choix (la règle des fiches : des pastilles qui passeraient sur quatre lignes ne se lisent plus). */
 const MAX_PASTILLES = 8;
 const CAPS = { fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' };
 // Le calme au vert, le mouvement à l'ambre, ce qui parle le plus au rouge ; la hauteur dit le niveau aussi (30, 60, 100 %).
-const BARRE = { 1: { h: '30%', fond: 'var(--o-ok)' }, 2: { h: '60%', fond: 'var(--o-warn)' }, 3: { h: '100%', fond: 'var(--o-bad)' } };
+const BARRE = { 1: { h: '30%', fond: 'var(--o-ok)' }, 2: { h: '60%', fond: vif('var(--o-warn)') }, 3: { h: '100%', fond: 'var(--o-bad)' } };
 
 /** La caméra telle que la résolution l'a gardée (le choix de l'utilisateur prime sur la découverte), ou null. */
 function cameraResolue(haid) {

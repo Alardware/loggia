@@ -124,7 +124,8 @@ test('son dernier signal : la clé `last_seen`, puis l’attribut, puis la derni
   assert.ok(Math.abs(vu.signal - (Date.now() - 10 * 60000)) < 5000, 'l’attribut `last_seen` passe avant la dernière position');
 });
 
-test('son état : le capteur de clé `tracker_state`, tel que l’intégration l’écrit ; rien sans lui', () => {
+// Les mots connus (« online ») se traduisent depuis le 26/12 (ADR 0423, tests/pile_desactivee_2612.test.mjs) ; les autres, non.
+test('son état : le capteur de clé `tracker_state`, tel que l’intégration l’écrit s’il est inconnu ; rien sans lui', () => {
   assert.equal(vue(maison()).etat, 'sleep');
   assert.equal(vue(maison({ sans: ['sensor.sac_etat_du_traceur'] })).etat, null);
   assert.equal(vue(maison({ etats: { 'sensor.sac_etat_du_traceur': { state: 'unavailable', attributes: {} } } })).etat, null, 'un capteur muet n’écrit pas « unavailable »');

@@ -121,6 +121,14 @@ export function tenir(auPlus = 0) {
   return relacher;
 }
 
+/** Ce que l'application attend au plus, sous le squelette, avant de se dessiner sans ses réglages (28/12, ADR 0434) : la
+ *  moitié du temps qui reste au squelette, l'autre servant à dessiner. Zéro sans squelette, ou une fois levé. */
+export function patienceDessin() {
+  const r = racine();
+  if (leve || !r || !r.classList || !r.classList.contains('loggia-squelette')) return 0;
+  return Math.max(PLAFOND_PAGE_MS - maintenant(), PLAFOND_MIN_MS) / 2;
+}
+
 /** Pour les bancs d'essai : repartir d'un démarrage neuf. */
 export function reinitialiser() {
   clearTimeout(minuteur);

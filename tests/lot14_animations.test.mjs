@@ -62,7 +62,8 @@ test('le point LIVE ne s’anime plus qu’en transform et opacity', () => {
   assert.deepEqual(animations('.o-livedot::before'), ['o-livehalo']);
 });
 
-test('le halo garde le dessin de l’ancienne ombre : 5 px de plus, même rouge, même souffle', () => {
+// TITRE MODIFIÉ (26/12, ADR 0424) : il disait « même rouge » ; le point du direct est vert, son halo aussi.
+test('le halo garde le dessin de l’ancienne ombre : 5 px de plus, la couleur du point, même souffle', () => {
   // Avant : `box-shadow: 0 0 0 0 rgba(248,113,113,.55)` → `0 0 0 5px` transparent,
   // à mi-cycle de 1,8 s ease-in-out. Un disque de cette couleur, sous le point,
   // dont le rayon passe de r à r + 5 : l'échelle vaut 1 + 5 / r.
@@ -71,7 +72,8 @@ test('le halo garde le dessin de l’ancienne ombre : 5 px de plus, même rouge,
   assert.ok(halo.includes('50% { transform: scale(calc(1 + 5 / var(--o-point-r, 3.5))); opacity: 0; }'), 'le halo ne s’étale plus de 5 px');
   // ASSERTION MODIFIÉE (17/11, V7) : le halo prend le rouge du THÈME (`--o-bad-rgb`, celui du point), au lieu d'un rouge
   // fixe — même opacité. Sous Loggia sombre : 242,102,102 au lieu de 248,113,113.
-  assert.ok(regle('.o-livedot::before').includes('background: rgba(var(--o-bad-rgb), .55); opacity: 0;'), 'le halo a changé de couleur, ou se voit sans tourner');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : le direct d'une caméra est vert (`--o-ok-rgb`), comme son point.
+  assert.ok(regle('.o-livedot::before').includes('background: rgba(var(--o-ok-rgb), .55); opacity: 0;'), 'le halo a changé de couleur, ou se voit sans tourner');
   assert.ok(regle('.o-livedot::before').includes('animation: o-livehalo 1.8s ease-in-out infinite;'), 'le halo ne bat plus avec le point');
   assert.ok(regle('.o-livedot').includes('animation: o-livedot 1.8s ease-in-out infinite;'));
   assert.ok(keyframes('o-livedot').includes('50% { transform: scale(1.15); opacity: .85; }'), 'le point ne respire plus comme avant');
@@ -96,7 +98,10 @@ test('chaque point LIVE déclare son rayon, bordure comprise', () => {
   // Restent les caméras (leur lot décide de leur point). Aucun ne doit revenir dans l'en-tête.
   assert.ok(sites.length <= 2, 'un point LIVE de plus : ' + sites.map(s => s[0]).join(', '));
   assert.ok(!lire('src', 'chrome', 'entete.jsx').includes('o-livedot'), 'le point qui bat est revenu sur la cloche');
+  /* ASSERTION MODIFIÉE (26/12, ADR 0424) : les caméras partagent un seul point (`PointCamera`), dont le rayon est un réglage : la largeur en est le double, écrite `2 * r`. */
+  assert.equal(sites.length, 1, 'un seul point LIVE, celui des caméras');
   for (const [f, st] of sites) {
+    if (/width: 2 \* r,/.test(st)) { assert.ok(/height: 2 \* r,/.test(st) && /'--o-point-r': r\b/.test(st), f + ' : --o-point-r doit être son rayon'); continue; }
     const w = Number(st.match(/width: ([\d.]+)/)[1]);
     const r = st.match(/'--o-point-r': ([\d.]+)/);
     assert.ok(r, f + ' : un point LIVE sans --o-point-r prend le rayon par défaut, et son halo ne s’étale plus de 5 px');

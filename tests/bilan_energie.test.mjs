@@ -143,7 +143,9 @@ test('un index HC/HP configuré mais muet ne s’additionne pas', () => {
 
 test('le branchement : la vue Énergie dit « configuré mais muet »', () => {
   const en = code('function EnergieContent(');
-  assert.ok(en.includes('const injectionMuette = !!EN.injectionJour && injJour == null;'));
+  // ASSERTION MODIFIÉE (24/12, U16) : deux connexions de revente se lisent toutes les deux (`idsDe`) ; une moitié muette rend toujours l'injection muette.
+  assert.ok(en.includes("const injIds = idsDe(EN, 'injectionJour');") && en.includes('const injectionMuette = injIds.length > 0 && injJour == null;'));
+  assert.ok(en.includes('const injJour = injIds.every(id => kwhJour(id) != null) ? sommeLue(injIds, kwhJour) : null;'));
   assert.ok(en.includes('autosuffisance(prodJour, totalToday, injJour, injectionMuette)'));
   assert.ok(en.includes('if (fossilePct == null || totalToday == null || injectionMuette) return null;'), 'la part bas-carbone aussi');
   assert.ok(en.includes('hcMuet, hpMuet });'));

@@ -244,6 +244,11 @@ export function genreLecteur(l, modele = null) {
   return l && l.classe === 'tv' ? tr('Téléviseur') : tr('Enceinte');
 }
 
+/* Ce qui se regarde garde son image : la tourner n'aurait pas de sens. Tout le reste s'écoute — sans type publié aussi, une enceinte. */
+const SE_REGARDE = ['video', 'movie', 'tvshow', 'season', 'episode', 'game', 'games', 'app', 'apps', 'image'];
+/** La pochette est-elle un disque (ADR 0425) ? De la musique, une radio, un podcast ; jamais une TV, un film ou un jeu. */
+export const enDisque = (l) => !!l && l.classe !== 'tv' && !SE_REGARDE.includes(l.mtype);
+
 /** Le glyphe de la plaque sans pochette : l'écran d'une TV, l'enceinte sinon. */
 export const glypheLecteur = (l) => (l && l.classe === 'tv' ? 'screen' : 'speaker');
 

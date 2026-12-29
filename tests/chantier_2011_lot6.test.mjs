@@ -298,7 +298,8 @@ test('les points des appareils composés passent par `autres` ; l’écran les f
   const S = { 'binary_sensor.l_bac': st('on', { device_class: 'problem' }) };
   const masque = (id) => id === 'binary_sensor.l_bac';
   const p = A.pointsAttention({ S, autres, masque, voisins: () => ['binary_sensor'] });
-  assert.deepEqual(p.map(x => [x.cle, x.icone]), [['litiere:l', 'paw']], 'un point, pas de « Défaut signalé » en double');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : la litière a son bac, la patte reste au distributeur.
+  assert.deepEqual(p.map(x => [x.cle, x.icone]), [['litiere:l', 'inbox']], 'un point, pas de « Défaut signalé » en double');
   assert.ok(A.pointsAttention({ S, voisins: () => ['binary_sensor'] }).some(x => x.cle === 'defaut:binary_sensor.l_bac'), 'témoin : sans masque, le défaut se dirait');
   const att = src('attention.js');
   assert.match(att, /^import \{[^}]+\} from '\.\/i18n\.js';$/m);

@@ -103,7 +103,8 @@ test('P1a : chaque format a sa forme, aux seuils de l’application', () => {
 test('P1b : les formes communes ne dépendent de rien et ne disent rien', () => {
   // ASSERTION MODIFIÉE (squelette de la page, 21/12, suite de l'ADR 0396) : « aucun import » devient : squelettes.jsx entre au démarrage et ne tire que
   // React et premierecran.js, qui ne tire rien.
-  assert.deepEqual(squelettes.match(/^import .*$/gm), ["import { useLayoutEffect } from 'react';", "import { tenir } from './premierecran.js';"]);
+  // ASSERTION MODIFIÉE (28/12, ADR 0434) : `useDessin` y entre, avec les crochets dont il a besoin ; toujours ces deux modules, et eux seuls.
+  assert.deepEqual(squelettes.match(/^import .*$/gm), ["import { useEffect, useLayoutEffect, useRef, useState } from 'react';", "import { patienceDessin, tenir } from './premierecran.js';"]);
   assert.doesNotMatch(lire('src', 'premierecran.js'), /^import /m, 'premierecran.js : aucun import');
   assert.doesNotMatch(squelettes, /\btr\(|trN\(/, 'aucun texte');
   for (const nom of ['SqueletteBloc', 'SqueletteFiche', 'SqueletteGrille', 'SqueletteVue']) {
@@ -135,7 +136,8 @@ test('P1b : plus aucun repli vide sous une vue ou dans le contenu d’une fiche'
   assert.deepEqual(vides, []);
   const compte = (nom) => SRC.reduce((n, { t }) => n + (t.match(new RegExp('<' + nom + '[ />]', 'g')) || []).length, 0);
   assert.equal(compte('SqueletteFiche'), 21, 'le contenu de chaque fiche à la demande');
-  assert.equal(compte('SqueletteVue'), 8, 'Énergie, Sécurité, Système, Paramètres, volets, Bibliothèque, vue perso, Nuancier');
+  // ASSERTION MODIFIÉE (27/12, ADR 0433) : 8 devient 9, Objets et Scénarios partagent le repli de `vueDifferee`.
+  assert.equal(compte('SqueletteVue'), 9, 'Objets et Scénarios, Énergie, Sécurité, Système, Paramètres, volets, Bibliothèque, vue perso, Nuancier');
   assert.equal(compte('SqueletteBloc'), 2, 'l’historique et le calendrier de l’Énergie');
   assert.ok(lire('src', 'vues', 'simples.jsx').includes('<Suspense fallback={<SqueletteVue forme="liste" />}>'), 'Paramètres : des rangées');
 });

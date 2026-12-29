@@ -58,7 +58,9 @@ test('une seule barre existe : ViewEditBar et la barre maison des vues perso son
   assert.ok(ui.includes('export const editBtn = (accent) => ({'), 'son bouton, lui, sert encore');
   assert.ok(!app.includes("{tr('Prends une carte pour la déplacer, retire (×) ou ajoute.')}"), 'la barre maison des vues personnalisees');
   const sc = bloc(app, 'function ScenariosView(', NL + 'function ');
-  assert.equal((sc.match(/setFiche\('nouveau'\)/g) || []).length, 2, 'Scenarios : l’ajout vit dans le bandeau et dans la case de fin de grille, plus dans l’en-tete');
+  // ASSERTION MODIFIÉE (27/12, ADR 0430) : 2 -> 3, « Ajouter » se voit aussi hors édition, à droite du titre (U27) ; en édition, il s'efface.
+  assert.equal((sc.match(/setFiche\('nouveau'\)/g) || []).length, 3, 'Scenarios : l’ajout vit dans le bandeau, dans la case de fin de grille, et dans l’en-tete hors edition');
+  assert.ok(sc.includes("{!edit && (\n                <button type=\"button\" onClick={() => setFiche('nouveau')}"), 'le bouton de l’en-tete double le bandeau en edition');
 });
 
 test('le bandeau porte « Entites de la vue » et sait changer son mot d’ordre', () => {

@@ -69,10 +69,10 @@ export const FENETRE_RECHARGE = 2 * 60 * 1000;
  * la dernière, répétée, tant qu'il ne sert pas la page. */
 export const PAUSES_ATTENTE = [2000, 3000, 5000, 10000, 15000];
 
-/* Le décor qui manque se rend vide. `Rien` et non `RIEN` : un nom en
+/* Le décor qui manque se rend vide, ou rend ce qu'on lui a confié pour l'attente (l'icône météo). `Rien` et non `RIEN` : un nom en
  * capitales désigne, dans ce dépôt, une liste-fonction qu'on appelle
  * toujours (tests/listes_fonctions.test.mjs) ; ceci est un composant. */
-const Rien = () => null;
+const Rien = (props) => (props && props.children) || null;
 
 /* Le navigateur, lu à l'appel et non à l'import : les tests chargent ce module
  * sous Node, où `window` n'existe pas. */
@@ -146,6 +146,9 @@ export function creerRecharge(monde = NAVIGATEUR) {
     const echec = (e) => {
       if (rechargerUneFois()) return new Promise(() => {});
       if (decor) return { default: Rien };
+      /* Réessayer sur place ne peut rien : `lazy` garde son échec. L'écran de secours lit cette marque et n'offre que
+       * « Recharger » (`Barriere`, ui.jsx ; audit du 24/12, U6). */
+      try { e.fichierManquant = true; } catch { /* une erreur figée : l'écran d'avant */ }
       throw e;
     };
     let m;

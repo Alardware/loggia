@@ -11,7 +11,7 @@
  * soit le thème : un lecteur de code ne lit pas un code clair sur fond sombre.
  */
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { BottomSheet, TitreFeuille, ListeChoix, Fi } from './ui.jsx';
+import { BottomSheet, TitreFeuille, ListeChoix, Fi, Saisie } from './ui.jsx';
 import { tr } from './i18n.js';
 import { raisonEchec } from './refus.js';
 import { encoderQr, cheminQr } from './qr.js';
@@ -153,6 +153,7 @@ export function FeuilleWifi({ hass, images = [], admin = false, onClose }) {
 
           {admin && edition && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <Saisie v={brouillon} />
               <label style={{ display: 'block' }}>
                 <div style={etiquette}>{tr('Nom du réseau')}</div>
                 <input aria-label={tr('Nom du réseau')} value={brouillon.ssid} maxLength={32} autoComplete="off" onChange={e => setBrouillon({ ...brouillon, ssid: e.target.value })} style={champ} />

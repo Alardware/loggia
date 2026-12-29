@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
 
+from .appareils_registre import appareils_par_id
 from .chauffage_familles import famille
 from .prises_calcul import (CLE, FIN_S, avancer, bascule, conclure, config_defaut, couper, doit_dire_la_fin,
                             echeance, fiche, garder, heure_de, instant_iso, kwh_du_compteur, kwh_du_cycle, kwh_ecrit,
@@ -81,6 +82,8 @@ class LoggiaPrises:
         # Les prises que la maison a, vues par le serveur (spec 6.4) :
         # {interrupteur: {"nom", "puissance", "energie"}}.
         self.prises: dict[str, dict[str, Any]] = {}
+        # Par appareil : ce que la regle a lu, et ce qu'elle a conclu (`_juger`).
+        self._juges: dict[str, tuple[Any, dict[str, dict[str, Any]]]] = {}
         # Ce que le serveur sait du cycle de chaque prise de l'electromenager :
         # {interrupteur: {"suivi", "cycles"}} (tache 3).
         self.memoire: dict[str, dict[str, Any]] = {}
@@ -149,7 +152,7 @@ class LoggiaPrises:
         try:
             from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-            return list(er.async_get(self.hass).entities.values()), dr.async_get(self.hass).devices
+            return list(er.async_get(self.hass).entities.values()), appareils_par_id(dr.async_get(self.hass))
         except Exception:  # noqa: BLE001
             if not self._registre_dit:
                 self._registre_dit = True
@@ -205,6 +208,35 @@ class LoggiaPrises:
                     return True
         return False
 
+    def _juger(self, cle: str, appareil: Any, entrees: list, lumieres: set[str],
+               compteurs: list[str] | None) -> tuple[Any, dict[str, dict[str, Any]]]:
+        """Les interrupteurs d'un appareil, passes a la regle `est_prise` :
+        (ce qui a ete lu, {interrupteur: {"nom", "prise", "puissance", "energie"}}).
+
+        La regle est pure : elle ne depend que de ce qu'on lui donne. Les memes
+        entites, les memes noms et les memes reglages donnent donc la meme
+        reponse, et celle d'avant se garde (28/12, ADR 0435). Sans cela, chaque
+        lecture de l'etat rejugeait toute la maison et figeait Home Assistant le
+        temps du calcul. Rien a ecouter ni a perimer : ce qui est lu EST la cle."""
+        decrites = [self._decrire(x) for x in entrees]
+        fiche_app = None if appareil is None else {
+            "fabricant": getattr(appareil, "manufacturer", None), "modele": getattr(appareil, "model", None),
+            "nom": getattr(appareil, "name_by_user", None) or getattr(appareil, "name", None)}
+        a_moi = [d["entity_id"] for d in decrites if d["entity_id"] in lumieres]
+        pilote = self._fil_pilote(entrees)
+        lu = (decrites, fiche_app, a_moi, pilote, compteurs)
+        garde = self._juges.get(cle)
+        if garde is not None and garde[0] == lu:
+            return garde
+        juges = {}
+        for d in decrites:
+            haid = d["entity_id"]
+            if haid.startswith("switch."):
+                juges[haid] = {"nom": d["nom"], **est_prise(
+                    d, fiche_app, [x for x in decrites if x is not d], haid in lumieres, pilote,
+                    est_sirene(haid, d["nom"]), compteurs)}
+        return lu, juges
+
     async def _async_recenser(self) -> bool:
         """Les prises de la maison, relues au registre : {interrupteur: {"nom",
         "puissance", "energie"}}. Un registre illisible garde ce qu'on savait, et
@@ -221,21 +253,23 @@ class LoggiaPrises:
                 par_appareil.setdefault(e.device_id, []).append(e)
         prises: dict[str, dict[str, Any]] = {}
         vus: set[str] = set()
+        # Refait a chaque passage : un appareil retire n'y reste pas.
+        juges: dict[str, tuple[Any, dict[str, dict[str, Any]]]] = {}
         for e in entrees:
             haid = str(getattr(e, "entity_id", "") or "")
             if not haid.startswith("switch.") or getattr(e, "disabled_by", None) is not None:
                 continue
             vus.add(haid)
-            appareil = appareils.get(e.device_id) if getattr(e, "device_id", None) else None
-            voisines = [x for x in par_appareil.get(getattr(e, "device_id", None), []) if x.entity_id != haid]
-            entite = self._decrire(e)
-            lu = est_prise(entite, None if appareil is None else {
-                "fabricant": getattr(appareil, "manufacturer", None), "modele": getattr(appareil, "model", None),
-                "nom": getattr(appareil, "name_by_user", None) or getattr(appareil, "name", None)},
-                [self._decrire(x) for x in voisines], haid in lumieres, self._fil_pilote(voisines),
-                est_sirene(haid, entite["nom"]), compteurs)
+            # Un interrupteur sans appareil se juge seul, sous son propre nom.
+            ident = getattr(e, "device_id", None)
+            cle = ident or haid
+            if cle not in juges:
+                juges[cle] = self._juger(cle, appareils.get(ident) if ident else None,
+                                         par_appareil[ident] if ident else [e], lumieres, compteurs)
+            lu = juges[cle][1][haid]
             if lu["prise"]:
-                prises[haid] = {"nom": entite["nom"], "puissance": lu["puissance"], "energie": lu["energie"]}
+                prises[haid] = {"nom": lu["nom"], "puissance": lu["puissance"], "energie": lu["energie"]}
+        self._juges = juges
         # Un interrupteur hors du registre (YAML sans identifiant) : ni appareil, ni soeurs.
         for haid in sorted(self.hass.states.async_entity_ids("switch")):
             if haid in vus:

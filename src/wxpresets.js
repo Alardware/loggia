@@ -45,6 +45,14 @@ export function ecrireQualiteCiel(q) {
   try { if (q === 'leger' || q === 'fixe') localStorage.setItem(CLE_QUALITE_CIEL, q); else localStorage.removeItem(CLE_QUALITE_CIEL); } catch { /* stockage indisponible */ }
   try { window.dispatchEvent(new Event(EVT_QUALITE_CIEL)); } catch { /* pas de fenêtre */ }
 }
+/* « Gouttes sur la vitre » (ADR 0429) : quand il pleut, des gouttes glissent sur l'image du ciel. Coupé d'origine, et pour cet
+ * appareil. Seul le ciel en volume les dessine : le réglage ne se montre pas sous « Léger ». */
+const CLE_VITRE_CIEL = 'loggia-ciel-vitre';
+export function lireVitreCiel() { try { return localStorage.getItem(CLE_VITRE_CIEL) === '1'; } catch { return false; } }
+export function ecrireVitreCiel(oui) {
+  try { if (oui) localStorage.setItem(CLE_VITRE_CIEL, '1'); else localStorage.removeItem(CLE_VITRE_CIEL); } catch { /* stockage indisponible */ }
+  try { window.dispatchEvent(new Event(EVT_QUALITE_CIEL)); } catch { /* pas de fenêtre */ }
+}
 /** Le niveau que la qualité « Auto » a retenu sur cet appareil (posé par le ciel lui-même). */
 export function niveauCielIci() {
   try { const n = localStorage.getItem('loggia-ciel-actuel'); return n === 'plein' || n === 'leger' || n === 'fixe' ? n : null; } catch { return null; }

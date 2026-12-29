@@ -169,7 +169,8 @@ test('tout ce qui dit l’etat d’un volet passe par le meme verdict', () => {
   assert.ok(APP.includes('...(!ferme && LAVIS ? {'), 'le lavis violet retombe sur la position brute');
   assert.ok(APP.includes("...RM_ICO(!ferme ? 'rgba(var(--o-purple-rgb),.16)' : 'var(--o-s1)', !ferme ? 'var(--o-purple)' : 'var(--o-text3)')"), 'l’icone retombe sur la position brute');
   // ASSERTION MODIFIÉE (audit du 10/12, H11) : le pourcentage passe par `fmtPourcent`, qui le lie à « % ».
-  assert.ok(APP.includes("color: ferme ? 'var(--o-text3)' : 'var(--o-text)' }}>{fmtPourcent(pos)}"), 'le pourcentage retombe sur la position brute');
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : le pourcentage d'un garage laisse la place à son dessin.
+  assert.ok(/color: ferme \? 'var\(--o-text3\)' : 'var\(--o-text\)'[^\n]*\}\}>\{fmtPourcent\(pos\)\}/.test(APP), 'le pourcentage retombe sur la position brute');
   // ASSERTION MODIFIÉE (audit du 12/11, lot 4, E24) : muet, la phrase est rouge, comme celle d'une lumière.
   assert.ok(APP.includes("color: mort ? 'var(--o-bad)' : !ferme ? 'var(--o-purple)' : 'var(--o-text3)' }}>{sub}"), 'le sous-titre retombe sur la position brute');
   // ASSERTION MODIFIÉE (audit du 10/12, H11) : « % » lié à son nombre, dans la valeur de la clé.

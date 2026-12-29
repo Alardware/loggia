@@ -116,4 +116,8 @@ function langueProbable() {
       || 'Loggia — tableau de bord pour Home Assistant (démonstration)';
   }
   await import('./boot.jsx');
-})();
+})().catch((e) => {
+  /* Un démarrage raté se dit (audit du 24/12, U1) : l'écran vit dans index.html, le seul code encore là. */
+  console.error('Loggia : démarrage impossible', e);
+  if (typeof window.__loggiaPanne === 'function') window.__loggiaPanne(e);
+});

@@ -117,8 +117,9 @@ test('V7 — en mouvement réduit, une fiche se ferme tout de suite', () => {
     'la fiche attend de nouveau le filet de 0,42 s alors que rien ne s’anime');
 });
 
-test('V7 — le halo du point rouge et le conduit du flux d’énergie suivent le thème', () => {
-  assert.ok(css.includes('.o-livedot::before { background: rgba(var(--o-bad-rgb), .55);'), 'le halo du point rouge a repris une couleur fixe');
+test('V7 — le halo du point du direct et le conduit du flux d’énergie suivent le thème', () => {
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : le point du direct est vert, son halo le suit.
+  assert.ok(css.includes('.o-livedot::before { background: rgba(var(--o-ok-rgb), .55);'), 'le halo du point du direct a repris une couleur fixe');
   assert.ok(!css.includes('rgba(248,113,113,.55)'), 'l’ancien rouge fixe du halo est revenu');
   const d = energie.indexOf('const FlowCable = ');
   const cable = energie.slice(d, energie.indexOf('\n};', d));

@@ -6,7 +6,7 @@ import { medPlayers } from '../state.js';
 import { LAVIS } from '../theme.js';
 import { commanderService } from '../actions.js';
 import { Fi, Surface, nomCarte } from '../ui.jsx';
-import { lireLecteur, titreLecteur, nomLecteur, phraseLecteur, commandesLecteur, posLecteur, pourcentTexte, volumeTexte, glypheLecteur, etatVolume } from '../lecteur.js';
+import { lireLecteur, titreLecteur, nomLecteur, phraseLecteur, commandesLecteur, posLecteur, pourcentTexte, volumeTexte, glypheLecteur, etatVolume, enDisque } from '../lecteur.js';
 import { useAnnonces, useTeintePochette, annonceDe } from '../lecteuretat.js';
 import { abonnerMinuteurs, ecouterMinuteurs, lireMinuteurs, finMinuteur } from '../prisesetat.js';
 import { minuteurDe, minuteurEnCours, phraseAvecMinuteur } from '../minuteurmedia.js';
@@ -196,6 +196,14 @@ function PuceLecture({ v }) {
     </button>
   );
 }
+/* La pochette d'une enceinte : un disque, qui tourne en lecture et s'arrête en pause (ADR 0425 ; `o-disque`, index.css) — la petite plaque
+ * seulement, sur la standard et la compacte. `onError` n'est pas une interaction : c'est le repli quand l'image ne charge pas. */
+const DisquePochette = ({ src, tourne, onError }) => (
+  <span className="o-disque" data-tourne={tourne ? '' : undefined}>
+    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- voir le commentaire ci-dessus */}
+    <img src={src} alt="" loading="lazy" decoding="async" onError={onError} />
+  </span>
+);
 // Le remplissage de la barre de volume (§ 6.1) : de l'accent éclairci à l'accent ; coupé, rien, et le repère gris.
 const GRADE_VOLUME = 'linear-gradient(90deg,color-mix(in oklab, var(--o-accent) 55%, #fff),var(--o-accent))';
 // Ce que la fiche d'un lecteur (fichemedia.jsx, à la demande) reçoit d'ici : la bascule, la barre, le groupe segmenté et le dégradé du volume (M12).
@@ -227,6 +235,7 @@ function RoomMediaCard({ id, hass, onOpen, label = null }) {
   // Une pochette qui ne charge pas (`onError`) : le glyphe reprend sa place, jusqu'à la pochette suivante.
   const [artKo, setArtKo] = useState(null);
   const pochette = v.on && !v.indispo && l.art && l.art !== artKo ? l.art : null;
+  const disque = !!pochette && enDisque(l) && !v.bloque;
   const joue = v.on && !v.indispo && (v.playing || v.paused);
   /* Le mode enfant (chantier Mode enfant, E15, E16 ; § 6.1) : bloqué — le coucher, le temps écoulé —, la plaque est grise avec la lune
    * ou le sablier, sans lavis ; un écran à budget porte au pied le TEMPS (même éteint) à la place du volume, qui reste dans la popup. */
@@ -259,9 +268,9 @@ function RoomMediaCard({ id, hass, onOpen, label = null }) {
         * 17/10) : allumé par cette bascule, l'écran serait rééteint vingt secondes plus tard — un bouton tendu que la maison défait. La
         * phrase dit pourquoi, le pied dit quand il revient ; le parent qui veut l'écran lève les limites (la popup). */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <span style={{ ...RM_ICO(fond, encre), overflow: 'hidden', marginRight: 'auto' }}>
+        <span style={{ ...RM_ICO(disque ? 'none' : fond, encre), overflow: 'hidden', marginRight: 'auto' }}>
           {/* `onError` n'est pas une interaction : c'est le repli quand la pochette ne charge pas. */}
-          {bloque ? <Fi i={bloque === 'coucher' ? 'moon' : 'hourglass-end'} size={17} /> : pochette ? (
+          {bloque ? <Fi i={bloque === 'coucher' ? 'moon' : 'hourglass-end'} size={17} /> : disque ? <DisquePochette src={pochette} tourne={v.playing} onError={() => setArtKo(l.art)} /> : pochette ? (
             /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- voir le commentaire ci-dessus */
             <img src={pochette} alt="" loading="lazy" decoding="async" onError={() => setArtKo(l.art)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           ) : <GlypheCarte id={id} size={17}><Fi i={glypheLecteur(l)} size={17} /></GlypheCarte>}
@@ -334,4 +343,4 @@ function RoomMediaCard({ id, hass, onOpen, label = null }) {
   );
 }
 
-export { CarteEnfant, useVueLecteur, BRIQUES_MEDIA, RoomMediaCard };
+export { CarteEnfant, DisquePochette, useVueLecteur, BRIQUES_MEDIA, RoomMediaCard };

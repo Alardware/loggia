@@ -68,6 +68,46 @@ export function barreTarif(plages, debut, fin) {
 }
 
 /**
+ * La barre de la journée, bout à bout (24/12, audit des utilisateurs, U18 ; ADR 0418) : `[{ hc, avenir, debut, fin, gauche,
+ * largeur }]`. Le texte annonçait « Heures creuses à partir de 13:00 » et la barre ne montrait rien à 13 h : elle ne
+ * connaissait que le passé.
+ *
+ * `vues` : les plages que le capteur a VUES, jusqu'à maintenant. `prevues` : celles que le tarif annonce ou que Loggia a
+ * apprises (`plagesAutour`) — null quand rien ne les dit, ou que le capteur les contredit : la barre s'arrête alors à
+ * maintenant, l'avenir ne s'invente pas. Aucune heure creuse de la journée : pas de barre.
+ */
+export function journeeTarif({ vues = [], prevues = null, debut, fin, maintenant } = {}) {
+  if (!(fin > debut)) return [];
+  const ici = Math.max(debut, Math.min(fin, maintenant));
+  const coupees = (liste, de, a) => (liste || []).map(p => ({ debut: Math.max(de, p.debut), fin: Math.min(a, p.fin) })).filter(p => p.fin > p.debut);
+  const segments = [];
+  const poser = (creuses, de, a, avenir) => {
+    let t = de;
+    for (const p of [...creuses, { debut: a, fin: a }]) {
+      if (p.debut > t) segments.push({ hc: false, avenir, debut: t, fin: p.debut });
+      if (p.fin > p.debut) segments.push({ hc: true, avenir, debut: p.debut, fin: p.fin });
+      t = Math.max(t, p.fin);
+    }
+  };
+  const passees = coupees(vues, debut, ici), futures = coupees(prevues, ici, fin);
+  if (!passees.length && !futures.length) return [];
+  poser(passees, debut, ici, false);
+  if (prevues) poser(futures, ici, fin, true);
+  return segments.map(s => ({ ...s, ...barreTarif([s], debut, fin)[0] }));
+}
+
+/** Les heures creuses d'une journée dessinée, plage par plage : une plage coupée par « maintenant » n'en fait qu'une. */
+export function creusesDuJour(segments) {
+  const out = [];
+  for (const s of segments || []) {
+    if (!s.hc) continue;
+    const der = out[out.length - 1];
+    if (der && der.fin === s.debut) der.fin = s.fin; else out.push({ debut: s.debut, fin: s.fin });
+  }
+  return out;
+}
+
+/**
  * Le prix du moment, et lequel des deux il est.
  *
  * `hc` et `hp` sont des nombres ou `null`. `enHc` vient du capteur binaire ;
