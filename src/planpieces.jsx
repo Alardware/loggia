@@ -30,6 +30,7 @@ import { fmtDegres, fmtPourcent, nombre, dureeMinutes, INSECABLE } from './forma
 import { commanderService } from './actions.js';
 import { avancerLumieres } from './lumieresetat.js';
 import { teinteDegrade, rgbDe, etatMesure, ageMesure, pieceProtegee, DEGRADE_DE, DEGRADE_MILIEU, DEGRADE_A } from './planmaison.js';
+import { vif } from './ambrevif.js';
 
 const CLE = 'loggia_plan3d';
 const enDemo = () => typeof window !== 'undefined' && !!window.__loggiaDemo;
@@ -185,7 +186,7 @@ function EtiquettePiece({ info, choisie, etroit, onChoisir }) {
       style={{ all: 'unset', boxSizing: 'border-box', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
         padding: etroit ? '4px 7px' : '6px 10px', borderRadius: 10, maxWidth: etroit ? 92 : 140, textAlign: 'center',
         ...VERRE, border: '1px solid ' + (choisie ? 'var(--o-accent)' : 'var(--o-bd1)'), boxShadow: '0 2px 10px rgba(0,0,0,.25)' }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 4, maxWidth: '100%', fontSize: etroit ? 10.5 : 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 4, maxWidth: '100%', fontSize: etroit ? 11 : 11.5, fontWeight: 700, color: 'var(--o-text2)' }}>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{piece.name}</span>
         {protegee && <Fi i="lock" size={etroit ? 9 : 10} color="var(--o-text2)" />}
       </span>
@@ -205,7 +206,7 @@ function Legende({ etroit, enfant, hachures }) {
   const petit = { fontSize: 11, fontWeight: 500, color: 'var(--o-text3)' };
   const barre = (
     <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      <span aria-hidden="true" style={{ display: 'block', width: etroit ? 110 : 170, height: 6, borderRadius: 3, background: 'linear-gradient(90deg, var(--o-cold), var(--o-text1), var(--o-warn2))' }} />
+      <span aria-hidden="true" style={{ display: 'block', width: etroit ? 110 : 170, height: 6, borderRadius: 3, background: 'linear-gradient(90deg, var(--o-cold), var(--o-text1), ' + vif('var(--o-warn2)') + ')' }} />
       <span aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', width: etroit ? 110 : 170, ...petit }}>
         <span>{DEGRADE_DE}</span><span>{DEGRADE_MILIEU}</span><span>{DEGRADE_A + INSECABLE + '°C'}</span>
       </span>

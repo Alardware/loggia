@@ -44,7 +44,7 @@ test('l’Accueil range ce que chaque piece a de vivant, par zone puis par nom',
 test('« A surveiller » vit dans le rail, et plus de point « appareils hors ligne »', () => {
   assert.ok(src.includes("const ACC_RAIL = ['attention', 'heure', 'meteo', 'co2', 'moment', 'rappels', 'agenda'];") && src.includes("const ACC_MAIN = ['favoris', 'scenes', 'pieces', 'cameras'];"), 'dans le rail, en tete');
   const r = bloc('          const secsRail = {', NL + '          };');
-  assert.ok(r.includes('attention: points.length ? <CarteAttention points={points} onNav={onNav} /> : null,'), 'rien quand tout va bien');
+  assert.ok(r.includes('attention: points.length ? <CarteAttention points={points} onNav={onNav} onOuvrir={dc.ouvrir} /> : null,'), 'rien quand tout va bien');
   assert.ok(src.includes("const tete = (zone === 'main' ? [] : ['attention', 'meteo']).filter(s => manquants.indexOf(s) >= 0);"), 'en tete des rails deja ranges');
   assert.ok(!attention.includes("'appareils'") && !attention.includes("'simultane'") && !attention.includes('resumeDomaines'), 'le diagnostic ne remonte plus les appareils tombes ni les chutes groupees');
   assert.ok(attention.includes("i.kind === 'integration'") && attention.includes("i.kind === 'passerelle'"), 'integration muette et passerelle hors service restent');

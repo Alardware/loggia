@@ -16,7 +16,7 @@ import { quandLumiere } from '../lumieres.js';
 import { figeeDe, ecouterFigees, texteFigee } from '../fraicheur.js';
 import { soeursDe, estDehors, pieceLoggiaDe, useHass, lavisCarte } from '../app/noyau.jsx';
 import { cvIcoEntite } from '../cartescustom/cartes.jsx';
-import { RM_NAME, RM_CARD, RM_ICO, ChiffreHaut, RM_SUB, EM_CHIFFRE, EM_UNITE } from './briques.jsx';
+import { RM_NAME, RM_CARD, RM_ICO, ChiffreHaut, RM_SUB, EM_CHIFFRE, EM_UNITE, emPhrase } from './briques.jsx';
 
 /* ── La carte d'une MESURE (chantier Capteurs, § 3 ; C5, C6, C8, C11) ─────────
  *
@@ -174,12 +174,6 @@ function useVueMesure(hass, id, label = null, actif = true) {
  * du texte (07/11, étape 10 ; tailletexte.js) : fixes, elles rognaient le bas des lettres. */
 const NOM_MESURE = { ...RM_NAME, fontSize: 15, lineHeight: 'var(--o-nom-ligne, calc(18px * var(--o-texte, 1)))', whiteSpace: 'normal', overflowWrap: 'normal', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 };
 
-/* La largeur d'une PHRASE de carte large, en em (Manrope 600 ; mesurée le 16/10, « Idéal · 47 % d’humidité » à 1 % près), plus
- * 3 % de marge : la phrase d'une carte large rétrécit de 12 à 10,5 px dans sa colonne, puis cède la place à sa forme de repli
- * (`--o-larg`, correction bis, point 6). Une lettre absente de la table compte 0,6 em, une capitale 0,68. */
-const EM_PHRASE = { i: .27, l: .27, j: .28, 'ł': .28, I: .27, '’': .27, "'": .24, '.': .29, ',': .29, '·': .25, ':': .33, ' ': .2, '\u00a0': .2, f: .37, r: .39, t: .42, 1: .42, '-': .42, m: .88, w: .79, M: .85, W: .96, '%': .9 };
-const emPhrase = (s) => Math.round([...String(s)].reduce((n, c) => n + (EM_PHRASE[c] || (c !== c.toLowerCase() ? .68 : .6)), 0) * 103) / 100;
-
 function RoomMesureCard({ id, hass, onOpen, label = null }) {
   const v = useVueMesure(hass, id, label);
   // Hors du bon, la couleur de la zone (C5) ; bonne, ou dehors — rien n'y est une alerte (C15, révisé) —, le neutre.
@@ -204,7 +198,7 @@ function RoomMesureCard({ id, hass, onOpen, label = null }) {
         border: LISERE }}>
       {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, valeur ? (famille ? famille + ' ' + valeur : valeur) : v.libelle, v.phrase)} />}
       {/* La ligne du haut : la plaque ; sur une carte étroite (la grille commune, passe téléphone), le chiffre à droite et
-        * sa famille dessous — la feuille n'en montre qu'une écriture. La famille y passe en minuscules, de 10 à 8 px, dans
+        * sa famille dessous — la feuille n'en montre qu'une écriture. La famille y passe en 11 px, moins si son mot est long, dans
         * la place que laisse la plaque (`--o-reserve`, 38 + 8 px), comme l'étiquette d'un chauffage. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <span style={RM_ICO(teinte ? 'rgba(' + teinte.rgb + ',.16)' : 'var(--o-s1)', teinte ? teinte.c : v.muette ? 'var(--o-text3)' : 'var(--o-text1)')}>
@@ -212,24 +206,24 @@ function RoomMesureCard({ id, hass, onOpen, label = null }) {
         {v.chiffre != null && (
           <span className="o-seul-etroit" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', minWidth: 0 }}>
             <ChiffreHaut v={v.chiffre} u={v.unite || null} />
-            {famille && <span aria-hidden="true" className="o-gab-etiquette" style={{ marginTop: 3, lineHeight: 1, whiteSpace: 'nowrap', color: 'var(--o-text3)', '--o-n': famille.length, '--o-reserve': '46px' }}>{famille}</span>}
+            {famille && <span aria-hidden="true" className="o-gab-etiquette" style={{ marginTop: 3, lineHeight: 1, whiteSpace: 'nowrap', color: 'var(--o-text3)', '--o-larg': emPhrase(famille), '--o-reserve': '46px' }}>{famille}</span>}
           </span>
         )}
         {/* Sans chiffre — muette, illisible —, la carte étroite garde en haut ce qu'elle mesure (audit du 12/11). */}
-        {v.chiffre == null && v.libelle && <span aria-hidden="true" className="o-gab-etiquette o-seul-etroit" style={{ marginTop: 4, minWidth: 0, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--o-text3)', '--o-n': v.libelle.length, '--o-reserve': '46px' }}>{v.libelle}</span>}
+        {v.chiffre == null && v.libelle && <span aria-hidden="true" className="o-gab-etiquette o-seul-etroit" style={{ marginTop: 4, minWidth: 0, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--o-text3)', '--o-larg': emPhrase(v.libelle), '--o-reserve': '46px' }}>{v.libelle}</span>}
       </div>
       {/* La rangée de la carte d'une prise : le nom et la phrase à gauche, le chiffre à droite, aligné sur leur bas. Sur une
         * carte large (correction bis, point 6), la colonne du nom ne descend pas sous son mot le plus long (`o-mesure-gauche`,
         * index.css) : c'est d'abord le CHIFFRE qui rétrécit, jusqu'à son plancher de 14 px (correction bis 2, point 4) ;
         * au-delà, en dernier recours, le nom cède et finit en « … » (`--o-plancher`). Sur une carte étroite, le
         * chiffre se tait — il est en haut — et le nom et la phrase prennent toute la largeur (`o-gab-nom`, `o-gab-phrase`) ;
-        * la longueur de la phrase (`--o-n`) règle sa taille, de 12 à 10,5 px. */}
+        * la longueur de la phrase (`--o-n`) règle sa taille, de 12 à 11 px. */}
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, marginTop: 'var(--o-milieu-haut, 14px)', '--o-plancher': plancher ? plancher + 10 + 'px' : undefined }}>
         {/* La colonne du nom reste en haut (`RM_SOUS_PLAQUE`, audit du 12/11) : alignée en bas, un chiffre et sa famille plus hauts
           * qu'elle la poussaient de 3 px — le nom des particules et des COV tombait à 72 px, celui des autres cartes à 69. */}
         <div className="o-mesure-gauche" style={{ flex: '1 1 0%', minWidth: 0, alignSelf: 'flex-start' }}>
           <div className="o-mesure-nom o-gab-nom" style={NOM_MESURE}>{v.nom}</div>
-          {/* La phrase de la carte LARGE, dans son cadre (`o-mesure-phrases`, index.css) : elle rétrécit de 12 à 10,5 px d'après sa
+          {/* La phrase de la carte LARGE, dans son cadre (`o-mesure-phrases`, index.css) : elle rétrécit de 12 à 11 px d'après sa
             * largeur estimée (`--o-larg`), puis cède sa place à sa forme de repli — « Idéal · 47 % », « Confiné » —, écrite une
             * seconde fois et tue au lecteur d'écran : la première, même effacée, reste lue en entier. */}
           <div className="o-mesure-phrases o-seul-large">
@@ -288,6 +282,9 @@ function ChiffreMesure({ chiffre, unite, famille }) {
  * « 1 600 » se toucheraient à 360 px. */
 const REPERES_SERRES = 104;
 const REPERES_ETROITS = 120;
+/* Et sur 188 px, la carte large la plus étroite (`data-serre-large`, sous 220 px) : depuis que la jauge du CO₂ part de 400 ppm (ADR 0424),
+ * « 1 400 » et « 1 600 » s'y toucheraient. */
+const REPERES_LARGES = 188;
 // La moitié d'un caractère en 11 px, marge comprise : un repère reste dans la barre.
 const DEMI_CHIFFRE = 3.7;
 function reperesSerres(reperes, largeur = REPERES_SERRES) {
@@ -308,7 +305,7 @@ function reperesSerres(reperes, largeur = REPERES_SERRES) {
  * phrase et le chiffre sont déjà dits : elle ne se lit pas à voix haute. Sur une carte étroite, elle est la ligne du bas
  * de la grille commune : ses chiffres gardent 11 px, et ceux qui se toucheraient se taisent (`reperesSerres`). */
 function BarreMesure({ barre }) {
-  const serres = reperesSerres(barre.reperes), moyens = reperesSerres(barre.reperes, REPERES_ETROITS);
+  const serres = reperesSerres(barre.reperes), moyens = reperesSerres(barre.reperes, REPERES_ETROITS), larges = reperesSerres(barre.reperes, REPERES_LARGES);
   return (
     <div aria-hidden="true" className="o-mesure-barre" style={{ marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 8px)' }}>
       <div style={{ position: 'relative', height: 16 }}>
@@ -320,11 +317,11 @@ function BarreMesure({ barre }) {
       <div className="o-mesure-reperes" style={{ position: 'relative', height: 14, marginTop: 4, fontSize: 11, fontWeight: 700, lineHeight: '14px', color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
         {barre.reperes.map((r, k) => {
           const demi = r.t.length * DEMI_CHIFFRE;
-          return <span key={r.t} data-serre={serres[k] ? '' : undefined} data-serre-moyen={moyens[k] ? '' : undefined} style={{ position: 'absolute', left: 'clamp(' + demi + 'px, ' + r.pos + '%, calc(100% - ' + demi + 'px))', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{r.t}</span>;
+          return <span key={r.t} data-serre={serres[k] ? '' : undefined} data-serre-moyen={moyens[k] ? '' : undefined} data-serre-large={larges[k] ? '' : undefined} style={{ position: 'absolute', left: 'clamp(' + demi + 'px, ' + r.pos + '%, calc(100% - ' + demi + 'px))', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>{r.t}</span>;
         })}
       </div>
     </div>
   );
 }
 
-export { estMesure, dehorsDe, horsPiece, nonJugee, lireNombre, mesureJugee, vueMesure, hassQuiConnait, useVueMesure, emPhrase, RoomMesureCard, ChiffreMesure, reperesSerres, BarreMesure };
+export { estMesure, dehorsDe, horsPiece, nonJugee, lireNombre, mesureJugee, vueMesure, hassQuiConnait, useVueMesure, RoomMesureCard, ChiffreMesure, reperesSerres, BarreMesure };

@@ -13,7 +13,7 @@ import types
 
 import pytest
 
-from conftest import charger
+from conftest import VueAppareils, charger
 
 
 class FauxRegistre:
@@ -21,7 +21,7 @@ class FauxRegistre:
 
     def __init__(self, zones=(), etages=(), appareils=(), entites=()):
         self._zones, self._etages = list(zones), list(etages)
-        self.devices = {d.id: d for d in appareils}
+        self.devices = VueAppareils({d.id: d for d in appareils})
         self.entities = {e.entity_id: e for e in entites}
 
     def async_list_areas(self):

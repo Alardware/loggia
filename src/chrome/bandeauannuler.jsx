@@ -12,9 +12,13 @@
  * bas — le point d'ancrage, lui, reste celui de la barre du bas (A9). Les crans d'empilement sont nommés
  * (`--o-z-version`, `--o-z-annuler`, `--o-z-refus`) ; la valeur écrite après la virgule tient lieu de cran tant
  * que la feuille de style ne les déclare pas. */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
+import { lazyRecharge } from '../recharge.js';
 import { DUREE_ANNULER_MS, EVENEMENT_ANNULABLE, defaireAnnulable } from '../annuler.js';
+
+/* « Annulé · l'alarme reste armée » (24/12, U2) : il ne sert qu'après un geste qui a pu armer l'alarme. */
+const SuiteAlarme = lazyRecharge(() => import('./suitealarme.jsx'));
 
 /* L'écart entre deux bandeaux de la pile. */
 const ECART_PILE = 8;
@@ -54,12 +58,17 @@ export function BandeauAnnuler() {
    * bouton. `data-annonce` : au premier niveau, une feuille ouverte ne la
    * rend pas inerte (`inerterAutour`, ui.jsx). */
   const [annonce, setAnnonce] = useState('');
+  // Les panneaux désarmés avant le geste annulé : l'un d'eux est peut-être armé maintenant (alarmeannuler.js).
+  const [alarmes, setAlarmes] = useState(null);
+  const finAlarme = useCallback(() => setAlarmes(null), []);
   useEffect(() => {
     let t = 0;
     const sur = (e) => {
       clearTimeout(t);
       const g = (e && e.detail) || null;
       setGeste(g); setAnnonce(g && g.texte ? g.texte : '');
+      // Un autre geste clôt la suite du précédent : « Annulé · l'alarme reste armée » revenait après lui (29/12, ADR 0438). Une simple réponse, non.
+      if (g && !g.info) setAlarmes(null);
       t = setTimeout(() => { setGeste(null); setAnnonce(''); }, DUREE_ANNULER_MS);
     };
     window.addEventListener(EVENEMENT_ANNULABLE, sur);
@@ -67,7 +76,7 @@ export function BandeauAnnuler() {
   }, []);
   usePlaceDansLaPile(boite, '--o-pile-annuler', !!geste, geste && geste.texte);
   const region = <div className="o-vh" role="status" data-annonce="">{annonce}</div>;
-  if (!geste) return region;
+  if (!geste) return alarmes ? <>{region}<Suspense fallback={null}><SuiteAlarme ids={alarmes} onDire={setAnnonce} onFin={finAlarme} /></Suspense></> : region;
   return (<>
     {region}
     <div ref={boite} data-annonce="" className="o-annuler"
@@ -81,13 +90,15 @@ export function BandeauAnnuler() {
        * `width: max-content` (audit du 10/12, H7) : posé à `left: 50%`, un bloc sans largeur ne prend que la moitié droite
        * de l'écran, et la phrase se coupait à mi-chemin. Au plus l'écran moins 32 px. */
       style={{ position: 'fixed', left: '50%', bottom: 'calc(24px + max(var(--o-navh, 0px), var(--o-safe-bottom, 0px)))', marginBottom: 'var(--o-pile-version, 0px)', transform: 'translateX(-50%)', zIndex: 'var(--o-z-annuler, 9500)',
-        display: 'flex', alignItems: 'center', gap: 14, boxSizing: 'border-box', width: 'max-content', maxWidth: 'calc(100vw - 32px)', padding: '6px 6px 6px 18px', borderRadius: 999,
+        display: 'flex', alignItems: 'center', gap: 14, boxSizing: 'border-box', width: 'max-content', maxWidth: 'calc(100vw - 32px)', padding: geste.info ? '10px 18px' : '6px 6px 6px 18px', borderRadius: 25,
         background: 'var(--o-surfA)', border: 'var(--o-bw,1px) solid var(--o-bd2)', boxShadow: 'var(--o-shadow)', color: 'var(--o-text)', fontSize: 14, fontWeight: 700 }}>
-      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{geste.texte}</span>
-      <button type="button" onClick={() => { defaireAnnulable(geste); setGeste(null); setAnnonce(tr('Annulé')); }}
+      {/* La phrase se lit en entier, sur deux lignes s'il le faut (24/12, U5) : coupée à « sauf 1 veilleu… », elle taisait ce
+        * qu'elle devait dire. Une réponse (`dire`) n'a pas de bouton. */}
+      <span style={{ minWidth: 0, lineHeight: 1.35, overflowWrap: 'anywhere' }}>{geste.texte}</span>
+      {!geste.info && <button type="button" onClick={() => { defaireAnnulable(geste); setGeste(null); setAnnonce(tr('Annulé')); if (geste.alarmes && geste.alarmes.length) setAlarmes(geste.alarmes); }}
         style={{ flex: 'none', minHeight: 36, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' }}>
         {tr('Annuler')}
-      </button>
+      </button>}
     </div>
   </>);
 }

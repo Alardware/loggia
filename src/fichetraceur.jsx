@@ -50,7 +50,8 @@ export default function FeuilleTraceur({ id, hass, onClose }) {
 
 export function FicheTraceurContent({ id, hass, onFiche = null, onCarte = null, epingle = null, Glyphe = null }) {
   const S = (hass && hass.states) || {};
-  const v = vueTraceur({ id, S, index: LOGGIA_INDEX });
+  const v = vueTraceur({ id, S, index: LOGGIA_INDEX,
+    traduire: hass && typeof hass.formatEntityState === 'function' ? (st) => hass.formatEntityState(st) : null });
   const piece = nomZoneDe(id);
   const genre = tr('traceur d’objet');
   const exact = v.signal != null ? new Date(v.signal).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;

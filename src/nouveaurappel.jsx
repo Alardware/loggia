@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { tr } from './i18n.js';
-import { ListeChoix, DESSIN_CROIX, CROIX } from './ui.jsx';
+import { ListeChoix, DESSIN_CROIX, CROIX, useSaisie } from './ui.jsx';
 import { peutCreer, peutCocher, peutDater } from './todos.js';
 import { FREQUENCES, cleFrequence, depuisCle, libelleFrequence, idees, creerRecurrente } from './recurrentes.js';
 
@@ -32,6 +32,7 @@ export default function NouveauRappel({ hass = null, listes = [], onAjouter = nu
   const [envoi, setEnvoi] = useState(false);
   // Une tâche qui revient (ADR 0401, M15) : « non » ou une fréquence (`1:mois`).
   const [repete, setRepete] = useState('non');
+  const quitter = useSaisie([titre, liste, jour, heure, repete]);
   // Elle ne se propose que si la liste sait créer, modifier ET dater : sans l'un des trois, la tâche ne reviendrait pas.
   const etatListe = ((hass && hass.states) || {})[liste];
   const peutRepeter = !!(hass && hass.callWS && etatListe && peutCreer(etatListe) && peutCocher(etatListe) && peutDater(etatListe));
@@ -73,7 +74,7 @@ export default function NouveauRappel({ hass = null, listes = [], onAjouter = nu
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{tr('Nouveau rappel')}</span>
         {/* Le dessin de la croix commune (lot 5c, ADR 0374) ; le fond d'un cran plus clair, pour se lire SUR ce panneau. */}
-        <button onClick={onClose} aria-label={tr('Fermer')} className="o-doigt" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>
+        <button onClick={() => quitter(onClose)} aria-label={tr('Fermer')} className="o-doigt" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>
       </div>
 
       <div>

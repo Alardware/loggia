@@ -58,8 +58,9 @@ test('les couleurs des photos, dans leur ordre : bleu idéal, puis vert, jaune, 
 test('le trait suit la valeur sur une échelle linéaire, bornée aux extrémités', () => {
   const co2 = (v) => barreMesure('co2', v).pos;
   assert.ok(co2(900) < co2(1150) && co2(1150) < co2(1400) && co2(1400) < co2(1600));
-  // Sous l'échelle, le trait reste au bout gauche — comme 447 ppm sur la photo.
-  assert.equal(co2(447), 1);
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : l'échelle part de l'air du dehors (400 ppm) ; 447 ppm n'est plus collé au bout gauche, 380 l'est.
+  assert.equal(co2(380), 1);
+  assert.ok(co2(447) > 3 && co2(447) < 4, '447 ppm : ' + co2(447));
   assert.equal(co2(5000), 99);
   // Le trait tombe dans la bande de son verdict.
   for (const [cle, v] of [['co2', 1280], ['co2', 1480], ['temp', 20], ['hum', 47], ['bruit', 67]]) {
@@ -75,7 +76,8 @@ test('le trait suit la valeur sur une échelle linéaire, bornée aux extrémit�
 test('les chiffres ne se chevauchent pas, même dans une carte de téléphone (barre de 144 px)', () => {
   // 10 px, gras, chiffres à chasse fixe : environ 6 px par chiffre. Les échelles du dehors aussi (passe 1 ter, 16/10 ; C15 révisé).
   for (const [cle, dehors] of [['co2'], ['temp'], ['hum'], ['bruit'], ['temp', true], ['hum', true]]) {
-    const r = echelleMesure(cle, 'C', dehors).reperes;
+    // ASSERTION MODIFIÉE (26/12, ADR 0424) : depuis 400 ppm, les paliers du CO₂ se rapprochent ; la carte étroite tait « 1 150 » et « 1 600 » (tests/carte_mesure_etroite.test.mjs).
+    const r = echelleMesure(cle, 'C', dehors).reperes.filter(x => cle !== 'co2' || ![1150, 1600].includes(x.v));
     for (let i = 1; i < r.length; i++) {
       const ecart = (r[i].pos - r[i - 1].pos) / 100 * 144;
       const place = (String(r[i].v).length + String(r[i - 1].v).length) * 3 + 2;

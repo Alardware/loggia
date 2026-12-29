@@ -3,10 +3,10 @@
  * Trois APPAREILS que Loggia reconnaît sans réglage, chacun avec SA carte et SA popup (un appareil = sa carte + sa popup) :
  *
  *  — LA VOITURE, par FAMILLE, comme la borne (borne.js) : un appareil qui porte une DISTANCE (une autonomie ou un compteur
- *    kilométrique : un `sensor` de classe `distance`) ET au moins un indice de voiture — sa position (`device_tracker`), un
- *    verrou (`lock`, ou un binaire de classe `lock`), une prise (`plug`, `battery_charging`), un niveau de batterie ou de
- *    carburant. Pas un robot : une tondeuse a un compteur et une position, mais son appareil porte un `lawn_mower`. Aucun nom de
- *    marque : les clés de traduction, lues dans le code des intégrations (Tesla Fleet, Teslemetry, Tessie, Renault, Volvo,
+ *    kilométrique : un `sensor` de classe `distance`, en kilomètres ou en miles) ET ce qu'une voiture est seule à avoir — un
+ *    verrou, une prise, des portières, des pneus, une batterie de traction ou un carburant nommés par leur clé. Une position et une
+ *    pile ne prouvent rien : un collier GPS les a, et la PRÉCISION de sa position est une distance, en mètres (ADR 0422). Pas un
+ *    robot : une tondeuse a un compteur et une position, mais son appareil porte un `lawn_mower`. Aucun nom de marque : les clés de traduction, lues dans le code des intégrations (Tesla Fleet, Teslemetry, Tessie, Renault, Volvo,
  *    Škoda, Subaru, Kia et Hyundai, Mercedes), ne servent qu'à TRIER les rôles quand la classe ne suffit pas — la batterie de
  *    traction contre celle de 12 V, le compteur contre l'autonomie, le verrou des portes contre celui de la trappe de charge.
  *  — LA LITIÈRE et LA FONTAINE, par leurs clés de traduction (Litter-Robot, du cœur de Home Assistant ; les deux intégrations
@@ -20,7 +20,7 @@
 import { tr } from './i18n.js';
 import { PLATEFORMES_ANIMAUX } from './composesboot.js';
 import { electromenagerDe, electroActif, alertesElectro } from './electromenager.js';
-import { cfgVal } from './state.js';
+import { cfgVal, TRACEURS_OBJETS } from './state.js';
 import { CLE_CUVES, reglageCuve, pourcentDeDistance } from './cuves.js';
 
 const MUETS = ['unavailable', 'unknown'];
@@ -70,6 +70,9 @@ const UNITE_CONSO = /kwh\s*\/\s*100|wh\s*\/\s*(km|mi)|(km|mi)\s*\/\s*kwh/i;
 const EN_CHARGE = ['charging', 'charge_in_progress'];
 const OUVRANTS = ['door', 'window', 'opening', 'garage_door'];
 const PNEU = /tire|tyre|tpms/;
+/* Une voiture compte sa route en kilomètres ou en miles (Renault, Volvo, Tesla, Subaru : lu dans leurs intégrations). En mètres, c'est
+ * la précision d'un GPS (Invoxia), une altitude (Traccar), une hauteur — jamais une autonomie (ADR 0422). */
+const UNITES_ROUTE = ['km', 'mi'];
 
 /* LA LITIÈRE ET LA FONTAINE : [rôle, domaine, clés]. Un binaire `on` dit le problème (bac plein, sable ou eau qui manque). */
 const A = [
@@ -139,13 +142,17 @@ function voitureDe(ids, S, m) {
   const tk = (id) => m(id).translationKey || '';
   const cls = (id) => (S[id] && S[id].attributes && S[id].attributes.device_class) || m(id).deviceClass || '';
   const de = (d, c) => ids.filter(id => domaine(id) === d && (!c || c.indexOf(cls(id)) >= 0));
-  // Ni un robot (une tondeuse a un compteur et une position), ni un téléphone (son podomètre est une distance, sa position aussi).
-  if (de('vacuum').length || de('lawn_mower').length || ids.some(id => m(id).platform === 'mobile_app')) return null;
+  /* Ni un robot (une tondeuse a un compteur et une position), ni un téléphone (son podomètre est une distance, sa position aussi), ni
+   * un traceur d'objet — un collier, un sac, un vélo : il a déjà SA carte (`estTraceur`, ADR 0318). */
+  if (de('vacuum').length || de('lawn_mower').length || ids.some(id => m(id).platform === 'mobile_app')
+    || de('device_tracker').some(id => TRACEURS_OBJETS.indexOf(m(id).platform) >= 0)) return null;
   const classeEtat = (id) => (S[id] && S[id].attributes && S[id].attributes.state_class) || '';
-  const distances = de('sensor', ['distance']);
+  const deRoute = (id) => V.autonomie.indexOf(tk(id)) >= 0 || V.compteur.indexOf(tk(id)) >= 0;
+  // En kilomètres ou en miles ; sans unité publiée (ses états ne sont pas encore là), seulement une distance que sa clé nomme.
+  const distances = de('sensor', ['distance']).filter(id => { const u = S[id] && S[id].attributes && S[id].attributes.unit_of_measurement; return u ? UNITES_ROUTE.indexOf(u) >= 0 : deRoute(id); });
   /* La distance d'une voiture : une AUTONOMIE (une mesure, pas un cumul) ou une clé de voiture. Le cumul d'un podomètre ou
    * d'un traceur de vélo n'en est pas une ; la distance de la foudre d'une station météo l'est, mais l'indice fort lui manque. */
-  if (!distances.some(id => V.autonomie.indexOf(tk(id)) >= 0 || V.compteur.indexOf(tk(id)) >= 0 || ['total_increasing', 'total'].indexOf(classeEtat(id)) < 0)) return null;
+  if (!distances.some(id => deRoute(id) || ['total_increasing', 'total'].indexOf(classeEtat(id)) < 0)) return null;
   const compteur = premier(distances, V.compteur, tk) || distances.find(id => classeEtat(id) === 'total_increasing') || null;
   const autonomies = distances.filter(id => id !== compteur);
   const verrous = de('lock').filter(id => V.trappe.indexOf(tk(id)) < 0);
@@ -172,9 +179,11 @@ function voitureDe(ids, S, m) {
     vitesse: de('sensor', ['speed'])[0] || null,
     ...detailsVoiture(S, tk, de),
   };
-  /* Un INDICE FORT : une position, un verrou, une prise, une charge, ou une batterie de traction et un carburant que leur clé
-   * nomme. Une pile seule ne suffit pas — une station météo en a une. */
-  return v.position || v.verrou || v.verrous.length || v.prise || v.charge || premier(batteries, V.batterie, tk) || v.carburant ? v : null;
+  /* Un INDICE FORT, ce qu'une voiture est seule à avoir : un verrou, une prise, ou une batterie de traction et un carburant que leur
+   * clé nomme. Une pile seule ne suffit pas — une station météo en a une. Une POSITION ou une CHARGE non plus (ADR 0422) : un collier
+   * GPS a les deux. Elles ne comptent qu'avec une distance que sa clé nomme, des portières ou des pneus. */
+  if (v.verrou || v.verrous.length || v.prise || premier(batteries, V.batterie, tk) || v.carburant) return v;
+  return (v.position || v.charge) && (distances.some(deRoute) || v.ouvrants.length || v.pneus.length || v.pressions.length > 1) ? v : null;
 }
 
 /** Les rôles d'une litière ou d'une fontaine sur les entités `ids` d'un appareil, ou null. */
@@ -251,8 +260,9 @@ export function composesDe(index, S = {}) {
   let plein = false;
   for (const k in S || {}) { if (k) { plein = true; break; } }
   // Les cuves désignées (lot C2) : leur clé change, la liste se refait.
-  const cuves = cfgVal(CLE_CUVES, null);
-  if (CACHE.index === index && CACHE.plein === plein && CACHE.cuves === cuves) return CACHE.liste;
+  // Comparées par leur contenu (27/12, U37) : sans serveur, dans la démo, chaque lecture rend un objet neuf, et rien n'était gardé.
+  const cuves = cfgVal(CLE_CUVES, null), marque = JSON.stringify(cuves);
+  if (CACHE.index === index && CACHE.plein === plein && CACHE.cuves === marque) return CACHE.liste;
   const table = index && index.entityMeta;
   const par = new Map();
   if (table && typeof table.forEach === 'function') {
@@ -277,7 +287,7 @@ export function composesDe(index, S = {}) {
   liste.sort((x, y) => (x.appareil < y.appareil ? -1 : x.appareil > y.appareil ? 1 : 0));
   const robots = liste.filter(c => c.genre === 'litiere' && m(c.etat || c.tiroir || '').platform === 'litterrobot');
   if (robots.length === 1 && visites.length) robots[0].visites = visites.sort();
-  CACHE = { index, plein, cuves, liste };
+  CACHE = { index, plein, cuves: marque, liste };
   return liste;
 }
 

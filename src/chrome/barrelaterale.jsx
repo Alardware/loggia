@@ -9,6 +9,7 @@ import { tr, nomProfil, trN } from '../i18n.js';
 import { ilYa, LABEL_VIEW, BUILT, NAV, TEXTE_SANS_NOTIF } from './entete.jsx';
 import { ICONE_VUE_PERSO } from '../styles.js';
 import { AvatarProfil } from './avatar.jsx';
+import { vif, encreDe } from '../ambrevif.js';
 
 /* Le titre d'un groupe de la liste (audit du 08/12, A6). MAISON et SYSTÈME gardent leurs capitales, mais par le
  * style : le texte est « Maison », « Système », comme partout ailleurs, et les catalogues ne portent plus de capitales. Les
@@ -76,7 +77,7 @@ function FeuilleNotifications({ notifs, onClose }) {
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           {notifs.map((n, i) => (
             <div key={n.k} style={{ display: 'flex', gap: 12, padding: '11px 2px', borderBottom: i < notifs.length - 1 ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none', opacity: n.lu ? .62 : 1 }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: n.c, marginTop: 5, flexShrink: 0 }} />
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: vif(n.c), marginTop: 5, flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: n.lu ? 500 : 700 }}>{n.t}</div>
                 <div style={{ fontSize: 12, color: 'var(--o-text2)' }}>{n.m}</div>
@@ -244,7 +245,7 @@ function Sidebar({ view, onNav, open = true, customViews = [], ha = null, vuesAu
         </button>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 14, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 16, background: `rgba(${ha ? ha.alarmRgb : 'var(--o-text3-rgb)'},.16)` }}><Fi i="shield-check" size={16} color={`rgb(${ha ? ha.alarmRgb : 'var(--o-text3-rgb)'})`} /><span className="o-side-text" style={{ fontSize: 12, fontWeight: 700, color: `rgb(${ha ? ha.alarmRgb : 'var(--o-text3-rgb)'})` }}><FlipText text={ha ? ha.alarmTxt : tr('Alarme') + ' · …'} /></span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 16, background: `rgba(${ha ? ha.alarmRgb : 'var(--o-text3-rgb)'},.16)` }}><Fi i="shield-check" size={16} color={encreDe(ha ? ha.alarmRgb : 'var(--o-text3-rgb)')} /><span className="o-side-text" style={{ fontSize: 12, fontWeight: 700, color: encreDe(ha ? ha.alarmRgb : 'var(--o-text3-rgb)') }}><FlipText text={ha ? ha.alarmTxt : tr('Alarme') + ' · …'} /></span></div>
         {/* LA CARTE COMPTE (maquette 1a), au tactile seulement : l'identité et
           * la cloche dans un seul bloc, parce que les notifications
           * s'adressent à CELUI qui est connecté. Elles avaient une ligne à

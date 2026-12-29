@@ -24,10 +24,14 @@
  *     doivent scintiller, pas clignoter ») : deuxième retouche du shader après
  *     le repli du #25 — leur rythme venait du tirage qui les fait paraître, le
  *     même pour toutes (voir tests/ciel_etoiles) ;
+ *   - depuis le 26/12, les appareils assez rapides ont un ciel EN VOLUME (cielvolume.js, ADR 0429) : cet élément en reste
+ *     l'hôte — temps, astres, particules, cadence, repos —, et le shader du handoff reste le ciel « Léger » et le repli ;
+ *   - un ciel paisible (ni pluie, ni neige, ni vent, ni orage) se dessine 20 fois
+ *     par seconde au lieu de 60 : ses nuages avancent de 4 px par seconde (ADR 0428) ;
  *   - deux restes sans lecteur (une variable de grêle, les `e` des `catch`)
  *     sont partis : la règle d'eslint du projet les refuse.
  *
- * Un seul fragment shader dessine tout : le dégradé du ciel selon la hauteur
+ * Ci-dessous, le ciel du handoff. Un seul fragment shader dessine tout : le dégradé du ciel selon la hauteur
  * du soleil (jour, aube et crépuscule dorés, nuit), le soleil et son halo, la
  * lune et les étoiles, une couche de nuages éclairée du côté du soleil, la
  * pluie, la neige, le brouillard et les éclairs.
@@ -35,9 +39,12 @@
  * Attributs : meteo = clair | nuageux | couvert | pluie | orage | neige | brouillard | vent
  *             heure = « auto » (l'horloge) ou un nombre de 0 à 24.
  *             qualite = auto | plein | leger | fixe (auto mesure la fluidité et descend d'un cran si l'appareil rame).
+ *             vitre = « oui » : des gouttes sur la vitre quand il pleut (ciel en volume seulement).
  * Les changements de météo se fondent en une seconde et demie. Mouvement
  * réduit : l'image reste, le temps s'arrête. Hors écran : rien ne tourne. */
 import { cielDe } from './wxpresets.js';
+import { eclairerCartes } from './eclatcartes.js';
+import { CielVolume, programmes, finessePour } from './cielvolume.js';
 
 (() => {
   if (typeof customElements === 'undefined' || customElements.get('loggia-ciel')) return;
@@ -46,6 +53,9 @@ import { cielDe } from './wxpresets.js';
   // Réveil 4 ms avant l'échéance — la tolérance que l'image s'accorde : le rafraîchissement suivant
   // tombe toujours dans sa fenêtre, et chaque image ne coûte qu'UNE demande à l'écran.
   const AVANCE_MS = 4;
+  // Un ciel paisible n'a que des nuages à ~4 px par seconde et des étoiles qui pulsent (26/12, ADR 0428). À 20 images par
+  // seconde, deux images voisines diffèrent d'un ou deux niveaux sur 255 : le dessiner 60 fois occupait l'appareil pour rien.
+  const IPS_PAISIBLE = 20, VENT_PAISIBLE = .26; // sous .25, le vent ne pousse plus les nuages au-delà de leur allure de base (drift)
   const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
   const FS = `precision highp float;
 uniform vec2 uRes;uniform float uTime;uniform vec3 uSun;uniform vec3 uMoon;
@@ -148,7 +158,15 @@ void main(){
   const phaseLune = (v) => PHASES[v] != null ? PHASES[v] : ((((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1) + 1) % 1;
   const preset = cielDe;
   const NIV = { plein: { k: .72, oct: 5, cap: 60, pf: 1, simple: false, kp: 2, lec: 450 }, leger: { k: .45, oct: 3, cap: 30, pf: .5, simple: true, kp: 1.25, lec: 1000 }, fixe: { k: .6, oct: 5, cap: 0, pf: .35, simple: false, kp: 1.5, lec: 0 } };
-  const CLE = 'loggia-ciel-niveau-v2', UNI = ['uRes', 'uTime', 'uSun', 'uMoon', 'uCover', 'uRain', 'uSnow', 'uFog', 'uStorm', 'uFlash', 'uZone', 'uFond', 'uDrift', 'uWind', 'uExc', 'uFlashP', 'uPhase'];
+  /* Le ciel en volume : « plein », et « fixe » quand on l'a CHOISI. « Fixe » atteint par la mesure garde le ciel du handoff : on
+   * n'y arrive que d'un « léger » trop lourd, et le volume l'est davantage. `k` 1 : les étoiles et la lune sont nettes ; ce sont
+   * les nuages qui se calculent plus petit (finessePour). */
+  const VOLUME = { plein: { k: 1, cap: 60, pf: 1, simple: false, kp: 2, lec: 450 }, fixe: { k: 1, cap: 0, pf: .35, simple: false, kp: 1.5, lec: 0 } };
+  const CLE_COUT = 'loggia-ciel-cout-v2', JOUR = 864e5; // le coût d'un pixel de nuages sur cet appareil, remesuré chaque jour
+  /* Avant, la page se charge : Home Assistant et Loggia occupent le fil principal, parfois plus d'une seconde d'affilée. Ce que
+   * l'on mesurerait là, c'est le chargement, pas l'appareil. Et le ciel y reste à sa cadence paisible, pour ne pas le ralentir. */
+  const CHARGEMENT_MS = 25000;
+  const CLE = 'loggia-ciel-niveau-v3', UNI = ['uRes', 'uTime', 'uSun', 'uMoon', 'uCover', 'uRain', 'uSnow', 'uFog', 'uStorm', 'uFlash', 'uZone', 'uFond', 'uDrift', 'uWind', 'uExc', 'uFlashP', 'uPhase'];
   const LEVER0 = 8.1, COUCHER0 = 19.35; // 9 octobre, ciel de France : le repli quand Loggia ne connaît pas la position
   function astres(hr, LEVER = LEVER0, COUCHER = COUCHER0) {
     const t = (hr - LEVER) / (COUCHER - LEVER);
@@ -160,7 +178,7 @@ void main(){
     return { sun: [sun.x, sun.e, sun.e], moon: [.12 + .76 * Math.min(1, tn), me, Math.max(0, Math.min(1, me / .1))] };
   }
   class LoggiaCiel extends HTMLElement {
-    static get observedAttributes() { return ['meteo', 'heure', 'fond', 'qualite', 'lune', 'lever', 'coucher']; }
+    static get observedAttributes() { return ['meteo', 'heure', 'fond', 'qualite', 'lune', 'lever', 'coucher', 'vitre']; }
     connectedCallback() {
       this.style.display = 'block'; this.style.position = this.style.position || 'absolute'; this.style.inset = '0';
       const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%';
@@ -184,6 +202,7 @@ void main(){
     }
     disconnectedCallback() {
       this.arret(); clearInterval(this.veille); this.veille = 0; clearTimeout(this.compileT); this.compileT = 0;
+      if (this.lueur) { this.lueur.remove(); this.lueur = null; }
       if (this.ro) this.ro.disconnect(); if (this.io) this.io.disconnect(); if (this.mo) this.mo.disconnect();
       if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
       this.liberer();
@@ -192,6 +211,7 @@ void main(){
       // Le contexte se REND (lot 14) : sans loseContext, chaque visite de l'Accueil laissait le sien au
       // ramasse-miettes (jusqu'à 5 encore vivants sur la vue suivante). Programmes et tampon partent avant.
       const gl = this.gl; this.gl = null; this.pret = false;
+      if (this.vol) { this.vol.liberer(); this.vol = null; }
       if (gl) {
         try { for (const k in this.progs) if (this.progs[k]) gl.deleteProgram(this.progs[k].pr); if (this.buf) gl.deleteBuffer(this.buf); } catch { /* contexte déjà perdu */ }
         try { if (this.perte) this.perte.loseContext(); } catch { /* rien */ }
@@ -211,7 +231,7 @@ void main(){
       if (this.nom === 'fixe') this.veiller(); else this.loop();
     }
     attributeChangedCallback(n) {
-      if (n === 'qualite') { if (this.cfg) this.appliquer(); return; }
+      if (n === 'qualite' || n === 'vitre') { if (this.cfg) this.appliquer(); return; }
       if (this.secoursOn) { this.secours(); return; }
       if (!this.gl || !this.cfg) return;
       if (this.nom === 'fixe') { this.dirty = true; this.veiller(); } else if (!this.raf) this.loop();
@@ -220,38 +240,62 @@ void main(){
       if (!this.gl || !this.cfg) return;
       const k = Math.min(window.devicePixelRatio || 1, 1.5) * this.cfg.k;
       this.cv.width = Math.max(1, Math.round(this.clientWidth * k)); this.cv.height = Math.max(1, Math.round(this.clientHeight * k));
-      this.gl.viewport(0, 0, this.cv.width, this.cv.height);
+      this.gl.viewport(0, 0, this.cv.width, this.cv.height); this.affiner();
       const kp = Math.min(window.devicePixelRatio || 1, this.cfg.kp || 2); this.kp = kp;
       this.pc.width = Math.max(1, Math.round(this.clientWidth * kp)); this.pc.height = Math.max(1, Math.round(this.clientHeight * kp));
       this.W = this.clientWidth; this.H = this.clientHeight; this.seed();
       if (this.nom === 'fixe') { this.dirty = true; this.veiller(); } else if (!this.raf) this.loop();
     }
-    compiler(oct, suite) {
+    /* La petite image des nuages, à la finesse que l'appareil tient pour cette taille de ciel. */
+    affiner() {
+      if (!this.vol) return;
+      const l = this.clientWidth, h = this.clientHeight, f = finessePour(this.cout * (this.peine || 1), l, h) || .25;
+      this.vol.taille(l * f, h * f);
+    }
+    compiler(defs, suite) {
       // Le pilote compile en parallèle quand il le peut (KHR_parallel_shader_compile) : on attend sa fin
       // sans rien lui demander d'autre — toute question sur le programme le ferait attendre, et figerait
       // l'Accueil 1 à 5 s à froid (lot 14). Sans l'extension, rien à gagner : on compile et on suit.
-      const gl = this.gl;
-      if (oct in this.progs) { suite(); return; }
-      const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
-      const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, '#define OCT ' + oct + '\n' + FS);
-      const pr = gl.createProgram(); gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
+      const gl = this.gl, sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+      const lances = defs.filter((d) => !(d.cle in this.progs)).map((d) => {
+        const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, d.fs), pr = gl.createProgram();
+        gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr); return { d, vs, fs, pr };
+      });
+      if (!lances.length) { suite(); return; }
       const fin = () => {
         this.compileT = 0;
         if (this.gl !== gl) return; // démonté entre-temps : liberer() a tout rendu
-        if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
-          [vs, fs].forEach((x) => { if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); });
-          this.progs[oct] = null;
-        } else { const u = {}; UNI.forEach((n) => { u[n] = gl.getUniformLocation(pr, n); }); this.progs[oct] = { pr, u, loc: gl.getAttribLocation(pr, 'a') }; }
+        for (const { d, vs, fs, pr } of lances) {
+          if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+            [vs, fs].forEach((x) => { if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); });
+            this.progs[d.cle] = null;
+          } else { const u = {}; d.uni.forEach((n) => { u[n] = gl.getUniformLocation(pr, n); }); this.progs[d.cle] = { pr, u, loc: gl.getAttribLocation(pr, 'a') }; }
+        }
         suite();
       };
-      const attend = () => { if (this.gl !== gl) { this.compileT = 0; return; } if (gl.getProgramParameter(pr, this.para.COMPLETION_STATUS_KHR)) fin(); else this.compileT = setTimeout(attend, 16); };
+      const attend = () => { if (this.gl !== gl) { this.compileT = 0; return; } if (lances.every((x) => gl.getProgramParameter(x.pr, this.para.COMPLETION_STATUS_KHR))) fin(); else this.compileT = setTimeout(attend, 16); };
       if (this.para) attend(); else fin();
     }
-    prog(oct) {
-      const gl = this.gl, p = this.progs[oct]; if (!p) return null;
+    prog(cle) {
+      const gl = this.gl, p = this.progs[cle]; if (!p) return null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.useProgram(p.pr); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.enableVertexAttribArray(p.loc); gl.vertexAttribPointer(p.loc, 2, gl.FLOAT, false, 0, 0);
       this.u = p.u; return p;
     }
+    /* Monte le volume avec ses programmes. Rend faux si l'appareil ne sait pas le dessiner, ou s'il y mettrait trop de temps :
+     * le ciel du handoff le remplace alors, avant la première image. */
+    monterVolume(defs) {
+      const progs = {}; for (const d of defs) { if (!this.progs[d.cle]) return false; progs[d.cle] = this.progs[d.cle]; }
+      if (this.vol) this.vol.liberer();
+      this.vol = new CielVolume(this.gl, this.buf, progs);
+      if (!this.vol.ok) return false;
+      if (!this.cout) {
+        try { const s = JSON.parse(localStorage.getItem(CLE_COUT) || 'null'); if (s && s.c > 0 && Date.now() - s.t < JOUR) { this.cout = s.c; this.sur = !!s.sur; } } catch { /* rien */ }
+        if (!this.cout) { this.cout = this.vol.mesurer(this.etat(40)) || 1e-4; this.neuf = true; this.sur = performance.now() >= CHARGEMENT_MS; this.retenirCout(); }
+      }
+      return !this.auto || finessePour(this.cout, this.clientWidth, this.clientHeight) > 0;
+    }
+    retenirCout() { try { localStorage.setItem(CLE_COUT, JSON.stringify({ c: this.cout, t: Date.now(), sur: this.sur })); } catch { /* rien */ } }
     appliquer() {
       const q = this.getAttribute('qualite') || 'auto';
       this.auto = !NIV[q];
@@ -262,17 +306,32 @@ void main(){
     }
     niveau(n) {
       if (!this.gl) return;
-      this.nom = n; this.cfg = NIV[n]; this.mesures = []; this.mauvais = 0; this.bons = 0; this.depuis = performance.now(); this.mesureT = this.depuis + 3000; this.dataset.niveau = n;
+      const v = this.sansVolume || (this.auto && n === 'fixe') ? null : VOLUME[n];
+      this.nom = n; this.cfg = v || NIV[n]; this.mesures = []; this.mauvais = 0; this.bons = 0; this.depuis = performance.now(); this.mesureT = Math.max(this.depuis + 3000, CHARGEMENT_MS); this.peine = 1; this.dataset.niveau = n;
+      this.ips = this.cfg.cap; this.reessai = this.depuis + 6e5;
       if (this.auto) { try { localStorage.setItem('loggia-ciel-actuel', n); } catch { /* rien */ } }
       this.arret(); clearInterval(this.veille); this.veille = 0; clearTimeout(this.compileT); this.compileT = 0; this.pret = false;
-      this.compiler(this.cfg.oct, () => {
+      const defs = v ? programmes(this.getAttribute('vitre') === 'oui') : [{ cle: this.cfg.oct, fs: '#define OCT ' + this.cfg.oct + '\n' + FS, uni: UNI }];
+      this.compiler(defs, () => {
         if (!this.gl || this.nom !== n) return;
-        if (!this.prog(this.cfg.oct)) { this.secours(); return; }
+        if (v && !this.monterVolume(defs)) {
+          // Trop lourd, deux fois : « léger », et on ne réessaie pas avant demain. Impossible à dessiner : le ciel du handoff, au même niveau.
+          const lourd = this.vol && this.vol.ok; if (this.vol) { this.vol.liberer(); this.vol = null; }
+          if (lourd && this.neuf && !this.doute) {
+            // Page chargée, appareil occupé : ce premier refus n'engage pas la journée. Une seconde mesure, le calme revenu, tranche.
+            this.doute = true; this.cout = 0; try { localStorage.removeItem(CLE_COUT); } catch { /* rien */ }
+            this.niveau('leger'); this.reessai = Math.max(this.depuis + 2e4, CHARGEMENT_MS);
+          } else if (lourd) { this.echecPlein = true; this.retenir('leger'); this.niveau('leger'); } else { this.sansVolume = true; this.niveau(n); }
+          return;
+        }
+        if (!v && this.vol) { this.vol.liberer(); this.vol = null; }
+        if (!v && !this.prog(this.cfg.oct)) { this.secours(); return; }
         this.pret = true;
         if (n === 'fixe') { this.veille = setInterval(() => this.veiller(), 1000); }
         this.resize();
       });
     }
+    retenir(n) { try { localStorage.setItem(CLE, JSON.stringify({ n, t: Date.now() })); } catch { /* rien */ } }
     veiller() {
       if (!this.gl || !this.pret || !this.visible || !this.isConnected || this.nom !== 'fixe' || auRepos()) return;
       if (this.auto && !document.hidden && performance.now() - this.depuis > 3e5) { this.niveau('leger'); return; }
@@ -282,7 +341,20 @@ void main(){
       this.dirty = false; this.derniere = now; this.fondT = 0;
       Object.assign(this.cur, preset(this.getAttribute('meteo'))); this.flash = 0;
       if (this.drift == null) this.drift = .48;
+      if (this.vol) this.vol.recommencer(); // une seule image : tout d'un coup
       this.frame(now, 0, 40);
+    }
+    /* Rien ne tombe, ne souffle ni n'éclaire : precip() n'a rien à dessiner, et seuls les nuages et les étoiles bougent. */
+    paisible() {
+      const c = this.cur;
+      return !this.flash && (c.wind || 0) <= VENT_PAISIBLE && ![c.rain, c.snow, c.hail, c.heavy, c.storm].some((v) => v > .01);
+    }
+    /* La cadence suit ce qui bouge. La pleine cadence reste pendant un fondu, et le temps de JUGER l'appareil : à 20 images
+     * par seconde, un appareil lent a l'air rapide, et la qualité « auto » ne descendrait plus. */
+    cadencer(now, fondu) {
+      const juge = this.auto && now >= this.mesureT && (this.bons < (this.nom === 'plein' ? 2 : 1) || (this.nom === 'leger' && !this.echecPlein && now >= this.reessai));
+      const ips = !fondu && !juge && this.paisible() ? Math.min(this.cfg.cap, IPS_PAISIBLE) : this.cfg.cap;
+      if (ips !== this.ips) { this.ips = ips; this.mesures = []; }
     }
     mesurer(now, brut) {
       // Qualité auto : on ne descend que sur une lenteur DURABLE (2 fenêtres en plein, 3 en léger),
@@ -290,17 +362,30 @@ void main(){
       if (now < this.mesureT || brut > 250 || this.nom === 'fixe' || document.hidden) return false;
       const m = this.mesures; m.push(brut); if (m.length < 120) return false;
       const med = m.slice().sort((a, b) => a - b)[60]; this.mesures = [];
-      if (med <= (this.nom === 'plein' ? 26 : 70)) {
+      if (med <= (this.nom === 'plein' && this.ips === this.cfg.cap ? 26 : 70)) {
         this.mauvais = 0; this.bons++;
-        if (this.nom === 'plein' && this.bons === 2) { try { localStorage.setItem(CLE, JSON.stringify({ n: 'plein', t: Date.now() })); } catch { /* rien */ } }
-        if (this.nom === 'leger' && med <= 36 && !this.echecPlein && now - this.depuis > 6e5) { this.niveau('plein'); return true; }
+        if (this.nom === 'plein' && this.bons === 2) { this.retenir('plein'); this.rechronometrer(); }
+        // Une gêne d'un moment (un jeu, une vidéo) ne prive pas des nuages fins jusqu'au prochain chargement.
+        if (this.peine > 1 && now >= this.reessai) { this.peine = 1; this.affiner(); }
+        if (this.nom === 'leger' && med <= 36 && !this.echecPlein && now >= this.reessai) { this.niveau('plein'); return true; }
+        if (now >= this.reessai) this.reessai = now + 6e5; // pas encore : on rejugera dans dix minutes
         return false;
       }
-      this.bons = 0; if (++this.mauvais < (this.nom === 'plein' ? 2 : 3)) return false;
+      this.bons = 0;
+      // Des nuages deux fois moins fins coûtent quatre fois moins : on l'essaie avant de renoncer au volume.
+      // Pour cette fois seulement : retenue, cette peine ferait croire l'appareil trop lent à la prochaine ouverture.
+      if (this.vol && !this.mauvais) { this.peine = 4; this.reessai = now + 6e5; this.affiner(); }
+      if (++this.mauvais < (this.nom === 'plein' ? 2 : 3)) return false;
       if (this.nom === 'plein') this.echecPlein = true;
       const n = this.nom === 'plein' ? 'leger' : 'fixe';
-      try { localStorage.setItem(CLE, JSON.stringify({ n, t: Date.now() })); } catch { /* rien */ }
-      this.niveau(n); return true;
+      this.retenir(n); this.niveau(n); return true;
+    }
+    /* Un coût mesuré pendant le chargement est souvent bien trop haut. La page calmée, on le reprend une fois — sauf si les nuages
+     * ont déjà toute leur finesse. */
+    rechronometrer() {
+      const l = this.clientWidth, h = this.clientHeight;
+      if (!this.vol || this.sur || finessePour(this.cout, l, h) >= finessePour(0, l, h)) return;
+      this.sur = true; this.cout = Math.min(this.cout, this.vol.mesurer(this.etat(40)) || 1e-4); this.retenirCout(); this.affiner();
     }
     /* La première image est là (ou le dégradé de secours) : l'hôte montre le ciel (wx3d.jsx). Une seule fois. */
     paraitre() { if (this.vu) return; this.vu = true; if (this.surVu) this.surVu(); }
@@ -526,6 +611,12 @@ void main(){
       const parts = []; for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.3, v = (50 + Math.random() * 60) * (.7 + .5 * z); parts.push(Math.cos(a) * v, Math.sin(a) * v, .55 + Math.random() * .5 * (.6 + z)); }
       P.push({ x: x0, y: y0, age: 0, life: .2 + Math.random() * .1, parts, w: 2.5 + 4.5 * z, a: Math.min(.75, (aI || .3) * 1.8) });
     }
+    /* La foudre éclaire aussi les cartes, si l'hôte le demande (`data-eclat`). */
+    eclairer() {
+      if (!this.hasAttribute('data-eclat')) return;
+      const r = this.getBoundingClientRect(), P = this.flashP;
+      this.lueur = eclairerCartes({ x: r.left + P[0] * r.width, y: r.top + (1 - P[1]) * r.height });
+    }
     eclair() {
       // Un trait de foudre : deplacement du point milieu, puis 1 a 3 ramifications.
       const W = this.W || 1, H = this.H || 1, P = this.flashP || [.5, .75], R = Math.random;
@@ -544,6 +635,7 @@ void main(){
     loop() {
       if (this.raf || this.minuteur || !this.gl || !this.pret || !this.cfg || this.nom === 'fixe' || !this.visible || !this.isConnected || auRepos()) return;
       this.mesureT = Math.max(this.mesureT || 0, performance.now() + 2000);
+      if (this.vol) this.vol.recommencer(); // au retour, le soleil a pu tourner : pas de fondu depuis l'image d'avant
       this.planifie();
     }
     planifie() {
@@ -551,14 +643,14 @@ void main(){
       // (rAF). Demander une image à CHAQUE rafraîchissement réveillait le navigateur 130 fois par seconde
       // sur un écran à 130 Hz, pour en dessiner le plafond.
       if (this.raf || this.minuteur || !this.gl || !this.pret || !this.visible || !this.isConnected || auRepos()) return;
-      const cap = this.cfg.cap, reste = cap ? 1000 / cap - AVANCE_MS - (performance.now() - this.last) : 0;
+      const cap = this.ips, reste = cap ? 1000 / cap - AVANCE_MS - (performance.now() - this.last) : 0;
       if (reste > 0) this.minuteur = setTimeout(() => { this.minuteur = 0; this.planifie(); }, reste);
       else this.raf = requestAnimationFrame(this.tick || (this.tick = (now) => this.image(now)));
     }
     image(now) {
         this.raf = 0;
         if (!this.isConnected || !this.visible || !this.gl || !this.pret || auRepos()) return;
-        const cap = this.cfg.cap;
+        const cap = this.ips;
         if (cap && now - this.last < 1000 / cap - 4) { this.planifie(); return; }
         const brut = now - this.last;
         const dt = Math.min(.1, brut / 1000); this.last = now;
@@ -570,12 +662,16 @@ void main(){
         if (this.drift == null) this.drift = this.calme ? .48 : 0;
         if (!this.calme) this.drift += dt * (.012 + .118 * Math.max(0, (this.cur.wind || 0) - .25));
         if (this.cur.storm > .5 && !this.calme) {
+          // La place du prochain éclair est tirée d'avance : le volume calcule ce qu'il allumera avant qu'il ne parte.
+          const ici = () => [.1 + Math.random() * .8, .5 + Math.random() * .42]; this.flashS = this.flashS || ici();
           this.nextFlash -= dt;
-          if (this.nextFlash <= 0) { this.flashT = 0; this.nextFlash = 2.2 + Math.random() * 5; this.flashP = [.1 + Math.random() * .8, .5 + Math.random() * .42]; this.bolt = Math.random() < .6 ? this.eclair() : null; }
+          if (this.nextFlash <= 0) { this.flashT = 0; this.nextFlash = 2.2 + Math.random() * 5; this.flashP = this.flashS || ici(); this.flashS = ici(); this.bolt = Math.random() < .6 ? this.eclair() : null; this.eclairer(); }
           if (this.flashT != null) { this.flashT += dt; const x = this.flashT; this.flash = x < .08 ? x / .08 : x < .16 ? 1 - (x - .08) / .08 * .8 : x < .24 ? .2 + (x - .16) / .08 * .6 : Math.max(0, .8 - (x - .24) * 3.5); if (x > .5) { this.flashT = null; this.flash = 0; } }
         } else this.flash = 0;
-        this.frame(now, this.calme ? 0 : dt, t);
+        if (this.calme && this.vol) this.vol.recommencer();
+        this.fondu = moving; this.frame(now, this.calme ? 0 : dt, t);
         if (this.auto && !this.calme && this.mesurer(now, brut)) return;
+        this.cadencer(now, moving);
         if (!this.calme || moving) this.planifie();
     }
     lireCiel() {
@@ -598,26 +694,54 @@ void main(){
       let m = n.match(/^#([0-9a-f]{6})$/i); if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
       m = n.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i); return m ? [m[1], m[2], m[3]].map((c) => Math.min(1, parseFloat(c) / 255)) : null;
     }
-    frame(now, dt, t) {
-      const A = astres(this.heure(), ...this.soleil()); const gl = this.gl, u = this.u;
+    /* Ce que l'image doit montrer : les astres, le fondu, la couleur de la page. */
+    etat(t) {
+      const A = astres(this.heure(), ...this.soleil()), now = performance.now();
       // Le handoff garde 250 px de ciel pur et fond le reste : il est dessiné pour un bandeau de 440 px. Au
       // téléphone (36vh, ~304 px), il ne restait que ~97 px de fondu, contre ~213 avec l'ancien ciel. Sous
       // 440 px, la zone garde donc les proportions du bandeau d'origine (ciel pur sur ~57 %, fondu dessous).
       const b = Math.max(0, 1 - 250 / Math.max(440, this.clientHeight));
       if (!this.fondT || now - this.fondT > 400) { this.fondT = now; const v = getComputedStyle(this).getPropertyValue('--o-bg').trim(); this.fond = this.couleur(v) || [0.04, 0.06, 0.1]; }
-      gl.uniform3f(u.uFond, this.fond[0], this.fond[1], this.fond[2]);
       A.sun[1] = b + .09 + Math.max(-.2, A.sun[2] / .62) * (.88 - b); A.moon[1] = b + .12 + (A.moon[1] / .5) * (.84 - b);
       // Garder la lune et le soleil entiers sous l'en-tete qui recouvre le haut du ciel (data-marge-haut, en px).
       const hC = Math.max(1, this.clientHeight), mh = parseFloat(this.getAttribute('data-marge-haut')) || 0;
       A.moon[1] = Math.min(A.moon[1], 1 - .042 - (mh + 10) / hC); A.sun[1] = Math.min(A.sun[1], 1 - .034 - (mh + 14) / hC);
-      gl.uniform1f(u.uZone, b);
-      gl.uniform2f(u.uRes, this.cv.width, this.cv.height); gl.uniform1f(u.uTime, t % 3600);
-      gl.uniform3f(u.uSun, A.sun[0], A.sun[1], A.sun[2]); gl.uniform3f(u.uMoon, A.moon[0], A.moon[1], A.moon[2]);
-      gl.uniform1f(u.uCover, this.cur.cover); gl.uniform1f(u.uRain, this.cur.rain); gl.uniform1f(u.uSnow, this.cur.snow);
-      gl.uniform1f(u.uFog, this.cur.fog); gl.uniform1f(u.uStorm, this.cur.storm); gl.uniform1f(u.uFlash, this.flash); gl.uniform1f(u.uDrift, this.drift); gl.uniform1f(u.uWind, this.cur.wind || 0); gl.uniform1f(u.uExc, this.cur.exc || 0); const FP = this.flashP || [.5, .75]; gl.uniform2f(u.uFlashP, FP[0], FP[1]); gl.uniform1f(u.uPhase, phaseLune(this.getAttribute('lune')));
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (!this.lumT || now - this.lumT > ((this.cfg && this.cfg.lec) || 450)) { this.lumT = now; this.lireCiel(); }
-      this.precip(dt, t, Math.max(0, Math.min(1, (A.sun[2] + .18) / .3)));
+      const f = this.fond;
+      return { ...this.cur, sun: A.sun, moon: A.moon, zone: b, fond: f, clair: f[0] * .3 + f[1] * .59 + f[2] * .11 > .5 ? 1 : 0, flash: this.flash, phase: phaseLune(this.getAttribute('lune')), t, vent: this.drift || 0 };
+    }
+    /* Sous la pluie ou la neige, seul ce qui tombe a besoin de la pleine cadence. Le ciel en volume, plus cher à dessiner, garde
+     * son pas paisible derrière ; la carte graphique laisse son image à l'écran. Il suit chaque image quand il change vite :
+     * un fondu, un éclair, le vent, des gouttes sur la vitre. La lecture de ses teintes attend, elle aussi, qu'il se dessine. */
+    cielDu(now, dt, e) {
+      if (!this.vol || !dt || !this.cielT || this.fondu || e.flash > 0 || e.wind > .5 || (this.vol.progs.vitre && e.rain > .02)) return true;
+      // Et tant que l'appareil est jugé : sans le ciel, une image sur trois seulement dirait ce qu'il coûte.
+      if (this.auto && this.bons < 2 && now >= this.mesureT) return true;
+      return now - this.cielT >= 1000 / IPS_PAISIBLE - AVANCE_MS;
+    }
+    frame(now, dt, t) {
+      const e = this.etat(t), gl = this.gl, u = this.u;
+      const ciel = this.cielDu(now, dt, e); if (ciel) this.cielT = now;
+      if (this.vol) { if (ciel) this.vol.dessiner(e, this.cv.width, this.cv.height, e.storm > .5 && this.flashT == null && this.nextFlash < 1 ? this.flashS : null); }
+      else {
+        gl.uniform3f(u.uFond, e.fond[0], e.fond[1], e.fond[2]); gl.uniform1f(u.uZone, e.zone);
+        gl.uniform2f(u.uRes, this.cv.width, this.cv.height); gl.uniform1f(u.uTime, t % 3600);
+        gl.uniform3f(u.uSun, e.sun[0], e.sun[1], e.sun[2]); gl.uniform3f(u.uMoon, e.moon[0], e.moon[1], e.moon[2]);
+        gl.uniform1f(u.uCover, e.cover); gl.uniform1f(u.uRain, e.rain); gl.uniform1f(u.uSnow, e.snow);
+        gl.uniform1f(u.uFog, e.fog); gl.uniform1f(u.uStorm, e.storm); gl.uniform1f(u.uFlash, e.flash); gl.uniform1f(u.uDrift, e.vent); gl.uniform1f(u.uWind, e.wind || 0); gl.uniform1f(u.uExc, e.exc || 0); const FP = this.flashP || [.5, .75]; gl.uniform2f(u.uFlashP, FP[0], FP[1]); gl.uniform1f(u.uPhase, e.phase);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      // Ciel paisible : la toile des particules est effacée une fois, puis on n'y touche plus — ni à la lecture du ciel, qui ne
+      // sert qu'à leur encre. À la première goutte, la lecture est échue et se refait avant de dessiner.
+      const paisible = this.paisible();
+      if (!paisible || !this.nette) {
+        if (ciel && (!this.lumT || now - this.lumT > ((this.cfg && this.cfg.lec) || 450))) { this.lumT = now; this.lireCiel(); }
+        this.precip(dt, t, Math.max(0, Math.min(1, (e.sun[2] + .18) / .3)));
+        this.nette = paisible;
+      }
+      // En thème clair, où ce ciel devient trop clair pour du blanc, en part de sa hauteur : l'orage de jour, la nuit, le crépuscule.
+      // Mesuré (ADR 0429) ; wx3d.jsx en règle l'encre des titres. Le ciel « Léger » n'en dit rien : ses limites sont dans wx3d.jsx.
+      const bas = !this.vol ? '' : e.sun[2] > .08 ? '.55' : e.sun[2] < -.19 ? '.82' : '.72';
+      if (bas !== (this.dataset.bas || '')) this.dataset.bas = bas;
       this.paraitre();
     }
   }

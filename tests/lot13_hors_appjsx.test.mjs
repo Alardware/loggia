@@ -59,7 +59,8 @@ test('la veille : pas un bouton qui englobe tout, un bouton de surface qui réve
   });
   assert.deepEqual(imbriques(html), [], 'un élément interactif en contient un autre');
   const racine = html.slice(0, html.indexOf('>') + 1);
-  assert.ok(racine.startsWith('<div class="o-sombre"') && !racine.includes('role='), 'la racine est l’îlot sombre, sans rôle');
+  // ASSERTION MODIFIÉE (26/12, ADR 0426) : sa classe à elle, que la nuit de l'écran reconnaît.
+  assert.ok(racine.startsWith('<div class="o-sombre o-ecran-veille"') && !racine.includes('role='), 'la racine est l’îlot sombre, sans rôle');
   assert.match(html, /<button type="button" class="o-surface" aria-label="Toucher pour réveiller"/, 'le geste « réveiller » a son bouton, nommé');
   const surface = html.match(/<button[^>]*class="o-surface"[^>]*>/)[0];
   assert.ok(!surface.includes('aria-haspopup'), 'réveiller n’ouvre pas de fiche');

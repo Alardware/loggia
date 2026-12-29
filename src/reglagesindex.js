@@ -108,6 +108,7 @@ export const REGLAGES = [
   r('vues', 'mes-vues', ['Mes vues']),
   // À propos
   r('about', 'installation', ['Installation']),
+  r('about', 'configuration', ['Exporter la configuration', 'Configuration'], { l: 'Exporter la configuration' }),
   r('about', 'diagnostics', ['Diagnostics']),
   r('about', 'signaler', ['Signaler un problème']),
   r('about', 'code', ['Voir le code sur GitHub']),
@@ -190,17 +191,6 @@ export function montrerRangee(el) {
   const bouton = rangee.querySelector && rangee.querySelector('button, [role="switch"]');
   if (bouton && typeof bouton.focus === 'function') { try { bouton.focus({ preventScroll: true }); } catch { /* rien */ } }
   return rangee;
-}
-
-/**
- * Quitter les Paramètres les referme : on y revient par la vue d'ensemble, pas
- * sur la dernière section ouverte (08/11). Seul le passage à une AUTRE vue
- * l'efface : ce qui mène à une section (Ctrl+K, le pont Zigbee) la pose avant de
- * naviguer, et un rechargement (changer de langue) doit la retrouver.
- */
-export function oublierSectionSiQuittee(avant, vue) {
-  if (avant !== 'parametres' || vue === 'parametres') return;
-  try { sessionStorage.removeItem('loggia-par-section'); } catch { /* stockage indisponible */ }
 }
 
 /** Demander les Paramètres sur un réglage, d'ailleurs (Ctrl+K) : la section et le réglage dans la mémoire de session, et un signal pour des Paramètres déjà ouverts. */

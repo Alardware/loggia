@@ -225,16 +225,18 @@ test('la carte porte la barre de la batterie et le trait de la limite ; la compa
   assert.ok(!/data-limite=""/.test(compacte), 'la compacte n’a pas le trait');
 });
 
-test('la carte porte le dessin de la voiture en filigrane, sans borne (son choix B) ; ni la compacte, ni une muette', () => {
+// ASSERTIONS MODIFIÉES (ADR 0420, son choix du 25/12) : la voiture passe du filigrane de 112 px à la photo en grand, sans transparence.
+test('la carte porte la photo de la voiture, sans borne ; ni la compacte, ni une muette', () => {
   const c = decouvrir();
   const large = rendre(CarteVoiture, { c, hass: { states: ETATS } });
-  assert.match(large, /data-filigrane=""/);
+  assert.match(large, /data-photo="" class="vo-carte"/);
+  assert.ok(!/data-filigrane|opacity:0\.6/.test(large), 'plus de transparence');
   assert.match(large, /data-voiture="charge"/, 'le dessin dit l’état : en charge');
   assert.ok(/class="vo-photo-sombre"/.test(large) && /class="vo-photo-clair"/.test(large), 'les deux teintes, le thème choisit');
   assert.ok(!/data-borne/.test(large), 'sans la borne');
-  assert.ok(!/data-filigrane=""/.test(rendre(CarteVoiture, { c, hass: { states: ETATS }, chip: true })), 'la compacte n’a pas de filigrane');
+  assert.ok(!/data-photo=""/.test(rendre(CarteVoiture, { c, hass: { states: ETATS }, chip: true })), 'la compacte n’a pas de photo');
   const tues = Object.fromEntries(Object.entries(ETATS).map(([k, e]) => [k, { ...e, state: 'unavailable' }]));
-  assert.ok(!/data-filigrane=""/.test(rendre(CarteVoiture, { c, hass: { states: tues } })), 'une muette n’a pas de filigrane');
+  assert.ok(!/data-photo=""/.test(rendre(CarteVoiture, { c, hass: { states: tues } })), 'une muette n’a pas de photo');
   // Le code d'aperçu des deux cartes est parti.
   assert.ok(!/APERCU-TEMP|apercuvoiture/.test(lire('src/voiture.jsx')));
 });

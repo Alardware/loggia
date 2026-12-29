@@ -13,10 +13,12 @@ import { tr, locale } from './i18n.js';
 import { useEtatServeur } from './ui.jsx';
 import { commanderService } from './actions.js';
 import { enPanne } from './outils.js';
+import { useQuestionSirene } from './confirmersirene.js';
 import { useOptimiste } from './optimiste.js';
 import { texteRefus } from './refus.js';
 import { decalageServeur, resteMinuteur, decompte } from './minuteur.js';
 import { dureePrise } from './prises.js';
+import { AutreDuree } from './minuteurlibre.jsx';
 import { DUREES_MINUTEUR, AJOUTS_MINUTEUR } from './prisesfiche.js';
 import { LISERE } from './styles.js';
 
@@ -99,6 +101,8 @@ export function RangeeMinuteur({ hass, id, mort = false, briques }) {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
           {DUREES_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={peutPoser ? undefined : true} onClick={() => poser(n)} style={PUCE_MINUTEUR(peutPoser)}>{dureePrise(n)}</button>)}
+          {/* Une durée libre, comme la lampe et la télé (24/12, audit des utilisateurs, U15 ; ADR 0418). */}
+          <AutreDuree peut={!mort && !eteint} libre={libre} onDemarrer={poser} />
         </div>
       )}
     </div>
@@ -116,7 +120,9 @@ export default function FicheSwitchContent({ id, hass, briques }) {
   const mort = enPanne(id, st);
   const [ov, setOv] = useOptimiste(realOn);
   const on = ov != null ? ov : realOn;
-  const basculer = () => { const nv = !on; setOv(nv); commanderService(hass, id, 'homeassistant', nv ? 'turn_on' : 'turn_off', { entity_id: id }); };
+  // Une sirène en `switch` demande un second appui avant de sonner (24/12, U3) ; la question prend la place de l'état.
+  const qs = useQuestionSirene(id, st, on);
+  const basculer = () => { if (!qs.passe()) return; const nv = !on; setOv(nv); commanderService(hass, id, 'homeassistant', nv ? 'turn_on' : 'turn_off', { entity_id: id }); };
   const nom = a.friendly_name || id;
   const zone = zoneDe(id);
   /* Plus de puissance ni d'énergie (chantier Prises, P1) : un switch qui MESURE
@@ -124,7 +130,7 @@ export default function FicheSwitchContent({ id, hass, briques }) {
    * poêle, dont l'appareil porte les compteurs de toute la maison, y montrait
    * la puissance de la maison. */
   return (<>
-    <FicheEntete titre={nom} sous={[zone, mort ? tr('Indisponible') : on ? tr('Allumée') : tr('Éteinte')].filter(Boolean).join(' · ')} id={id} />
+    <FicheEntete titre={nom} sous={[zone, mort ? tr('Indisponible') : qs.posee ? tr('Déclencher la sirène ?') : on ? tr('Allumée') : tr('Éteinte')].filter(Boolean).join(' · ')} id={id} />
     <div style={{ marginTop: 14 }}>
       <FicheRangee premiere panne={mort} titre={tr('Alimentée')} desc={tr('Coupe l’interrupteur, pas l’appareil derrière')} droite={mort ? <FicheIndispo /> : <RmBascule on={on} nom={nom} onToggle={basculer} />} />
       <RangeeMinuteur hass={hass} id={id} mort={mort} briques={briques} />

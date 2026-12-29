@@ -43,12 +43,13 @@ test('barre latérale — des entrées à l’arrondi du thème, l’active en t
   assert.ok(b.includes("className={'loggia-aside ' + (open ? 'is-open' : 'is-closed')}"));
 });
 
+// ASSERTIONS MODIFIÉES (27/12, U36, ADR 0431) : `<main>` porte la classe du ciel ; plus aucune règle ne la cherche dans la page.
 test('barre du haut — ni bande ni trait, sur la page comme sur le ciel ; le bloc vient APRÈS les règles du ciel', () => {
-  assert.ok(bloc.includes('\n.loggia-hdr,\nmain:has(.o-wx3d) .loggia-hdr,\nhtml.loggia-light main:has(.o-wx3d) .loggia-hdr,\nhtml.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr { background: transparent !important; border: 0 !important; box-shadow: none !important;'));
+  assert.ok(bloc.includes('\n.loggia-hdr,\nmain.o-ciel-la .loggia-hdr,\nhtml.loggia-light main.o-ciel-la .loggia-hdr,\nhtml.loggia-light main.o-ciel-sombre .loggia-hdr { background: transparent !important; border: 0 !important; box-shadow: none !important;'));
   assert.ok(bloc.includes('\n.loggia-hdr .o-hdr-div { display: none !important; }'));
   // À poids égal, c'est l'ordre qui tranche : une règle d'en-tête écrite après ce bloc lui rendrait sa bande.
   const avant = css.slice(0, debut);
-  for (const r of ['main:has(.o-wx3d) .loggia-hdr { background:', 'html.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr { background:', 'main:has(.o-wx3d) .loggia-hdr { -webkit-backdrop-filter: none']) {
+  for (const r of ['main.o-ciel-la .loggia-hdr { background:', 'html.loggia-light main.o-ciel-sombre .loggia-hdr { background:', 'main.o-ciel-la .loggia-hdr { -webkit-backdrop-filter: none']) {
     assert.ok(avant.includes(r), r + ' : la règle du ciel n’est plus avant le bloc');
   }
   assert.equal((bloc.match(/\.loggia-hdr \{ background:/g) || []).length, 1, 'une règle d’en-tête écrite après le bloc lui rendrait sa bande');
@@ -82,10 +83,10 @@ test('le profil garde son image — un anneau, jamais de fond imposé ; il est l
 });
 
 test('barre du haut, en clair — sur un ciel clair, la date et l’heure prennent l’encre du thème, foncée ; sur un ciel sombre, le blanc gagne', () => {
-  const claire = 'html.loggia-light main:has(.o-wx3d) .loggia-hdr .o-noel-entete { color: var(--o-text) !important; }';
-  const foncee = '  html.loggia-light main:has(.o-wx3d) .loggia-hdr .o-noel-entete { color: color-mix(in srgb, var(--o-text) 60%, #000) !important; }';
-  assert.ok(bloc.includes('html.loggia-light main:has(.o-wx3d) .loggia-hdr .o-hdr-date,\nhtml.loggia-light main:has(.o-wx3d) .loggia-hdr .o-hdr-date *,\n' + claire));
-  const sombre = 'html.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr .o-hdr-date,';
+  const claire = 'html.loggia-light main.o-ciel-la .loggia-hdr .o-noel-entete { color: var(--o-text) !important; }';
+  const foncee = '  html.loggia-light main.o-ciel-la .loggia-hdr .o-noel-entete { color: color-mix(in srgb, var(--o-text) 60%, #000) !important; }';
+  assert.ok(bloc.includes('html.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-date,\nhtml.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-date *,\n' + claire));
+  const sombre = 'html.loggia-light main.o-ciel-sombre .loggia-hdr .o-hdr-date,';
   assert.ok(bloc.includes(claire), 'sans bande, une encre douce se perd dans le bleu du ciel');
   assert.ok(bloc.includes('@supports (color: color-mix(in srgb, red, blue)) {') && bloc.includes(foncee));
   // À poids égal, l'ordre tranche : la règle du ciel sombre vient APRÈS.

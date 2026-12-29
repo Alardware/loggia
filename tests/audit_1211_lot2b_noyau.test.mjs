@@ -127,7 +127,8 @@ test('B14 — la feuille de l’agenda et son mini-mois suivent la date, pas leu
 // ── B15 : la recherche, deux appareils du même nom ──────────────────────────
 
 test('B15 — chaque résultat de la recherche porte sa clé, et la liste se range par elle', () => {
-  const e = lire('src/chrome/entete.jsx');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U10 ; ADR 0418) : la recherche vit dans son fichier, à la demande.
+  const e = lire('src/chrome/recherche.jsx');
   const debut = e.indexOf('function SearchSheet(');
   const corps = e.slice(debut, e.indexOf('\n}\n', debut));
   assert.ok(corps.includes('<div key={r.cle}>') && !e.includes("key={r.group + ':' + r.label}"), 'la clé de rendu est encore « groupe:libellé »');

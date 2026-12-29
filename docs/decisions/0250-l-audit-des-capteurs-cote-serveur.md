@@ -2,6 +2,8 @@
 
 *19 octobre 2026 — appliqué (v3.94.0) (audit des capteurs, lot 2). Décisions de l'utilisateur, déjà tranchées. Amende l'ADR 0022 ; complète l'ADR 0004 et l'ADR 0206.*
 
+*Amendée par l'ADR [0423](0423-une-pile-qu-on-ne-suit-plus-n-est-pas-a-changer.md) (26/12) : un appareil désactivé sort des alertes signalées.*
+
 ## Le problème
 
 L'audit des capteurs du 19/10 a rejoué les règles du composant sur ses vrais

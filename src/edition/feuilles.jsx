@@ -3,7 +3,7 @@
 import { useState, useMemo, cloneElement } from 'react';
 import { LOGGIA_INDEX, nomZoneDe, cfgSet, switchLights, iconesCfg, compteOrdinaire } from '../state.js';
 import { deCelsius } from '../unites.js';
-import { BottomSheet, NomFeuille, editBtn, CroixFeuille, cvId, Fi, TitreFeuille, ListeChoix } from '../ui.jsx';
+import { BottomSheet, NomFeuille, editBtn, CroixFeuille, cvId, Fi, TitreFeuille, ListeChoix, Saisie } from '../ui.jsx';
 import { DESSINS_CAT, FONTE_CAT } from '../dessins.js';
 import { vuePlante } from '../plantes.js';
 import { domaineEdition } from '../objets.js';
@@ -13,16 +13,20 @@ import { locale, tr, comparerTextes, trN } from '../i18n.js';
 import { cvEstLumiere, iconeChoisie, lireEpingles, Segment, rmNorm, filtresEntite, distributeurConfigure, plantesDeLaMaison, climateZones, estClimate } from '../app/noyau.jsx';
 import { RmBascule, RM_ICO } from '../cartes/briques.jsx';
 import { FicheRangee, heureDe } from '../appareils/fiches.jsx';
-import { PlugIcon } from '../cartescustom/cartes.jsx';
+import { PlugIcon, ouvrantsDe } from '../cartescustom/cartes.jsx';
 import { roomEntitiesBrutes } from '../app/decouverte.jsx';
-import { piecesDeLaMaison, layoutOf, ROOM_LAYOUT_KEY, layoutsOf } from './disposition.jsx';
+import { piecesDeLaMaison, layoutOf, ROOM_LAYOUT_KEY, layoutsOf, OBJ_LAYOUT_KEY } from './disposition.jsx';
+import { OBJ_FILTRES, objetsDeLaMaison } from '../vues/objets.jsx';
+import { estSirene } from '../attention.js';
+import { annulable } from '../annuler.js';
+import { FAVORIS, vuesDeLaCarte, nomsRemplaces, poserNoms } from './nompartout.js';
 import { OUTILS_VUES } from '../outilsvues.js';
+import { encreDe } from '../ambrevif.js';
 
 // Emprunté au monolithe (outilsvues.js) : App.jsx le pose avant le premier rendu.
-const { ChoixIcone, domainesEdition, habillagePiece, objFiltres } = OUTILS_VUES;
+const { ChoixIcone, domainesEdition, habillagePiece } = OUTILS_VUES;
 // Une liste-fonction se prête appelée (tests/listes_fonctions.test.mjs).
 const DOMAINES_EDITION = () => domainesEdition();
-const OBJ_FILTRES = () => objFiltres();
 
 /* L'historique des mises en page.
  *
@@ -214,7 +218,23 @@ function declarerIcone(id, glyphe) {
   cfgSet({ loggia_icones: Object.keys(m).length ? m : null });
 }
 
-function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
+/* Les endroits où cette entité a sa carte, dans CE profil (24/12, audit des utilisateurs, U13 ; ADR 0418) : ce que la découverte
+ * propose à chaque vue, et ce qu'on y a ajouté ou retiré. L'Énergie n'en est pas — ses cartes sont des compteurs, sous leur
+ * propre clé —, ni les vues personnalisées : elles sont à toute la maison. */
+function vuesOuVit(hass, id) {
+  const S = (hass && hass.states) || {};
+  return vuesDeLaCarte(id, [
+    ...piecesDeLaMaison().map(p => ({ cle: ROOM_LAYOUT_KEY, scope: p, titre: p, derive: roomEntitiesBrutes(hass, p).includes(id) })),
+    { cle: OBJ_LAYOUT_KEY, scope: 'objets', titre: tr('Objets'), derive: objetsDeLaMaison(hass).some(o => o.cle === id) },
+    { cle: 'loggia_coverlayout', scope: 'volets', titre: tr('Volets'), derive: id.startsWith('cover.') },
+    { cle: 'loggia_seclayout', scope: 'securite', titre: tr('Sécurité'),
+      derive: id.startsWith('alarm_control_panel.') || (!!S[id] && estSirene(id, S[id])) || ouvrantsDe(S).some(o => o.id === id) },
+  ], tr('Favoris'));
+}
+
+/* `ed.ou` : où se range le nom qu'on écrit ici (`{ cle, scope }`) ; sans lui, une vue personnalisée, le nom ne vaut que pour
+ * elle. `onChanger(nom)` : un favori de l'Accueil peut changer de dessin, avec le nom écrit dans la feuille. */
+function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null, onChanger = null }) {
   const [val, setVal] = useState(ed.labelOf(id) || '');
   const estSection = id.indexOf('sect:') === 0;
   // Un poste de consommation s'appelle `dev:<entity_id>` : le prefixe cachait
@@ -245,11 +265,26 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
   const pieceActuelle = estEntite ? (piece || pieceDeLEntite(hass, brut)) : null;
   const [choixPiece, setChoixPiece] = useState(pieceActuelle);
   const [epingle, setEpingle] = useState(estEntite && lireEpingles().some(x => cvId(x) === brut));
+  const favori = !!ed.ou && ed.ou.cle === FAVORIS;
+  // Le nom, ici ou dans toutes les vues (U13) : le choix ne paraît que si la carte se montre ailleurs.
+  const autreVue = (v) => v.cle !== ed.ou.cle || v.scope !== ed.ou.scope;
+  const [ailleurs] = useState(() => (ed.ou && estEntite && !prefixe ? vuesOuVit(hass, brut).filter(autreVue) : []));
+  const [partout, setPartout] = useState(false);
+  const titresAilleurs = [...new Set(ailleurs.map(v => v.titre))].join(', ');
+  const remplaces = partout ? nomsRemplaces(ailleurs, val) : [];
   const nomId = 'o-cardnom-' + (estEntite ? brut.slice(0, brut.indexOf('.')) : 'x');
   const identId = 'o-cardident-' + (estEntite ? brut.slice(0, brut.indexOf('.')) : 'x');
 
+  /* Le même nom dans toutes les vues. Il s'écrit en dernier : une carte qu'on vient d'épingler ou de changer de pièce le prend
+   * aussi. « Annuler », cinq secondes, remet à chaque vue celui qu'elle avait. */
+  const nommerPartout = () => {
+    const vues = [ed.ou, ...vuesOuVit(hass, brut).filter(autreVue)].map(v => ({ ...v, nom: val.trim() }));
+    let avant = [];
+    const relire = () => { if (ed.rafraichir) ed.rafraichir(); };
+    annulable(tr('Nom changé dans toutes les vues'), () => { avant = poserNoms(brut, vues); relire(); }, () => { poserNoms(brut, avant); relire(); });
+  };
   const valider = (close) => {
-    ed.rename(id, val);
+    if (!partout) ed.rename(id, val);
     if (estPrise && lumiere !== cvEstLumiere(brut)) declarerLumiere(brut, lumiere);
     /* Et on REDESSINE. Le choix d'icône ne passe par aucun état de React : il
      * se lit dans la configuration de la maison, au moment du rendu. Écrit sans
@@ -257,11 +292,12 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
      * « si j'en choisis un ça ne le change pas, l'ancien reste » (27/09). */
     if (peutChoisirIcone && monIcone !== iconeChoisie(brut)) { declarerIcone(brut, monIcone); if (ed.rafraichir) ed.rafraichir(); }
     if (estEntite && choixPiece && choixPiece !== pieceActuelle) { deplacerDansPiece(hass, brut, choixPiece); if (ed.rafraichir) ed.rafraichir(); }
-    if (estEntite) {
+    if (estEntite && !favori) {
       const eps = lireEpingles();
       const etait = eps.some(x => cvId(x) === brut);
       if (etait !== epingle) { const suiv = epingle ? eps.concat(brut) : eps.filter(x => cvId(x) !== brut); cfgSet({ loggia_epingles: suiv.length ? suiv : null }); }
     }
+    if (partout) nommerPartout();
     close();
   };
   // Sans `outline: none` (23/09, plan M7) : posé en style en ligne, il battait
@@ -291,7 +327,7 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
    * en accent plein : là, tout passe en blanc, comme partout ailleurs. */
   const glypheDomaine = (dm, choisi) => {
     if (!dm) return null;
-    const c = choisi ? '#fff' : 'rgb(' + dm.rgb + ')';
+    const c = choisi ? '#fff' : encreDe(dm.rgb);
     return <span style={{ display: 'inline-flex', color: c }}>{dm.prise ? <PlugIcon size={13} /> : dm.ico ? <Ico name={dm.ico} size={14} color={c} /> : <Fi i={dm.fi} size={13} color={c} />}</span>;
   };
   const tousDomaines = DOMAINES_EDITION();
@@ -315,12 +351,13 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ padding: '0 0 8px' }}>
+          <Saisie v={[val, lumiere, monIcone, choixPiece, epingle, partout]} />
           <TitreFeuille style={{ fontSize: 15, fontWeight: 700 }}>{estSection ? tr('Modifier le titre') : tr('Modifier l’entité')}</TitreFeuille>
 
           {peutChoisirIcone && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 14, background: 'var(--o-s1)', border: LISERE }}>
               <span style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: apercuAllume ? 'var(--o-accent-fond)' : 'var(--o-s2)', color: apercuAllume ? '#fff' : 'var(--o-text2)' }}>
-                {icoApercu ? <Ico name={icoApercu} size={24} anime={apercuAllume} /> : <PlugIcon size={22} />}
+                {icoApercu ? <Ico name={icoApercu} size={24} anime={apercuAllume} /> : domActuel && domActuel.fi ? <Fi i={domActuel.fi} size={22} /> : <PlugIcon size={22} />}
               </span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--o-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{val.trim() || origine || nom}</span>
@@ -336,9 +373,21 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
           {/* eslint-disable-next-line jsx-a11y/control-has-associated-label */}
           <input id={nomId} value={val} onChange={(e) => setVal(e.target.value)} placeholder={origine || nom}
             onKeyDown={(e) => { if (e.key === 'Enter') valider(close); }} style={champ} autoFocus />
+          {ailleurs.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <Segment grandir value={partout} onChange={setPartout} label={tr('Où ce nom s’applique')}
+                options={[{ id: false, label: tr('Cette vue') }, { id: true, label: tr('Toutes les vues') }]} />
+            </div>
+          )}
           {!estSection && <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', margin: '6px 2px 0' }}>
-            {tr('Vide : revient à « {n} ». Ce nom ne vaut que pour cette vue ; Home Assistant n’est pas modifié.', { n: origine || nom })}
+            {!partout ? tr('Vide : revient à « {n} ». Ce nom ne vaut que pour cette vue ; Home Assistant n’est pas modifié.', { n: origine || nom })
+              : val.trim() ? tr('S’applique aussi à : {vues}. Home Assistant n’est pas modifié.', { vues: titresAilleurs })
+                : tr('Vide : revient à « {n} » ici, et dans : {vues}.', { n: origine || nom, vues: titresAilleurs })}
           </div>}
+          {/* Un nom déjà choisi ailleurs ne s'efface pas en silence : il se lit ici, avant d'enregistrer. */}
+          <div role="status" style={remplaces.length ? { fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', margin: '4px 2px 0' } : undefined}>
+            {remplaces.length ? tr('Remplace : {noms}.', { noms: remplaces.map(v => v.titre + ' · ' + v.nom).join(', ') }) : ''}
+          </div>
 
           {estEntite && (
             <>
@@ -397,13 +446,13 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
           <input id={identId} value={estEntite ? brut : id} readOnly spellCheck={false} onFocus={(e) => e.target.select()}
             style={{ ...champ, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12.5, color: 'var(--o-text2)' }} />
 
-          {estEntite && (
+          {estEntite && !favori && (
             <FicheRangee premiere titre={tr('Épinglée sur l’accueil')} desc={tr('Apparaît dans les favoris, en plus de sa pièce.')}
               droite={<RmBascule on={epingle} nom={tr('Épinglée sur l’accueil')} onToggle={() => setEpingle(v => !v)} couleur="var(--o-accent)" />} />
           )}
 
           {!estSection && ed.estCompact && prefixe !== 'dev:' && brut.indexOf('zone:') !== 0 && (
-            <FicheRangee titre={tr('Carte compacte')} desc={tr('Une rangée au lieu de deux : icône, nom, état et le contrôle.')}
+            <FicheRangee premiere={favori} titre={tr('Carte compacte')} desc={tr('Une rangée au lieu de deux : icône, nom, état et le contrôle.')}
               droite={<RmBascule on={ed.estCompact(id)} nom={tr('Carte compacte')} onToggle={() => ed.basculerCompact(id)} couleur="var(--o-accent)" />} />
           )}
 
@@ -416,7 +465,10 @@ function CardEditSheet({ ed, id, nom, origine, hass, onClose, piece = null }) {
             </>
           )}
 
-          <div style={{ display: 'flex', gap: 8, marginTop: 20, alignItems: 'center' }}>
+          {onChanger && (
+            <button onClick={() => { valider(close); onChanger(val.trim()); }} style={{ display: 'flex', width: '100%', minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 6, padding: '11px 14px', marginTop: 20, borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 700, background: 'var(--o-s1)', border: LISERE, color: 'var(--o-text1)' }}><Fi i="pencil" size={12} />{tr('Changer la carte')}</button>
+          )}
+          <div style={{ display: 'flex', gap: 8, marginTop: onChanger ? 8 : 20, alignItems: 'center' }}>
             <button onClick={() => { ed.remove(id); close(); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 14px', borderRadius: 14, cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'rgba(var(--o-bad-rgb),.12)', border: '1px solid rgba(var(--o-bad-rgb),.45)', color: 'var(--o-bad)' }}><Fi i="cross-small" size={12} />{tr('Supprimer')}</button>
             <span style={{ flex: 1 }} />
             <button onClick={() => valider(close)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '11px 16px', borderRadius: 14, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' }}><Fi i="plus" size={12} />{tr('Enregistrer')}</button>
@@ -456,7 +508,7 @@ function LigneComposeur({ icone, rgb = 'var(--o-accent-rgb)', nom, sous, on, onT
     <div role="checkbox" aria-checked={on} tabIndex={0} onClick={onToggle}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
       style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '8px 10px', borderRadius: 12, cursor: 'pointer', border: '1px solid ' + (on ? 'rgba(' + rgb + ',.45)' : 'var(--o-bd3)'), background: on ? 'rgba(' + rgb + ',.10)' : 'var(--o-s2)' }}>
-      <span style={{ ...RM_ICO('rgba(' + rgb + ',.16)', 'rgb(' + rgb + ')'), width: 34, height: 34, borderRadius: 11 }}>{icone}</span>
+      <span style={{ ...RM_ICO('rgba(' + rgb + ',.16)', encreDe(rgb)), width: 34, height: 34, borderRadius: 11 }}>{icone}</span>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
         <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sous}</div>

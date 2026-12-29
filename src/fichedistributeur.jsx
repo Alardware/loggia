@@ -54,6 +54,7 @@ import { Fi, Bascule, ListeChoix, cvName } from './ui.jsx';
 import { LOGGIA_INDEX, loggiaEnt, cfgVal, cfgSet, compteOrdinaire } from './state.js';
 import { commanderService } from './actions.js';
 import { premierJourSemaine } from './horloge.js';
+import { vif } from './ambrevif.js';
 import { useOptimiste, useDemandes, enVol } from './optimiste.js';
 import { estRefus, raisonEchec } from './refus.js';
 import { ordreJours, heureValide } from './robots.js';
@@ -257,7 +258,7 @@ function OngletAccueil({ hass, lecture, niveau, reservoirMort, phraseReserve, ba
           </div>
           {!reservoirMort && (
             <div aria-hidden="true" style={{ position: 'relative', height: 8, marginTop: 14, borderRadius: 4, background: 'var(--o-s1)', overflow: 'hidden' }}>
-              <span data-barre="" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: niveau.pct + '%', borderRadius: 4, background: 'var(--o-piece-ambre)' }} />
+              <span data-barre="" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: niveau.pct + '%', borderRadius: 4, background: vif('var(--o-piece-ambre)') }} />
             </div>
           )}
           {/* La question de sa maquette, sous la barre ; son « Annuler » ferme la question, pas la feuille. */}

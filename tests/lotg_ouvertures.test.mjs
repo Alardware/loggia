@@ -151,21 +151,22 @@ test('M9 : l’alerte parle de la bascule, depuis le geste de la poignée — et
 
 /* ── Le dessin ── */
 
-test('M9 : le vantail incliné — ambre, il respire ; une porte « basculée » se dessine ouverte', () => {
+// ASSERTIONS MODIFIÉES (26/12, ADR 0425) : les ouvertures sont en 3D. Le vantail incliné laisse passer la lumière ; il ne « respire » plus :
+// ne bouge que ce qui travaille, et le point ambre de l'état bat déjà.
+test('M9 : le vantail incliné a son image ; une porte « basculée » se dessine ouverte', () => {
   const html = renderToStaticMarkup(createElement(Dessin, { type: 'fenetre', etat: 'basculee', hauteur: 70 }));
   assert.match(html, /data-dessin="fenetre-basculee"/);
-  assert.match(html, /class="o-ouv-respire"/);
-  assert.match(html, /var\(--o-warn\)/);
   assert.doesNotMatch(html, /#[0-9a-fA-F]{3,6}\b/, 'que des jetons de thème');
   assert.match(renderToStaticMarkup(createElement(Dessin, { type: 'porte', etat: 'basculee' })), /data-dessin="porte-ouverte"/);
   assert.match(renderToStaticMarkup(createElement(Dessin, { type: 'fenetre', etat: 'ouverte' })), /data-dessin="fenetre-ouverte"/, 'les autres états ne bougent pas');
 });
 
-test('M9 : le vantail respire à son rythme, et s’immobilise sous « Animations réduites » — de l’appareil comme de Loggia', () => {
+test('M9 : le vantail ne bouge pas ; le point de l’état bat, et s’immobilise sous « Animations réduites »', () => {
   const css = lire('src/index.css');
-  assert.match(css, /\.o-ouv-respire \{ animation: o-ouv-respire 3\.6s ease-in-out infinite; \}/);
-  assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { .o-ouv-respire { animation: none; } }'));
-  assert.ok(css.includes('html.loggia-calme .o-ouv-respire { animation: none; }'));
+  assert.doesNotMatch(css, /o-ouv-respire/);
+  // ASSERTION MODIFIÉE (26/12, ADR 0427) : ce qui bat est le disque derrière le point (`::before`), joué par la carte graphique ; il s'arrête toujours.
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce) { .o-ouv-pouls::before { animation: none; } }'));
+  assert.ok(css.includes('html.loggia-calme .o-ouv-pouls::before { animation: none; }'));
 });
 
 /* ── La tuile, montée ── */

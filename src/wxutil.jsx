@@ -12,8 +12,9 @@
  * plutot que servies depuis  : la demo et une installation neuve les
  * ont aussi. */
 import { meteoAnimee } from './calme.js';
-import { memo, useEffect, useRef, useSyncExternalStore } from 'react';
+import { memo, Suspense, useEffect, useRef, useSyncExternalStore } from 'react';
 import { memesProps } from './memes.js';
+import { lazyRecharge } from './recharge.js';
 /* Le jeu SOMBRE en fichiers lui aussi (04/11) : 26 Ko de dessins dans le boot, qui n'avait plus que 2 Ko de
  * marge. Une image météo arrive par sa propre requête, comme le jeu clair depuis le 25/10. */
 import wxClearDay from './assets/wx/clear-day.svg?no-inline';
@@ -152,6 +153,10 @@ const IcoFigee = memo(function IcoFigee({ src, size, nom }) {
 }, memesProps);
 IcoFigee.displayName = 'IcoFigee'; // esbuild renomme la fonction gardée (« IcoFigee2 ») : le nom reste lisible.
 
+/* La même, en calques que la carte graphique joue seule (wxcouches.jsx, ADR 0427). Ce qu'on lui confie est l'icône
+ * d'avant : elle la montre tant que les calques ne sont pas prêts, et pour le vent, qui ne se sépare pas. */
+const IcoCalques = lazyRecharge(() => import('./wxcouches.jsx'), { decor: true });
+
 /* L'icône météo.
  *
  * `anime` à faux la fige. Retour du 20/09 (« il y a un truc qui clignote ») :
@@ -171,7 +176,8 @@ export function WeatherIco({ wx, size = 42, anime = true }) {
   const nom = nomMeteo(WX_METEO[wx] ? wx : 'clouds');
   // « Ciel animé » coupé ou animations réduites : l'icône ne bouge plus non plus (audit des thèmes du 13/11, V4).
   if (!anime || REDUCE_MOTION || !meteoAnimee()) return <IcoFigee src={src} size={size} nom={nom} />;
-  return <img src={src} alt={nom} className="o-wx-ico" width={size} height={size} style={{ pointerEvents: 'none', display: 'block' }} />;
+  const image = <img src={src} alt={nom} className="o-wx-ico" width={size} height={size} style={{ pointerEvents: 'none', display: 'block' }} />;
+  return <Suspense fallback={image}><IcoCalques src={src} size={size} nom={nom}>{image}</IcoCalques></Suspense>;
 }
 
 // Mappe une condition météo HA → mode d'effet WeatherFx (suit l'entité).

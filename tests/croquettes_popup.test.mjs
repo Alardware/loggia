@@ -115,7 +115,8 @@ test('une vue « croquettes » mémorisée, ou ?vue=croquettes, retombe sur l’
   // L'amorce pose `?vue=…` dans la session telle quelle : c'est la lecture
   // de la vue au premier rendu qui doit refuser une vue partie.
   assert.match(lire('src', 'main.jsx'), /sessionStorage\.setItem\('loggia-vue', vu\)/);
-  const init = morceau('const [view, setView] = useState(() => {', '\n  });');
+  // ASSERTION MODIFIÉE (24/12, ADR 0417) : la vue se pose par `allerVue`, qui tient le bouton Retour ; l'état s'appelle `poserVue`.
+  const init = morceau('const [view, poserVue] = useState(() => {', '\n  });');
   const corps = init.slice(init.indexOf('{', init.indexOf('=>')) + 1, init.lastIndexOf('}'));
   const lireVue = (memo) => new Function('window', 'vueRendue', corps)({ sessionStorage: { getItem: () => memo } }, vueRendue);
   assert.equal(lireVue('croquettes'), 'accueil', 'un onglet qui avait mémorisé la vue s’ouvrirait sur un écran vide');

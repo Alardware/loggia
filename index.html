@@ -38,6 +38,120 @@
       } catch (e) { /* stockage refusé : on garde le sombre, comme avant */ }
     })();
   </script>
+  <!-- Un démarrage raté se DIT (audit des utilisateurs du 24/12, U1 ; ADR 0417).
+
+       Un fichier de Loggia qui n'arrivait pas — Home Assistant qui redémarre, un réseau faible, une mise à jour en
+       cours — laissait le squelette douze secondes, puis un écran vide, sans un mot ni un bouton : sur une tablette
+       murale, jusqu'à ce que quelqu'un la relance. Ce script vit ici parce que c'est justement le code de Loggia qui
+       manque : il n'attend rien, n'importe rien, et porte ses sept langues (tests/demarrage_rate_2412.test.mjs les tient
+       d'accord avec les catalogues).
+
+       Trois cas : un fichier manque — on réessaie tout seul, et la page ne repart QUE si le serveur la sert, elle et ses
+       fichiers (recharger plus tôt remplacerait cet écran par la page d'erreur du navigateur, où plus rien ne réessaie) ;
+       Loggia s'est arrêtée sur une erreur — le bouton seul, avec le détail ; rien ne s'est dessiné en douze secondes —
+       « plus de temps que prévu », et cet écran s'efface dès que Loggia arrive. -->
+  <script>
+    (function () {
+      var T = {
+        fr: { titre: 'Loggia n’a pas pu démarrer', ha: 'Un fichier n’est pas arrivé de Home Assistant.', fichier: 'Un fichier n’est pas arrivé.', essai: 'Nouvel essai dans {n} s.', encours: 'Nouvel essai…', erreur: 'Une erreur l’empêche de s’ouvrir.', titreLent: 'Loggia met plus de temps que prévu', lent: 'Le réseau est peut-être lent. Vous pouvez attendre, ou réessayer.', bouton: 'Réessayer', ouvrir: 'Ouvrir Home Assistant' },
+        en: { titre: 'Loggia could not start', ha: 'A file did not arrive from Home Assistant.', fichier: 'A file did not arrive.', essai: 'Trying again in {n} s.', encours: 'Trying again…', erreur: 'An error is keeping it from opening.', titreLent: 'Loggia is taking longer than expected', lent: 'The network may be slow. You can wait, or try again.', bouton: 'Try again', ouvrir: 'Open Home Assistant' },
+        de: { titre: 'Loggia konnte nicht starten', ha: 'Eine Datei ist nicht von Home Assistant angekommen.', fichier: 'Eine Datei ist nicht angekommen.', essai: 'Neuer Versuch in {n} s.', encours: 'Neuer Versuch…', erreur: 'Ein Fehler verhindert das Öffnen.', titreLent: 'Loggia braucht länger als erwartet', lent: 'Das Netz ist vielleicht langsam. Du kannst warten oder es erneut versuchen.', bouton: 'Erneut versuchen', ouvrir: 'Home Assistant öffnen' },
+        nl: { titre: 'Loggia kon niet starten', ha: 'Een bestand is niet aangekomen van Home Assistant.', fichier: 'Een bestand is niet aangekomen.', essai: 'Nieuwe poging over {n} s.', encours: 'Nieuwe poging…', erreur: 'Een fout verhindert het openen.', titreLent: 'Loggia doet er langer over dan verwacht', lent: 'Het netwerk is misschien traag. Je kunt wachten of het opnieuw proberen.', bouton: 'Opnieuw proberen', ouvrir: 'Home Assistant openen' },
+        it: { titre: 'Loggia non è riuscita ad avviarsi', ha: 'Un file non è arrivato da Home Assistant.', fichier: 'Un file non è arrivato.', essai: 'Nuovo tentativo tra {n} s.', encours: 'Nuovo tentativo…', erreur: 'Un errore le impedisce di aprirsi.', titreLent: 'Loggia impiega più tempo del previsto', lent: 'La rete è forse lenta. Puoi aspettare o riprovare.', bouton: 'Riprova', ouvrir: 'Apri Home Assistant' },
+        es: { titre: 'Loggia no ha podido iniciarse', ha: 'Un archivo no ha llegado desde Home Assistant.', fichier: 'Un archivo no ha llegado.', essai: 'Nuevo intento en {n} s.', encours: 'Nuevo intento…', erreur: 'Un error le impide abrirse.', titreLent: 'Loggia tarda más de lo previsto', lent: 'Puede que la red vaya lenta. Puedes esperar o reintentar.', bouton: 'Reintentar', ouvrir: 'Abrir Home Assistant' },
+        pl: { titre: 'Loggia nie mogła się uruchomić', ha: 'Plik nie dotarł z Home Assistant.', fichier: 'Plik nie dotarł.', essai: 'Kolejna próba za {n} s.', encours: 'Kolejna próba…', erreur: 'Błąd uniemożliwia otwarcie.', titreLent: 'Loggia uruchamia się dłużej niż zwykle', lent: 'Sieć może być wolna. Możesz poczekać lub spróbować ponownie.', bouton: 'Spróbuj ponownie', ouvrir: 'Otwórz Home Assistant' }
+      };
+      /* La langue de Loggia, comme l'amorce la devine (`langueProbable`, main.jsx). */
+      function code() {
+        function lire(k) { try { var v = localStorage.getItem(k); if (v == null) return null; try { return JSON.parse(v); } catch (e) { return v; } } catch (e) { return null; } }
+        var c = lire('loggia-langue') || 'auto';
+        if (c === 'auto') c = lire('loggia-langue-active') || navigator.language || 'fr';
+        c = String(c).slice(0, 2).toLowerCase();
+        return T[c] ? c : 'fr';
+      }
+      var PAUSES = [8, 8, 15, 30];
+      var boite = null, suite = null, tour = 0, reste = 0, minuterie = 0, occupe = false, mots = null, veilleur = null;
+      function dessinee() { var r = document.getElementById('root'); return !!(r && r.childNodes.length); }
+      function el(nom, classe, texte) { var n = document.createElement(nom); if (classe) n.className = classe; if (texte) n.textContent = texte; return n; }
+      function retirer() {
+        clearTimeout(minuterie);
+        if (veilleur) { veilleur.disconnect(); veilleur = null; }
+        if (boite && boite.parentNode) boite.parentNode.removeChild(boite);
+        boite = null; suite = null;
+        document.documentElement.classList.remove('loggia-panne');
+      }
+      /* La page ET les fichiers qu'elle nomme sont-ils servis ? Sans cache : celui du redémarrage tromperait. */
+      function servie() {
+        var o = { cache: 'no-store', credentials: 'same-origin' };
+        return fetch(location.href, o).then(function (r) { return r.ok ? r.text() : null; }).then(function (h) {
+          if (h == null) return false;
+          var f = [], m, re = /(?:src|href)="([^"]+\.js)"/g;
+          while ((m = re.exec(h))) f.push(new URL(m[1], location.href).href);
+          return Promise.all(f.map(function (u) {
+            return fetch(u, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok || r.status === 405; });
+          })).then(function (l) { return l.every(Boolean); });
+        }).catch(function () { return false; });
+      }
+      function attendre() {
+        if (!suite) return;
+        if (reste <= 0) { essayer(); return; }
+        suite.textContent = ' ' + mots.essai.replace('{n}', reste);
+        reste -= 1;
+        minuterie = setTimeout(attendre, 1000);
+      }
+      function essayer() {
+        if (occupe) return;
+        occupe = true; clearTimeout(minuterie);
+        if (suite) suite.textContent = ' ' + mots.encours;
+        servie().then(function (oui) {
+          occupe = false;
+          if (oui) { location.reload(); return; }
+          tour += 1; reste = PAUSES[Math.min(tour, PAUSES.length - 1)];
+          attendre();
+        });
+      }
+      function montrer(raison, detail) {
+        if (dessinee() || (boite && raison === 'lent')) return;
+        retirer();
+        var c = code(), dansHa = window !== window.top;
+        mots = T[c];
+        boite = el('div', 'o-panne-page'); boite.lang = c;
+        boite.appendChild(el('h1', '', raison === 'lent' ? mots.titreLent : mots.titre));
+        var p = el('p'), dit = el('span', '', raison === 'fichier' ? (dansHa ? mots.ha : mots.fichier) : mots[raison]);
+        dit.setAttribute('role', 'alert');
+        suite = el('span');
+        p.appendChild(dit); p.appendChild(suite); boite.appendChild(p);
+        if (detail) boite.appendChild(el('code', '', detail));
+        var b = el('button', '', mots.bouton); b.type = 'button'; b.onclick = essayer; boite.appendChild(b);
+        /* `/profile` et non `/` : la page d'accueil de Home Assistant peut être Loggia elle-même. */
+        if (dansHa) { var a = el('a', '', mots.ouvrir); a.href = '/profile'; a.target = '_top'; boite.appendChild(a); }
+        document.body.appendChild(boite);
+        document.documentElement.classList.add('loggia-panne');
+        if (window.MutationObserver) {
+          veilleur = new MutationObserver(function () { if (dessinee()) retirer(); });
+          veilleur.observe(document.getElementById('root'), { childList: true });
+        }
+        if (raison !== 'fichier') return;
+        /* Déjà rechargée à l'instant et encore en panne : on espace, pour ne pas tourner en rond. */
+        var n = window.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+        tour = n && n.type === 'reload' ? PAUSES.length - 1 : 0;
+        reste = PAUSES[tour];
+        attendre();
+      }
+      /** L'amorce y envoie son erreur (main.jsx). */
+      window.__loggiaPanne = function (e) {
+        var t = String((e && e.message) || e || '');
+        var manque = /dynamically imported module|module script failed|Unable to preload/i.test(t);
+        montrer(manque ? 'fichier' : 'erreur', manque ? '' : t.slice(0, 300));
+      };
+      /* Le fichier d'amorce lui-même : personne d'autre ne peut le dire. En capture, l'échec d'une balise ne remonte pas. */
+      window.addEventListener('error', function (e) {
+        var s = e && e.target;
+        if (s && s.tagName === 'SCRIPT' && s.type === 'module') montrer('fichier', '');
+      }, true);
+      setTimeout(function () { montrer('lent', ''); }, 12000);
+    })();
+  </script>
   <!-- Polices auto-hébergées (public/fonts) : dashboard fonctionnel sans internet.
        La variante PLEINE des icones (uicons-solid) n'est pas chargee : toutes les
        classes de Loggia sont baties en `fi fi-rr-` (icones.jsx, ui.jsx,
@@ -123,6 +237,16 @@
       .o-squelette-page .osp-rail span + span { height: 236px; }
     }
     @media (min-width: 1440px) { .osp-rail { flex-basis: 346px; } }
+    html.loggia-panne .o-squelette-page { display: none; }
+    .o-panne-page { position: fixed; inset: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; text-align: center; background: var(--o-bggrad, var(--o-bg, #0d1118)); color: var(--o-text, #eef2f8); font-family: var(--o-font, sans-serif); }
+    .o-panne-page h1 { margin: 0; font: italic 500 28px/1.2 var(--o-serif, serif); }
+    .o-panne-page p { margin: 14px 0 0; max-width: 300px; font-size: 16px; line-height: 1.4; color: var(--o-text2, #a9b4c6); }
+    .o-panne-page code { margin-top: 14px; max-width: 520px; max-height: 96px; overflow: auto; overflow-wrap: anywhere; font-size: 12px; color: var(--o-text3, #8a96aa); }
+    /* Le thème n'a pas encore ajusté l'accent (contraste.js) : foncé d'un cran, le texte blanc s'y lit (4,5:1). */
+    .o-panne-page button { margin-top: 22px; min-height: 48px; padding: 0 26px; border: 0; border-radius: 14px; background: #3f6fd1; background: color-mix(in srgb, var(--o-accent-fond, #3f6fd1) 84%, #000);
+      color: #fff; font: 700 16px/1 var(--o-font, sans-serif); cursor: pointer; }
+    .o-panne-page a { margin-top: 8px; padding: 12px; font-size: 14px; color: var(--o-text2, #a9b4c6); text-decoration: none; }
     @media (min-width: 821px) and (pointer: fine) {
       .o-squelette-page .osp-nav { display: none; }
       .osp-cote { display: flex; flex-direction: column; flex: 0 0 263px; padding: 22px 12px; border-right: 1px solid var(--o-bd3, rgba(128, 128, 128, .12)); }

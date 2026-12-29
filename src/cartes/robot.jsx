@@ -209,7 +209,7 @@ function RoomRobotCard({ id, hass, onOpen, label = null }) {
         {pile != null && <ChiffreNommeHaut v={pile} nom={tr('Batterie')} couleur={couleur} />}
       </div>
       {/* La rangée du milieu, sous la plaque : le nom et la phrase à gauche — sur une carte étroite, toute la largeur, la phrase
-        * de 12 à 10,5 px selon sa longueur (`--o-n`) —, la batterie nommée de la carte large à droite. */}
+        * de 12 à 11 px selon sa longueur (`--o-n`) —, la batterie nommée de la carte large à droite. */}
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}
       <div style={RM_MILIEU}>

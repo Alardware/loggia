@@ -36,6 +36,7 @@ import {
 } from '../systemecalc.js';
 import { CARTE_MAISON, ICONE_CARTE, NOM_CARTE, SOUS_CARTE, LISERE } from '../styles.js';
 import { uniteTemp, versCelsius } from '../unites.js';
+import { vif } from '../ambrevif.js';
 
 /* Le gabarit des cartes de la maison, repris de `RM_CARD` (App.jsx) : l'icone
  * en haut a gauche, la metrique ou la bascule en haut a droite, le titre SOUS
@@ -241,7 +242,7 @@ function PanneauCharge({ series, releve }) {
           <div className="sys-barres-cadre">
             <div className="sys-barres" role="img" aria-label={s.nom + ' · ' + tr('60 dernières minutes')}>
               {vals.map((v, i) => (
-                <span key={i} style={{ flex: 1, minWidth: 0, borderRadius: 3, height: v == null ? 2 : Math.max(3, v / haut * 100) + '%', background: v == null ? 'var(--o-bd1)' : i === vals.length - 1 ? s.couleur : 'rgba(' + s.rgb + ',.5)' }} />
+                <span key={i} style={{ flex: 1, minWidth: 0, borderRadius: 3, height: v == null ? 2 : Math.max(3, v / haut * 100) + '%', background: v == null ? 'var(--o-bd1)' : i === vals.length - 1 ? vif(s.couleur) : 'rgba(' + s.rgb + ',.5)' }} />
               ))}
             </div>
           </div>
@@ -389,7 +390,7 @@ function PanneauJournal({ journal, indisponible, haut = null }) {
             return (
               <div key={l.t + ':' + i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '9px 0' }}>
                 <span style={{ minWidth: 38, flexShrink: 0, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', marginTop: 2, whiteSpace: 'nowrap' }}>{heureCourte(l.t)}</span>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: col, flexShrink: 0, marginTop: 5 }} />
+                <span style={{ width: 7, height: 7, borderRadius: '50%', background: vif(col), flexShrink: 0, marginTop: 5 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.titre}</div>
                   {/* Deux lignes au plus : au telephone, une seule coupait le message avant son sens. */}
@@ -577,7 +578,7 @@ function SystemeContent({ hass, onNav = null }) {
     muettes: integrationsTombees(S, LOGGIA_INDEX && LOGGIA_INDEX.entityMeta, 3, maintenant),
     bruyantes: admin ? bruit.frequentes : [],
     majEnAttente: admin ? Object.keys(S).filter(id => id.indexOf('update.') === 0 && S[id].state === 'on').length : 0,
-    piles: admin ? pilesASignaler(veilles && veilles.signales) : 0,
+    piles: admin ? pilesASignaler(veilles && veilles.signales, S) : 0,
   });
   const nbPoints = aRegarder(points);
   const voir = (zone) => {
@@ -625,7 +626,7 @@ function SystemeContent({ hass, onNav = null }) {
         </div>
         <span style={{ flex: 1 }} />
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', background: nbPoints ? 'rgba(var(--o-warn2-rgb),.14)' : 'rgba(var(--o-ok-rgb),.14)', color: nbPoints ? 'var(--o-warn2)' : 'var(--o-ok)' }}>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: nbPoints ? 'var(--o-warn2)' : 'var(--o-ok)' }} />{nbPoints ? trN(nbPoints, '{n} point à regarder', '{n} points à regarder') : tr('Tout fonctionne')}
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: nbPoints ? vif('var(--o-warn2)') : 'var(--o-ok)' }} />{nbPoints ? trN(nbPoints, '{n} point à regarder', '{n} points à regarder') : tr('Tout fonctionne')}
         </span>
         <span className="sys-releve" style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', whiteSpace: 'nowrap' }}>{tr('Rafraîchi')} {ilYA}</span>
         <button type="button" onClick={rafraichir} aria-label={tr('Rafraîchir')} title={tr('Rafraîchir')} style={BOUTON_TETE}><Fi i="refresh" size={14} /></button>

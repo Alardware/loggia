@@ -272,14 +272,15 @@ test('vue personnalisée en édition : la TUILE des autres vues, pas une carte i
 
 test('la galerie d’ajout : l’aperçu ne se tabule pas dans le bouton du choix', () => {
   const g = fonction('CarteApercu');
-  assert.ok(g.includes(`<span className="o-cvfit" inert="" style={{ display: 'block', height: h, pointerEvents: 'none',`), 'l’aperçu porte encore ses commandes dans le bouton');
+  assert.ok(g.includes(`<span className="o-cvfit" inert="" style={{ display: 'block', margin: 'auto 0', height: h, pointerEvents: 'none',`), 'l’aperçu porte encore ses commandes dans le bouton');
   // Relecture du lot 13 (04/10) : `ouvrir: null` ne suffisait pas — la carte
   // riche (`dc.card`) ferme sur son propre geste et pose sa surface ; la chip,
   // la caméra, l'alarme, le volet gardent leurs boutons : autant de <button>
   // dans le <button> du choix. Le choix n'englobe donc plus l'aperçu.
   const sans = g.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.deepEqual(boutons(sans).map(b => balise(sans, b).slice(0, 60)), [], 'le choix est redevenu un bouton qui englobe l’aperçu');
-  const racine = g.indexOf(`<div className="o-apercu" style={{ position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center',`);
+  // ASSERTION MODIFIÉE (24/12, U14, ADR 0418) : l'aperçu se centre sous son titre (`margin: auto 0`), le titre reste en haut.
+  const racine = g.indexOf(`<div className="o-apercu" style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%',`);
   assert.ok(racine >= 0, 'la racine : positionnée pour la surface, et l’aperçu centré quand la rangée l’étire, comme le faisait le bouton');
   const s = g.indexOf('<Surface popup={false} onClick={onClick} label={lbl} aria-pressed={actif} style={{ inset: -1 }} />');
   assert.ok(s > racine && s < g.indexOf('<span className="o-cvfit"'), 'la surface du choix manque, ou suit l’aperçu : le premier focus d’une feuille irait à un bouton inerte');

@@ -555,7 +555,8 @@ test('la démo porte chaque point du lot : emplacements, frise, pente, journal b
   a("chemin === 'config/core/check_config'");
   a("backup: { create_automatic: { fields: [] } }");
   a("reload_config_entry: { fields: ['entry_id'] }, reload_all: { fields: [] }");
-  a("'bat:demo_detecteur_entree'");
+  // ASSERTION MODIFIÉE (24/12, U11, ADR 0418) : de vraies piles de la démo, que l'Accueil nomme et ouvre.
+  a("'bat:sensor.pile_porte_entree'");
   a("domaine === 'backup' && service === 'create_automatic'");
   // Le détail, sur les vraies fonctions de la démo : la frise a ses trois états, la pente un verdict, le journal deux bruyantes.
   const src = d.slice(d.indexOf('const JOURS_SANS_SAUVEGARDE_DEMO'), d.indexOf('function logbookDemo'));

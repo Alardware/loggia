@@ -51,11 +51,13 @@ import { useVueLecteur, BRIQUES_MEDIA, RoomMediaCard } from '../cartes/media.jsx
 import { hassQuiConnait, dehorsDe, horsPiece, nonJugee, useVueMesure, estMesure, RoomMesureCard, lireNombre } from '../cartes/mesure.jsx';
 import { RoomPlantCard } from '../cartes/plante.jsx';
 import { useDemandeCoupure, RoomPriseCard } from '../cartes/prise.jsx';
+import { useQuestionSirene } from '../confirmersirene.js';
 import { useVueRobot, localiserRobot, plaqueRobot, RoomRobotCard } from '../cartes/robot.jsx';
 import { RoomVoletCard, RoomCoverCard } from '../cartes/volet.jsx';
 import { useSeconde, armChips, texteDate, CV_CADRE, FAN_FR, CvAlarm, CvCard, cvIcoEntite, FeuilleCalendrier, CamSheet, PlugIcon, SaisieCodeAlarme, OUVRANT_DCS } from '../cartescustom/cartes.jsx';
 import { annulable } from '../annuler.js';
 import { lireUneFois } from '../historiquegroupe.js';
+import { vif } from '../ambrevif.js';
 /* L'aide d'une panne (06/11, étape 9) se charge à la demande (lot C, ADR 0405) : seulement pour une entité qui ne répond plus — la
  * règle d'aidepanne.jsx, que rien d'autre au démarrage n'a besoin de lire. */
 const AidePanneDifferee = lazyRecharge(() => import('../aidepanne.jsx').then(m => ({ default: m.AidePanne })));
@@ -516,6 +518,8 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
   const gs = useGardeSwitch(hass && hass.states, id, dom === 'switch');
   const [demande, setDemande] = useDemandeCoupure(allume);
   const enDemande = gs.garde && allume && demande;
+  // Une sirène demande un second appui avant de sonner (24/12, U3) : la question prend la place du nom, comme celle d'une prise.
+  const qs = useQuestionSirene(id, st, allume);
   let controle = null, wrap = false;
   if ((dom === 'switch' || dom === 'input_boolean' || dom === 'siren') && enPanne(id, st)) {
     // Muet — `unavailable` OU `unknown` (`enPanne`, la règle des cartes ; audit du 19/10, point 3) : il se lit, il ne se commande pas.
@@ -523,6 +527,7 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
   } else if (dom === 'switch' || dom === 'input_boolean' || dom === 'siren') {
     const on = allume;
     const basculer = () => {
+      if (!qs.passe()) return;
       const geste = appuiBascule({ on, garde: gs.garde, enDemande });
       if (geste === 'demander') { setDemande(true); return; }
       setDemande(false);
@@ -619,7 +624,7 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', opacity: mort ? .5 : 1, flexWrap: wrap ? 'wrap' : 'nowrap' }}>
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{enDemande ? tr('Couper la prise ?') : label}</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{enDemande ? tr('Couper la prise ?') : qs.posee ? tr('Déclencher la sirène ?') : label}</span>
       {controle}
       {surEpingle && (
         <button onClick={() => surEpingle(id)} title={epingle ? tr('Désépingler') : tr('Épingler sur la carte')} aria-pressed={epingle}
@@ -692,13 +697,13 @@ function CadranGradue({ pct, valeur, unite, couleur, taille = 126, traits = 60 }
           const t = ang(i), on = i < actifs;
           return <line key={i} x1={C + RI * Math.cos(t)} y1={C + RI * Math.sin(t)}
             x2={C + RE * Math.cos(t)} y2={C + RE * Math.sin(t)}
-            stroke={on ? couleur : 'var(--o-bd1)'} strokeWidth="2.4" strokeLinecap="round"
+            stroke={on ? vif(couleur) : 'var(--o-bd1)'} strokeWidth="2.4" strokeLinecap="round"
             style={{ transition: 'stroke var(--o-dur) var(--o-courbe)' }} />;
         })}
         {/* La pastille : elle dit ou on en est sans compter les traits. */}
         {p > 0 && (() => { const t = ang(actifs - 1), r = (RE + RI) / 2;
           return <circle cx={C + r * Math.cos(t)} cy={C + r * Math.sin(t)} r="6"
-            fill={couleur} stroke="var(--o-s2, var(--o-bg2))" strokeWidth="3" />; })()}
+            fill={vif(couleur)} stroke="var(--o-s2, var(--o-bg2))" strokeWidth="3" />; })()}
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0 }}>
         <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1 }}>{valeur}</div>
@@ -1051,7 +1056,7 @@ function Courbe24({ points: lus, couleur = 'var(--o-accent)', unite = '' }) {
         {chemin ? (
           <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
             <path d={aire} fill={hx(couleur, .12)} />
-            <path d={chemin} fill="none" stroke={couleur} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+            <path d={chemin} fill="none" stroke={vif(couleur)} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
           </svg>
         ) : (
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 500, color: 'var(--o-text3)' }}>

@@ -142,7 +142,8 @@ test('toutes les familles de cartes demandent l’icône choisie', () => {
     // Le thermostat et le fil pilote (cartes 1a) : plus de flamme à la chauffe, un seul glyphe chacun.
     ['le climat', '<GlypheCarte id={id} size={17}><Fi i="thermometer-half"'],
     ['le fil pilote', "<GlypheCarte id={'zone:' + zone.id} size={17}><Fi i=\"heat\""],
-    ['le volet', "<GlypheCarte id={id} size={18}><Ico name={(a.device_class === 'garage'"],
+    // ASSERTION MODIFIÉE (26/12, ADR 0425) : un portail a son icône, plus celle du garage.
+    ['le volet', "<GlypheCarte id={id} size={18}><Ico name={a.device_class === 'gate' ? 'gate' : a.device_class === 'garage'"],
     // La carte du volet (cartes 1a) : son icône choisie suit l'état (25/10).
     ['la carte du volet', '<GlypheCarte id={id} size={17} selon={(n) => iconeSelonEtat(n, vue)}><Fi i={vue.glyphe}'],
     // ASSERTION MODIFIÉE (chantier Médias, tâche 4 ; M5) : la carte d'un lecteur est celle de sa maquette ; son glyphe (écran ou enceinte) vient de `glypheLecteur` (lecteur.js), l'icône choisie toujours devant.
@@ -154,7 +155,8 @@ test('toutes les familles de cartes demandent l’icône choisie', () => {
 
 test('un dessin ne bouge que là où quelque chose travaille', () => {
   const ico = readFileSync(join(RACINE, 'src', 'icones.jsx'), 'utf8');
-  assert.ok(ico.includes("className={anime ? undefined : 'o-ico-fige'}"), 'un dessin s’anime désormais partout, y compris dans la grille de choix');
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : sur la carte d'un appareil en programme, il bouge au ralenti (`anime="lent"`).
+  assert.ok(ico.includes("className={anime === 'lent' ? 'o-ico-lent' : anime ? undefined : 'o-ico-fige'}"), 'un dessin s’anime désormais partout, y compris dans la grille de choix');
   assert.ok(ico.includes('anime = false'), 'le défaut n’est plus le repos');
   // Le trace est AGRANDI dans sa boite : un appareil du catalogue tient dans
   // 16 a 19 unites sur 24, la ou un glyphe de la fonte remplit son cadratin.
@@ -216,13 +218,14 @@ test('la fiche cherche, range par famille, et se souvient des dernières', () =>
   for (const [quoi, code, bout] of [
     ['une pièce', fp, '<ChoixIcone valeur={icone} onChoisir={setIcone} suggerees={ICONES_PIECE}'],
     // ASSERTION MODIFIÉE (contre-relecture du lot 3 des capteurs) : la fiche d'un scénario est chargée à la demande — fichescenario.jsx.
-    ['un scénario', readFileSync(new URL('../src/fichescenario.jsx', import.meta.url), 'utf8'), '<ChoixIcone valeur={s.icone} onChoisir={(ic) => maj({ icone: ic })} suggerees={ICONES_SCENARIO} />'],
+    ['un scénario', readFileSync(new URL('../src/fichescenario.jsx', import.meta.url), 'utf8'), '<ChoixIcone valeur={s.icone} onChoisir={(ic) => maj({ icone: ic })} suggerees={ICONES_SCENARIO} noms={nomsIcones} />'], // ASSERTION MODIFIÉE (27/12, ADR 0430) : et le nom de ses quarante icônes.
   ]) assert.ok(code.includes(bout), 'la fiche d’' + quoi + ' garde l’ancienne grille');
 
   /* La recherche cherche dans TOUTE la bibliothèque, et passe devant la
    * famille ouverte : on tape « lave » sans se demander sous quel onglet le
    * lave-vaisselle a été rangé. */
-  assert.ok(f.includes('if (cherche) return chercherIcones(q);'), 'la recherche ne passe pas devant la famille');
+  // ASSERTION MODIFIÉE (27/12, ADR 0430) : elle connaît aussi les noms que la fiche donne à ses icônes.
+  assert.ok(f.includes('if (cherche) return chercherIcones(q, nomsDonnes || {});'), 'la recherche ne passe pas devant la famille');
   const c = app.slice(app.indexOf('function chercherIcones('), app.indexOf('\n}', app.indexOf('function chercherIcones(')));
   assert.ok(c.includes('sansAccents(nomIcone(c))') && c.includes('sansAccents(legendeIcone(c))'),
     'la recherche ignore le nom du dessin : « lave » ne trouverait pas `dishwasher`');

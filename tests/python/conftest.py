@@ -217,3 +217,26 @@ def creer_store(store_module):
         return magasin
 
     return fabrique
+
+
+class VueAppareils:
+    """`device_registry.devices` tel que Home Assistant le rend depuis 2026.9 : on
+    le PARCOURT, et il rend les appareils. S'en servir comme d'un dictionnaire y
+    est deprecie, lent, et disparaitra (ADR 0436) : ici, c'est un echec."""
+
+    def __init__(self, par_id):
+        self._par_id = par_id
+
+    def __iter__(self):
+        return iter(list(self._par_id.values()))
+
+    def __len__(self):
+        return len(self._par_id)
+
+    def __getitem__(self, cle):
+        raise AssertionError("device_registry.devices lu comme un dictionnaire : appareils_par_id (ADR 0436)")
+
+    def __getattr__(self, nom):
+        if nom.startswith("_"):
+            raise AttributeError(nom)
+        raise AssertionError(f"device_registry.devices.{nom} : appareils_par_id (ADR 0436)")

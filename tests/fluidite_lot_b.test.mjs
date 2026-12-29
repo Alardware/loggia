@@ -44,5 +44,7 @@ test('le calendrier attend d’approcher de l’écran ; l’historique part ave
   assert.ok(E.includes('<QuandVisible hauteur={280}>') && E.includes("rootMargin: '400px 0px'"));
   assert.ok(E.includes("import('./energiehisto.jsx').catch(() => {});"));
   const V = lire('vues/simples.jsx');
-  assert.ok(V.includes("import('../views/energie.jsx').catch(() => {});") && V.includes('c.saveData') && V.includes('requestIdleCallback'));
+  // ASSERTION MODIFIÉE (27/12, ADR 0433) : Énergie se prépare après Objets et Scénarios, chacune à son moment calme.
+  assert.ok(V.includes("const etapes = [ObjetsView.preparer, ScenariosView.preparer, () => import('../views/energie.jsx')];") && V.includes('c.saveData') && V.includes('requestIdleCallback'));
+  assert.ok(V.includes('if (f) f().catch(() => {}).then(() => auCalme(suivante));'), 'l’une après l’autre, un échec ne dit rien');
 });

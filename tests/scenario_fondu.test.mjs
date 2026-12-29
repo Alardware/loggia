@@ -116,7 +116,8 @@ test('toutes les puces choisies de la fiche sont en bleu plein ; la teinte reste
   }
   const ambre = choisies.find(b => texteDe(b) === 'Ambre');
   const point = []; parcourir(ambre, e => { if (e.type === 'span' && e.props['aria-hidden'] === 'true') point.push(e); });
-  assert.equal(point[0].props.style.background, 'var(--o-piece-ambre)', 'la teinte, en petit repère');
+  // ASSERTION MODIFIÉE (25/12, ADR 0419) : le point de la teinte est un remplissage, donc l'ambre vif.
+  assert.equal(point[0].props.style.background, 'var(--o-piece-ambre-vif, var(--o-piece-ambre))', 'la teinte, en petit repère');
   // Pas choisie : le fond de la fiche, jamais la teinte du scénario.
   const libre = f.puce('Pièces de vie');
   assert.equal(libre.props['aria-pressed'], false);

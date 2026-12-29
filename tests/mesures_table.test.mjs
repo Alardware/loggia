@@ -65,7 +65,7 @@ test('§ 3 : la barre d’une carte — une bande par zone, la zone où l’on e
   assert.deepEqual(b.zones.map(z => z.bon), [true, true, false, false, false]);
   assert.equal(Math.round(b.zones.reduce((s, z) => s + z.part, 0)), 100, 'les bandes couvrent toute l’échelle');
   assert.equal(b.i, 4);
-  assert.equal(b.pos, 95.2, '(1 659 − 850) / (1 700 − 850)');
+  assert.equal(b.pos, 89.9, '(1 659 − 400) / (1 800 − 400)'); // ASSERTION MODIFIÉE (26/12, ADR 0424) : la jauge part de l'air du dehors.
   // ASSERTION MODIFIÉE (planche du 11/12) : sous la barre, l'insécable ordinaire remplace l'espace fine des milliers (1 px en Manrope 11 px).
   assert.deepEqual(b.reperes.map(r => r.t), [900, 1150, 1400, 1600].map(n => n.toLocaleString('fr-FR').replace(/\u202F/g, '\u00A0')), 'les chiffres écrits, dans la langue de l’écran');
   assert.equal(C.barreMesure('co2', 5000).pos, 99, 'au-delà de l’échelle : le repère reste sur la barre');

@@ -125,8 +125,9 @@ test('§ 9 : la veilleuse de Lino est celle de la règle Nuit ; les lampes nouve
 test('§ 9 : le faux serveur répond au carnet, et son minuteur éteint aussi les lumières', () => {
   assert.ok(DEMO.includes("if (msg && msg.type === 'loggia/lumieres/etat') return Promise.resolve(lumieresDemo(states));"));
   assert.ok(DEMO.includes("if (msg && msg.type === 'loggia/lumieres/journal') return journalLumiereDemo(msg, states);"));
-  assert.ok(DEMO.includes('if (lampes.filter(x => gesteLumiereDemo(states, x, service, data || {})).length) el.hass = { ...el.hass, states };'));
-  assert.ok(DEMO.includes("if (lampeDemo(x)) { if (gesteLumiereDemo(states, x, 'turn_off', {}, { utilisateur: null })) el.hass = { ...el.hass, states }; }"));
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : la démo pose une liste NEUVE à chaque relevé, comme Home Assistant ; partagée, une carte restait sur « Ouverture… ».
+  assert.ok(DEMO.includes('if (lampes.filter(x => gesteLumiereDemo(states, x, service, data || {})).length) el.hass = { ...el.hass, states: { ...states } };'));
+  assert.ok(DEMO.includes("if (lampeDemo(x)) { if (gesteLumiereDemo(states, x, 'turn_off', {}, { utilisateur: null })) el.hass = { ...el.hass, states: { ...states } }; }"));
   // Un lecteur se minute aussi (ADR 0341).
   assert.ok(DEMO.includes('if (!PRISES_DEMO.includes(x) && !lampeDemo(x) && !lecteurDemo(x)) return;'));
   assert.ok(DEMO.includes("loggia_switchlights: ['switch.applique_exterieur'],"), 'l’applique est déclarée lumière');

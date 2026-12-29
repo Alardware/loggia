@@ -61,9 +61,11 @@ test('la carte générique : le nom sous la plaque, la jauge et « Voir le flux 
   assert.ok(g.includes("marginTop: RM_SOUS_PLAQUE, position: 'relative', pointerEvents: 'none' }}>"), 'le nom d’un interrupteur ou d’un détecteur n’est plus sous la plaque');
   assert.ok(g.includes("{barres && !mort && <div style={{ marginTop: 'auto', position: 'relative', pointerEvents: 'none' }}><JaugePile barres={barres} /></div>}"), 'la jauge d’une pile remonte sous le nom au lieu de rester au pied');
   assert.ok(g.includes("<div style={{ marginTop: 'auto' }}>\n          <button type=\"button\""), '« Voir le flux » remonte sous le nom au lieu de rester au pied');
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : la place du dessin est dans la feuille, qui la change au téléphone.
   // ASSERTION MODIFIÉE (22/11, ADR 0388) : un ouvrant a sa tuile, chargée à la demande ; son dessin y reste en bas à droite.
   assert.ok(g.includes('<CarteOuvertureContent id={id} hass={hass} nom={nom} ico={ico} pile={pile} onOpen={onOpen} />')
-    && lire('src/carteouverture.jsx').includes("<span className=\"o-ouv-dessin\" aria-hidden=\"true\" style={{ position: 'absolute', right: 14, bottom: 10, pointerEvents: 'none' }}>"), 'le dessin d’un ouvrant a disparu');
+    && lire('src/carteouverture.jsx').includes("<span className=\"o-ouv-dessin\" aria-hidden=\"true\" style={{ position: 'absolute', pointerEvents: 'none' }}>")
+    && lire('src/index.css').includes('.o-ouv-dessin { right: 5px; bottom: 0; --o-acces-h: 78px; }'), 'le dessin d’un ouvrant a disparu');
 });
 
 test('les mesures, plantes et groupes gardent la colonne du nom en haut ; la plante écrit son « % » en petit', () => {
@@ -96,6 +98,7 @@ test('sur la carte étroite seulement, un nom long passe sur deux lignes', () =>
 
 // ── E2 : les titres posés sur le ciel ────────────────────────────────────────
 
+// ASSERTIONS MODIFIÉES (27/12, U36, ADR 0431) : `<main>` porte la classe du ciel ; plus aucune règle ne la cherche dans la page.
 test('par tout ciel, un titre posé sur le ciel prend l’encre et le halo du thème', () => {
   const hote = lire('src/wx3d.jsx');
   assert.ok(hote.includes("l.classList.toggle('o-ciel-titre', (r.top + r.bottom) / 2 < lim)"), 'les titres posés sur un ciel de jour ne sont plus repérés');
@@ -107,7 +110,7 @@ test('par tout ciel, un titre posé sur le ciel prend l’encre et le halo du th
   const bloc = css.slice(d, css.indexOf('/*', d));
   assert.ok(bloc.includes('.o-ciel-titre { --o-ciel-encre: var(--o-text); --o-ciel-encre2: var(--o-text1); --o-ciel-halo: var(--o-bg); }'), 'l’encre et le halo ne viennent plus du thème');
   // ASSERTION MODIFIÉE (14/12) : l'encre claire de nuit ne vaut que sur le ciel sombre (`o-sur-ciel`), pas dans le fondu.
-  assert.ok(bloc.includes('html.loggia-light main:has(.o-wx3d-sombre) .o-ciel-titre.o-sur-ciel { --o-ciel-encre: var(--o-bg); --o-ciel-encre2: var(--o-bg); --o-ciel-halo: var(--o-text); }'), 'en thème clair sous un ciel sombre, le titre reste foncé');
+  assert.ok(bloc.includes('html.loggia-light main.o-ciel-sombre .o-ciel-titre.o-sur-ciel { --o-ciel-encre: var(--o-bg); --o-ciel-encre2: var(--o-bg); --o-ciel-halo: var(--o-text); }'), 'en thème clair sous un ciel sombre, le titre reste foncé');
   assert.ok(bloc.includes('.o-ciel-titre > h2 { color: var(--o-ciel-encre) !important; text-shadow: 0 1px 2px var(--o-ciel-halo), 0 0 10px var(--o-ciel-halo); }'), 'le titre reste gris, sans ombre, sur le ciel');
   assert.ok(bloc.includes('.o-ciel-titre > div > button:not([data-drag-ui])') && bloc.includes('.o-ciel-titre > span,'), '« 9 scénarios › », les flèches ou « Épinglez… » restent gris sur le ciel');
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(bloc), 'une couleur écrite en dur dans l’encre du ciel');

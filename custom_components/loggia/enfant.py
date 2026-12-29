@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import Context, HomeAssistant, callback
 
+from .appareils_registre import appareils_par_id
 from .enfant_calcul import (CLE, COUPURE_S, action_telephone, actif, avancer_ecran, bloque, commencer_dormir,
                             config_defaut, coupure_due, dans_les_heures, decision_volume, demande_en_cours, demander,
                             doit_prevenir, echeance_s, etat_defaut, garder_titre, heure_hhmm, jour_de, lever, lire_action,
@@ -263,7 +264,7 @@ class LoggiaEnfant:
         try:
             from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-            return list(er.async_get(self.hass).entities.values()), dict(dr.async_get(self.hass).devices)
+            return list(er.async_get(self.hass).entities.values()), appareils_par_id(dr.async_get(self.hass))
         except Exception:  # noqa: BLE001
             if not self._registre_dit:
                 self._registre_dit = True

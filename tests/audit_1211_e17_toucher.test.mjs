@@ -149,7 +149,7 @@ test('E17 : les boutons sans famille portent `o-doigt`', () => {
   assert.ok(lire('src/ui.jsx').includes('<button ref={btnRef} type="button" className="o-doigt" onClick='), 'le bouton de tout menu (ListeChoix)');
   assert.ok(lire('src/accueil/briques.jsx').includes('ref={refPuce} className="o-doigt" onClick={() => onEteindre(ids)}'), '« Tout éteindre »');
   // La classe vient APRÈS le geste : tests/scenarios_maison.test.mjs épingle `<button type="button" onClick={…}`.
-  assert.ok(lire('src/vues/scenarios.jsx').includes("<button type=\"button\" onClick={() => setFiche('maison')} className=\"o-doigt\" style={{ marginLeft: 'auto',"), '« Enregistrer la maison »');
+  assert.ok(lire('src/vues/scenarios.jsx').includes("<button type=\"button\" onClick={() => setFiche('maison')} className=\"o-doigt\" style={BOUTON_TITRE}>"), '« Enregistrer la maison »'); // ASSERTION MODIFIÉE (27/12, ADR 0430) : son dessin est partagé avec « Ajouter ».
   assert.ok(lire('src/conseilsui.jsx').includes('className="o-doigt" onClick={appui}'), '« Me prévenir »');
   assert.ok(lire('src/engraphes.jsx').includes("type={ouvrable ? 'button' : undefined} className={ouvrable ? 'o-doigt' : undefined}"), 'un jour du calendrier');
   const histo = lire('src/views/energiehisto.jsx');

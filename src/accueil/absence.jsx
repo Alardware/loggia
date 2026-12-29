@@ -11,16 +11,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import { Ico } from '../icones.jsx';
-import { Fi } from '../ui.jsx';
+import { Fi, Surface, nomCarte } from '../ui.jsx';
 import { CARTE_RAIL } from '../styles.js';
-import { getHass, LOGGIA_INDEX, plateformeDe, secAlarm } from '../state.js';
+import { getHass, LOGGIA_INDEX, LOGGIA_RESOLVED, plateformeDe, secAlarm } from '../state.js';
 import { masqueDe } from '../app/noyau.jsx';
 import { useTenir } from '../squelettes.jsx';
 import { PATIENCE_MS } from '../premierecran.js';
 import { useLecturePrises } from '../prisesetat.js';
 import { NOMS_PRISE, TYPES_PRISE } from '../prises.js';
-import { evenementsPorte, ICONES_DETECTION } from '../evenement.js';
+import { evenementsPorte, cameraPorte, ICONES_DETECTION } from '../evenement.js';
 import { ICONES_ATTENTION } from '../attention.js';
+import { LigneAutres } from './briques.jsx';
 import {
   LECTURE_MS, MAX_LIGNES, lireHistorique, sujetsAbsence, avecEtatActuel, derniereAbsence, encoreFraiche,
   entitesAbsence, faitsAbsence, faitsCycles, trierFaits, texteFait, heureDe, cleAbsence, lireGarde, ecrireGarde,
@@ -132,11 +133,20 @@ const ICONE = { sonnette: ICONES_DETECTION.sonnette, colis: ICONES_DETECTION.col
 const iconeDe = (l) => (l.genre === 'ouverture' ? (l.famille === 'fenetres' ? ICONES_ATTENTION.fenetres : ICONES_ATTENTION.ouvrant)
   : l.genre === 'machine' ? ((TYPES_PRISE[l.type] && TYPES_PRISE[l.type].ico) || 'plug') : ICONE[l.genre]);
 
-/** La carte, au gabarit des panneaux du rail : titre, période, une ligne par fait, six au plus. */
-export function CarteAbsence({ absence }) {
+/* Ce qu'une ligne ouvre (24/12, audit des utilisateurs, U12 ; ADR 0418) : la sonnette et le colis, la caméra de la porte, comme
+ * leur ligne d'« En ce moment » ; le reste, la fiche de l'appareil. Une sonnette sans caméra n'ouvre rien. */
+function cibleFait(l) {
+  if (l.genre !== 'sonnette' && l.genre !== 'colis') return l.id;
+  const e = evenementsPorte(LOGGIA_INDEX).find(x => x.id === l.id);
+  return (e && cameraPorte(e, LOGGIA_INDEX, (LOGGIA_RESOLVED && LOGGIA_RESOLVED.cameras && LOGGIA_RESOLVED.cameras.list) || [])) || null;
+}
+
+/** La carte, au gabarit des panneaux du rail : titre, période, une ligne par fait, six au plus, puis « n autres », qui déplie. */
+export function CarteAbsence({ absence, onOuvrir = null }) {
+  const [tous, setTous] = useState(false);
   if (!absence) return null;
   const maintenant = Date.now();
-  const vues = absence.lignes.slice(0, MAX_LIGNES);
+  const vues = tous ? absence.lignes : absence.lignes.slice(0, MAX_LIGNES);
   const reste = absence.lignes.length - vues.length;
   return (
     <section aria-label={tr('Pendant votre absence')} style={{ ...CARTE_RAIL, padding: '13px 15px' }}>
@@ -152,8 +162,10 @@ export function CarteAbsence({ absence }) {
       </div>
       {vues.map(l => {
         const t = texteFait(l, maintenant);
+        const cible = onOuvrir ? cibleFait(l) : null;
         return (
-          <div key={l.genre + ':' + l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
+          <div key={l.genre + ':' + l.id} className={cible ? 'o-ligne-moment' : undefined} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
+            {cible && <Surface onClick={() => onOuvrir(cible)} label={nomCarte(t.titre, t.detail)} />}
             <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--o-s1)', color: l.genre === 'alarme' ? 'var(--o-bad)' : 'var(--o-text2)' }}>
               <Ico name={iconeDe(l)} size={14} />
             </span>
@@ -161,12 +173,11 @@ export function CarteAbsence({ absence }) {
               <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.titre}</div>
               <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.detail}</div>
             </div>
+            {cible && <Fi i="angle-right" size={11} color="var(--o-text3)" />}
           </div>
         );
       })}
-      {reste > 0 && (
-        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', padding: '8px 0 0', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>{tr('{n} autres', { n: reste })}</div>
-      )}
+      {reste > 0 && <LigneAutres n={reste} onClick={() => setTous(true)} />}
     </section>
   );
 }

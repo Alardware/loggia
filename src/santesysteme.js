@@ -77,5 +77,7 @@ export function pointsDeSante({ alertes = [], muettes = [], majEnAttente = 0, pi
 /** Combien de points demandent un regard : ni « info » ni rien. C'est le nombre de la pastille de l'en-tête. */
 export const aRegarder = (points) => (Array.isArray(points) ? points : []).filter(p => p.niveau !== 'info').length;
 
-/** Les clés `bat:` de la veille des piles signalées par le serveur : combien de piles à changer. */
-export const pilesASignaler = (signales) => (Array.isArray(signales) ? signales : []).filter(k => typeof k === 'string' && k.indexOf('bat:') === 0).length;
+/** Les clés `bat:` de la veille des piles signalées par le serveur : combien de piles à changer. `S` : les états ; une pile que Home
+ *  Assistant ne donne plus (son appareil désactivé) ne compte pas, comme sur l'Accueil (ADR 0423). */
+export const pilesASignaler = (signales, S = null) => (Array.isArray(signales) ? signales : [])
+  .filter(k => typeof k === 'string' && k.indexOf('bat:') === 0 && (!S || !!S[k.slice(4)])).length;

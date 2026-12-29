@@ -134,10 +134,16 @@ const AVEC_RGB = new Set(['--o-accent-soft', '--o-ok', '--o-warn', '--o-warn2', 
  * #f37373) — or le rouge DIT « action nécessaire », et il ne le dit jamais
  * seul : une icône et un mot l'accompagnent toujours. */
 const VIFS = new Set(['--o-bad', '--o-rose']);
+/* Les ambres ont DEUX couleurs en thème clair (25/12, ADR 0419 ; ambrevif.js) : l'encre, foncée, et le remplissage — une
+ * jauge, une barre, un lavis —, qui a seulement besoin de se voir. */
+export const AMBRES = ['--o-warn', '--o-warn2', '--o-lampe', '--o-gold', '--o-orange', '--o-piece-ambre'];
+/** Une teinte chaude, de l'orange au jaune, et franche : un thème peut donner au soleil un bleu nuit (Saphir), qui n'a pas d'ambre à rendre. */
+const estAmbre = (c) => { const [h, s] = versHsl(c); return h * 360 >= 12 && h * 360 <= 62 && s >= 0.35; };
+
 /** Tous les jetons que la garde peut poser — à purger au changement de thème. */
 export const JETONS_GARDE = ['--o-text', '--o-text2', '--o-text3', '--o-text3-rgb', '--o-text-lavis', '--o-text1-lavis', '--o-text2-lavis', '--o-text3-lavis', '--o-text3-lavis-rgb', '--o-accent', '--o-accent-rgb', '--o-accent-fond', '--o-bad-fond', '--o-fond-fenetre',
   '--o-rose-fond', '--o-purple-fond', '--o-surfA', '--o-surfB', '--o-well', '--o-well0',
-  ...TEINTES, ...TEINTES.filter(t => AVEC_RGB.has(t)).map(t => t + '-rgb'), ...TEINTES.map(t => t + '-lavis')];
+  ...TEINTES, ...TEINTES.filter(t => AVEC_RGB.has(t)).map(t => t + '-rgb'), ...TEINTES.map(t => t + '-lavis'), ...AMBRES.map(t => t + '-vif')];
 
 /**
  * La couleur d'un APPAREIL (l'ampoule allumée, sa teinte réelle) rendue
@@ -269,6 +275,17 @@ export function garde(lire) {
         || surLavis.some(f => contraste(rc, f) < surSoi.cible);
       if (illisible) out[jeton + '-rgb'] = versRgb(x);
     }
+  }
+  /* L'ambre qui remplit, en CLAIR seulement (ADR 0419). Il part de l'ambre de la maison (`--o-warn-vif`, index.css) et se cale
+   * sur les fonds du thème : 3:1, comme l'accent — il ne s'y lit rien. Son compagnon le suit : les lavis cessent d'être beiges.
+   * Un thème dont la teinte n'est pas un ambre garde la sienne, pour les deux. */
+  if (clair) for (const jeton of AMBRES) {
+    const encre = lireCouleur(out[jeton] || lire(jeton)), depart = lireCouleur(lire(jeton + '-vif'));
+    if (!encre || !depart) continue;
+    if (!estAmbre(encre)) { out[jeton + '-vif'] = versHex(encre); continue; }
+    const x = ajusterTous(depart.slice(0, 3), [[fonds, SEUILS.accent]], sens);
+    if (versHex(x) !== versHex(depart)) out[jeton + '-vif'] = versHex(x);
+    out[jeton + '-rgb'] = versRgb(x);
   }
   /* Les gris, APRÈS les teintes : ils s'écrivent aussi sur les cartes teintées
    * — « 612 ppm » sur la pièce bleue, « Tout est éteint » sur la carte ambrée.

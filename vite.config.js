@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { greffonTailleDuTexte as tailleDuTexte } from './scripts/taille_du_texte.mjs';
 import { greffonVersionDesFeuilles } from './scripts/version_feuilles.mjs';
 import { greffonFeuilleDeLaPage } from './scripts/feuille_de_la_page.mjs';
+import { greffonCamerasDemo } from './scripts/cameras_demo.mjs';
 
 /* L'orbe (src/orbe.jsx) nait dans un effet a dependances vides : le
  * remplacement a chaud de Vite echange le module sans rejouer cet effet, et
@@ -158,5 +159,7 @@ config.plugins.push(greffonFeuilleDeLaPage());
 
 export default defineConfig(({ mode }) => {
   if (mode === 'demo') config.plugins.push(siteEnLigne);
+  // Les images des caméras de la maison fictive (ADR 0416) : le paquet HACS ne les a pas.
+  if (mode === 'demo') config.plugins.push(greffonCamerasDemo());
   return config;
 });

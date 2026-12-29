@@ -91,6 +91,7 @@ test('un décor introuvable après le rechargement ne rend rien — pas d’écr
   const mod = await creerRecharge(m).charger(echoue, { decor: true });
   assert.equal(typeof mod.default, 'function', 'un composant, pour React');
   assert.equal(mod.default(), null, 'il ne dessine rien');
+  assert.equal(mod.default({ children: 'icône' }), 'icône', 'sauf ce qu’on lui a confié pour l’attente (l’icône météo, ADR 0427)');
   assert.equal(m.recharges, 1, 'et ne recharge pas une seconde fois');
 });
 

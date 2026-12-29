@@ -152,7 +152,8 @@ test('B : les trois croix de panneau prennent ce dessin, et gardent leur geste',
   assert.ok(!agenda.includes('width: 28, height: 28') && !agenda.includes('cross-small'), 'la croix de 28 px est revenue');
   for (const f of ['src/formevenement.jsx', 'src/nouveaurappel.jsx']) {
     const s = lire(f);
-    assert.ok(s.includes("<button onClick={onClose} aria-label={tr('Fermer')} className=\"o-doigt\" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>"), f + ' : la croix du formulaire');
+    // ASSERTION MODIFIÉE (27/12, ADR 0432) : commencé, le formulaire demande avant de se fermer.
+    assert.ok(s.includes("<button onClick={() => quitter(onClose)} aria-label={tr('Fermer')} className=\"o-doigt\" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>"), f + ' : la croix du formulaire');
     assert.ok(!/width: 30, height: 30, borderRadius: '50%'/.test(s), f + ' : la croix ronde de 30 px est revenue');
     // Le fond d'un cran plus clair : le panneau est déjà en `--o-s1`, la croix commune s'y fondrait.
     assert.ok(s.includes("borderRadius: 16, background: 'var(--o-s1)', display: 'flex', flexDirection: 'column', gap: 12 }}>"), f + ' : le panneau a changé de fond — revois celui de sa croix');

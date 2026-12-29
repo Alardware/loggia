@@ -46,6 +46,7 @@ import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
 import { railBascule } from './cartes/briques.jsx';
 import ReglageFroid from './surveillancefroid.jsx';
 import ReglageCuve from './cuvefiche.jsx';
+import { vif } from './ambrevif.js';
 
 const VALEUR = { fontSize: 13, fontWeight: 800, color: 'var(--o-text1)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
 const ECHELLE = { fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' };
@@ -139,7 +140,7 @@ function CourbeFiche({ courbe, points, teinte }) {
       <svg className="o-mesure-courbe" viewBox="0 0 400 120" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 120, overflow: 'visible' }}>
         {courbe.bandes.map((b, k) => <rect key={k} data-bande="" x="0" y={b.y} width="400" height={b.h} style={{ fill: 'rgba(' + b.rgb + ',.08)' }} />)}
         <path d={courbe.aire} style={{ fill: teinte ? 'rgba(' + teinte.rgb + ',.16)' : 'var(--o-s1)' }} />
-        <path d={courbe.ligne} vectorEffect="non-scaling-stroke" style={{ fill: 'none', stroke: teinte ? teinte.c : 'var(--o-text1)', strokeWidth: 2, strokeLinejoin: 'round' }} />
+        <path d={courbe.ligne} vectorEffect="non-scaling-stroke" style={{ fill: 'none', stroke: teinte ? vif(teinte.c) : 'var(--o-text1)', strokeWidth: 2, strokeLinejoin: 'round' }} />
       </svg>
       <div style={{ ...ECHELLE, display: 'flex', justifyContent: 'space-between', marginTop: 8 }}>
         <span>{tr('il y a {n} h', { n: 24 })}</span><span>{tr('il y a {n} h', { n: 12 })}</span><span>{tr('maintenant')}</span>

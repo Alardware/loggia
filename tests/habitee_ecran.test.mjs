@@ -207,7 +207,8 @@ test('la ligne est dans la feuille des Vacances, chargée à la demande avec ell
   assert.match(h, /const VueSimulation = lazyRecharge\(\(\) => import\('\.\.\/barremaison\.jsx'\)\.then\(m => \(\{ default: m\.VueSimulation \}\)\), \{ decor: true \}\);/, 'un seul dessin pour les deux écrans, pris à la demande');
   assert.doesNotMatch(h, /^import .* from '\.\.\/barremaison\.jsx';/m, 'jamais un lien statique : il pèserait au démarrage');
   assert.match(b, /<LigneSimulation hass=\{hass\} \/>/);
-  assert.match(b, /<FeuilleVacances hass=\{hass\} maison=\{maison\}/);
+  // ASSERTION MODIFIÉE (24/12, U19) : la feuille reçoit aussi l'état du planning, pour nommer ce que les Vacances baissent.
+  assert.match(b, /<FeuilleVacances hass=\{hass\} etat=\{etat\} maison=\{maison\}/);
   const par = lire('src/views/parametres.jsx');
   assert.match(par, /import \{ PresenceEtSimulation \} from '\.\/habitee\.jsx';/);
   assert.match(par, /\['presence', 'ok', PresenceEtSimulation\]/);

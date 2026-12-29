@@ -22,6 +22,7 @@ import { degres, estNuit, modeMeteo } from './meteo.js';
 import { chiffresHeure, anglesAiguilles } from './horloge.js';
 import { pointsHistorique, barresJournee, etendue, reperesAxe } from './air.js';
 import { CARTE_RAIL, petitesCapitales } from './styles.js';
+import { vif } from './ambrevif.js';
 
 /* La surface des cartes du rail (voir `railPanel` dans App.jsx et cartemeteo.jsx). */
 /* Une tuile DANS un widget : le fond des pastilles de la barre de confort. */
@@ -161,7 +162,7 @@ export function Co2Rail({ hass, capteur, seuil, action = null, onAgir = null }) 
           const val = dernier && actuel != null ? actuel : v;
           const haut = val != null && val >= seuil;
           return <div key={i} style={{ height: val == null ? 3 : Math.max(4, Math.round(64 * val / plafond)), borderRadius: 3,
-            background: val == null ? 'var(--o-s2)' : dernier ? (haut ? 'var(--o-warn)' : 'var(--o-accent-fond)') : (haut ? 'rgba(var(--o-warn-rgb),.45)' : 'rgba(var(--o-accent-rgb),.22)') }} />;
+            background: val == null ? 'var(--o-s2)' : dernier ? (haut ? vif('var(--o-warn)') : 'var(--o-accent-fond)') : (haut ? 'rgba(var(--o-warn-rgb),.45)' : 'rgba(var(--o-accent-rgb),.22)') }} />;
         })}
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>

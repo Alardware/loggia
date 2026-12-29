@@ -31,16 +31,19 @@ const lu = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
  * rien dans la somme, et une somme NULLE cède au total réseau quand il se
  * lit. Ce qui change : quand AUCUN compteur ne répond, le total est `null`,
  * et c'est ce null — pas un 0 — qui éteint les cadrans. */
-export function consoJourKwh({ jour = null, hc = null, hp = null, reseau = null, hcMuet = false, hpMuet = false } = {}) {
+export function consoJourKwh({ jour = null, hc = null, hp = null, reseau = null, parts = null, hcMuet = false, hpMuet = false } = {}) {
   if (lu(jour) != null) return jour;
+  /* `parts` : la somme de toutes les connexions du tableau Énergie, quand il en déclare plusieurs et qu'elles se lisent
+   * toutes (24/12, audit des utilisateurs, U16 ; ADR 0418) — le dernier recours ; l'historique les additionnait déjà. */
+  const total = lu(reseau) != null ? reseau : lu(parts);
   /* Un index CONFIGURÉ qui se tait (relecture du 03/10) : heures creuses à
    * 2 kWh et heures pleines muettes faisaient une journée de 2 kWh au lieu de
    * 10, et l'autosuffisance gonflait d'autant. Une moitié muette ne s'ajoute
    * pas : le total réseau, s'il se lit, sinon rien. */
-  if (hcMuet || hpMuet) return lu(reseau);
+  if (hcMuet || hpMuet) return total;
   const hchp = lu(hc) != null || lu(hp) != null ? (lu(hc) || 0) + (lu(hp) || 0) : null;
-  if (hchp != null && (hchp > 0 || lu(reseau) == null)) return hchp;
-  return lu(reseau);
+  if (hchp != null && (hchp > 0 || total == null)) return hchp;
+  return total;
 }
 
 /** L'autosuffisance du jour, en % : la part de la consommation couverte par

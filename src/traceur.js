@@ -12,8 +12,9 @@
  *  - son DERNIER SIGNAL : le capteur de clé `last_seen` de son appareil, sinon
  *    l'attribut `last_seen`, sinon l'heure de sa dernière position (`last_location`,
  *    capteur ou attribut), sinon le dernier changement d'état du traceur ;
- *  - son ÉTAT : le capteur de clé `tracker_state`, tel que l'intégration l'écrit.
- *    C'est un mot de son service, que Loggia ne connaît pas : il ne se traduit pas.
+ *  - son ÉTAT : le capteur de clé `tracker_state`. C'est un mot de son service : la
+ *    traduction de Home Assistant d'abord (`traduire`), « online » et « offline »
+ *    ensuite (26/12, ADR 0423) ; un mot que Loggia ne connaît pas reste tel quel.
  * Les capteurs se lisent à leur clé, rattachés par l'APPAREIL du traceur, jamais à
  * leur nom. Rien ne se commande. Pur : pas de React, pas de Home Assistant. */
 import { tr } from './i18n.js';
@@ -35,6 +36,17 @@ const instant = (v) => {
   const t = new Date(typeof v === 'string' ? v.replace(' ', 'T') : v).getTime();
   return Number.isFinite(t) ? t : null;
 };
+/** Les deux mots que les services de traceurs écrivent sans traduction. */
+const MOTS_ETAT = () => ({ online: tr('En ligne'), offline: tr('Hors ligne') });
+/** L'état du traceur, dans la langue de l'écran ; null quand il se tait. `traduire(st)` : la traduction de Home Assistant. */
+const etatLisible = (S, id, traduire) => {
+  const brut = valeur(S, id);
+  if (brut == null) return null;
+  if (traduire) {
+    try { const t = traduire(S[id]); if (t && t !== brut) return String(t); } catch { /* repli : nos mots */ }
+  }
+  return MOTS_ETAT()[brut.toLowerCase()] || brut;
+};
 const pourcent = (v) => {
   const n = typeof v === 'number' ? v : parseFloat(v);
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
@@ -47,9 +59,9 @@ const enPhrase = (s) => s.charAt(0).toLowerCase() + s.slice(1);
  *
  * `{ nom, mort, lieu, zone, encre, pile, signal, quand, etat }` : `lieu` est la clé
  * de `lieuPresence` ; `zone`, son mot ; `signal`, l'instant du dernier signal (ms) ;
- * `quand`, « Signal il y a 3 j » ; `etat`, le mot de l'intégration, ou null.
+ * `quand`, « Signal il y a 3 j » ; `etat`, l'état du traceur en clair, ou null.
  */
-export function vueTraceur({ id, S = {}, index = null, nom = null }) {
+export function vueTraceur({ id, S = {}, index = null, nom = null, traduire = null }) {
   const st = (S && S[id]) || null;
   const a = (st && st.attributes) || {};
   const soeur = (crit) => (index ? pickSibling(index, S, id, { domain: 'sensor', ...crit }) : null);
@@ -67,6 +79,6 @@ export function vueTraceur({ id, S = {}, index = null, nom = null }) {
     encre: mort ? 'var(--o-text3)' : lieu === 'maison' ? 'var(--o-ok)' : 'var(--o-text2)',
     pile, signal,
     quand: signal != null ? tr('Signal {quand}', { quand: enPhrase(relTime(new Date(signal).toISOString())) }) : null,
-    etat: valeur(S, soeur({ cles: ['tracker_state'] })),
+    etat: etatLisible(S, soeur({ cles: ['tracker_state'] }), traduire),
   };
 }

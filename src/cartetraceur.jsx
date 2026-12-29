@@ -25,6 +25,8 @@ import { hassQuiConnait } from './cartes/mesure.jsx';
 import { ChiffreNomme, ChiffreNommeHaut } from './cartes/robot.jsx';
 import { SURF_CARTE, useHass } from './app/noyau.jsx';
 import { vueTraceur } from './traceur.js';
+import { PiedCarte } from './cartes/pied.jsx';
+import { vif } from './ambrevif.js';
 
 /** Le traceur et les capteurs de son appareil, que la carte et la popup suivent. */
 export const clesTraceur = (id) => [id, ...entitesAppareilDe(id).filter(e => e.indexOf('sensor.') === 0)];
@@ -71,6 +73,7 @@ export default function CarteTraceur({ id, hass, nom = null, chip = false, onOpe
         </div>
         {v.pile != null && <ChiffreNomme v={v.pile} nom={tr('Batterie')} couleur={teintePile} />}
       </div>
+      {!v.mort && v.pile != null && <PiedCarte pct={v.pile} couleur={vif(couleurPile(v.pile, 'var(--o-accent)'))} />}
     </div>
   );
 }

@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { tr } from './i18n.js';
-import { Fi, ListeChoix, DESSIN_CROIX, CROIX } from './ui.jsx';
+import { Fi, ListeChoix, DESSIN_CROIX, CROIX, useSaisie } from './ui.jsx';
 import {
   champsDepuisEvenement, datesEvenement, finApresDebut, runPlan, actionCtx,
   planAction as actionsPlan,
@@ -64,6 +64,7 @@ export function NouvelEvenement({ hass, cals, jour, evenement = null, onFait, on
   const repAffichee = edition ? (!!regle0 && (!serie || portee === 'suivantes')) : true;
   const [erreur, setErreur] = useState(null);
   const [envoi, setEnvoi] = useState(false);
+  const quitter = useSaisie([cal, titre, journee, dDebut, dFin, hDebut, hFin, lieu, note, portee, rep, jusquau]);
 
   const nomCal = (id) => ((((hass && hass.states) || {})[id] || {}).attributes || {}).friendly_name || id.replace('calendar.', '');
 
@@ -128,7 +129,7 @@ export function NouvelEvenement({ hass, cals, jour, evenement = null, onFait, on
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{edition ? tr('Modifier l’événement') : tr('Nouvel événement')}</span>
         {/* Le dessin de la croix commune (lot 5c, ADR 0374) ; le fond d'un cran plus clair, pour se lire SUR ce panneau. */}
-        <button onClick={onClose} aria-label={tr('Fermer')} className="o-doigt" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>
+        <button onClick={() => quitter(onClose)} aria-label={tr('Fermer')} className="o-doigt" style={{ ...DESSIN_CROIX, background: 'var(--o-s2)' }}>{CROIX}</button>
       </div>
 
       <div>

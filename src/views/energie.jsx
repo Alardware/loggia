@@ -17,9 +17,12 @@ import { wattsDe, kwhDe, facteurKwh } from '../unites.js';
 import { REDUCE_MOTION, Fi, Anim, MetricTile } from '../ui.jsx';
 import { lireCalme } from '../calme.js';
 import { pilesMaison } from '../piles.js';
-import { AnneauEnergie } from '../anneau.jsx';
+import { AnneauEnergie, hauteurEau } from '../anneau.jsx';
 import { armerReleve } from '../releve.js';
 import { consoJourKwh, autosuffisance, resumeEnergie } from '../bilan.js';
+import { useLoggia } from '../runtime.js';
+// Le total de la maison, et non son achat (24/12, audit des utilisateurs, U16 ; ADR 0418).
+import { piecesMaison, bilanMaison, partNonAchetee } from '../energiemaison.js';
 import { compteurDuJour, useTotauxJour, totalDuJour } from '../jourstat.js';
 import { tuileEau, tuileGaz } from '../energievolumes.js';
 import { fmtWatts, symboleMonnaie } from '../format.js';
@@ -38,6 +41,7 @@ import energyEvImg from '../assets/energy/ev-car-home.webp';
 import energyBatImg from '../assets/energy/battery.webp';
 import { tr, trN, trSens } from '../i18n.js';
 import { OUTILS_VUES } from '../outilsvues.js';
+import { vif } from '../ambrevif.js';
 
 // Emprunté au monolithe (outilsvues.js) : App.jsx le pose avant le premier rendu.
 const {
@@ -304,7 +308,7 @@ function PastillesEnergie({ solarW = 0, gridW = 0, exportW = 0, homeW = 0, appW 
         * (02/10, « le capteur du soleil se superpose »). Sans arc il n'y a
         * plus rien a suivre : elle se pose au-dessus du toit, a gauche du
         * badge de production, et ne peut plus rencontrer personne. */}
-      {day && <Chip icon="sun" x={250} y={48} color="var(--o-gold)" txt={irr + ' W/m²'} />}
+      {day && <Chip icon="sun" x={250} y={48} color={vif('var(--o-gold)')} txt={irr + ' W/m²'} />}
       {solarPresente && format !== 'mobile' && <Chip icon="panel" x={352} y={78} color="var(--o-flux-panneau)" txt={fmtKW(solarW)} live={solarW > 5} />}
       {/* La maison et le pylône ne disent que ce qui se lit (audit du 03/10).
         * Sans compteur, l'appel passe `null` et la pastille s'efface — comme
@@ -341,6 +345,8 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   const numKwh = (id, def = 0) => { const k = avail(id) ? kwhDe(S[id]) : null; return k == null ? def : k; };
   // Package énergie v3 prioritaire, repli sur les capteurs bruts si absent
   const EN = enHaids();
+  // Les préférences du tableau Énergie : seules elles nomment les compteurs de la batterie (24/12, U16).
+  const { energyPrefs } = useLoggia();
   // Vehicule electrique : sa puissance de charge suffit a tout piloter — le
   // calque du garage, le flux le long du cable, et la valeur affichee.
   // Ce qui decide de l'affichage, c'est que le ROLE soit renseigne — pas que sa
@@ -457,8 +463,11 @@ function EnergieContent({ hass, edit = false, onEnt }) {
    */
   /* Le gaz et l'eau aussi, en tête (chantier du 20/11, F2 ; ADR 0381) : leur tuile lisait l'ÉTAT, souvent l'index
    * d'un compteur posé depuis des années — « Eau 1 235 m³ » pour la journée. */
+  /* Les pièces du bilan de la maison (24/12, audit des utilisateurs, U16 ; ADR 0418) : l'achat, les panneaux, la revente et
+   * la batterie, dont le tableau Énergie déclare les compteurs. Toutes dans la même requête (`pieces.ids`). */
+  const pieces = piecesMaison(EN, energyPrefs);
   const CPT_JOUR = [EN.gasJour, EN.waterJour, EN.consoJour, EN.consoJourHc, EN.consoJourHp, EN.consoReseauToday,
-    EN.consoHcToday, EN.consoHpToday, ...idsDe(EN, 'prodJour'), EN.injectionJour, EN.coutJour, EN.revenuJour];
+    EN.consoHcToday, EN.consoHpToday, ...pieces.ids, EN.coutJour, EN.revenuJour];
   const cumulatifs = CPT_JOUR.filter(id => id && S && S[id] && !compteurDuJour(S[id]));
   const totauxJour = useTotauxJour(hass, cumulatifs, tourEn);
   /* `kwh` ramene en kilowattheures ce qui est une energie ; une somme d'argent
@@ -512,7 +521,13 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   /* Configuré mais muet n'est pas « non configuré » (relecture du 03/10). */
   const hcMuet = !!(EN.consoJourHc || EN.consoHcToday) && hcToday == null;
   const hpMuet = !!(EN.consoJourHp || EN.consoHpToday) && hpToday == null;
-  const totalToday = consoJourKwh({ jour: kwhJour(EN.consoJour), hc: hcToday, hp: hpToday, reseau: kwhJour(EN.consoReseauToday), hcMuet, hpMuet });
+  /* Plusieurs connexions au tableau, et rien d'autre à lire : leur somme, si toutes répondent. */
+  const partsImport = EN.consoJour ? [] : idsDe(EN, 'consoJour');
+  const partsLues = partsImport.length && partsImport.every(id => kwhJour(id) != null) ? sommeLue(partsImport, kwhJour) : null;
+  const totalToday = consoJourKwh({ jour: kwhJour(EN.consoJour), hc: hcToday, hp: hpToday, reseau: kwhJour(EN.consoReseauToday), parts: partsLues, hcMuet, hpMuet });
+  /* `totalToday` est l'ACHAT : « Réseau importé », le coût, la part bas-carbone. La CONSOMMATION, elle, compte aussi le
+   * soleil et la batterie — dès que toutes les pièces se lisent ; sinon l'étiquette dit l'achat (24/12, U16). */
+  const bilanJour = bilanMaison(totalToday, pieces, kwhJour, kwhJour(EN.consoJour) != null ? EN.consoJour : null);
 
   const [onglEn, setOnglEn] = useState('vue');       // vue | piles
   const [pilesFiltre, setPilesFiltre] = useState('toutes');
@@ -527,12 +542,17 @@ function EnergieContent({ hass, edit = false, onEnt }) {
    * capteur du package si l'installation en publie un, sinon les kWh du jour —
    * ce que produit la maison MOINS ce qu'elle renvoie au reseau, rapporte a
    * tout ce qu'elle a consomme. */
-  const injJour = kwhJour(EN.injectionJour);
-  const injectionMuette = !!EN.injectionJour && injJour == null;
+  // Deux connexions de revente : leur somme, si toutes se lisent (24/12, U16) — une moitié muette n'est pas zéro.
+  const injIds = idsDe(EN, 'injectionJour');
+  const injJour = injIds.every(id => kwhJour(id) != null) ? sommeLue(injIds, kwhJour) : null;
+  const injectionMuette = injIds.length > 0 && injJour == null;
   /* Sans production OU sans consommation lisible, pas de taux (audit du
    * 03/10) : `autosuffisance` (bilan.js) rend null — jamais « 100 % » sur un
    * compteur muet. */
-  const autoPct = autosuff != null ? autosuff : (tauxAutoconso != null ? tauxAutoconso : autosuffisance(prodJour, totalToday, injJour, injectionMuette));
+  // Avec une batterie, l'achat rapporté au bilan complet : sinon les deux chiffres voisins se contrediraient (24/12, U16).
+  const autoCalcule = bilanJour.complet && pieces.decharge.length > 0
+    ? partNonAchetee(bilanJour.kwh, totalToday) : autosuffisance(prodJour, totalToday, injJour, injectionMuette);
+  const autoPct = autosuff != null ? autosuff : (tauxAutoconso != null ? tauxAutoconso : autoCalcule);
 
   /* Part bas-carbone : Electricity Maps (ou CO2 Signal) publie le pourcentage
    * d'energies FOSSILES du reseau. Le solaire de la maison est bas-carbone par
@@ -593,6 +613,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
   ].filter(Boolean) : [];
   // La part qui ne vient PAS du réseau : c'est le niveau du liquide.
   const partPropre = totalMix > 0 ? Math.round((solaireUtile + batterieSortie) / totalMix * 100) : 0;
+  const eau = hauteurEau(partPropre); // ce que l'orbe montre de cette part : l'encre de ses mots en dépend
   const couleurAnneau = importW === 0 && totalMix > 0 ? 'var(--o-ok)' : solarActive ? 'var(--o-gold)' : 'var(--o-accent)';
 
   /* L'AUTONOMIE DE LA BATTERIE (chantier G3, E6) : « ≈ 3 h de réserve » = ce
@@ -670,9 +691,9 @@ function EnergieContent({ hass, edit = false, onEnt }) {
     <>
       <div style={etroit ? { display: 'flex', alignItems: 'flex-end', gap: 10 } : undefined}>
         <div style={etroit ? { flex: 1, minWidth: 0 } : undefined}>
-          <div style={{ fontSize: etroit ? 12.5 : 13, fontWeight: etroit ? 700 : 500, color: 'var(--o-text2)' }}>{tr('Consommation du jour')}</div>
+          <div style={{ fontSize: etroit ? 12.5 : 13, fontWeight: etroit ? 700 : 500, color: 'var(--o-text2)' }}>{bilanJour.achatSeul ? tr('Achat du jour') : tr('Consommation du jour')}</div>
           <div style={{ marginTop: 6, fontSize: etroit ? 28 : 34, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-            {totalToday != null ? <Num v={totalToday} d={1} /> : '—'}<span style={{ fontSize: etroit ? 12 : 14, fontWeight: 700, color: 'var(--o-text2)', marginLeft: etroit ? 4 : 5 }}>kWh</span>
+            {bilanJour.kwh != null ? <Num v={bilanJour.kwh} d={1} /> : '—'}<span style={{ fontSize: etroit ? 12 : 14, fontWeight: 700, color: 'var(--o-text2)', marginLeft: etroit ? 4 : 5 }}>kWh</span>
           </div>
         </div>
         {coutJour != null && (etroit
@@ -783,11 +804,13 @@ function EnergieContent({ hass, edit = false, onEnt }) {
             <div style={{ display: (etroit && faceApercu === 'maison') ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 28, visibility: faceApercu === 'maison' ? 'hidden' : 'visible' }}>
               <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 26, padding: '14px 0 4px' }}>
                 <AnneauEnergie classe="o-en-anneau" pct={partPropre} couleur={couleurAnneau} mix={mix} taille={216}>
-                  <span style={{ position: 'relative', fontSize: 12, fontWeight: 700, color: 'var(--o-text)', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}>{tr('Consommation')}</span>
-                  <div style={{ position: 'relative', textShadow: '0 1px 4px rgba(0,0,0,.3)', fontSize: 42, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  {/* L'encre de ce qui est posé sur l'eau (27/12, U34 ; `.o-en-coeur`, index.css) : en thème clair, chaque ligne passe au
+                    * blanc quand l'eau la couvre ENTIÈRE, à la hauteur où elle est posée, sur 172 px (téléphone) comme sur 216. */}
+                  <span className={'o-en-coeur' + (eau > .75 ? ' o-en-noye' : '')} style={{ position: 'relative', fontSize: 12, fontWeight: 700 }}>{tr('Consommation')}</span>
+                  <div className={'o-en-coeur' + (eau > .68 ? ' o-en-noye' : '')} style={{ position: 'relative', fontSize: 42, fontWeight: 800, letterSpacing: '-.01em', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                     {consoLue ? <Num v={consoW} fmt={fmtW} /> : '—'}
                   </div>
-                  <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, color: 'var(--o-text)', textShadow: '0 1px 3px rgba(0,0,0,.35)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--o-ok)' }} />{tr('En direct')}</span>
+                  <span className={'o-en-coeur' + (eau > .4 ? ' o-en-noye' : '')} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--o-ok)' }} />{tr('En direct')}</span>
                 </AnneauEnergie>
                 {jetons.length > 0 && (
                   <div className="o-en-jetons" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -833,7 +856,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
             * suivent la consommation du jour, dans sa carte. */}
           {!etroit && (
             <Suspense fallback={null}>
-              <BilansEnergie hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} />
+              <BilansEnergie hass={hass} EN={EN} prefs={energyPrefs} tour={tourEn} devise={deviseJour} etroit={etroit} />
             </Suspense>
           )}
         </section></div>
@@ -844,7 +867,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
           <section style={{ background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', borderRadius: 'var(--o-radius,18px)', border: 'var(--o-bw,1px) solid var(--o-bd2)', boxShadow: 'var(--o-shadow)', padding: 14 }}>
             {colonneDuJour}
             <Suspense fallback={null}>
-              <BilansEnergie hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} />
+              <BilansEnergie hass={hass} EN={EN} prefs={energyPrefs} tour={tourEn} devise={deviseJour} etroit={etroit} />
             </Suspense>
           </section>
         )}
@@ -857,7 +880,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
 
       {/* L'HISTORIQUE, pleine largeur. */}
       <Suspense fallback={<SqueletteBloc hauteur={360} />}>
-        <SectionHistorique hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} />
+        <SectionHistorique hass={hass} EN={EN} prefs={energyPrefs} tour={tourEn} devise={deviseJour} etroit={etroit} />
       </Suspense>
 
       {/* QUI CONSOMME LE PLUS (lot D, ADR 0406, C15) : en approchant de l'écran ; sans appareil suivi, rien. */}
@@ -925,7 +948,7 @@ function EnergieContent({ hass, edit = false, onEnt }) {
         * il lit douze mois de compteurs, tout en bas de la page. */}
       <QuandVisible hauteur={280}>
         <Suspense fallback={<SqueletteBloc hauteur={280} />}>
-          <EnergieCalendrier hass={hass} EN={EN} tour={tourEn} devise={deviseJour} etroit={etroit} />
+          <EnergieCalendrier hass={hass} EN={EN} prefs={energyPrefs} tour={tourEn} devise={deviseJour} etroit={etroit} />
         </Suspense>
       </QuandVisible>
       </>)}

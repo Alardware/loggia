@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, Suspense } from 'react';
 import { vuesPersoValides, vuePermise } from './views.js';
 import { lazyRecharge } from './recharge.js';
 import { NouvelleVersion, BoutonRecharger } from './nouvelleversion.jsx';
@@ -45,6 +45,7 @@ import { hueScripts, notifIds } from './lectures.js';
 // Le code d'un profil Admin : chargé quand on passe à ce profil (chantier Volets, la borne du démarrage).
 const PinModal = lazyRecharge(() => import('./pinmodal.jsx').then(m => ({ default: m.PinModal })));
 import { reposerFocus, titreDeVue } from './focus.js';
+import { RETOUR, reprendreHauteur } from './retour.js';
 /* L'écran de veille (chantier Volets, la borne du démarrage) : il ne paraît
  * qu'après un temps sans geste — un décor, chargé à ce moment-là ;
  * introuvable même après le rechargement, il ne rend rien. */
@@ -104,24 +105,18 @@ import { habillagePiece, capteurBruitPiece } from './app/pieces.jsx';
 import { scenarios, CarteScenario } from './app/scenarios.jsx';
 import { ChoixIcone, EditableCard, BandeauEdition, CarteAjout, DOMAINES_EDITION } from './edition/briques.jsx';
 import { Header, HeaderCtx } from './chrome/entete.jsx';
-// eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
-import { appareilsRecherche } from './chrome/entete.jsx';
-import { oublierSectionSiQuittee } from './reglagesindex.js';
+import { oublierSectionSiQuittee } from './quitterreglages.js';
 import { RoomView } from './vues/piece.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
 import { Sparkline } from './vues/piece.jsx';
-import { ObjetsView, OBJ_FILTRES } from './vues/objets.jsx';
-// eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
-import { EntetePrisesVive, SectionsCapteursVive, chauffentParmi, jugerObjet, objetsDeLaMaison } from './vues/objets.jsx';
-import { ScenariosView } from './vues/scenarios.jsx';
 import { voletKeys, VoletsView } from './vues/volets.jsx';
-import { ViewEmpty, EnergieView, SecuriteView, SystemeView, ParametresView } from './vues/simples.jsx';
+import { ViewEmpty, ObjetsView, ScenariosView, EnergieView, SecuriteView, SystemeView, ParametresView } from './vues/simples.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
 import { ecartDe, nomDeCle, switchsEcartes, noteEcartes } from './app/noyau.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
 import { mesureJugee, vueMesure } from './cartes/mesure.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
-import { chauffeDeZone } from './cartes/chauffage.jsx';
+import { chauffeDeZone, chauffentParmi, zonesQuiChauffent } from './cartes/chauffage.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
 import { FichePrise, lirePlante } from './appareils/fiches.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
@@ -141,8 +136,6 @@ import { cvIcoEntite, CvCard } from './cartescustom/cartes.jsx';
 import { discoverLights } from './app/decouverte.jsx';
 // eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
 import { RoomComfortModal } from './vues/piece.jsx';
-// eslint-disable-next-line no-unused-vars -- les tests les exportent d’ici (ADR 0282)
-import { zonesQuiChauffent } from './vues/objets.jsx';
 import { Sidebar } from './chrome/barrelaterale.jsx';
 import { MobileNav } from './chrome/navmobile.jsx';
 import { mowerId, mowerSensor } from './app/derive.jsx';
@@ -156,7 +149,7 @@ import { lireNombre } from './cartes/mesure.jsx';
 import { BandeauAnnuler, BandeauRefus } from './chrome/bandeauannuler.jsx';
 import { heureCourte, fmtPourcent } from './format.js';
 import { appMontee, lever } from './premierecran.js';
-import { useTenir } from './squelettes.jsx';
+import { useDessin, useTenir } from './squelettes.jsx';
 /* Le groupe des reglages se reconnait a un DRAPEAU, pas a son titre.
  *
  * Il etait repere par `g.group === NAV_REGLAGES`, une comparaison de texte. Des
@@ -216,6 +209,15 @@ const BANDEAU_ALERTE = { position: 'fixed', top: 0, left: 0, right: 0, zIndex: '
  * c'est par elle qu'`onPaintReady` relance les animations mises en pause. */
 // relance les animations CSS en pause une fois le 1er paint atteint (cartes montées avant l'affichage de l'iframe)
 onPaintReady(() => { try { document.querySelectorAll('.o-stag, .o-draw, .o-fadein').forEach(el => { el.style.animationPlayState = 'running'; }); } catch {} });
+
+/* Le profil relié au compte Home Assistant (ADR 0276). Demandé EN MÊME TEMPS que les réglages (28/12, ADR 0434) : il
+ * attendait leur réponse, et l'écran l'attendait, lui. Une demande sans suite — composant absent — se tait. */
+const demanderProfil = (h) => {
+  if (!h || typeof h.callWS !== 'function') return null;
+  const demande = h.callWS({ type: 'loggia/profils/moi' });
+  demande.catch(() => {});
+  return demande;
+};
 // Les scènes et scripts liés : sondés avec l'Accueil, comme les anciennes scènes rapides.
 const qsKeys = () => scenarios().map(s => s.lien).filter(Boolean);
 
@@ -343,6 +345,8 @@ export default function App() {
   // Le composant a-t-il repondu ? Distingue « pas de configuration » de
   // « configuration vide », que rien ne separait jusqu'ici.
   const [serverOk, setServerOk] = useState(false);
+  // La demande du profil, partie avec celle des réglages (`demanderProfil`) ; lue une fois qu'ils sont là, jamais avant.
+  const demandeProfil = useRef(null);
   /* Le passage du LOCAL au SERVEUR, une seule fois (11/10).
    *
    * Huit reglages se lisent au MONTAGE — la grille de l Accueil, le profil,
@@ -650,7 +654,9 @@ export default function App() {
       if (!alive) return;
       const h = getHass();
       if (!h) { reessayer(); return; }
-      configProbe(h).then(state => {
+      const sonde = configProbe(h);
+      demandeProfil.current = demanderProfil(h);
+      sonde.then(state => {
         if (!alive) return;
         // Le composant peut n'etre pas encore pret alors que `hass` l'est : on
         // retente aussi dans ce cas, sinon un demarrage de Home Assistant
@@ -661,6 +667,8 @@ export default function App() {
     };
 
     const appliquer = (h, state) => {
+      // Un serveur sans liste de profils reçoit d'abord celle d'ici (`completerDepuisLocal`, plus bas) : le profil se redemande après.
+      if (!((state.config || {}).loggia_users || []).length) demandeProfil.current = null;
       setServerOk(!!state.available);
       setHaAdmin(!!(state.available && state.user && state.user.is_admin));
       setServerCfg(state.available ? (state.config || {}) : {});
@@ -784,12 +792,42 @@ export default function App() {
    * les monte avant la decouverte. La garde est donc descendue d'un cran — plus
    * bas, le rendu attend que les donnees soient la avant de monter la vue, et
    * montre en attendant une surface vide plutot que l'accueil. */
-  const [view, setView] = useState(() => {
+  const [view, poserVue] = useState(() => {
     try {
       const v = window.sessionStorage.getItem('loggia-vue');
       return vueRendue(v) ? v : 'accueil';
     } catch { return 'accueil'; }
   });
+  /* Changer de page (audit du 24/12, U8 et U9 ; ADR 0417). La page quittée se range derrière la nouvelle, avec la hauteur où
+   * on l'a laissée : le bouton Retour du téléphone y revient, au même endroit (retour.js). La nouvelle, elle, s'ouvre en
+   * haut — elle gardait le défilement de la précédente, et l'on arrivait au milieu. `setView` garde son nom et son
+   * identité : les vues le reçoivent tel quel (`onNav={setView}`). */
+  const vueCourante = useRef(view);
+  const hauteurVoulue = useRef(0);
+  const allerVue = useCallback((vue, y) => { vueCourante.current = vue; hauteurVoulue.current = y; poserVue(vue); }, []);
+  const setView = useCallback((vue) => {
+    const de = vueCourante.current;
+    if (vue === de) return;
+    RETOUR.changerPage(de, (typeof document !== 'undefined' && document.documentElement.scrollTop) || 0, vue);
+    allerVue(vue, 0);
+  }, [allerVue]);
+  const vuePosee = useRef(view);
+  useLayoutEffect(() => {
+    if (vuePosee.current === view) return undefined;
+    vuePosee.current = view;
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch { /* un vieux moteur */ }
+    return reprendreHauteur(hauteurVoulue.current);
+  }, [view]);
+  useEffect(() => RETOUR.demarrer(window, {
+    vue: vueCourante.current,
+    ouvrir: (p) => allerVue(p.vue, p.y || 0),
+    // La veille est affichée : Retour réveille l'écran, comme un doigt posé, et ne change rien derrière.
+    occupe: () => {
+      if (!document.documentElement.classList.contains('loggia-ambient-on')) return false;
+      window.dispatchEvent(new Event('pointerdown'));
+      return true;
+    },
+  }), [allerVue]);
   useEffect(() => {
     try { window.sessionStorage.setItem('loggia-vue', view); } catch { /* stockage indisponible */ }
   }, [view]);
@@ -812,19 +850,16 @@ export default function App() {
    *
    * Seulement si le focus est TOMBÉ : le menu latéral garde son bouton, qui
    * existe toujours. Pas au premier rendu non plus — on n'arrache pas le focus
-   * à une page qui s'ouvre. Et `setView` reste nu : les vues le reçoivent tel
-   * quel (`onNav={setView}`), c'est son EFFET qu'on rattrape ici.
+   * à une page qui s'ouvre.
    *
-   * `voir` : changer de vue ne remonte pas la page. Ouverte depuis le bas de
-   * l'Accueil, la pièce gardait le défilement, et son titre — focalisé —
-   * restait 300 px au-dessus de l'écran (mesuré en démo). Au CLAVIER seulement
-   * (`:focus-visible`), le titre revient à l'écran ; au doigt, rien ne bouge. */
+   * `voir` : au CLAVIER (`:focus-visible`), le titre revient à l'écran — sauf par
+   * Retour, qui rend la page à la hauteur où on l'avait laissée (24/12). */
   const vueRef = useRef(null);
   const vueFocus = useRef(view);
   useEffect(() => {
     if (vueFocus.current === view) return undefined;
     vueFocus.current = view;
-    return reposerFocus(() => titreDeVue(vueRef.current), { voir: true });
+    return reposerFocus(() => titreDeVue(vueRef.current), { voir: !(hauteurVoulue.current > 0) });
   }, [view]);
   /* Et la position dans la page.
    *
@@ -852,38 +887,10 @@ export default function App() {
     window.addEventListener('pagehide', ecrire);
     window.addEventListener('beforeunload', ecrire);
     const y = (() => { try { return +window.sessionStorage.getItem(cle) || 0; } catch { return 0; } })();
-    /* La page se remplit par morceaux (vues paresseuses, données qui
-     * arrivent) : on retente jusqu'à ce qu'elle soit assez haute pour
-     * accueillir la position, puis on s'arrête. Deux images ne suffisaient
-     * pas toujours.
-     *
-     * Une page qui GRANDIT encore remet le compte à zéro : Objets s'affiche
-     * par tranches (ADR 0397), et sur un téléphone lent sa grille met plus
-     * d'une seconde et demie à se remplir. Quinze secondes au plus. Et un
-     * geste de l'utilisateur arrête l'attente : on ne lui reprend pas la page
-     * qu'il a commencé à faire défiler. */
-    let essais = 0, total = 0, hauteur = 0, tid = 0, lache = false;
-    const lacher = () => { lache = true; };
-    const GESTES_LACHER = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-    const restaurer = () => {
-      if (y <= 0 || lache) return;
-      let h = 0;
-      try {
-        h = document.documentElement.scrollHeight;
-        if (h - window.innerHeight >= y) { window.scrollTo({ top: y, behavior: 'auto' }); return; }
-      } catch {}
-      if (h > hauteur) { hauteur = h; essais = 0; } else essais++;
-      if (essais > 24 || ++total > 250) return;
-      tid = setTimeout(restaurer, 60);
-    };
-    if (y > 0) GESTES_LACHER.forEach(g => window.addEventListener(g, lacher, { passive: true }));
-    /* `setTimeout` et non `requestAnimationFrame` : un onglet en arrière-plan
-     * ne peint pas, ses images ne viennent jamais, et la position n'était
-     * alors jamais rendue (retour 01/09). */
-    if (y > 0) tid = setTimeout(restaurer, 0);
+    // La page se remplit par morceaux : `reprendreHauteur` (retour.js) attend qu'elle soit assez haute, et un geste l'arrête.
+    const lacher = reprendreHauteur(y);
     return () => {
-      clearTimeout(t); clearTimeout(tid);
-      GESTES_LACHER.forEach(g => window.removeEventListener(g, lacher));
+      clearTimeout(t); lacher();
       window.removeEventListener('scroll', noter);
       window.removeEventListener('pagehide', ecrire);
       window.removeEventListener('beforeunload', ecrire);
@@ -1283,7 +1290,7 @@ export default function App() {
     const h = getHass();
     if (!h || typeof h.callWS !== 'function') { setProfilServeur(-1); return undefined; }
     let vivant = true;
-    h.callWS({ type: 'loggia/profils/moi' }).then((r) => {
+    (demandeProfil.current || demanderProfil(h)).then((r) => {
       if (!vivant || !r) return;
       if (Array.isArray(r.profils) && r.profils.length) setUsers(cur => (usersSig(r.profils) !== usersSig(cur) ? withUserKeys(r.profils) : cur));
       setProfilServeur(typeof r.index === 'number' ? r.index : -1);
@@ -1400,7 +1407,7 @@ export default function App() {
   useEffect(() => {
     if (!vuesAutorisees) return;
     if (!vuePermise(view, vuesAutorisees)) setView('accueil');
-  }, [view, vuesSig]);
+  }, [view, vuesSig, setView]);
   // Un droit retiré ferme le mode édition, comme le fait un changement de profil.
   useEffect(() => { if (!peutEditer) setEditMode(false); }, [peutEditer]);
   const { entSheet, setEntSheet, assistantNs, assistantAttendu, assistantOuvert, setAssistantOuvert, questionVocale, setQuestionVocale, poserQuestion } = useAssistantApp({ editMode, hass, view });
@@ -1417,11 +1424,17 @@ export default function App() {
   useTenir(!(loggiaRuntime.ready || discovery.echec) && !showOnboarding);
   useTenir(!(profilSu || questionAppareil || discovery.echec));
   useEffect(() => { if (showOnboarding && profilSu) lever(); }, [showOnboarding, profilSu]);
-  useEffect(() => { appMontee(); }, []);
+  /* Un seul dessin à l'ouverture (28/12, ADR 0434). Les réglages puis le profil remontent chacun tout l'arbre (la clé
+   * `srv:…`, plus bas) : l'écran était dessiné trois fois sous le squelette, et seul le troisième se voyait. Les deux
+   * premiers occupaient l'appareil, envoyaient leurs demandes à Home Assistant, et retardaient d'autant les réponses
+   * attendues. Rien ne se dessine donc avant que le profil ne soit choisi — ou que `useDessin` n'ait assez attendu. */
+  const dessin = useDessin(!(profilSu || questionAppareil || discovery.echec));
+  useEffect(() => { if (dessin) appMontee(); }, [dessin]);
+  if (!dessin) return <div style={{ minHeight: '100vh' }} />;
 
   return (
     <LoggiaContext.Provider value={loggiaRuntime}>
-    {showOnboarding && <Suspense fallback={null}><Onboarding runtime={loggiaRuntime} onDone={closeOnboarding} onSkip={() => closeOnboarding(null)} /></Suspense>}
+    {showOnboarding && <Suspense fallback={null}><Onboarding runtime={loggiaRuntime} veille={ambient} onVeille={onAmbient} onDone={closeOnboarding} onSkip={() => closeOnboarding(null)} /></Suspense>}
     <HeaderCtx.Provider value={{ light: lightMode, onToggleTheme: toggle, onToggleNav: () => setNavOpen(o => !o), onNav: setView, editMode, onToggleEdit: () => setEditMode(e => !e), users, userIdx, onSwitchUser: switchUser, peutEditer, droits, notifs, onLireNotifs: lireNotifs, customViews, rooms: (cfg.rooms || []).map(r => r.room).filter(r => !estDehors(r)), lightsOn, onAssistant: assistantNs ? () => setAssistantOuvert(true) : null, onDictee: assistantNs ? poserQuestion : null, assistantAttendu, hass }}>
     <div key={(servi ? 'srv' : 'local') + ':' + userIdx} className={navbar ? 'o-navbar-on' : undefined} style={{ display: 'flex', minHeight: '100vh', background: fondPhotoActif ? 'transparent' : 'var(--o-bggrad, var(--o-bg))', fontFamily: 'var(--o-font)', color: 'var(--o-text)',
       // isolate : notre propre contexte d'empilement. Sans lui, le z-index
@@ -1474,7 +1487,7 @@ export default function App() {
       {/* « Annuler » cinq secondes après un geste groupé (06/11, étape 7 ; annuler.js). */}
       <BandeauAnnuler />
       {toast && <BandeauRefus texte={toast} rejouer={rejouer} onFermer={fermerToast} croix={<Fi i="cross" size={12} />} />}
-      <Sidebar view={view} vuesAutorisees={vuesAutorisees} editMode={editMode} onToggleEdit={peutEditer ? () => setEditMode(e => !e) : null} tactile={tactile} users={users} userIdx={userIdx} onSwitchUser={switchUser} notifs={notifs} onLireNotifs={lireNotifs} onNav={(v) => { setView(v); try { if ((window.innerWidth || 0) <= 820) setNavOpen(false); } catch {} }} open={navOpen} customViews={customViews} ha={!wasConnectedRef.current && patienceHa ? null : (() => {
+      <Sidebar view={view} vuesAutorisees={vuesAutorisees} editMode={editMode} onToggleEdit={peutEditer ? () => { setEditMode(e => !e); if (tactile || (window.innerWidth || 0) <= 820) setNavOpen(false); } : null} tactile={tactile} users={users} userIdx={userIdx} onSwitchUser={switchUser} notifs={notifs} onLireNotifs={lireNotifs} onNav={(v) => { setView(v); try { if ((window.innerWidth || 0) <= 820) setNavOpen(false); } catch {} }} open={navOpen} customViews={customViews} ha={!wasConnectedRef.current && patienceHa ? null : (() => {
         const ok = !!(hass && hass.states && (hass.connected === undefined || hass.connected));
         const devCount = nbAppareils;
         const rAl = (loggiaRuntime.resolved && loggiaRuntime.resolved.alarm && loggiaRuntime.resolved.alarm.available) ? loggiaRuntime.resolved.alarm.main : null;
@@ -1531,5 +1544,4 @@ Object.assign(OUTILS_VUES, {
   CvCalendrier, CvCamera, CvCarte, CvChip, CvChips, CvClock, CvEnergie, CvHistory, CvOuvrants, CvPerson, CvPresence, CvTyped,
   CvWeather, EditableCard, FicheCarte, Header, PieceCard, biblioStates, cvAvecH, cvAvecW, cvRowsDe, cvTypeDe,
   cvTypeNoms: () => CV_TYPE_NOMS(), cvW, domainesEdition: () => DOMAINES_EDITION(), habillagePiece, nomCv,
-  objFiltres: () => OBJ_FILTRES(),
 });

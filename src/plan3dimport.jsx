@@ -12,7 +12,7 @@
  * `loggia_plan3d` : la meme sur tous les ecrans, et elle survit a un nouvel
  * import du meme modele. */
 import { useRef, useState } from 'react';
-import { BottomSheet, TitreFeuille, ListeChoix, EntPicker, cvName } from './ui.jsx';
+import { BottomSheet, TitreFeuille, ListeChoix, EntPicker, cvName, Saisie } from './ui.jsx';
 import { btnPrimaire, btnSecondaire, btnDanger } from './views/parcommun.jsx';
 import { tr } from './i18n.js';
 import { lireFichiers, indexerModele, resumer, versGlb } from './plan3dmodele.js';
@@ -106,6 +106,7 @@ export function FeuilleImportPlan({ hass, etages = [], etage: etageDepart = 'mai
   return (
     <BottomSheet onClose={onClose}>
       <TitreFeuille marge={14}><span style={{ fontSize: 18, fontWeight: 700 }}>{tr('Importer un plan')}</span></TitreFeuille>
+      <Saisie v={lu ? lu.nom : ''} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <span style={legende}>{tr('Un modèle 3D de la maison : .glb ou .gltf, ou .obj avec son .mtl et ses images (Sweet Home 3D, Blender, floor3d-card). Il est rangé sur Home Assistant et ne se voit qu’une fois connecté.')}</span>
         {etages.length > 0 && (

@@ -142,7 +142,8 @@ test('chaque geste groupé passe par annulable', () => {
   const branches = {
     'app/scenarios.jsx': /annulable\(tr\('\{nom\} lancé'/,
     'accueil/dashboard.jsx': /annulable\(svc === 'turn_off'/,
-    'entetelumieres.jsx': /annulable\(tr\('Lumières éteintes'\), \(\) => toutEteindre/,
+    // ASSERTION MODIFIÉE (24/12, U5) : la phrase dit ce qui reste allumé (`phraseEteintes`).
+    'entetelumieres.jsx': /annulable\(phraseEteintes\(restent\(\), S, veilleuses\), \(\) => toutEteindre/,
     'entetevolets.jsx': /annulable\(capacite === 'open'/,
     'views/voletsplan.jsx': /const allOpen = \(\) => annulable\(/,
     'scenes.jsx': /const allOff = \(\) => annulable\(/,

@@ -47,7 +47,8 @@ test('les tuiles de la banniere sont des boutons qui menent la ou l’on agit', 
 
 test('« appareils actifs » mene a En ce moment : le rail sur PC, la seconde page sur telephone', () => {
   const d = DASHBOARD;
-  assert.ok(d.includes("const el = document.querySelector('[data-sec=\"moment\"]');") && d.includes("el.scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'start' })"), 'sur PC, le panneau du rail');
+  // ASSERTION MODIFIÉE (24/12, audit des utilisateurs, U12 ; ADR 0418) : le même geste mène aussi à « À surveiller » (`voirSection`).
+  assert.ok(d.includes("const el = document.querySelector('[data-sec=\"' + sec + '\"]');") && d.includes("const voirMoment = () => voirSection('moment');") && d.includes("el.scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'start' })"), 'sur PC, le panneau du rail');
   assert.ok(d.includes('setPageDemandee(1);') && d.includes('const [pageDemandee, setPageDemandee] = useState(null);'), 'sur telephone, la seconde page');
   const o = bloc('function OngletsAccueil(', NL + '}');
   assert.ok(o.includes('demande = null, onDemande = null })') && o.includes("useEffect(() => { if (demande != null) { va(demande); if (onDemande) onDemande(); } }, [demande, va, onDemande]);"), 'les pages obeissent puis rendent la main');

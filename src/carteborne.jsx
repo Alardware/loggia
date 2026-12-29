@@ -2,10 +2,12 @@
  *
  * Chargée à la demande (`CarteBorne`, cartes/eauborne.jsx) : une maison sans
  * borne n'en télécharge rien. Le gabarit des cartes IoT (`o-gabarit`) :
- *  - LARGE (184) : la plaque en haut ; le nom et la phrase (« En charge »,
- *    « Branchée », « En pause », « Débranchée ») à gauche, la PUISSANCE nommée à
- *    droite pendant la charge. Pas de commande au pied : la pause, la reprise
- *    et le courant se règlent dans la popup, qui demande avant d'agir ;
+ *  - LARGE (184) : la plaque en haut, la PUISSANCE nommée dans le coin pendant
+ *    la charge ; le nom et la phrase (« En charge », « Branchée », « En pause »,
+ *    « Débranchée ») dessous, et la borne dessinée en bas à droite, son câble
+ *    parti vers la voiture dès qu'elle est branchée (ADR 0421). Pas de
+ *    commande : la pause, la reprise et le courant se règlent dans la popup,
+ *    qui demande avant d'agir ;
  *  - ÉTROITE (1c) : la plaque et la puissance en haut, le nom, la phrase ;
  *  - COMPACTE (88) : la plaque, le nom, la phrase, la puissance à droite.
  * Le vert de la charge, le gris au repos ; quand elle se tait, la plaque grise et la phrase rouge
@@ -20,6 +22,7 @@ import { RM_CARD_HAUT, RM_GAUCHE, RM_ICO, RM_MILIEU, RM_NAME, RM_SUB } from './c
 import { ChiffreNomme, ChiffreNommeHaut } from './cartes/robot.jsx';
 import { SURF_CARTE, lavisCarte } from './app/noyau.jsx';
 import { vueBorne } from './bornevue.js';
+import { PiedCarte } from './cartes/pied.jsx';
 
 const Sans = ({ children }) => children;
 /** « 7,2 » kW, ou des watts sous le kilowatt : le chiffre et son unité, séparés pour la carte. */
@@ -59,12 +62,14 @@ export default function CarteBorneContenu({ borne, hass, nom = null, chip = fals
     );
   }
   return (
-    <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} data-borne=""
+    <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} data-borne="" data-objet={v.mort ? undefined : 'borne'}
       style={{ ...RM_CARD_HAUT, position: 'relative', cursor: onOpen ? 'pointer' : 'default', background: fondCarte, border: LISERE }}>
       {onOpen && <Surface onClick={onOpen} label={label} />}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {charge && <ChiffreNommeHaut v={c} u={u} nom={tr('Puissance')} />}
+        {/* Le chiffre d'une carte large est ici dans le COIN, comme sur la voiture (ADR 0420) : le bas est à la borne. */}
+        {charge && <span data-coin="" className="o-seul-large" style={{ display: 'flex', alignItems: 'flex-start', height: 38, flexShrink: 0 }}><ChiffreNomme v={c} u={u} nom={tr('Puissance')} /></span>}
       </div>
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}
@@ -73,8 +78,8 @@ export default function CarteBorneContenu({ borne, hass, nom = null, chip = fals
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {charge && <ChiffreNomme v={c} u={u} nom={tr('Puissance')} />}
       </div>
+      {!v.mort && <PiedCarte objet={['charge', 'pause', 'branchee'].indexOf(v.etat) >= 0 ? 'borne-branchee' : 'borne-libre'} />}
     </div>
   );
 }

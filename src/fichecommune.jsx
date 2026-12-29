@@ -34,6 +34,7 @@ import { AidePanneFiche } from './aidepanne.jsx';
 import { lireHistoriques } from './historiquegroupe.js';
 import { pointsDeListe, joursRestants, dureeRestante } from './restant.js';
 import { useRemplacements, derniersRemplacements, dateRemplacement } from './remplacements.js';
+import { vif } from './ambrevif.js';
 
 /* ════════════ Les styles (copies de ficherobot.jsx) ════════════ */
 
@@ -388,7 +389,7 @@ export const PanneauOnglet = ({ idBase, actuel, avecOnglets, children }) => (
  * (`piecesUsure` du robot, les consommables du distributeur sur le même gabarit). */
 
 const ENCRE_USURE = { bas: 'var(--o-bad)', moyen: 'var(--o-warn)', bon: 'var(--o-text1)' };
-const BARRE_USURE = { bas: 'var(--o-bad)', moyen: 'var(--o-warn)', bon: 'var(--o-text3)' };
+const BARRE_USURE = { bas: 'var(--o-bad)', moyen: vif('var(--o-warn)'), bon: 'var(--o-text3)' };
 /* Le panneau PLAT des fiches IoT (sa maquette 1d, § 7.5 ; passe bis 2 de l'étape 2, 19/10) : `--o-s3`, le liseré de la maison, le
  * rayon 18 — celui des autres onglets du robot (ficherobot.jsx) et de l'Accueil du distributeur (`CADRE`), sans le dégradé ni l'ombre
  * du socle (`PANNEAU`, la page des réglages). En devenant brique commune, l'Entretien avait pris le panneau du socle : chez lui,

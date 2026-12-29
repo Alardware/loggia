@@ -21,6 +21,7 @@ import { habillagePiece, capteurBruitPiece } from '../app/pieces.jsx';
 import { Header } from '../chrome/entete.jsx';
 import { BandeauEdition, EditableCard, CarteAjout } from '../edition/briques.jsx';
 import { ComposeurCartes, CardEditSheet } from '../edition/coquilles.jsx';
+import { vif } from '../ambrevif.js';
 
 // La fiche de confort d'une PIÈCE (ADR 0039 ; chantier Capteurs, tâche 1) : chargée à la demande par `RoomComfortModal`.
 const FicheConfortContent = lazyRecharge(() => import('../ficheconfort.jsx'));
@@ -56,8 +57,8 @@ function Sparkline({ points, color, amplitude = 0, fmt = null }) {
    * ses deux repères aussi, la fiche dit déjà la valeur. */
   const courbe = (
     <svg aria-hidden="true" focusable="false" viewBox={'0 0 ' + W + ' ' + H} preserveAspectRatio="none" style={{ width: '100%', height: 46, display: 'block' }}>
-      <path d={area} fill={color} opacity=".13" />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={area} fill={vif(color)} opacity=".13" />
+      <path d={line} fill="none" stroke={vif(color)} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
   if (!fmt) return courbe;

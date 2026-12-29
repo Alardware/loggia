@@ -125,7 +125,7 @@ export const ICONES_ATTENTION = {
   moisture: 'water', safety: 'shield-exclamation', tamper: 'shield-exclamation', meteo: 'umbrella',
   ouvrant: 'door-open', co2: 'wind', camera: 'camera', chauffage: 'flame', pile: 'battery-quarter', sante: 'exclamation',
   tempo: 'bolt', entendue: 'camera', defaut: 'triangle-warning', entretien: 'wrench-simple', borne: 'charging-station', fuite: 'raindrops',
-  serrure: 'lock', voiture: 'car-side', pneu: 'tire-pressure-warning', litiere: 'paw', fontaine: 'water', electromenager: 'soap', disjoncteur: 'bolt',
+  serrure: 'lock', voiture: 'car-side', pneu: 'tire-pressure-warning', litiere: 'inbox', fontaine: 'glass', electromenager: 'soap', disjoncteur: 'bolt',
 };
 
 /* Une entité muette ne dit rien : elle ne compte ni fermée ni ouverte. Sans
@@ -574,7 +574,10 @@ export function pointsAttention(ctx) {
    * `bat:<haid>`, `co2:<haid>`, `fuite:<haid>`, `entretien:<haid>` et `disjoncteur:<haid>` (`sauvegarde:<haid>` ne s'y montre pas : la vue Système
    * le dit déjà, `systemecalc.js`, et le serveur ne l'envoie qu'au téléphone des administrateurs). La pile est une info qui attend ; le CO₂ une
    * alerte, sauf si la pièce l'a déjà dit (règle 4). L'entretien du poêle (ADR 0308) : le serveur le
-   * signale sous son seuil, en heures de fonctionnement ; une info, une alerte quand il est dû. */
+   * signale sous son seuil, en heures de fonctionnement ; une info, une alerte quand il est dû.
+   * Une entité que Home Assistant ne donne plus — son appareil désactivé ou retiré — n'a plus rien à dire (ADR 0423) : le point
+   * montrait son identifiant technique, et une pile qu'on ne peut plus changer. Muette, elle a encore un état, et reste. La fuite
+   * d'eau se dit toujours : le risque prime. */
   const signales = (estObjet(c.veilles) && Array.isArray(c.veilles.signales)) ? c.veilles.signales : [];
   signales.forEach(cle => {
     if (typeof cle !== 'string') return;
@@ -583,6 +586,7 @@ export function pointsAttention(ctx) {
     const genre = cle.slice(0, sep), haid = cle.slice(sep + 1);
     if (!haid) return;
     const st = S[haid];
+    if (!estObjet(st) && genre !== 'fuite') return;
     const nom = nomDe(haid, st);
     const val = estObjet(st) ? nombre(st.state) : null;
     if (genre === 'bat') {

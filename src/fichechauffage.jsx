@@ -109,6 +109,7 @@ import { coutHoraire } from './tarif.js';
 import { kwhPrise } from './prises.js';
 import { useStatsEnergie, tranchesKwh, bilanEnergie } from './chauffageenergie.js';
 import { ALERTE, PANNEAU, TITRE, SOUS } from './fichekit.js';
+import { vif } from './ambrevif.js';
 
 /* Les refus de la configuration n'arrivent qu'à la fiche et à la barre
  * « Maison », chargées à la demande : enregistrés à leur chargement — le
@@ -412,7 +413,7 @@ function useVivant() {
 /* Le point d'un mode : sa couleur n'est qu'un POINT (règle des puces), jamais
  * la teinte d'une puce ni d'une ligne. Sur le bleu plein, un anneau blanc. */
 const Point = ({ mode, anneau = false }) => (
-  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: couleurMode(mode), boxShadow: anneau ? '0 0 0 2px #fff' : 'none' }} />
+  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: vif(couleurMode(mode)), boxShadow: anneau ? '0 0 0 2px #fff' : 'none' }} />
 );
 
 /* Un groupe de puces segmenté, dans le puits (tests/puces_segmentees.test.mjs) :
@@ -574,16 +575,16 @@ function JaugeConsigne({ valeur, min, max, caler, couleur, piece, etat, encreEta
         aria-valuenow={lue != null ? lue : undefined} aria-valuetext={texte} onKeyDown={touche}
         onPointerDown={appui} onPointerMove={bouge} onPointerUp={lache} onPointerCancel={() => setGlisse(null)} onLostPointerCapture={lache}
         style={{ display: 'block', width: '100%', height: 'auto', touchAction: 'none', cursor: poser ? 'pointer' : 'default', outlineOffset: 4, borderRadius: 16 }}>
-        <circle cx={JAUGE.cx} cy={JAUGE.cy} r={JAUGE.r - 12} style={{ fill: 'color-mix(in srgb, ' + couleur + ' 9%, transparent)' }} />
+        <circle cx={JAUGE.cx} cy={JAUGE.cy} r={JAUGE.r - 12} style={{ fill: 'color-mix(in srgb, ' + vif(couleur) + ' 9%, transparent)' }} />
         <path d={arcDeJauge(JAUGE.debut, JAUGE.debut + JAUGE.ouverture)} fill="none" strokeWidth={14} strokeLinecap="round"
           style={{ stroke: 'color-mix(in srgb, var(--o-text3) 28%, transparent)' }} />
-        <path data-arc="" d={arcDeJauge(JAUGE.debut, a)} fill="none" strokeWidth={14} strokeLinecap="round" style={{ stroke: couleur }} />
+        <path data-arc="" d={arcDeJauge(JAUGE.debut, a)} fill="none" strokeWidth={14} strokeLinecap="round" style={{ stroke: vif(couleur) }} />
         {repere != null && (
           <line data-repere="" x1={JAUGE.cx + (JAUGE.r - 12) * Math.cos(repere)} y1={JAUGE.cy + (JAUGE.r - 12) * Math.sin(repere)}
             x2={JAUGE.cx + (JAUGE.r + 12) * Math.cos(repere)} y2={JAUGE.cy + (JAUGE.r + 12) * Math.sin(repere)}
             strokeWidth={3} strokeLinecap="round" style={{ stroke: 'var(--o-text)', opacity: 0.85 }} />
         )}
-        {lue != null && <circle cx={px} cy={py} r={11} strokeWidth={5} style={{ fill: '#fff', stroke: couleur }} />}
+        {lue != null && <circle cx={px} cy={py} r={11} strokeWidth={5} style={{ fill: '#fff', stroke: vif(couleur) }} />}
       </svg>
       <div style={{ position: 'absolute', left: 0, right: 0, top: '25%', textAlign: 'center', pointerEvents: 'none' }}>
         <div data-grand="" style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.2, color: encreEtat, padding: '0 56px', overflowWrap: 'anywhere' }}>{etat}</div>
@@ -1458,7 +1459,7 @@ function Piste({ bandes, maintenant }) {
     <span aria-hidden="true" style={{ position: 'relative', flex: 1, height: 8 }}>
       {bandes.filter(b => b && b.a > b.de).map(b => (
         <span key={b.de} data-bande={b.mode} style={{ position: 'absolute', top: 0, bottom: 0, left: pc(b.de) + '%', width: 'calc(' + pc(b.a - b.de) + '% - 2px)', borderRadius: 3,
-          background: couleurMode(b.mode) }} />
+          background: vif(couleurMode(b.mode)) }} />
       ))}
       {Number.isFinite(maintenant) && (
         <span data-maintenant="" style={{ position: 'absolute', top: -5, bottom: -5, left: pc(maintenant) + '%', width: 3, marginLeft: -1.5, borderRadius: 2,
@@ -1928,7 +1929,7 @@ const TETE_HISTO = { display: 'flex', alignItems: 'baseline', justifyContent: 's
 const VALEUR_HISTO = { fontSize: 11.5, fontWeight: 700, color: 'var(--o-text2)' };
 // Les traits du SVG : leur épaisseur ne s'étire pas avec lui.
 const FILETS_COURBE = { fill: 'none', stroke: 'var(--o-bd1)', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' };
-const TRAIT_CONSIGNE = { fill: 'none', stroke: 'var(--o-warn2)', strokeWidth: 1.5, strokeDasharray: '4 4', vectorEffect: 'non-scaling-stroke' };
+const TRAIT_CONSIGNE = { fill: 'none', stroke: vif('var(--o-warn2)'), strokeWidth: 1.5, strokeDasharray: '4 4', vectorEffect: 'non-scaling-stroke' };
 const TRAIT_MESURE = { fill: 'none', stroke: 'var(--o-text1)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round', vectorEffect: 'non-scaling-stroke' };
 // Ce qui tient la place de la courbe quand il n'y a rien à tracer : le mot de la fiche, à sa hauteur.
 const VIDE_HISTO = { height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', ...MOT, fontSize: 13 };
@@ -2106,7 +2107,7 @@ function DonneesHistorique({ hass, ch, sonde = null, minute = [0, 0], periode = 
           {axe && (<>
             <div aria-hidden="true" data-bande-histo="" style={{ position: 'relative', height: 6, marginTop: 8, borderRadius: 3, background: 'var(--o-s1)' }}>
               {traits.map(x => (
-                <span key={x.de} data-trait={x.cle} style={{ position: 'absolute', top: 0, bottom: 0, left: x.left, width: x.width, borderRadius: 3, background: x.fond }} />
+                <span key={x.de} data-trait={x.cle} style={{ position: 'absolute', top: 0, bottom: 0, left: x.left, width: x.width, borderRadius: 3, background: vif(x.fond) }} />
               ))}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>
@@ -2124,12 +2125,12 @@ function DonneesHistorique({ hass, ch, sonde = null, minute = [0, 0], periode = 
           </div>
           {compte ? (<>
             <div aria-hidden="true" style={{ display: 'flex', gap: 2, height: 10, marginTop: 12, borderRadius: 5, overflow: 'hidden' }}>
-              {parts.filter(x => x.minutes > 0).map(x => <span key={x.cle} style={{ flex: x.minutes, background: x.fond }} />)}
+              {parts.filter(x => x.minutes > 0).map(x => <span key={x.cle} style={{ flex: x.minutes, background: vif(x.fond) }} />)}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px 18px', marginTop: 14 }}>
               {parts.map(x => (
                 <div key={x.cle} data-part={x.cle} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700 }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: x.fond }} />
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: vif(x.fond) }} />
                   <span style={{ flex: 1, minWidth: 0, color: 'var(--o-text1)', overflowWrap: 'anywhere' }}>{x.mot}</span>
                   <span style={{ fontWeight: 800 }}>{dureeLisible(x.minutes)}</span>
                 </div>
@@ -2239,7 +2240,7 @@ function PanneauEnergie({ hass, compteurs, jours, t, reperesX }) {
         <svg aria-hidden="true" viewBox="0 0 400 56" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 56, marginTop: 14 }}>
           {b.barres.map((x, i) => {
             const h = max > 0 ? Math.max(x.kwh > 0 ? 2 : 0, x.kwh / max * 56) : 0;
-            return h > 0 ? <rect key={x.debut} data-barre="" x={i * largeur + 1} y={56 - h} width={Math.max(1, largeur - 2)} height={h} style={{ fill: 'var(--o-warn2)' }} /> : null;
+            return h > 0 ? <rect key={x.debut} data-barre="" x={i * largeur + 1} y={56 - h} width={Math.max(1, largeur - 2)} height={h} style={{ fill: vif('var(--o-warn2)') }} /> : null;
           })}
         </svg>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' }}>

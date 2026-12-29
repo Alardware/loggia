@@ -9,7 +9,7 @@ import { healthReport } from '../health.js';
 import { CONFIG_VERSION } from '../config.js';
 import { texteRefus, estRefus } from '../refus.js';
 import { viewReason } from '../views.js';
-import { lireFondPhoto, FERMER_TOUT } from '../ui.jsx';
+import { lireFondPhoto, FERMER_TOUT, useCoucheRetour } from '../ui.jsx';
 import { synchroniserFond } from '../fondphoto.js';
 import { weatherEntity, haWeatherMode, haWeatherLabel } from '../wxutil.jsx';
 import { temperatureDehors } from '../meteosecours.js';
@@ -364,13 +364,17 @@ function useReglagesEcran({ haTheme, look, setHaTheme, setLoggiaTheme, setThemeM
   }, [view]);
   /* Le menu mobile se fermait au clic sur le voile, mais rien au clavier :
    * qui l'ouvre sans souris y restait enferme. Trois autres panneaux geraient
-   * deja Echap, celui-ci avait ete oublie. */
+   * deja Echap, celui-ci avait ete oublie.
+   * Le tiroir seulement : sur un ordinateur, la barre latérale ouverte fait partie de la page (la borne d'index.css), et Échap la
+   * repliait sans qu'on ait rien ouvert (27/12, ADR 0432). */
+  const tiroir = tactile || (typeof window !== 'undefined' && window.innerWidth <= 820);
   useEffect(() => {
-    if (!navOpen) return undefined;
+    if (!navOpen || !tiroir) return undefined;
     const surTouche = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setNavOpen(false); } };
     window.addEventListener('keydown', surTouche);
     return () => window.removeEventListener('keydown', surTouche);
-  }, [navOpen]);
+  }, [navOpen, tiroir]);
+  useCoucheRetour(navOpen && tiroir, () => setNavOpen(false));
   const [navbar, setNavbar] = useState(() => { try { return localStorage.getItem('loggia-navbar') !== '0'; } catch { return true; } }); // barre du bas mobile (défaut activée)
   // Mode ambiant : minutes d'inactivité avant l'écran de veille, 0 = coupé.
   // Par APPAREIL (localStorage, hors sync) : on l'active sur la tablette

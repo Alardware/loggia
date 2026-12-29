@@ -42,7 +42,8 @@ register('data:text/javascript,' + encodeURIComponent([
   "  if (!url.endsWith('/src/App.jsx?plante')) return next(url, ctx);",
   "  const r = await next(url.slice(0, -'?plante'.length), ctx);",
   // Passe bis (17/10, point 6) : `plantesDeLaMaison`, pour tenir son cache.
-  "  return { ...r, source: String(r.source) + ';export { RoomPlantCard, FichePlante, lirePlante, jugerObjet, objetsDeLaMaison, plantesDeLaMaison };' };",
+  // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+  "  return { ...r, source: String(r.source) + ';export { RoomPlantCard, FichePlante, lirePlante, plantesDeLaMaison }; export { jugerObjet, objetsDeLaMaison } from \"./vues/objets.jsx\";' };",
   '}',
 ].join('\n')));
 const { setLoggiaState } = await import('../src/state.js');

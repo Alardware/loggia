@@ -23,6 +23,7 @@ import { cfgVal, cfgSet, loggiaEnt, plateformeDe, voisinsDe, nomAppareilDe, secA
 import { capteurVigilance } from '../vigilance.js';
 import { tr, trN } from '../i18n.js';
 import { OUTILS_VUES } from '../outilsvues.js';
+import { encreDe } from '../ambrevif.js';
 
 // Emprunté au monolithe (outilsvues.js) : App.jsx le pose avant le premier rendu.
 const {
@@ -150,7 +151,7 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
       sub: sousCamera(online, ev),
     };
     // Privée : le mot, et la tuile n'est plus grisée comme une panne (`CamLive` dessine le cadre « Privé »).
-    return prive ? { ...tuile, online: true, tag: tr('Privé'), sub: <SousPrive /> } : tuile;
+    return prive ? { ...tuile, online: true, prive: true, tag: tr('Privé'), sub: <SousPrive /> } : tuile;
   });
   const anyMotion = cams.some(c => c.online && c.active);
   /* Combien par ligne (20/09) : la cle de la maison, lue par type d'ecran —
@@ -234,7 +235,7 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
           <div style={{ fontSize: 13, fontWeight: 500, marginTop: 5, color: comptesSecVue.ok ? 'var(--o-ok)' : 'var(--o-warn)' }}>{tr('Alarme')} {alarmWord} · {resumeSecurite(comptesSecVue)}</div>
         </div>
         <span style={{ flex: 1 }} />
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: ca(statusCol, .14), color: cs(statusCol) }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: cs(statusCol), animation: triggered ? 'pulse 1.2s var(--o-courbe) 3' /* trois battements, puis fixe (audit du 10/12, H9) */ : 'none' }} />{heroTitle}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: ca(statusCol, .14), color: encreDe(statusCol) }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: cs(statusCol), animation: triggered ? 'pulse 1.2s var(--o-courbe) 3' /* trois battements, puis fixe (audit du 10/12, H9) */ : 'none' }} />{heroTitle}</span>
       </div>
       {/* La ligne d'etat de l'Accueil, tuile par tuile ; chacune defile jusqu'a sa section. */}
       {tuilesSecVue.length > 0 && <div style={{ marginTop: -14 }}><TuilesSecurite tuiles={tuilesSecVue} onTuile={(t) => defiler(t.cle)} /></div>}

@@ -17,6 +17,7 @@ import { quandLumiere } from '../lumieres.js';
 import { lavisCarte } from '../app/noyau.jsx';
 import { RM_BTN, RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_ICO, GlypheCarte, RM_NAME, RM_SUB, RmJauge, ChiffreHaut, RM_MILIEU } from './briques.jsx';
 import { RM_INERTE } from './chauffage.jsx';
+import { DessinAcces } from './acces.jsx';
 
 /* Quand un volet est-il fermé ? Le verdict — `coverFerme`, `coverOuvert` —
  * vit dans voletecran.js depuis le chantier Volets : le seuil n'y est plus
@@ -59,7 +60,8 @@ function RoomCoverCard({ id, hass, onOpen, titre = null }) {
   const a = (st && st.attributes) || {};
   const gestes = gestesCover(st);
   const publiee = positionPubliee(st);
-  const realPos = publiee != null ? Math.max(0, Math.min(100, Math.round(publiee))) : (st && st.state === 'open' ? 100 : 0);
+  // Sans position, un ouvrant qui s'ouvre n'est plus fermé : sa carte garde sa couleur jusqu'au bout (ADR 0425).
+  const realPos = publiee != null ? Math.max(0, Math.min(100, Math.round(publiee))) : (st && (st.state === 'open' || st.state === 'opening') ? 100 : 0);
   const [ov, setOv] = useOptimiste(realPos);
   const pos = ov != null ? ov : realPos;
   const ferme = coverFerme(st, pos);
@@ -70,6 +72,10 @@ function RoomCoverCard({ id, hass, onOpen, titre = null }) {
   const conf = useConfirmerOuverture(st);
   const arme = conf.armee && !mort;
   const mouvement = st && (st.state === 'opening' || st.state === 'closing') ? st.state : null;
+  /* Le garage et le portail dessinés (ADR 0425), en haut à droite comme le petit volet d'un volet : ils suivent la position publiée, et
+   * la manœuvre. Le chiffre ne reste que publié : sans position, « 100 % » était inventé. */
+  const acces = mort ? null : a.device_class === 'garage' ? 'garage' : a.device_class === 'gate' ? 'portail' : null;
+  const chiffre = !mort && (publiee != null || (ov != null && !acces));
   // Le sous-titre dit l'état en mots (maquettes du 14/09) ; le pourcentage
   // reste en haut à droite, la glissière montre la position.
   const sub = mort ? phraseMuette(st) : arme ? tr('{action} ?', { action: tr('Ouvrir') }) : mouvement === 'opening' ? tr('Ouverture…') : mouvement === 'closing' ? tr('Fermeture…') : ferme ? tr('Fermé') : coverOuvert(pos) ? tr('Ouvert') : tr('Ouvert à {n}\u00A0%', { n: pos });
@@ -107,8 +113,10 @@ function RoomCoverCard({ id, hass, onOpen, titre = null }) {
           {/* store qui descend dans le chip : la part fermée, suit la position en douceur — en glissant (transform), plus en
             * changeant de hauteur (audit du 10/12, H8) ; la plaque coupe ce qui dépasse en haut */}
           <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '100%', transform: 'translateY(' + (-pos) + '%)', background: 'linear-gradient(180deg,rgba(var(--o-purple-rgb),.34),rgba(var(--o-purple-rgb),.14))', transition: REDUCE_MOTION ? 'none' : 'transform var(--o-dur-lente) var(--o-courbe)', pointerEvents: 'none' }} />
-          <GlypheCarte id={id} size={18}><Ico name={(a.device_class === 'garage' || a.device_class === 'gate') ? 'garage' : 'blinds'} size={18} /></GlypheCarte></span>
-        {(publiee != null || ov != null) && !mort && <span style={{ fontSize: 15, fontWeight: 800, color: ferme ? 'var(--o-text3)' : 'var(--o-text)' }}>{fmtPourcent(pos)}</span>}
+          <GlypheCarte id={id} size={18}><Ico name={a.device_class === 'gate' ? 'gate' : a.device_class === 'garage' ? 'garage' : 'blinds'} size={18} /></GlypheCarte></span>
+        {/* Sur la carte étroite, le dessin prend sa place (index.css) : l'état dit déjà « Ouvert à 40 % » (29/12, ADR 0438). */}
+        {chiffre && <span className={acces ? 'o-acces-chiffre' : undefined} style={{ fontSize: 15, fontWeight: 800, color: ferme ? 'var(--o-text3)' : 'var(--o-text)', ...(acces ? { margin: '0 ' + (gestes.placer ? 56 : acces === 'portail' ? 84 : 74) + 'px 0 auto' } : null) }}>{fmtPourcent(pos)}</span>}
+        {acces && <DessinAcces className={'o-acces o-acces-haut' + (gestes.placer ? ' o-acces-bas' : '')} quoi={acces} etat={st.state} publiee={publiee} ordre={ov} depuis={st.last_changed} />}
       </div>
       {/* LE NOM SOUS LA PLAQUE (audit du 12/11) : la carte range depuis le haut (`RM_CARD_HAUT`), le nom 14 px sous la plaque
         * (`RM_SOUS_PLAQUE`), les commandes au pied par leur marge auto — sans jauge, le nom d'un garage tombait vers le bas. Avec sa
@@ -221,7 +229,7 @@ function RoomVoletCard({ id, hass, onOpen, titre = null }) {
       </div>
       {/* La rangée du radiateur (`RM_MILIEU`) : le nom et la phrase à gauche, le pourcentage d'une carte large à droite. Sur une carte
         * étroite il se tait : le nom et la phrase prennent toute la largeur (`o-gab-nom`, `o-gab-phrase`), et la longueur de la phrase
-        * (`--o-n`) règle sa taille, de 12 à 10,5 px. */}
+        * (`--o-n`) règle sa taille, de 12 à 11 px. */}
       <div style={RM_MILIEU}>
         <div style={{ minWidth: 0 }}>
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{nom}</div>

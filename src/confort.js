@@ -256,7 +256,9 @@ export function verdictMesure(cle, v) {
 const ECHELLES = {
   temp: { de: 14, a: 30, reperes: [15, 17, 23, 26, 29] },
   hum: { de: 12, a: 83, reperes: [15, 30, 40, 50, 60, 70, 80] },
-  co2: { de: 850, a: 1700, reperes: [900, 1150, 1400, 1600] },
+  /* Depuis l'air du dehors, autour de 400 ppm (ADR 0424) : partie de 850, la barre collait toute bonne pièce au bord gauche, et 538 y
+   * tombait au même point que 612. Linéaire, elle laisse un tiers à l'air bon ; les paliers ne bougent pas. */
+  co2: { de: 400, a: 1800, reperes: [900, 1150, 1400, 1600] },
   bruit: { de: 46, a: 83, reperes: [50, 65, 70, 80] },
   /* La luminosité suit l'œil (chantier Capteurs, § 6) : une échelle
    * LOGARITHMIQUE, de 1 à 2 000 lx — linéaire, la pénombre d'une chambre et

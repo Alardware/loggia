@@ -28,7 +28,8 @@
  */
 import { useState } from 'react';
 import { tr, trN, locale, comparerTextes } from './i18n.js';
-import { ListeChoix, Fi } from './ui.jsx';
+import { ListeChoix, Fi, Saisie } from './ui.jsx';
+import { cfgVal } from './state.js';
 import { EnteteFiche, filet } from './fichecommune.jsx';
 import { LISERE, etiquette } from './styles.js';
 import { poserReponseEnfant, dureeTexte, profilEnfant, lecteurEnfant } from './enfantetat.js';
@@ -84,6 +85,8 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
   const [ajout, setAjout] = useState(false);
   // L'éditeur du code parent : { a, b, dit, faute } — ouvert quand il existe.
   const [code, setCode] = useState(null);
+  // Un code existe-t-il dans la maison ? Le composant le dit, jamais lequel (24/12, U22).
+  const [codeDefini, setCodeDefini] = useState(() => cfgVal('loggia_admin_pin_defini', false) === true);
   /* Une commande à la fois. L'état qu'elle rend — `{config, etat}` pour la configuration, l'état seul pour lever et répondre —
    * remplace celui des cartes et de la fiche, sans attendre leur sondage. */
   const envoyer = (msg) => {
@@ -124,7 +127,9 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
   // Deux-points et virgule, plus de point qui colle deux idées (audit du 10/12, H4).
   const sousNom = !cfg.actif ? tr('Désactivé : aucune limite')
     : leve ? tr('Limites levées jusqu’à {h}', { h: heureDe(profil.leve_jusqua) })
-      : trN(appareils.length, '{n} appareil, code demandé pour modifier', '{n} appareils, code demandé pour modifier');
+      : !admin ? trN(appareils.length, '{n} appareil, code demandé pour modifier', '{n} appareils, code demandé pour modifier')
+        : codeDefini ? trN(appareils.length, '{n} appareil, code demandé aux autres comptes', '{n} appareils, code demandé aux autres comptes')
+          : trN(appareils.length, '{n} appareil, aucun code créé', '{n} appareils, aucun code créé');
   const heure = (jour, i, v) => { const h = { semaine: [...cfg.heures.semaine], weekend: [...cfg.heures.weekend] }; h[jour][i] = v; ecrire({ heures: h }); };
   // « Recevoir les annonces » : un réglage de l'appareil (E23), un service explicite — jamais une bascule à l'aveugle.
   const basculerAnnonces = () => { if (hass && typeof hass.callService === 'function') hass.callService('switch', annoncesOn ? 'turn_off' : 'turn_on', { entity_id: annonceur.annonces }); };
@@ -133,9 +138,30 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
     if (code.a !== code.b) { setCode({ ...code, dit: tr('Les deux codes ne correspondent pas.'), faute: true }); return; }
     if (!hass || typeof hass.callWS !== 'function') return;
     Promise.resolve(hass.callWS({ type: 'loggia/pin/definir', pin: code.a }))
-      .then(() => setCode({ a: '', b: '', dit: tr('Code administrateur mis à jour : le même sur tous les appareils.'), faute: false }),
+      .then(() => { setCodeDefini(true); setCode(c => ({ ...(c || {}), a: '', b: '', dit: tr('Code administrateur mis à jour : le même sur tous les appareils.'), faute: false })); },
         (e) => setCode(c => (c ? { ...c, dit: raisonEchec(e, 'loggia_code_admin'), faute: true } : c)));
   };
+  const panneauCode = code && (
+    <div data-panneau="code" style={PANNEAU}>
+      <Saisie v={[code.a, code.b]} />
+      <div style={TITRE}>{tr('Code parent')}</div>
+      <div style={SOUS}>{tr('Le même que le code administrateur de Paramètres, sur tous les appareils.')}</div>
+      {/* De vrais libellés au-dessus des champs, comme dans Paramètres (audit du 10/12, I11) : le texte indicatif partait à la
+        * première touche, et « Confirmer » seul ressemblait à un bouton. Le nom entendu est celui qu'on lit. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <span style={etiquette(12)}>{tr('Nouveau code')}</span>
+          <input type="password" inputMode="numeric" autoComplete="off" value={code.a} aria-label={tr('Nouveau code')} placeholder="••••" onChange={(e) => setCode({ ...code, a: e.target.value, dit: '', faute: false })} style={CHAMP} />
+        </label>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <span style={etiquette(12)}>{tr('Retapez-le')}</span>
+          <input type="password" inputMode="numeric" autoComplete="off" value={code.b} aria-label={tr('Retapez-le')} placeholder="••••" onChange={(e) => setCode({ ...code, b: e.target.value, dit: '', faute: false })} style={CHAMP} />
+        </label>
+      </div>
+      <button type="button" onClick={enregistrerCode} style={{ ...PUCE(true), width: '100%', marginTop: 10 }}>{tr('Enregistrer le code')}</button>
+      {code.dit && <div role={code.faute ? 'alert' : 'status'} style={{ ...NOTE, marginTop: 10, color: code.faute ? 'var(--o-bad)' : 'var(--o-ok)', fontWeight: 700 }}>{code.dit}</div>}
+    </div>
+  );
   return (
     <div className="rb-fiche" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <EnteteFiche nom={tr('Mode enfant · {nom}', { nom: cfg.nom })} sousNom={sousNom}
@@ -143,6 +169,18 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
         epingle={<RmBascule on={!!cfg.actif} nom={tr('Mode enfant')} onToggle={() => ecrire({ actif: !cfg.actif })} />} />
 
       {erreur && <div role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-bad)' }}>{erreur}</div>}
+
+      {/* Aucun code dans la maison (24/12, audit des utilisateurs, U22 ; ADR 0418) : l'en-tête annonçait « code demandé », sans code. Le
+        * composant n'ouvre alors qu'aux administrateurs (ADR 0279) — et cet écran en est un : on le dit, et le code se crée ici. */}
+      {admin && (!codeDefini || (code && code.tete)) && (
+        <div data-panneau="sans-code" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {!codeDefini && <div style={{ ...PANNEAU, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ ...SOUS, flex: '1 1 220px', minWidth: 0, marginTop: 0 }}>{tr('Cet écran est connecté en administrateur : qui le tient peut tout modifier. Les autres comptes ne le pourront qu’avec un code.')}</div>
+            <button type="button" onClick={() => setCode(code ? null : { a: '', b: '', dit: '', faute: false, tete: true })} aria-expanded={!!code} style={PUCE(false)}><Fi i="lock" size={13} /><span>{tr('Créer le code')}</span></button>
+          </div>}
+          {code && code.tete && panneauCode}
+        </div>
+      )}
 
       {/* La demande en attente (E13) : encadrée d'accent, l'appareil et l'heure, les deux réponses. */}
       {demande && (
@@ -266,26 +304,7 @@ export default function ContenuEnfant({ hass, ident, nom, piece = null, zone, et
         )}
       </div>
       {!admin && <div style={NOTE}>{tr('Le code se change dans Paramètres, par un administrateur')}</div>}
-      {code && (
-        <div data-panneau="code" style={PANNEAU}>
-          <div style={TITRE}>{tr('Code parent')}</div>
-          <div style={SOUS}>{tr('Le même que le code administrateur de Paramètres, sur tous les appareils.')}</div>
-          {/* De vrais libellés au-dessus des champs, comme dans Paramètres (audit du 10/12, I11) : le texte indicatif partait à la
-            * première touche, et « Confirmer » seul ressemblait à un bouton. Le nom entendu est celui qu'on lit. */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-              <span style={etiquette(12)}>{tr('Nouveau code')}</span>
-              <input type="password" inputMode="numeric" autoComplete="off" value={code.a} aria-label={tr('Nouveau code')} placeholder="••••" onChange={(e) => setCode({ ...code, a: e.target.value, dit: '', faute: false })} style={CHAMP} />
-            </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-              <span style={etiquette(12)}>{tr('Retapez-le')}</span>
-              <input type="password" inputMode="numeric" autoComplete="off" value={code.b} aria-label={tr('Retapez-le')} placeholder="••••" onChange={(e) => setCode({ ...code, b: e.target.value, dit: '', faute: false })} style={CHAMP} />
-            </label>
-          </div>
-          <button type="button" onClick={enregistrerCode} style={{ ...PUCE(true), width: '100%', marginTop: 10 }}>{tr('Enregistrer le code')}</button>
-          {code.dit && <div role={code.faute ? 'alert' : 'status'} style={{ ...NOTE, marginTop: 10, color: code.faute ? 'var(--o-bad)' : 'var(--o-ok)', fontWeight: 700 }}>{code.dit}</div>}
-        </div>
-      )}
+      {code && !code.tete && panneauCode}
     </div>
   );
 }

@@ -14,7 +14,7 @@
 import {
   useState, useMemo, useEffect
 } from 'react';
-import { BottomSheet, EntPicker, cvName, useEtatServeur, Fi, Bascule } from '../ui.jsx';
+import { BottomSheet, EntPicker, cvName, useEtatServeur, Fi, Bascule, Saisie } from '../ui.jsx';
 import { tr, trN } from '../i18n.js';
 import { raisonEchec } from '../refus.js';
 import { LOGGIA_INDEX } from '../state.js';
@@ -419,6 +419,7 @@ function FeuilleAffectation({ hass, cible, existant, onFermer, onValider }) {
   return (
     <BottomSheet onClose={onFermer} title={cible.nom}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '2px 0 8px' }}>
+        <Saisie v={[geste, entite, libre, lum, coul]} />
         <div>
           <div style={{ fontSize: 12, color: 'var(--o-text2)', fontWeight: 500 }}>{tr('Quand ce bouton est actionné')}</div>
           <code style={{ display: 'inline-block', marginTop: 5, fontSize: 13, fontWeight: 700, padding: '5px 11px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', color: 'var(--o-accent-soft)' }}>{cible.action}</code>

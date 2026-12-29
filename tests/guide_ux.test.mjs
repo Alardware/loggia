@@ -31,8 +31,16 @@ const TOUS = REGLES.map(r => tenuPar(r.texte)).join('\n');
 // ASSERTION MODIFIÉE (13/12, ADR 0405) : 54 -> 55, « hors ligne n'est pas une panne ».
 // ASSERTION MODIFIÉE (14/12, ADR 0408) : 55 -> 56, « un secret reste là où il est gardé ».
 // ASSERTION MODIFIÉE (14/12, ADR 0413) : 56 -> 57, « une alerte naît d'une durée, ne se répète pas, et tient dans une seule notification ».
-test('le guide compte ses 57 règles, dans l’ordre, chacune complète', () => {
-  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 57 }, (_, i) => i + 1));
+// ASSERTION MODIFIÉE (24/12, ADR 0417) : 57 -> 61, la confiance : « un geste dit ce qu'il n'a pas fait », « ce qui réveille tout le monde se confirme », « Retour défait une chose à la fois », « une panne se dit ».
+// ASSERTION MODIFIÉE (24/12, ADR 0418) : 61 -> 63, « on cherche avec ses mots » et « ce qui parle d'une chose ouvre cette chose ».
+// ASSERTION MODIFIÉE (25/12, ADR 0419, 0421 et 0422) : 63 -> 66, l'ambre qui remplit, le bas des cartes larges, la carte ordinaire dans le doute.
+// ASSERTION MODIFIÉE (26/12, ADR 0424) : 66 -> 68, un texte se resserre avant de rapetisser ; un appareil, un dessin.
+// ASSERTION MODIFIÉE (26/12, ADR 0425) : 68 -> 70, un accès se voit avant de se lire ; ne bouge que ce qui travaille.
+// ASSERTION MODIFIÉE (26/12, ADR 0429) : 70 -> 71, ce qui est posé sur le ciel se lit à toute heure.
+// ASSERTION MODIFIÉE (27/12, ADR 0430) : 71 -> 73, « en édition, rien ne part » et « ce qu'on a saisi ne se perd pas d'un geste à côté ».
+// ASSERTION MODIFIÉE (27/12, ADR 0431) : 73 -> 75, un appui répond tout de suite ; le geste se voit pendant qu'on le fait.
+test('le guide compte ses 75 règles, dans l’ordre, chacune complète', () => {
+  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 75 }, (_, i) => i + 1));
   for (const { n, texte } of REGLES) {
     for (const partie of ['**La règle.**', '**Pourquoi.**', '**Oui.**', '**Non.**', '**Tenu par.**']) {
       assert.ok(texte.includes(partie), `règle ${n} : il manque ${partie}`);

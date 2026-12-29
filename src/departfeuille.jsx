@@ -52,7 +52,7 @@ export default function FeuilleDepartContenu({ hass, sc }) {
         <div role="list" style={{ marginBottom: 14, borderBottom: 'var(--o-bw,1px) solid var(--o-bd1)' }}>
           {r.portails.map(p => (
             <div role="listitem" key={p.id} style={LIGNE}>
-              <Ico name="garage" size={18} color="var(--o-text2)" />
+              <Ico name={((hass.states[p.id] || {}).attributes || {}).device_class === 'gate' ? 'gate' : 'garage'} size={18} color="var(--o-text2)" />
               <span style={NOM}>{p.nom}</span>
               <button type="button" onClick={() => fermer(p.id)} aria-label={tr('Fermer {nom}', { nom: p.nom })} style={BOUTON}>{tr('Fermer')}</button>
             </div>

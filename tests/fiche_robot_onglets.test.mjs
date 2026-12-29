@@ -355,7 +355,8 @@ test('I20 : l’Entretien qui alerte — rouge sous 15, ambre sous 35, neutre au
   const pct = (v) => ecrit(o, v + '\u00a0%')[0];
   assert.deepEqual([pct(32).props.style.color, pct(12).props.style.color, pct(100).props.style.color], ['var(--o-warn)', 'var(--o-bad)', 'var(--o-text1)']);
   const barres = o.trouver(e => e.props && e.props.style && e.props.style.position === 'absolute' && /%$/.test(String(e.props.style.width)));
-  assert.deepEqual(barres.map(b => [b.props.style.width, b.props.style.background]), [['32%', 'var(--o-warn)'], ['12%', 'var(--o-bad)'], ['100%', 'var(--o-text3)']], 'la barre de 6 px, dans la même règle');
+  // ASSERTION MODIFIÉE (ADR 0419) : la barre se remplit à l'ambre vif du thème clair ; le pourcentage, lui, garde l'ambre des textes.
+  assert.deepEqual(barres.map(b => [b.props.style.width, b.props.style.background]), [['32%', 'var(--o-warn-vif, var(--o-warn))'], ['12%', 'var(--o-bad)'], ['100%', 'var(--o-text3)']], 'la barre de 6 px, dans la même règle');
   assert.ok(o.texte().includes('2 pièces à changer bientôt. Touchez « Remplacé » après l’intervention : son compteur repart à 100 %.'), o.texte());
   assert.deepEqual([0, 14, 15, 34, 35, 100].map(R.niveauUsure), ['bas', 'bas', 'moyen', 'moyen', 'bon', 'bon'], 'les seuils de sa maquette');
   // Sans bouton de remise à zéro, la seconde moitié de la phrase ne dit rien qui vaille.

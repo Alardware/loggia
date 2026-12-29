@@ -14,6 +14,7 @@ import { RM_CARD, RM_ICO, RM_NAME, RM_SUB } from '../cartes/briques.jsx';
 import { PlugIcon } from '../cartescustom/cartes.jsx';
 import { useCoarse } from '../app/ecran.jsx';
 import { HeaderCtx } from '../chrome/entete.jsx';
+import { encreDe } from '../ambrevif.js';
 
 /**
  * Fiche d'une carte : ce qu'on peut en changer sans quitter la vue.
@@ -110,12 +111,14 @@ function legendeIcone(cle) {
   return n ? n[1] : '';
 }
 /** Ce que la recherche trouve : la clé, le nom du dessin, sa légende — sans
- *  accents ni casse, « Réfrigérateur » se trouve en tapant « refri ». */
-function chercherIcones(q) {
+ *  accents ni casse, « Réfrigérateur » se trouve en tapant « refri ». `noms` :
+ *  ceux que la fiche donne à ses icônes (nomsicones.js). */
+function chercherIcones(q, noms = {}) {
   const t = sansAccents(q).trim();
   if (!t) return [];
   return toutesLesIcones().filter(c => sansAccents(c).indexOf(t) >= 0
     || sansAccents(nomIcone(c)).indexOf(t) >= 0
+    || (noms[c] && sansAccents(noms[c]).indexOf(t) >= 0)
     || sansAccents(legendeIcone(c)).indexOf(t) >= 0);
 }
 /* Les dernières icônes choisies. Elles ne sont PAS de la configuration de la
@@ -152,8 +155,11 @@ function noterIconeRecente(cle) {
  * `suggerees` est ce que la fiche mettait devant : les icônes de pièces pour
  * une pièce, celles des scénarios pour un scénario, celles du domaine pour une
  * entité. Le reste de la bibliothèque suit, par famille, comme ailleurs.
+ *
+ * `noms` (27/12, U31) : le nom des glyphes que la fiche propose. Un glyphe sans
+ * nom ne s'écrit plus sous la grille : c'était son identifiant, en anglais.
  */
-function ChoixIcone({ valeur, onChoisir, suggerees }) {
+function ChoixIcone({ valeur, onChoisir, suggerees, noms: nomsDonnes = null }) {
   const [q, setQ] = useState('');
   const [fam, setFam] = useState('sug');
   const [recentes, setRecentes] = useState(() => iconesRecentes());
@@ -163,11 +169,13 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
 
   const cherche = q.trim().length > 0;
   const liste = useMemo(() => {
-    if (cherche) return chercherIcones(q);
+    if (cherche) return chercherIcones(q, nomsDonnes || {});
     if (fam === 'sug') return suggerees;
     if (fam === 'recent') return recentes;
     return iconesFamille(fam);
-  }, [cherche, q, fam, suggerees, recentes]);
+  }, [cherche, q, fam, suggerees, recentes, nomsDonnes]);
+  const nomDe = (ic) => (nomsDonnes && nomsDonnes[ic]) || nomIcone(ic);
+  const nomVu = valeur ? (nomsDonnes && nomsDonnes[valeur]) || (NOMS_DESSINS[valeur] ? nomIcone(valeur) : '') : '';
   const noms = NOMS_FAMILLES_ICONES();
   const familles = FAMILLES_ICONES.filter(([k]) => (k === 'sug' || k === 'tout')
     || (k === 'recent' ? recentes.length > 0 : iconesFamille(k).length > 0));
@@ -231,7 +239,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
         * hors de l'écran. */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 8, marginTop: 8, maxHeight: 244, overflowY: 'auto', padding: 2 }}>
         {liste.map(ic => { const on = ic === valeur; return (
-          <button key={ic} aria-pressed={on} aria-label={nomIcone(ic)} title={nomIcone(ic)} onClick={() => poser(ic)}
+          <button key={ic} aria-pressed={on} aria-label={nomDe(ic)} title={nomDe(ic)} onClick={() => poser(ic)}
             onMouseEnter={() => setApercu(ic)} onMouseLeave={() => setApercu(null)}
             onFocus={() => setApercu(ic)} onBlur={() => setApercu(null)}
             style={{ height: 52, borderRadius: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'var(--o-bw,1px) solid ' + (on ? 'transparent' : 'var(--o-bd2)'), background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text1)' }}>
@@ -250,7 +258,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
       )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '8px 2px 0' }}>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-text1)' }}>
-          {valeur ? nomIcone(valeur) + (legendeIcone(valeur) ? ' · ' + legendeIcone(valeur) : '') : ''}
+          {nomVu ? nomVu + (legendeIcone(valeur) ? ' · ' + legendeIcone(valeur) : '') : ''}
         </span>
         <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', fontVariantNumeric: 'tabular-nums' }}>
           {cherche
@@ -271,7 +279,7 @@ function ChoixIcone({ valeur, onChoisir, suggerees }) {
  * dans les pieces, au milieu dans l'Energie, et se dedoublait dans les Volets
  * et la Securite, ou une seconde barre portait « Entites de la vue ». Une
  * barre, une place : `onEnt` y pose ce bouton, `texte` change le mot d'ordre
- * la ou l'on ne glisse pas de carte (Scenarios). */
+ * (Scenarios). Le geste qu'il annonce marche dans TOUTES les vues qui le montrent (27/12, ADR 0430). */
 function BandeauEdition({ ed = null, onAjouter = null, toutes = null, ajouterLabel = null, extra = null, onEnt = null, entLabel = null, texte = null }) {
   const ctx = useContext(HeaderCtx) || {};
   /* Le geste, dit la ou on en a besoin (retour 22/09) : au doigt on maintient
@@ -321,7 +329,15 @@ function CarteAjout({ onClick, label = null }) {
  * Modifier / Supprimer en bas, le petit format des intertitres et des cartes
  * compactes, et le bouton de coin — la largeur d'une entite, la taille d'une
  * piece — en accent, comme la maquette du 15/09. */
-const boutonEdition = (rouge) => ({ flex: 1, padding: '9px 6px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: rouge ? 'var(--o-bad)' : 'var(--o-text1)' });
+/* Chaque bouton prend la place de SON mot (27/12, U32, ADR 0430) : à parts égales, « Supprimer » débordait du sien sur toutes les cartes
+ * d'Objets d'un téléphone de 360 à 390 px, pendant que « Modifier » gardait de la place.
+ *
+ * Quand la rangée est trop étroite pour les deux mots — 360 px en français, 390 en néerlandais —, le crayon et la corbeille les remplacent
+ * (`.o-ed-paire`, index.css) ; le nom accessible, lui, ne change pas. Une requête de conteneur ne lit pas une variable : `motsEdition`
+ * range la langue en trois longueurs. */
+const motsEdition = () => { const n = (tr('Modifier') + tr('Supprimer')).length; return n < 16 ? 'court' : n < 19 ? 'long' : 'tres-long'; };
+const MotEdition = ({ i, children }) => <><span className="o-ed-mot">{children}</span><span className="o-ed-ico" aria-hidden="true"><Fi i={i} size={13} /></span></>;
+const boutonEdition = (rouge) => ({ flex: '1 1 auto', minWidth: 'max-content', padding: '9px 6px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 700, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: rouge ? 'var(--o-bad)' : 'var(--o-text1)' });
 const BOUTON_PETIT = { flex: 'none', width: 32, height: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' };
 const BOUTON_COIN = { width: 30, height: 30, borderRadius: 10, border: 'none', background: 'rgba(var(--o-accent-rgb),.16)', color: 'var(--o-accent-soft)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 };
 
@@ -449,16 +465,16 @@ function EditableCard({ ed, id, nom, onEdit, plat = false, hass = null, taille =
         {/* Les deux rangées portent des commandes : `position: relative`, elles
           * passent au-dessus de la surface et reçoivent leurs clics. */}
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ ...RM_ICO('rgba(' + info.rgb + ',.16)', 'rgb(' + info.rgb + ')'), width: 32, height: 32, borderRadius: 11 }}>{icone(15)}</span>
+          <span style={{ ...RM_ICO('rgba(' + info.rgb + ',.16)', encreDe(info.rgb)), width: 32, height: 32, borderRadius: 11 }}>{icone(15)}</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={RM_NAME}>{nom || id}</div>
-            <div style={{ ...RM_SUB, marginTop: 0, color: 'rgb(' + info.rgb + ')' }}>{sousTitre}</div>
+            <div style={{ ...RM_SUB, marginTop: 0, color: encreDe(info.rgb) }}>{sousTitre}</div>
           </div>
           {coins}
         </div>
-        <div style={{ position: 'relative', display: 'flex', gap: 6 }}>
-          <button data-drag-ui="1" onPointerDown={stop} onClick={() => onEdit && onEdit(id)} aria-label={tr('Modifier') + ' ' + (nom || id)} style={{ ...bouton(false), ...serre }}>{tr('Modifier')}</button>
-          <button data-drag-ui="1" onPointerDown={stop} onClick={() => ed.remove(id)} aria-label={tr('Supprimer') + ' ' + (nom || id)} style={{ ...bouton(true), ...serre }}>{tr('Supprimer')}</button>
+        <div className="o-ed-paire" data-mots={motsEdition()} style={{ position: 'relative', display: 'flex', gap: 6 }}>
+          <button data-drag-ui="1" onPointerDown={stop} onClick={() => onEdit && onEdit(id)} aria-label={tr('Modifier') + ' ' + (nom || id)} style={{ ...bouton(false), ...serre }}><MotEdition i="pencil">{tr('Modifier')}</MotEdition></button>
+          <button data-drag-ui="1" onPointerDown={stop} onClick={() => ed.remove(id)} aria-label={tr('Supprimer') + ' ' + (nom || id)} style={{ ...bouton(true), ...serre }}><MotEdition i="trash">{tr('Supprimer')}</MotEdition></button>
         </div>
       </div>
     );
@@ -467,7 +483,7 @@ function EditableCard({ ed, id, nom, onEdit, plat = false, hass = null, taille =
     <div data-id={id} {...prise} className={classes} title={titre} style={racine}>
       {surface}
       <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <span style={RM_ICO('rgba(' + info.rgb + ',.16)', 'rgb(' + info.rgb + ')')}>{icone(17)}</span>
+        <span style={RM_ICO('rgba(' + info.rgb + ',.16)', encreDe(info.rgb))}>{icone(17)}</span>
         {coins}
       </div>
       {/* PAS DE MARGE SUR LE CORPS (09/10). Le parent est en
@@ -479,14 +495,14 @@ function EditableCard({ ed, id, nom, onEdit, plat = false, hass = null, taille =
         * du media tombait pile. */}
       <div>
         <div style={RM_NAME}>{nom || id}</div>
-        <div style={{ ...RM_SUB, color: 'rgb(' + info.rgb + ')' }}>{sousTitre}</div>
+        <div style={{ ...RM_SUB, color: encreDe(info.rgb) }}>{sousTitre}</div>
       </div>
-      <div style={{ position: 'relative', display: 'flex', gap: 8, marginTop: 12 }}>
-        <button data-drag-ui="1" onPointerDown={stop} onClick={() => onEdit && onEdit(id)} aria-label={tr('Modifier') + ' ' + (nom || id)} style={bouton(false)}>{tr('Modifier')}</button>
-        <button data-drag-ui="1" onPointerDown={stop} onClick={() => ed.remove(id)} aria-label={tr('Supprimer') + ' ' + (nom || id)} style={bouton(true)}>{tr('Supprimer')}</button>
+      <div className="o-ed-paire" data-mots={motsEdition()} style={{ position: 'relative', display: 'flex', gap: 6, marginTop: 12 }}>
+        <button data-drag-ui="1" onPointerDown={stop} onClick={() => onEdit && onEdit(id)} aria-label={tr('Modifier') + ' ' + (nom || id)} style={bouton(false)}><MotEdition i="pencil">{tr('Modifier')}</MotEdition></button>
+        <button data-drag-ui="1" onPointerDown={stop} onClick={() => ed.remove(id)} aria-label={tr('Supprimer') + ' ' + (nom || id)} style={bouton(true)}><MotEdition i="trash">{tr('Supprimer')}</MotEdition></button>
       </div>
     </div>
   );
 }
 
-export { DOMAINES_EDITION, ChoixIcone, BandeauEdition, CarteAjout, boutonEdition, BOUTON_PETIT, BOUTON_COIN, EditableCard };
+export { DOMAINES_EDITION, ChoixIcone, BandeauEdition, CarteAjout, MotEdition, motsEdition, boutonEdition, BOUTON_PETIT, BOUTON_COIN, EditableCard };

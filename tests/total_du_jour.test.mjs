@@ -120,7 +120,8 @@ test('l’aperçu ne lit plus l’état brut pour ce qui se compte par jour', ()
     'App.jsx n’importe plus le lecteur du jour');
   // ASSERTION MODIFIÉE (30/10, G3-D3) : la production du jour de TOUS les onduleurs — chaque compteur par `kwhJour`.
   assert.ok(APP.includes("const prodJour = sommeLue(idsDe(EN, 'prodJour'), kwhJour);"), 'la production du jour');
-  assert.ok(APP.includes('const injJour = kwhJour(EN.injectionJour);'), 'l’injection du jour');
+  // ASSERTION MODIFIÉE (24/12, U16) : toutes les connexions qui revendent, chacune par `kwhJour` ; une muette, et la revente se tait.
+  assert.ok(APP.includes('const injJour = injIds.every(id => kwhJour(id) != null) ? sommeLue(injIds, kwhJour) : null;'), 'l’injection du jour');
   assert.ok(APP.includes('const coutJour = euroJour(EN.coutJour);'), 'le coût du jour');
   assert.ok(APP.includes('jour: kwhJour(EN.consoJour)'), 'le total du jour');
   assert.ok(APP.includes('reseau: kwhJour(EN.consoReseauToday)'), 'le compteur réseau');

@@ -277,7 +277,7 @@ test('7. les veilles : la pile faible est une info, le CO₂ signalé une alerte
     ['co2:sensor.co2_chambre', 'alerte', 'wind', 'CO₂ élevé', 'CO2 chambre · ' + ppm(1451), null, 'sensor.co2_chambre'],
     // 14 % : sous le seuil « attention » (20 %) — visible, en ambre (v3.49.0).
     ['pile:sensor.capteur_porte_batterie', 'alerte', 'battery-quarter', 'Pile faible', 'Capteur porte · 14\u00a0%', 'objets', 'sensor.capteur_porte_batterie'],
-    ['pile:sensor.inconnue', 'info', 'battery-quarter', 'Pile faible', 'sensor.inconnue', 'objets', 'sensor.inconnue'],
+    // ASSERTION MODIFIÉE (26/12, ADR 0423) : `sensor.inconnue` n'a pas d'état (appareil désactivé ou retiré), elle ne fait plus de point.
     ['pile:sensor.telecommande_batterie', 'info', 'battery-quarter', 'Pile faible', 'Télécommande', 'objets', 'sensor.telecommande_batterie'],
   ]);
   // Sans la pièce, la veille parle seule.

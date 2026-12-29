@@ -213,7 +213,7 @@ export function AmbientOverlay({ wx, wxFx, weatherTemp, weatherLabel, notifs, as
      * toucher réveille toujours par la fenêtre ; le bouton donne au clavier et
      * au lecteur d'écran un nom et une action. Il change d'écran, il n'ouvre
      * pas de fiche : `popup={false}`. */
-    <div className="o-sombre" style={{ position: 'fixed', inset: 0, zIndex: 500, background: FOND, color: ENCRE, overflow: 'hidden', cursor: 'pointer', animation: REDUCE_MOTION ? 'none' : 'o-ambient-in 1s ease', userSelect: 'none' }}>
+    <div className="o-sombre o-ecran-veille" style={{ position: 'fixed', inset: 0, zIndex: 500, background: FOND, color: ENCRE, overflow: 'hidden', cursor: 'pointer', animation: REDUCE_MOTION ? 'none' : 'o-ambient-in 1s ease', userSelect: 'none' }}>
     <Surface onClick={reveiller} label={tr('Toucher pour réveiller')} popup={false} />
     {/* Diaporama : la photo courante en fondu, la suivante préchargée invisible,
         un voile pour que l'horloge reste lisible — plus opaque la nuit.

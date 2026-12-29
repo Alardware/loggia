@@ -168,15 +168,19 @@ const PUCE_SCN = { fontSize: 12, fontWeight: 700, padding: '4px 9px', borderRadi
  * un disque teinté, le dernier lancement en haut à droite, le titre sous
  * l'icône ; compacte (88) sur l'Accueil, standard (184) dans la vue, où elle
  * dit aussi ce qu'elle fait. La teinte s'applique en entier — lavis, icône,
- * repère —, sans bordure. En cours : le lavis se renforce. */
-function CarteScenario({ s, noms = {}, compacte = false, enCours: enCoursLocal = false, onLancer, onArreter = null, style = null, className = null, sansDernier = false, dataId = null }) {
+ * repère —, sans bordure. En cours : le lavis se renforce.
+ *
+ * `edition` (27/12, U24, ADR 0430) : la vue range et règle, rien ne part. L'appui ouvre la fiche (`onModifier`) ; sans elle — un
+ * compte ordinaire range seulement —, il ne fait rien. Un scénario dont le script est injoignable s'ouvre quand même : c'est là
+ * qu'on le répare. `onDeplacer(±1)` : les flèches du clavier, celles que le bandeau d'édition annonce. */
+function CarteScenario({ s, noms = {}, compacte = false, enCours: enCoursLocal = false, onLancer, onArreter = null, style = null, className = null, sansDernier = false, dataId = null, edition = false, onModifier = null, onDeplacer = null }) {
   const t = teinteScenario(s);
   const nom = nomScenario(s);
   const cibles = nombreCibles(s);
   /* Le mot que le serveur dit (C29, C30) : un script lié qui tourne reçoit sa teinte comme un lancement qui vient de partir, et son
    * appui ARRÊTE au lieu de relancer ; indisponible, la carte se grise. */
   const mot = motScenario(s);
-  const arretable = peutArreter(s) && !!onArreter;
+  const arretable = !edition && peutArreter(s) && !!onArreter;
   const enCours = enCoursLocal || (!!mot && mot.id === 'cours');
   /* La maquette donne un dégradé à la carte, là où Loggia posait un aplat, et
    * ne colore QUE le scénario qui tourne : sur ses captures, seul « Musique ·
@@ -184,10 +188,19 @@ function CarteScenario({ s, noms = {}, compacte = false, enCours: enCoursLocal =
    * signal « ça tourne » au lieu d'être la décoration de tout le monde. */
   const fond = enCours ? lavisCarte(t.rgb, .26) : SURF_CARTE;
   const nActions = nombreActions(s);
+  const toucher = edition ? () => { if (onModifier) onModifier(s); } : arretable ? () => onArreter(s.id) : () => { if (onLancer) onLancer(s.id); };
+  // En édition, une carte inerte se dit (`aria-disabled`), sauf si elle se range encore aux flèches.
+  const inerte = edition ? !onModifier : !!s.lien_indispo;
+  const flechee = edition && !!onDeplacer;
+  const fleches = (e) => {
+    const pas = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (pas) { e.preventDefault(); onDeplacer(pas); }
+  };
+  const nomEdition = onModifier ? tr('Modifier') + ' ' + nom : flechee ? tr('Déplacer') + ' ' + nom : nom;
   // Sa hauteur est fixe : son texte grandit d'au plus 15 % (`--o-texte-carte`, tailletexte.js).
   return (
-    <button type="button" onClick={(e) => { fxTap(e); if (arretable) onArreter(s.id); else if (onLancer) onLancer(s.id); }} disabled={!!s.lien_indispo} aria-label={arretable ? tr('Arrêter {x}', { x: nom }) : tr('Lancer {x}', { x: nom })} className={className} data-id={dataId || undefined}
-      style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '100%', height: compacte ? 88 : 184, padding: compacte ? '12px 13px' : '14px 15px', boxSizing: 'border-box', borderRadius: 'var(--o-radius,18px)', border: LISERE, cursor: s.lien_indispo ? 'default' : 'pointer', opacity: s.lien_indispo ? .5 : 1, textAlign: 'left', overflow: 'hidden', transition: 'background var(--o-dur) var(--o-courbe), box-shadow var(--o-dur) var(--o-courbe)', color: 'var(--o-text)',
+    <button type="button" onClick={(e) => { if (inerte) return; fxTap(e); toucher(); }} disabled={!edition && inerte} aria-disabled={edition && inerte && !flechee ? true : undefined} onKeyDown={flechee ? fleches : undefined} title={!flechee ? undefined : onModifier ? tr('Attrapez pour déplacer · cliquez pour modifier (flèches ← →)') : tr('Déplacer avec les flèches')} aria-label={edition ? nomEdition : arretable ? tr('Arrêter {x}', { x: nom }) : tr('Lancer {x}', { x: nom })} className={className} data-id={dataId || undefined}
+      style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '100%', height: compacte ? 88 : 184, padding: compacte ? '12px 13px' : '14px 15px', boxSizing: 'border-box', borderRadius: 'var(--o-radius,18px)', border: LISERE, cursor: flechee ? 'grab' : inerte ? 'default' : 'pointer', opacity: s.lien_indispo ? .5 : 1, textAlign: 'left', overflow: 'hidden', transition: 'background var(--o-dur) var(--o-courbe), box-shadow var(--o-dur) var(--o-courbe)', color: 'var(--o-text)',
         background: fond,
         boxShadow: enCours ? `0 10px 26px rgba(${t.rgb},.35)` : 'var(--o-shadow,0 6px 16px rgba(0,0,0,.26))', '--o-texte': 'var(--o-texte-carte, 1)', ...(style || {}) }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', width: '100%' }}>

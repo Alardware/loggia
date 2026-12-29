@@ -14,7 +14,7 @@ import json
 
 import pytest
 
-from conftest import FauxStore, charger
+from conftest import FauxStore, VueAppareils, charger
 
 PRISE = "switch.prise_arrivee"
 VANNE = "valve.arrivee"
@@ -252,7 +252,7 @@ def _registres(monkeypatch, illisible=False):
     appareils = {"d_prise": N(id="d_prise", area_id="cuisine", labels=set(), disabled_by=None)}
     pieces = {"cuisine": N(id="cuisine", floor_id="rdc", labels=set()), "salon": N(id="salon", floor_id="etage", labels=set()),
               "garage": N(id="garage", floor_id="rdc", labels=set())}
-    registres = {"entity_registry": N(entities={x.entity_id: x for x in entites}), "device_registry": N(devices=appareils),
+    registres = {"entity_registry": N(entities={x.entity_id: x for x in entites}), "device_registry": N(devices=VueAppareils(appareils)),
                  "area_registry": N(areas=pieces)}
     for nom, reg in registres.items():
         if illisible:

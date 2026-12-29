@@ -6,6 +6,7 @@ import { LAVIS } from '../theme.js';
 import { commanderService } from '../actions.js';
 import { cvDomain, cvName, Surface, nomCarte, Fi } from '../ui.jsx';
 import { appuiBascule } from '../prises.js';
+import { useQuestionSirene } from '../confirmersirene.js';
 import { nomClasse, nomDitFamille } from '../confort.js';
 import { useOptimiste } from '../optimiste.js';
 import { CLASSES_MOUVEMENT, couleurPile, niveauPile } from '../attention.js';
@@ -15,11 +16,15 @@ import { tr } from '../i18n.js';
 import { quandLumiere } from '../lumieres.js';
 import { haWeatherLabel } from '../wxutil.jsx';
 import { retenirModeVentilo, chargeAllumage } from '../ventilo.js';
-import { useGardeSwitch, decMax, iconeChoisie, hx, lavisCarte } from '../app/noyau.jsx';
+import { useGardeSwitch, decMax, entiteDeCompose, iconeChoisie, hx, lavisCarte } from '../app/noyau.jsx';
 import { pileDe } from '../appareils/fiches.jsx';
 import { cvIcoEntite, OUVRANT_DCS, texteDate, PlugIcon } from '../cartescustom/cartes.jsx';
 import { BIN_ETATS, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_ICO, RmBascule, PileRepere, RM_NAME, RM_SUB, JaugePile, RM_BTN, ChiffreHaut } from './briques.jsx';
 import { lireNombre, ChiffreMesure } from './mesure.jsx';
+import { PiedCarte } from './pied.jsx';
+import { DessinAcces } from './acces.jsx';
+import { LOGGIA_INDEX } from '../state.js';
+import { estPurificateur } from '../purificateurboot.js';
 
 /* La tuile d'une OUVERTURE (ADR 0388, ses maquettes du 22/11) : chargée à la demande — le démarrage n'en porte que l'adresse. */
 const CarteOuvertureContent = lazyRecharge(() => import('../carteouverture.jsx'));
@@ -33,6 +38,8 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
   const s = st ? st.state : null;
   const mort = !st || s === 'unavailable' || s === 'unknown';
   const nom = label || cvName(st, id);
+  // Dessinée comme la porte d'une maison (ADR 0425). Muette, rien : on ne sait pas. Celle d'une voiture non plus : ce n'est pas une porte.
+  const serrure = dom === 'lock' && !mort && !entiteDeCompose(id);
   // Le carre d'une camera montre un appareil photo ; le repere en haut a
   // droite, la camera video — les deux glyphes de la maquette.
   const call = (d, svc, data) => commanderService(hass, id, d, svc, { entity_id: id, ...(data || {}) });
@@ -43,7 +50,10 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
   // Avant l'index de la découverte, une PRISE s'affiche ici, en switch ordinaire : la règle commune des switch que l'index ne classe pas (F2).
   const gs = useGardeSwitch(S, id, dom === 'switch');
   retenirModeVentilo(id, st);
+  // Une sirène demande un second appui avant de sonner (24/12, U3).
+  const qs = useQuestionSirene(id, st, actif);
   const basculer = () => {
+    if (!qs.passe()) return;
     /* Avant l'index de la découverte, une PRISE s'affiche ici, en switch ordinaire
      * (relecture finale, A3, F2) : si l'état du serveur la nomme dans `protegees`,
      * ou n'a pas encore répondu — le chargement —, et qu'elle est allumée, sa
@@ -95,7 +105,7 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
   /* Muet : la règle de la lumière (`phraseLumiere`, lumieres.js ; audit du 12/11, lot 4, E24) — « Indisponible depuis 14:20 »,
    * en rouge, quel que soit l'appareil ; le rouge ne valait que pour un capteur binaire (C26). Sans heure lisible, « Indisponible ». */
   if (mort) { const q = st ? quandLumiere(st.last_changed) : null; sub = q ? tr('Indisponible depuis {h}', { h: q }) : tr('Indisponible'); couleur = 'var(--o-bad)'; }
-  else if (dom === 'lock') { sub = s === 'locked' ? tr('Verrouillée') : s === 'unlocked' ? tr('Déverrouillée') : s === 'locking' ? tr('Verrouillage…') : s === 'unlocking' ? tr('Déverrouillage…') : s === 'jammed' ? tr('Bloquée') : String(s); teinte = 'ok'; couleur = actif ? 'var(--o-ok)' : 'var(--o-warn2)'; }
+  else if (dom === 'lock') { sub = s === 'locked' ? tr('Verrouillée') : s === 'unlocked' ? tr('Déverrouillée') : s === 'locking' ? tr('Verrouillage…') : s === 'unlocking' ? tr('Déverrouillage…') : s === 'jammed' ? tr('Bloquée') : String(s); teinte = 'ok'; couleur = s === 'locked' ? 'var(--o-ok)' : 'var(--o-warn2)'; }
   else if (dom === 'camera') { sub = direct ? tr('En direct') : String(s); couleur = 'var(--o-accent-soft)'; }
   /* Le calme en neutre (chantier Capteurs, C26) : fermé, sans fumée, sans mouvement, intact — le gris doux ; ouvert, l'ambre du
    * dessin ; un mouvement, une présence, l'accent ; un danger qui sonne, le rouge, sa plaque et son lavis. */
@@ -143,6 +153,7 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
   else if (dom === 'fan') { sub = actif ? (a.percentage != null ? tr('Vitesse {n}\u00A0%', { n: Math.round(a.percentage) }) : tr('En marche')) : tr('Éteint'); couleur = actif ? 'var(--o-accent-soft)' : 'var(--o-text3)'; }
   else if (dom === 'humidifier') { sub = actif ? (a.current_humidity != null ? tr('Humidité {n}\u00A0%', { n: Math.round(a.current_humidity) }) : tr('En marche')) : tr('Éteint'); couleur = actif ? 'var(--o-accent-soft)' : 'var(--o-text3)'; }
   else { sub = actif ? tr('Allumée') : tr('Éteinte'); couleur = actif ? 'var(--o-accent-soft)' : 'var(--o-text3)'; }
+  if (qs.posee) { sub = tr('Déclencher la sirène ?'); couleur = 'var(--o-text1)'; }
   const TEINTES = { accent: ['rgba(var(--o-accent-rgb),.16)', 'var(--o-accent-soft)', 'rgba(var(--o-accent-rgb),'], ok: ['rgba(var(--o-ok-rgb),.16)', 'var(--o-ok)', 'rgba(var(--o-ok-rgb),'], bad: ['rgba(var(--o-bad-rgb),.16)', 'var(--o-bad)', 'rgba(var(--o-bad-rgb),'], or: [hx('var(--o-lampe)', .16), 'var(--o-warn)', 'rgba(var(--o-lampe-rgb),'], froid: ['rgba(var(--o-cold-rgb),.16)', 'var(--o-cold)', 'rgba(var(--o-cold-rgb),'], orange: ['rgba(var(--o-warn2-rgb),.16)', 'var(--o-warn2)', 'rgba(var(--o-warn2-rgb),'] };
   const [icoFond, icoTexte, lavisBase] = TEINTES[teinte];
   // Un capteur n'allume plus cette carte : une mesure de la table a la sienne,
@@ -155,6 +166,8 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
   const valeur = mesure ? mesure.v + (mesure.u ? ' ' + mesure.u : '') : null;
   // « Voir le flux » d'une caméra : la seule commande que porte le texte.
   const voirFlux = dom === 'camera' && !mort;
+  // Le bas de la carte (ADR 0421) : un purificateur montre son objet, et son nom lui laisse la place ; le reste, sa barre ou sa journée.
+  const objet = !mort && dom === 'fan' && estPurificateur(LOGGIA_INDEX, id) ? 'purificateur-' + (actif ? 'marche' : 'arret') : null;
   return (
     /* LA CARTE N'EST PLUS UN BOUTON (lot 13 de l'audit du 03/10, ADR 0074).
      *
@@ -179,11 +192,13 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
      * « Voir le flux » descendent au pied par leur marge auto, le dessin d'un ouvrant reste où il est. Elle est aussi le conteneur
      * de la grille commune (`o-gabarit`) : sur la carte étroite du téléphone SEULEMENT, son nom passe sur deux lignes au plus
      * (`o-gab-nom`) — « Détecteur de monoxyde salon » finissait en « … » sur une carte qui a la place. */
-    <div className={'o-rmcard o-gabarit' + (mort ? ' o-panne' : '')}
+    <div className={'o-rmcard o-gabarit' + (mort ? ' o-panne' : '')} data-objet={objet ? 'purificateur' : serrure ? 'serrure' : undefined}
       style={{ ...RM_CARD_HAUT, position: 'relative', cursor: ouvrable ? 'pointer' : 'default',
         ...((allume && LAVIS) ? { background: lavisCarte((a) => `${lavisBase}${a})`) } : null),
         border: LISERE }}>
       {ouvrable && <Surface onClick={() => onOpen(id)} label={nomCarte(nom, valeur, subLu || sub)} />}
+      {/* La serrure en 3D (ADR 0425), en bas à droite : l'état PUBLIÉ, jamais l'ordre parti. */}
+      {serrure && <DessinAcces className="o-acces o-acces-serrure" quoi="serrure" etat={s} />}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         {/* La plaque. Positionnée, elle passerait devant la surface : elle
           * laisse filer le clic (lot 13 de l'audit du 03/10). Plus rien ne s'y
@@ -210,11 +225,13 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
       <div style={voirFlux ? { display: 'flex', alignItems: 'flex-end', gap: 10, marginTop: RM_SOUS_PLAQUE } : { display: 'flex', alignItems: 'flex-end', gap: 10, marginTop: RM_SOUS_PLAQUE, position: 'relative', pointerEvents: 'none' }}>
         <div style={{ ...RM_GAUCHE, flex: '1 1 0%' }}>
           <div className="o-gab-nom" style={RM_NAME}>{nom}</div>
-          <div style={{ ...RM_SUB, color: couleur }}>{sub}</div>
+          <div data-phrase="" style={{ ...RM_SUB, color: couleur }}>{sub}</div>
+          <span className="o-vh" aria-live="polite">{qs.posee ? tr('Déclencher la sirène ?') : ''}</span>
         </div>
         {dom === 'sensor' && mesure && !mort && <ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} />}
       </div>
       {barres && !mort && <div style={{ marginTop: 'auto', position: 'relative', pointerEvents: 'none' }}><JaugePile barres={barres} /></div>}
+      {!barres && !mort && !voirFlux && <PiedCarte objet={objet} entite={id} hass={hass} />}
       {voirFlux && (
         <div style={{ marginTop: 'auto' }}>
           <button type="button" onClick={(e) => { e.stopPropagation(); if (onOpen) onOpen(id); }} aria-label={tr('Voir le flux de {nom}', { nom })} aria-haspopup="dialog" className="o-rmbtn" style={{ ...RM_BTN, marginTop: 11, width: '100%', position: 'relative' }}>{tr('Voir le flux')}</button>

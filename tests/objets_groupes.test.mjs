@@ -28,7 +28,8 @@ register('data:text/javascript,' + encodeURIComponent([
   "  const r = await next(url.slice(0, -'?objets_groupes'.length), ctx);",
   // Tâche 9 : ce que les sections jugent (`jugerObjet`), la vue d'une mesure et la règle du dehors, pour jouer les sections.
   // Passe bis (17/10, point 5) : l'enveloppe vivante, pour compter ses rendus.
-  "  return { ...r, source: String(r.source) + ';export { objetsDeLaMaison, nomDeCle, jugerObjet, estDehors, vueMesure, SectionsCapteursVive };' };",
+  // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+  "  return { ...r, source: String(r.source) + ';export { nomDeCle, estDehors, vueMesure }; export { objetsDeLaMaison, jugerObjet, SectionsCapteursVive } from \"./vues/objets.jsx\";' };",
   '}',
 ].join('\n')));
 const { monter, horlogeFausse, documentFaux } = await import('./crochets.mjs');

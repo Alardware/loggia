@@ -106,7 +106,8 @@ test('des couleurs dans la fiche : l’icone porte la teinte du domaine, la piec
    * ligne CHOISIE passe en accent plein, texte et icone en blanc. */
   const f = bloc('function CardEditSheet(', NL + '}');
   assert.ok(f.includes('<ListeChoix value={domaineChoisi}') && f.includes('options={optionsDomaine}'), 'le domaine est un menu');
-  assert.ok(f.includes("const c = choisi ? '#fff' : 'rgb(' + dm.rgb + ')';"), 'l’icone du domaine est coloree, blanche sur la ligne choisie');
+  // ASSERTION MODIFIÉE (ADR 0419) : la teinte d'un ambre écrit prend son encre (`encreDe`), pas celle des remplissages.
+  assert.ok(f.includes("const c = choisi ? '#fff' : encreDe(dm.rgb);"), 'l’icone du domaine est coloree, blanche sur la ligne choisie');
   assert.ok(f.includes('<ListeChoix value={choixPiece}') && f.includes('options={optionsPiece}'), 'la piece aussi');
   assert.ok(f.includes('habillagePiece(p, zone && zone.icon)') && f.includes('const couleur = hp.col;')
     && f.includes("color: p === choixPiece ? '#fff' : couleur"), 'la piece prend son icone et sa couleur — celle de l’habillage, teinte choisie comprise');

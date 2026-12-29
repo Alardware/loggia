@@ -15,8 +15,9 @@
  */
 import { useState, useEffect } from 'react';
 import { tr, trSens } from './i18n.js';
-import { BottomSheet, TitreFeuille, ChampSuggere, Fi } from './ui.jsx';
+import { BottomSheet, TitreFeuille, ChampSuggere, Fi, Saisie } from './ui.jsx';
 import { cfgVal, normRooms } from './state.js';
+import { vif } from './ambrevif.js';
 
 // « Supprimer » armé : le rouge plein de la feuille d'un profil (parametres.jsx), par-dessus son dessin au repos.
 const SUPPR_ARME = { background: 'var(--o-bad)', color: '#fff' };
@@ -74,6 +75,7 @@ export default function FichePiece({ nom = '', hass, compacte: compacteInit = fa
     <BottomSheet onClose={onClose}>
       {close => (
         <div style={{ padding: '0 0 8px' }}>
+          <Saisie v={[val, icone, teinte, compacte, temp, hum, co2, lumieres, dehors, annexe]} />
           <TitreFeuille style={{ fontSize: 15, fontWeight: 700 }}>{existante ? tr('Modifier la pièce') : tr('Ajouter une pièce')}</TitreFeuille>
           <div style={{ ...note, marginTop: 4 }}>{tr('La pièce apparaîtra sur l’accueil et dans le sélecteur de pièces.')}</div>
 
@@ -89,7 +91,7 @@ export default function FichePiece({ nom = '', hass, compacte: compacteInit = fa
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {TEINTES_PIECE.map(x => { const on = x.id === teinte; return (
               <button key={x.id} aria-pressed={on} onClick={() => setTeinte(x.id)} style={puce(on, x)}>
-                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, background: x.col, display: 'inline-block' }} />{tr(x.label)}
+                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, background: vif(x.col), display: 'inline-block' }} />{tr(x.label)}
               </button>
             ); })}
           </div>

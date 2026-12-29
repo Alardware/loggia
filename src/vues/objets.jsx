@@ -20,21 +20,22 @@ import { estVigilance, vueVigilance } from '../vigilance.js';
 import { vuePlante } from '../plantes.js';
 import { filtresObjet, objetActif, trierObjets, pucesObjets, statsObjets, compteObjets } from '../objets.js';
 import { lireDistributeur } from '../distributeur.js';
-import { chauffageDe, useEtatChauffage } from '../chauffageetat.js';
+import { useEtatChauffage } from '../chauffageetat.js';
 import { estVolet } from '../voletecran.js';
-import { etatModule, enChauffe, estMuet, barreMaisonUtile } from '../chauffageecran.js';
+import { etatModule, barreMaisonUtile } from '../chauffageecran.js';
 import { Ico } from '../icones.jsx';
 import { tr, comparerTextes, trN } from '../i18n.js';
 import { lireEpingles, priseDe, pilotFamille, climateZones, estClimate, distributeurConfigure, plantesDeLaMaison, soeursDe, ecartDe, pieceLoggiaDe, cvEstLumiere, rmNorm, plantPiece, capteursPlante, NOMS_GROUPES, useHass, estDehors, ctxCapteurs, switchsEcartes, noteEcartes } from '../app/noyau.jsx';
 import { estMesure, nonJugee, mesureJugee, vueMesure } from '../cartes/mesure.jsx';
 import { candidatCuve } from '../cuvepossible.js';
 import { membresDeLaMaison, pilesDeLaMaisonCarte } from '../cartes/groupe.jsx';
-import { chauffeDeZone } from '../cartes/chauffage.jsx';
+import { chauffentParmi } from '../cartes/chauffage.jsx';
 import { heureDe, lirePlante, useDomainCards } from '../appareils/fiches.jsx';
 import { PlugIcon } from '../cartescustom/cartes.jsx';
 import { discoverLights, voletCovers, ROOM_BIN_CLASSES, ROOM_SENSOR_CLASSES, rangClasse } from '../app/decouverte.jsx';
 import { layoutOf, OBJ_LAYOUT_KEY, useLayoutEditor } from '../edition/disposition.jsx';
-import { Header } from '../chrome/entete.jsx';
+import { Header, OUVRIR_RECHERCHE } from '../chrome/entete.jsx';
+import { FILTRE_DEMANDE } from '../versobjets.js';
 import { BandeauEdition, EditableCard, CarteAjout } from '../edition/briques.jsx';
 import { ComposeurCartes, CardEditSheet } from '../edition/coquilles.jsx';
 
@@ -317,38 +318,6 @@ function objetsDeLaMaison(hass, ajoutes = [], epinglesDehors = null) {
   return out;
 }
 
-/* Ce qui chauffe parmi des objets d'Objets — l'en-tête du filtre Chauffage,
- * « 5 appareils · 2 chauffent » (maquette « Cartes chauffage », 11/10) —,
- * par LA règle de leurs cartes (`enChauffe`, relecture de la partie A), et
- * non par l'« actif » d'Objets : un module sans capteur de puissance, en Éco,
- * est actif, mais sa carte ne dit pas qu'il chauffe ; un thermostat éteint
- * qui garde un `hvac_action` à `heating` non plus. Une zone se lit par l'aide
- * de sa carte (`chauffeDeZone`), la zone décrite à la main comprise. */
-function chauffentParmi(objets, S) {
-  return objets.filter(o => {
-    if (o.type === 'zone' && o.zone) return chauffeDeZone(S, o.zone).chauffe;
-    // Un thermostat : la même panne que sur sa carte (`estMuet` : `unavailable`, `unknown`), la même marche.
-    const st = o.id && cvDomain(o.id) === 'climate' ? S[o.id] : null;
-    return !!st && enChauffe({ famille: 'thermostat', muet: estMuet(st.state), marche: st.state !== 'off', action: (st.attributes || {}).hvac_action });
-  }).length;
-}
-
-/* Les zones qui chauffent, pour « En ce moment » sur l'Accueil (plan 2 du
- * chantier Chauffage, tâche 12) : chacune lue comme Objets la lit — un
- * thermostat par l'entité de sa carte, une zone par sa carte — par LA règle
- * des cartes (`chauffentParmi`) : un module à plus de 10 W mesurés, un
- * thermostat qui chauffe vraiment, jamais le froid d'un climatiseur. Moins
- * celles dont le planning de chauffe est ALLUMÉ, hors « Observer sans agir »
- * (`auPlanning` des cartes) : elles ont leurs propres lignes (`lignesMoment`),
- * et rien quand tout suit le planning (choix 15). */
-function zonesQuiChauffent(S, etat) {
-  return climateZones(S).filter(z => {
-    const ch = chauffageDe(etat, z.haid) || chauffageDe(etat, z.modeEnt);
-    if (ch && ch.planning && !etat.simulation) return false;
-    return chauffentParmi([estClimate(z) && z.haid && S[z.haid] ? { id: z.haid } : { type: 'zone', zone: z }], S) > 0;
-  });
-}
-
 /* L'en-tête d'Objets › Prises avec un `hass` VIVANT (relecture finale, A2). Le
  * module de l'en-tête, chargé à la demande, ne peut pas importer `useHass` d'ici ;
  * ce petit composant, lui, s'abonne aux bascules et aux capteurs de puissance des
@@ -439,6 +408,12 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
   const [choix, setChoix] = useState(() => { if (filtre) return filtre; try { return window.sessionStorage.getItem('loggia-objets-filtre') || 'tous'; } catch { return 'tous'; } });
   useEffect(() => { if (filtre) setChoix(filtre); }, [filtre]);
   useEffect(() => { try { window.sessionStorage.setItem('loggia-objets-filtre', choix); } catch { /* stockage indisponible */ } }, [choix]);
+  // On nous mène à une famille alors que la vue est déjà là (24/12, U10 ; ADR 0418) : la mémoire de session n'est lue qu'au montage.
+  useEffect(() => {
+    const suivre = (e) => setChoix(e.detail || 'tous');
+    window.addEventListener(FILTRE_DEMANDE, suivre);
+    return () => window.removeEventListener(FILTRE_DEMANDE, suivre);
+  }, []);
   // L'agencement : ce que la maison propose, moins les retraits, plus les
   // ajouts, dans l'ordre choisi — le meme editeur que les pieces.
   /* La chaîne d'Objets, MÉMOÏSÉE (audit du 27/09).
@@ -554,7 +529,12 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
             * par « Lumières », « Climat » ou « Médias », cette vue s'annonçait
             * « Objets » — un lecteur d'écran lisait donc le mauvais nom, et
             * trois entrées du menu menaient toutes au même titre. */}
-          <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{filtre === 'lumieres' ? tr('Lumières') : filtre === 'chauffage' ? tr('Climat') : filtre === 'multimedia' ? tr('Médias') : filtre === 'volets' ? tr('Volets') : tr('Objets')}</h1>
+          {/* La loupe, au doigt seulement (24/12, audit des utilisateurs, U10 ; ADR 0418) : l'en-tête et son champ y sont cachés, là
+            * où la liste est la plus longue. L'en-tête, toujours monté, ouvre la feuille. */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <h1 style={{ margin: 0, fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 36, fontWeight: 500 }}>{filtre === 'lumieres' ? tr('Lumières') : filtre === 'chauffage' ? tr('Climat') : filtre === 'multimedia' ? tr('Médias') : filtre === 'volets' ? tr('Volets') : tr('Objets')}</h1>
+            <button type="button" className="o-loupe" aria-haspopup="dialog" aria-label={tr('Rechercher')} onClick={() => window.dispatchEvent(new Event(OUVRIR_RECHERCHE))}><Ico name="search" size={18} /></button>
+          </div>
           <div style={{ fontSize: 13, color: 'var(--o-text2)', fontWeight: 500, marginTop: 5 }}>{/* Tout au pluriel : la phrase d'origine, telle que chaque langue l'a traduite. Dès qu'un des trois nombres vaut 0
               * ou 1, trois morceaux accordés chacun au sien (audit du 12/11) : « 1 appareils répartis dans 1 pièces · 1 actifs ». */}
             {(stats.appareils > 1 && stats.pieces > 1 && stats.actifs > 1)
@@ -689,4 +669,4 @@ function ObjetsView({ hass, onNav, filtre = null, edit = false, onEnt = null }) 
   );
 }
 
-export { OBJ_FILTRES, objetsDeLaMaison, chauffentParmi, zonesQuiChauffent, EntetePrisesVive, SectionsCapteursVive, jugerObjet, ObjetsView };
+export { OBJ_FILTRES, objetsDeLaMaison, EntetePrisesVive, SectionsCapteursVive, jugerObjet, ObjetsView };

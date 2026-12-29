@@ -17,6 +17,8 @@ import { priseDe, useHass, lavisCarte } from '../app/noyau.jsx';
 import { PlugIcon } from '../cartescustom/cartes.jsx';
 import { RM_BTN, RM_SUB, RM_CARD_HAUT, RM_ICO, GlypheCarte, RmBascule, ChiffreHaut, RM_NAME } from './briques.jsx';
 import { ValeurEtiquette } from './chauffage.jsx';
+import { PiedCarte } from './pied.jsx';
+import { vif } from '../ambrevif.js';
 
 /* ── La carte d'une PRISE (chantier Prises, § 3.1-3.2 ; sa maquette « Cartes
  * prises », cadre 1a ; ADR 0193) ─────────────────────────────────────────────
@@ -185,7 +187,7 @@ function CourbeJour({ points, watts, maintenant, tp, muet = false }) {
       style={{ display: 'block', width: '100%', flex: '1 1 28px', minHeight: 18, maxHeight: 36, marginTop: 6, overflow: 'visible' }}>
       <line x1="0" y1="36" x2="240" y2="36" vectorEffect="non-scaling-stroke" style={{ stroke: 'var(--o-bd1)', strokeWidth: 1 }} />
       {c && <path d={c.aire} style={{ fill: muet ? 'var(--o-s2)' : 'rgba(' + tp.rgb + ',.22)' }} />}
-      {c && <path d={c.ligne} vectorEffect="non-scaling-stroke" style={{ fill: 'none', stroke: muet ? 'var(--o-text3)' : tp.col, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' }} />}
+      {c && <path d={c.ligne} vectorEffect="non-scaling-stroke" style={{ fill: 'none', stroke: muet ? 'var(--o-text3)' : vif(tp.col), strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' }} />}
     </svg>
   );
 }
@@ -272,15 +274,17 @@ function RoomPriseCard({ id, hass, onOpen, titre = null }) {
             {v.puissance && <CourbeJour points={v.jour.points} watts={v.watts} maintenant={v.maintenant} tp={tp} muet={v.muet} />}
           </div>
         )}
+        {/* Sans mesure, ni kWh ni courbe : la bande de sa journée, quand elle a été allumée (ADR 0421). */}
+        {!v.mesure && !v.muet && <PiedCarte jour={[id]} hass={hass} className="o-seul-large" />}
         {/* La ligne de commandes d'une carte étroite (T10, T11), 44 px collés au pied : la bascule — ou, protégée, la pastille, sans
           * interrupteur, que l'on touche pour ouvrir la fiche —, et les kWh du jour, « Aujourd'hui » dessous. Une prise sans mesure n'a
           * que sa bascule. */}
-        <div className="o-seul-etroit" data-pastille={v.protegee ? '' : undefined}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)', minHeight: 'calc(var(--o-pied-haut, 14px) + 44px)', '--o-reserve': v.protegee ? undefined : '54px' }}>
+        <div className="o-seul-etroit"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)', minHeight: 'calc(var(--o-pied-haut, 14px) + 44px)', '--o-reserve': v.protegee ? '36px' : '54px' }}>
           {v.protegee
             ? <span role="img" aria-label={tr('Protégée')} title={tr('Protégée')} className="o-gab-pastille"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, height: 26, padding: '0 7px', borderRadius: 9, background: 'var(--o-s1)', color: 'var(--o-text2)', '--o-n': tr('Protégée').length }}>
-              <Fi i="lock" size={12} /><span aria-hidden="true" className="o-gab-pastille-mot" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{tr('Protégée')}</span></span>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0, height: 26, padding: '0 7px', borderRadius: 9, background: 'var(--o-s1)', color: 'var(--o-text2)' }}>
+              <Fi i="lock" size={12} /></span>
             : <RmBascule on={v.on} nom={v.nom} onToggle={toucherEtroite} inerte={v.muet} />}
           {v.mesure && <ValeurEtiquette valeur={v.jour.kwh == null ? '—' : insecable(kwhPrise(v.jour.kwh))} dit={tr('Aujourd’hui')} etiquette={tr('Aujourd’hui')} kwh />}
         </div>

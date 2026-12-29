@@ -26,7 +26,7 @@ import { texteRefus } from './refus.js';
 import { enHaids, enPrix } from './state.js';
 import { RANGEE, TITRE, SOUS } from './fichekit.js';
 import { filet } from './fichecommune.jsx';
-import { useRappels, ecrireRappel, rappelDe, dansCalme, momentEco, dernierCycleHp, appareilsAuRepos } from './conseils.js';
+import { useRappels, ecrireRappel, rappelDeLaPuce, dansCalme, momentEco, dernierCycleHp, appareilsAuRepos } from './conseils.js';
 // La fenêtre de soleil (lot D, ADR 0406, M6).
 import { fenetreSoleil, heuresDeCycle } from './energiecomptes.js';
 
@@ -71,13 +71,13 @@ export function useMomentEco(hass, EN = {}, prixHa = [], tour = 0) {
  * « Prévenu à 22:30 » en bleu plein, et un appui l'annule. Rien sans téléphone
  * pour ce compte (`peut`), ni sans serveur. Une seule demande en vol.
  */
-function PuceRappel({ hass, etat, quand, sorte, entite = null }) {
+function PuceRappel({ hass, etat, quand, sorte, entite = null, sortes = [sorte] }) {
   const [enVol, setEnVol] = useState(false);
   const [err, setErr] = useState('');
   const vivant = useRef(true);
   useEffect(() => () => { vivant.current = false; }, []);
   if (!etat || !etat.peut || !hass || typeof hass.callWS !== 'function' || !Number.isFinite(quand)) return null;
-  const r = rappelDe(etat, entite);
+  const r = rappelDeLaPuce(etat, entite, sorte, sortes);
   const h = heure(r ? Number(r.quand) * 1000 : quand);
   const appui = () => {
     if (enVol) return;
@@ -149,27 +149,32 @@ export function ConseilsEnergie({ hass, EN = {}, eco, devise = '€', prevision 
       ? tr('Ce qui peut attendre se lance en heures creuses, dès {h}.', { h: heure(m.debut) }) : tr('Décalez ce qui peut attendre') }] });
   }
   const appareils = m || soleil ? appareilsAuRepos(prises, ELECTROMENAGER) : [];
+  // Les appareils dont la puce du soleil se montre aussi : un rappel, deux puces, chacune la sienne (24/12, U7).
+  const auSoleil = new Set();
   if (soleil) {
     for (const a of appareils) {
       // La fenêtre à la mesure de ses cycles : plus longue pour un lave-linge qui tourne trois heures.
       const f = fenetreSoleil(heuresSoleil, heuresDeCycle(a.cycles)) || soleil;
       const titre = f.demain ? tr('Soleil demain de {de} à {a}', { de: heure(f.debut), a: heure(f.fin) }) : tr('Soleil de {de} à {a}', { de: heure(f.debut), a: heure(f.fin) });
       const dans24h = f.debut - Date.now() <= 24 * 3600e3 && f.debut > Date.now();
+      if (dans24h) auSoleil.add(a.id);
       conseils.push({ cle: a.id + ':soleil', titre: cvName(S[a.id], a.id) + ' · ' + titre,
         lignes: [{ texte: tr('Lancez-le à {h} : il tournera sur vos panneaux.', { h: heure(f.debut) }) }],
-        puce: dans24h ? <PuceRappel hass={hass} etat={rappels} quand={f.debut} sorte="soleil" entite={a.id} /> : null });
+        puce: dans24h ? <PuceRappel hass={hass} etat={rappels} quand={f.debut} sorte="soleil" sortes={m && !m.enCours ? ['soleil', m.sorte] : ['soleil']} entite={a.id} /> : null });
     }
   }
   for (const a of m ? appareils : []) {
     const hp = m.sorte === 'hc' ? dernierCycleHp(a.cycles, plagesHc, prix) : null;
     const lignes = [{ texte: ligneMoment(m) }];
     if (hp) {
-      lignes.push({ couleur: 'var(--o-warn)', texte: hp.surcout != null
-        ? tr('Dernier cycle en heures pleines, fini à {h} : {e} de plus qu’en heures creuses.', { h: heure(hp.fin), e: nombre(hp.surcout, 2) + ' ' + devise })
-        : tr('Dernier cycle en heures pleines, fini à {h}.', { h: heure(hp.fin) }) });
+      const v = { h: heure(hp.fin), e: hp.surcout != null ? nombre(hp.surcout, 2) + ' ' + devise : '' };
+      const [seul, chiffre] = hp.hier
+        ? [tr('Dernier cycle en heures pleines, fini hier à {h}.', v), tr('Dernier cycle en heures pleines, fini hier à {h} : {e} de plus qu’en heures creuses.', v)]
+        : [tr('Dernier cycle en heures pleines, fini à {h}.', v), tr('Dernier cycle en heures pleines, fini à {h} : {e} de plus qu’en heures creuses.', v)];
+      lignes.push({ couleur: 'var(--o-warn)', texte: hp.surcout != null ? chiffre : seul });
     }
     conseils.push({ cle: a.id, titre: cvName(S[a.id], a.id), lignes,
-      puce: m.enCours ? null : <PuceRappel hass={hass} etat={rappels} quand={m.debut} sorte={m.sorte} entite={a.id} /> });
+      puce: m.enCours ? null : <PuceRappel hass={hass} etat={rappels} quand={m.debut} sorte={m.sorte} sortes={auSoleil.has(a.id) ? [m.sorte, 'soleil'] : [m.sorte]} entite={a.id} /> });
   }
   // Sans électroménager suivi (les prises LUES) : un seul rappel, pour la maison — s'il y a un téléphone où le recevoir.
   if (m && !m.enCours && prises && !appareils.length && rappels && rappels.peut) {

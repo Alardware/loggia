@@ -28,7 +28,7 @@
  *  - la PHRASE d'état (§ 4) : « Allumée depuis 18:05 », « S'éteint à 21:10 »,
  *    « Éteinte », « Indisponible depuis 14:20 ».
  */
-import { tr } from './i18n.js';
+import { tr, trN } from './i18n.js';
 import { heureCourte } from './format.js';
 import { quandPrise } from './prises.js';
 import { lisibleSurLavis, lireCouleur } from './contraste.js';
@@ -117,6 +117,22 @@ function contientVeilleuse(id, S, veilleuses, chemin = [id]) {
 export function estEpargnee(id, S, veilleuses) {
   if (!Array.isArray(veilleuses) || !veilleuses.length) return false;
   return veilleuses.indexOf(id) >= 0 || contientVeilleuse(id, S || {}, veilleuses);
+}
+
+/**
+ * Ce que « Tout éteindre » a fait, dit tel quel (24/12, U5 de l'audit) : « Lumières éteintes » mentait quand une veilleuse
+ * restait allumée. `restent` : les lampes allumées que le geste n'éteint pas — rien que des veilleuses, il le dit ; sinon (une
+ * prise protégée, une lampe que le bouton de la pièce ne commande pas) « lampes ». `piece` : son nom devant, pour une pièce.
+ */
+export function phraseEteintes(restent, S, veilleuses, piece = null) {
+  const n = new Set(restent || []).size;
+  if (!n) return piece ? tr('{piece} : lumières éteintes', { piece }) : tr('Lumières éteintes');
+  if (restent.every(id => estEpargnee(id, S, veilleuses))) {
+    return piece ? trN(n, '{piece} : lumières éteintes, sauf {n} veilleuse', '{piece} : lumières éteintes, sauf {n} veilleuses', { piece })
+      : trN(n, 'Lumières éteintes, sauf {n} veilleuse', 'Lumières éteintes, sauf {n} veilleuses');
+  }
+  return piece ? trN(n, '{piece} : lumières éteintes, sauf {n} lampe', '{piece} : lumières éteintes, sauf {n} lampes', { piece })
+    : trN(n, 'Lumières éteintes, sauf {n} lampe', 'Lumières éteintes, sauf {n} lampes');
 }
 
 /** `ids` sans ce qu'on épargne (`estEpargnee`). */

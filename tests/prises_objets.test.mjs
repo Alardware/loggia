@@ -87,7 +87,8 @@ function app() {
         'export async function load(url, ctx, next) {',
         `  if (!url.endsWith('/src/App.jsx${SUFFIXE}')) return next(url, ctx);`,
         `  const r = await next(url.slice(0, -${SUFFIXE.length}), ctx);`,
-        "  return { ...r, source: String(r.source) + ';export { objetsDeLaMaison, roomEntitiesBrutes, priseDe, ecartDe, switchsEcartes, noteEcartes };' };",
+        // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+        "  return { ...r, source: String(r.source) + ';export { roomEntitiesBrutes, priseDe, ecartDe, switchsEcartes, noteEcartes }; export { objetsDeLaMaison } from \"./vues/objets.jsx\";' };",
         '}',
       ].join('\n')));
       const { setLoggiaState } = await import('../src/state.js');

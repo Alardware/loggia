@@ -281,8 +281,9 @@ test('en CSS : un voile qui laisse passer les clics, la photo plus sombre, un pa
   // (`--o-flou-carte`, 16 px), plus un chiffre écrit sur place ; le rendu ne change pas.
   assert.match(de('html.loggia-nuit.loggia-verre-leger .o-fond-photo'), /filter: var\(--o-flou, blur\(var\(--o-flou-carte\)\) saturate\(1\.35\)\) brightness\(var\(--o-nuit-photo/);
   // L'écran de veille a son propre voile de nuit : le nôtre s'en retire, sans transition (le pseudo-élément disparaît).
-  assert.match(de('html.loggia-nuit-sol body:has(.o-sombre[style*="position: fixed"])::after'), /content: none/);
-  assert.ok(lire('src', 'ecranveille.jsx').includes('<div className="o-sombre" style={{ position: \'fixed\', inset: 0, zIndex: 500,'), 'la racine de la veille n’est plus l’îlot sombre fixe que le CSS reconnaît');
+  // ASSERTION MODIFIÉE (26/12, ADR 0426) : l'écran de veille se reconnaît à sa classe ; chercher son style recalculait toute la page.
+  assert.match(de('html.loggia-nuit-sol body:has(.o-ecran-veille)::after'), /content: none/);
+  assert.ok(lire('src', 'ecranveille.jsx').includes('<div className="o-sombre o-ecran-veille" style={{ position: \'fixed\', inset: 0, zIndex: 500,'), 'la racine de la veille n’est plus l’îlot sombre fixe que le CSS reconnaît');
   // Aucune couleur hors du noir du voile ; aucune règle hors des classes de nuit.
   assert.ok(!regles.some(l => /#[0-9a-f]{3,8}\b|rgba?\(/i.test(l.split('background: #000;').join(''))), 'une couleur en dur dans les règles de la nuit');
   assert.ok(!/^(body|\.o-fond-photo)[^\n]*--o-nuit/m.test(css));

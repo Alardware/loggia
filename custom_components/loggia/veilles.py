@@ -1469,6 +1469,9 @@ class LoggiaVeilles(VeillesAppareils):
         avant = set(self.signales)
         suivies = [h for h in capteurs_de(etats, "battery") if h not in exclues]
         self._purger("bat:")
+        # Ecartee (masquee, sans appareil, rechargeable…), une pile n'est plus relue : sa cle ne se rearmerait jamais,
+        # meme pile changee (ADR 0423).
+        self.signales -= {"bat:" + haid for haid in exclues}
         for haid in suivies:
             cle = "bat:" + haid
             deja = cle in self.signales
@@ -2200,7 +2203,11 @@ class LoggiaVeilles(VeillesAppareils):
         (contre-relecture, point A). Au premier passage du demarrage,
         Zigbee2MQTT n'a pas toujours cree ses entites : leur cle etait purgee,
         effacee du disque, et la pile toujours basse repartait au telephone a
-        chaque redemarrage. Un registre illisible : on ne sait pas, on garde."""
+        chaque redemarrage. Un registre illisible : on ne sait pas, on garde.
+
+        Une entree DESACTIVEE n'est pas « pas encore creee » (ADR 0423) : Home
+        Assistant garde l'entree d'un appareil desactive, et ne lui rendra pas
+        d'etat. Sa cle sort ; reactivee et toujours basse, elle se redira."""
         if designes is not None:
             garder = set(designes).__contains__
         else:
@@ -2213,7 +2220,10 @@ class LoggiaVeilles(VeillesAppareils):
                 return
 
             def garder(haid: str) -> bool:
-                return self.hass.states.get(haid) is not None or registre.async_get(haid) is not None
+                entree = registre.async_get(haid)
+                if entree is not None:
+                    return getattr(entree, "disabled_by", None) is None
+                return self.hass.states.get(haid) is not None
 
         self.signales = {k for k in self.signales
                          if not k.startswith(prefixe) or garder(k[len(prefixe):])}

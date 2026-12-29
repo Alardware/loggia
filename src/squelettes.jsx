@@ -14,12 +14,27 @@
  *
  * Au démarrage, une forme grise encore montée TIENT le squelette de la page (`useTenir`, premierecran.js) : il ne part
  * pas sur un écran qui attend encore un morceau. Ensuite, `tenir` ne fait plus rien. */
-import { useLayoutEffect } from 'react';
-import { tenir } from './premierecran.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { patienceDessin, tenir } from './premierecran.js';
 
 /** Retenir le squelette de la page tant que `actif` (au démarrage seulement), `auPlus` millisecondes s'il est donné. */
 export function useTenir(actif = true, auPlus = 0) {
   useLayoutEffect(() => (actif ? tenir(auPlus) : undefined), [actif, auPlus]);
+}
+
+/** L'application peut-elle se dessiner ? (28/12, ADR 0434) Pas tant que `attend` : ce qu'elle dessinerait sous le squelette
+ *  serait refait à l'arrivée des réglages. Oui au bout de `patienceDessin()`, quoi qu'il arrive ; et une fois oui, toujours. */
+export function useDessin(attend) {
+  const [patience] = useState(patienceDessin);
+  const [passe, setPasse] = useState(patience <= 0);
+  const oui = useRef(false);
+  if (passe || !attend) oui.current = true;
+  useEffect(() => {
+    if (oui.current) return undefined;
+    const t = setTimeout(() => setPasse(true), patience);
+    return () => clearTimeout(t);
+  }, [patience]);
+  return oui.current;
 }
 
 /** Rien à l'écran : se pose dans un repli (la case vide d'une carte dont le morceau arrive) pour qu'il tienne le squelette. */

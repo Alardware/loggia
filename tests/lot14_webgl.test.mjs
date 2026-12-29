@@ -43,7 +43,7 @@ const souple = (connu) => new Proxy(connu, {
   },
   set(t, k, v) { t[k] = v; return true; },
 });
-const toile2d = () => souple({ createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) });
+const toile2d = () => souple({ clearRect: () => { E.effacements++; }, createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) });
 
 function contexteGL() {
   const gl = souple({
@@ -63,7 +63,11 @@ function contexteGL() {
     getAttribLocation: () => 0,
     uniform1f: (u, v) => { E.uniformes[u] = v; },
     uniform3f: (u, x, y, z) => { E.uniformes[u] = [x, y, z]; },
-    drawArrays: () => { E.images++; },
+    // Le ciel en volume (26/12, ADR 0429) dessine d'abord hors de l'écran : seule la passe qui arrive à l'écran compte pour une image.
+    createFramebuffer: () => ({}), checkFramebufferStatus: () => (E.horsEcran ? 'FRAMEBUFFER_COMPLETE' : 'FRAMEBUFFER_UNSUPPORTED'),
+    bindFramebuffer: (t, fb) => { E.cible = fb || null; },
+    drawArrays: () => { if (E.cible) E.passes++; else E.images++; },
+    readPixels: () => { E.lectures++; if (E.cible) maintenant += typeof E.lenteur === 'function' ? E.lenteur() : E.lenteur; },
     deleteProgram: () => gl.journal.push('deleteProgram'),
     deleteBuffer: () => gl.journal.push('deleteBuffer'),
   });
@@ -81,6 +85,7 @@ function canevas() {
 class FauxElement {
   constructor() { this.attrs = new Map(); this.style = {}; this.dataset = {}; this.enfants = []; this.isConnected = false; this.clientWidth = 800; this.clientHeight = 400; }
   getAttribute(n) { return this.attrs.has(n) ? this.attrs.get(n) : null; }
+  hasAttribute(n) { return this.attrs.has(n); }
   setAttribute(n, v) { const vieux = this.getAttribute(n); this.attrs.set(n, String(v)); if (this.attributeChangedCallback && this.constructor.observedAttributes.includes(n)) this.attributeChangedCallback(n, vieux, String(v)); }
   appendChild(c) { this.enfants.push(c); return c; }
   getBoundingClientRect() { return { top: 0, left: 0, right: 800, bottom: 400, width: 800, height: 400 }; }
@@ -110,10 +115,11 @@ globalThis.IntersectionObserver = class { constructor(cb) { this.cb = cb; this.c
 globalThis.MutationObserver = class { constructor(cb) { this.cb = cb; this.cibles = []; E.mo.push(this); } observe(c, o) { this.cibles.push([c, o]); } disconnect() { this.coupe = true; } };
 
 await import(new URL('../src/ciel.js', import.meta.url));
+const { CIEL_HA } = await import(new URL('../src/wxpresets.js', import.meta.url));
 const Ciel = registre.get('loggia-ciel');
 
 function installe() {
-  Object.assign(E, { parallele: true, compilee: false, contextes: [], images: 0, demandes: 0, rafs: new Map(), io: [], mo: [], ro: [], ecoutes: new Map(), classes: new Set(), uniformes: {}, fond: '#0b101b' });
+  Object.assign(E, { parallele: true, compilee: false, contextes: [], images: 0, passes: 0, cible: null, horsEcran: true, lenteur: 0, effacements: 0, lectures: 0, vsync: VSYNC, demandes: 0, rafs: new Map(), io: [], mo: [], ro: [], ecoutes: new Map(), classes: new Set(), uniformes: {}, fond: '#0b101b' });
   stock.clear();
   document.hidden = false;
   maintenant = 1000; prochainVsync = 1000 + VSYNC;
@@ -127,7 +133,7 @@ function avance(ms) {
     maintenant += 1;
     mock.timers.tick(1);
     if (maintenant >= prochainVsync) {
-      prochainVsync += VSYNC;
+      prochainVsync += E.vsync;
       const dus = [...E.rafs.values()]; E.rafs.clear();
       dus.forEach((f) => f(maintenant));
     }
@@ -161,7 +167,9 @@ test('sans compilation parallèle, le ciel paraît aussitôt', () => {
     E.parallele = false;
     monte();
     avance(200);
-    assert.ok(E.images >= 8, 'sans compilation à attendre, le ciel paraît aussitôt (' + E.images + ' image(s) en 200 ms)');
+    // ASSERTION MODIFIÉE (26/12, ADR 0429) : c'était « 8 dessins du ciel ». Sous la pluie, le ciel en volume se dessine 20 fois par
+    // seconde derrière des gouttes à pleine cadence ; la toile des gouttes compte les images, le ciel compte les siens.
+    assert.ok(E.images >= 4 && E.effacements >= 8, 'sans compilation à attendre, le ciel paraît aussitôt (' + E.images + ' ciels, ' + E.effacements + ' images en 200 ms)');
   } finally { desinstalle(); }
 });
 
@@ -176,7 +184,8 @@ test('le shader se compile hors du fil principal AVANT la première image', () =
     assert.ok(gl.journal.includes('programme:COMPLETION_STATUS_KHR'), 'personne ne demande si la compilation est finie');
     E.compilee = true;
     avance(200);
-    assert.ok(E.images >= 8, 'la compilation finie, le ciel doit paraître (' + E.images + ' image(s) en 200 ms)');
+    // ASSERTION MODIFIÉE (26/12, ADR 0429) : même raison que ci-dessus.
+    assert.ok(E.images >= 4 && E.effacements >= 8, 'la compilation finie, le ciel doit paraître (' + E.images + ' ciels, ' + E.effacements + ' images en 200 ms)');
   } finally { desinstalle(); }
 });
 
@@ -185,9 +194,11 @@ test('la boucle demande UNE image à l’écran par image dessinée, et garde so
   try {
     monteCompile();
     avance(200);
-    const i0 = E.images, d0 = E.demandes;
+    // ASSERTION MODIFIÉE (26/12, ADR 0429) : l'image se compte sur la toile de la pluie ; le ciel en volume, lui, garde son pas.
+    const i0 = E.effacements, c0 = E.images, d0 = E.demandes;
     avance(3000);
-    const images = E.images - i0, demandes = E.demandes - d0;
+    const images = E.effacements - i0, ciels = E.images - c0, demandes = E.demandes - d0;
+    assert.ok(ciels >= 54 && ciels <= 70, ciels + ' ciels en 3 s sous la pluie : 20 par seconde attendus, seules les gouttes filent');
     // « plein » : 60 images/s au plus (le handoff) ; l'écran en offre 130.
     assert.ok(images >= 120 && images <= 200, images + ' images en 3 s : le plafond de 60/s du niveau « plein » a changé');
     // À 60 images sur 130 Hz, « deux rAF par image » laisserait passer une boucle qui
@@ -205,6 +216,270 @@ test('« Léger » dessine moitié moins', () => {
     avance(3000);
     const images = E.images - i0;
     assert.ok(images >= 60 && images <= 100, images + ' images en 3 s : le niveau « léger » plafonne à 30/s');
+  } finally { desinstalle(); }
+});
+
+/* ── La cadence suit ce qui bouge (26/12, ADR 0428) ────────────────────── */
+
+/** Les images dessinées en `ms`, une fois le fondu d'ouverture passé. */
+const imagesEn = (ms) => { const i0 = E.images; avance(ms); return E.images - i0; };
+
+/* ── Le ciel en volume (26/12, ADR 0429) ───────────────────────────────── */
+
+test('le ciel en volume se calcule par tranches : une image n’en paie qu’un quart', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'partlycloudy' });
+    assert.ok(el.vol, 'un appareil rapide a le ciel en volume');
+    avance(1000);
+    const i0 = E.images, p0 = E.passes;
+    while (E.images - i0 < 8) avance(1);
+    // Huit images à l'écran : huit tranches de nuages, et deux lissages — un par petite image finie.
+    assert.equal(E.passes - p0, 10, (E.passes - p0) + ' passes hors de l’écran pour huit images');
+    demonte(el);
+    assert.equal(el.vol, null, 'démonté, le volume est rendu');
+  } finally { desinstalle(); }
+});
+
+test('trop lent pour le volume : le ciel « Léger » prend sa place avant la première image ; une seconde mesure le confirme pour la journée', () => {
+  installe();
+  try {
+    E.lenteur = 90; // 90 ms pour 192 × 128 points : la petite image d'un bandeau en prendrait plus de 300
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' });
+    avance(100);
+    assert.equal(el.nom, 'leger'); assert.ok(!el.vol && el.progs[3] !== undefined, 'le ciel du handoff est de retour');
+    assert.ok(E.images > 0, 'le ciel paraît');
+    assert.ok(!stock.has('loggia-ciel-niveau-v3') && !stock.has('loggia-ciel-cout-v2'), 'un seul refus n’engage pas la journée');
+    const p1 = E.passes;
+    avance(15000); assert.equal(E.passes, p1, 'pas avant que la page se soit calmée');
+    avance(20000); assert.ok(E.passes > p1, 'la seconde mesure n’a pas eu lieu');
+    assert.equal(el.nom, 'leger');
+    assert.equal(JSON.parse(stock.get('loggia-ciel-niveau-v3')).n, 'leger', 'la prochaine ouverture commence en « Léger »');
+    const p2 = E.passes; avance(700000); assert.equal(E.passes, p2, 'jugé deux fois, on ne mesure plus');
+    demonte(el);
+    const p0 = E.passes, b = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' }).el;
+    avance(100);
+    assert.equal(b.nom, 'leger'); assert.equal(E.passes - p0, 0, 'l’appareil est jugé pour la journée : pas de nouvelle mesure');
+  } finally { desinstalle(); }
+});
+
+test('un à-coup au démarrage ne coûte pas le ciel en volume', () => {
+  // Un seul passage lent : le chronomètre garde le meilleur.
+  installe();
+  try {
+    let n = 0; E.lenteur = () => (++n === 2 ? 60 : 1);
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' });
+    avance(100);
+    assert.ok(el.vol && el.nom === 'plein', 'un passage gêné a fait renoncer au volume');
+  } finally { desinstalle(); }
+  // Tout le démarrage est lent : « Léger » d'abord, puis le volume quand la page s'est calmée.
+  installe();
+  try {
+    E.lenteur = 200;
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' });
+    avance(100);
+    assert.equal(el.nom, 'leger');
+    E.lenteur = 1; avance(35000);
+    assert.ok(el.vol && el.nom === 'plein', 'une page chargée au démarrage prive l’appareil de son ciel');
+  } finally { desinstalle(); }
+});
+
+test('le chargement de la page ne juge pas l’appareil : ni ancien ciel, ni nuages grossiers à l’ouverture suivante', () => {
+  installe();
+  try {
+    // Home Assistant se charge : 5 images par seconde, et une carte graphique occupée, six fois plus lente qu'au calme.
+    E.vsync = 200; E.lenteur = 8;
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' });
+    avance(22000);
+    assert.equal(el.nom, 'plein', 'le chargement a fait renoncer au volume');
+    const charge = el.vol.l; assert.ok(charge < 500, 'le coût mesuré pendant le chargement est trop haut (' + charge + ')');
+    E.vsync = VSYNC; E.lenteur = 1.3; avance(12000);
+    assert.ok(el.vol && el.vol.l > charge, 'la page calmée, les nuages retrouvent leur finesse');
+    const fine = el.vol.l;
+    demonte(el);
+    const b = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' }).el; avance(100);
+    assert.equal(b.vol.l, fine, 'l’ouverture suivante part de la bonne mesure');
+  } finally { desinstalle(); }
+});
+
+test('une gêne d’un moment baisse la finesse, sans la retenir : elle revient dix minutes plus tard, ou à l’ouverture suivante', () => {
+  installe();
+  try {
+    E.lenteur = 1.3;
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' });
+    avance(32000); const fine = el.vol.l, note = stock.get('loggia-ciel-cout-v2');
+    E.vsync = 100; for (let k = 0; k < 40 && el.vol && el.vol.l === fine; k++) avance(500);
+    assert.ok(el.vol && el.vol.l < fine, 'l’appareil peine : des nuages moins fins d’abord');
+    assert.equal(stock.get('loggia-ciel-cout-v2'), note, 'une gêne passagère est retenue contre l’appareil');
+    E.vsync = VSYNC; avance(590000); assert.ok(el.vol.l < fine, 'pas de va-et-vient');
+    avance(30000); assert.equal(el.vol.l, fine, 'la finesse ne revient jamais');
+  } finally { desinstalle(); }
+});
+
+test('une carte graphique qui ne sait pas dessiner hors de l’écran garde le ciel d’avant, au même niveau', () => {
+  installe();
+  try {
+    E.horsEcran = false;
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'auto' });
+    avance(100);
+    assert.equal(el.nom, 'plein'); assert.ok(!el.vol, 'pas de volume');
+    assert.ok(E.images > 0 && !el.secoursOn, 'le ciel du handoff se dessine');
+  } finally { desinstalle(); }
+});
+
+test('le ciel en volume dit où il s’éclaircit, avant sa première image : l’encre des titres s’y règle en thème clair', () => {
+  installe();
+  try {
+    const lire = (heure, plus) => { const { el } = monteCompile({ meteo: 'lightning-rainy', lever: '8', coucher: '18', heure, ...plus }); avance(60); assert.ok(el.vu); const bas = el.dataset.bas; demonte(el); return bas; };
+    assert.equal(lire('13'), '.55', 'l’orage de jour est clair dès le milieu');
+    assert.equal(lire('18.2'), '.72', 'le crépuscule');
+    assert.equal(lire('23'), '.82', 'la nuit descend plus bas');
+    // Le jour tombe devant l'écran : la limite suit, sans rien remonter.
+    const { el } = monteCompile({ meteo: 'partlycloudy', lever: '8', coucher: '18', heure: '18.2' });
+    avance(60); assert.equal(el.dataset.bas, '.72'); el.setAttribute('heure', '23'); avance(3000); assert.equal(el.dataset.bas, '.82');
+    demonte(el);
+    assert.ok(!lire('23', { qualite: 'leger' }), 'le ciel « Léger » garde les limites de wx3d.jsx');
+  } finally { desinstalle(); }
+  const hote = readFileSync(new URL('../src/wx3d.jsx', import.meta.url), 'utf8');
+  assert.ok(hote.includes("mo.observe(gl, { attributes: true, attributeFilter: ['data-bas'] })"), 'la nuit tombe et personne ne remesure les titres');
+});
+
+test('« Fixe » dessine le ciel en volume d’un coup, une seule fois', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'partlycloudy', qualite: 'fixe' });
+    avance(1500);
+    assert.ok(el.vol, 'une seule image : tout appareil peut l’attendre');
+    const i0 = E.images;
+    avance(20000);
+    assert.equal(E.images - i0, 0, 'une image fixe se redessine');
+  } finally { desinstalle(); }
+});
+
+test('l’éclair est calculé avant de partir, là où il va tomber', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'lightning' });
+    let partis = 0;
+    for (let i = 0; i < 40000 && partis < 3; i++) {
+      const avant = el.flashT; avance(1);
+      if (el.flashT != null && avant == null) { partis++; assert.equal(el.vol.eclatDe, el.flashP, 'un éclair part sans que ses nuages soient prêts'); }
+    }
+    assert.equal(partis, 3, 'l’orage n’a pas d’éclairs');
+  } finally { desinstalle(); }
+});
+
+test('« Gouttes sur la vitre » change de programme, dans les deux sens, sans perdre le ciel', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'rainy' });
+    avance(200);
+    assert.ok(el.vol.progs.fin && !el.vol.progs.vitre, 'coupées d’origine');
+    el.setAttribute('vitre', 'oui'); avance(200);
+    assert.ok(el.vol.progs.vitre, 'les gouttes');
+    const i0 = E.images; avance(1000);
+    assert.ok(E.images - i0 >= 40, 'elles glissent : le ciel suit chaque image');
+    el.setAttribute('vitre', ''); avance(200);
+    assert.ok(el.vol.progs.fin && !el.vol.progs.vitre, 'retirées');
+  } finally { desinstalle(); }
+});
+
+test('un ciel paisible se dessine 20 fois par seconde ; ce qui tombe, souffle ou éclaire garde la pleine cadence', () => {
+  const paisibles = ['sunny', 'clear-night', 'partlycloudy', 'cloudy', 'fog'];
+  const vifs = ['rainy', 'pouring', 'lightning', 'lightning-rainy', 'hail', 'snowy', 'snowy-rainy', 'windy', 'windy-variant', 'exceptional'];
+  assert.deepEqual([...paisibles, ...vifs].sort(), Object.keys(CIEL_HA).sort(), 'un temps de Home Assistant n’est pas rangé');
+  for (const meteo of [...paisibles, ...vifs]) {
+    installe();
+    try {
+      const { el } = monteCompile({ meteo });
+      avance(200);
+      // ASSERTION MODIFIÉE (26/12, ADR 0429) : un temps vif se compte sur la toile de ce qui tombe — le ciel derrière n'en a pas besoin.
+      const d0 = E.demandes, e0 = E.effacements, ciels = imagesEn(2000), demandes = E.demandes - d0, images = paisibles.includes(meteo) ? ciels : E.effacements - e0;
+      if (paisibles.includes(meteo)) assert.ok(images >= 34 && images <= 44, meteo + ' : ' + images + ' images en 2 s, 40 attendues');
+      else assert.ok(images >= 80, meteo + ' : ' + images + ' images en 2 s : ce temps bouge vite, il garde la pleine cadence');
+      if (meteo.startsWith('windy')) assert.ok(ciels >= 80, meteo + ' : ' + ciels + ' ciels en 2 s : ses nuages filent, le ciel suit chaque image');
+      else assert.ok(ciels >= 34, meteo + ' : ' + ciels + ' ciels en 2 s');
+      assert.ok(demandes <= images * 1.1, meteo + ' : ' + demandes + ' rAF pour ' + images + ' images');
+      demonte(el);
+    } finally { desinstalle(); }
+  }
+});
+
+test('la pluie arrive : pleine cadence dès le fondu ; elle s’en va : le fondu reste fluide, puis le ciel ralentit', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'sunny' });
+    avance(500);
+    assert.ok(imagesEn(1000) <= 22, 'paisible avant la pluie');
+    el.setAttribute('meteo', 'rainy');
+    avance(60); // au pire une image de l'ancienne cadence
+    assert.ok(imagesEn(1000) >= 40, 'le fondu vers la pluie saccade');
+    el.setAttribute('meteo', 'sunny');
+    avance(60);
+    assert.ok(imagesEn(1000) >= 40, 'le fondu vers le beau temps saccade');
+    avance(5000);
+    assert.ok(imagesEn(1000) <= 22, 'le beau temps revenu, le ciel garde la cadence de la pluie');
+  } finally { desinstalle(); }
+});
+
+test('ciel paisible : la toile des particules est effacée une fois, et le ciel ne se relit plus', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'rainy' });
+    avance(500);
+    assert.ok(E.lectures > 0 && E.effacements > 5, 'sous la pluie, l’encre des gouttes se lit et la toile se redessine');
+    el.setAttribute('meteo', 'sunny');
+    avance(6000);
+    const e0 = E.effacements, l0 = E.lectures;
+    avance(3000);
+    assert.equal(E.effacements - e0, 0, 'une toile vide s’efface encore à chaque image');
+    assert.equal(E.lectures - l0, 0, 'le ciel se relit pour une encre dont rien ne se sert');
+    el.setAttribute('meteo', 'snowy');
+    avance(300);
+    assert.ok(E.effacements > e0 && E.lectures > l0, 'la neige arrive : la toile et l’encre reprennent');
+  } finally { desinstalle(); }
+});
+
+test('« Auto » juge l’appareil à pleine cadence avant de ralentir, et rejuge un « léger » après dix minutes', () => {
+  installe();
+  try {
+    const { el } = monteCompile({ meteo: 'sunny', qualite: 'auto' });
+    assert.equal(el.nom, 'plein');
+    avance(3000);
+    // ASSERTION MODIFIÉE (26/12, ADR 0429) : pendant que la page se charge (25 s), on ne juge pas et le ciel reste paisible.
+    assert.ok(imagesEn(1000) <= 22, 'le ciel pèse sur une page qui se charge encore');
+    avance(20000);
+    assert.ok(imagesEn(1000) >= 40, 'le jugement se fait à pleine cadence');
+    avance(6000);
+    assert.equal(el.nom, 'plein');
+    assert.ok(imagesEn(1000) <= 22, 'jugé rapide, le ciel paisible ralentit');
+    assert.equal(JSON.parse(stock.get('loggia-ciel-niveau-v3')).n, 'plein', 'le niveau jugé est retenu');
+    demonte(el);
+    // Passé en « léger » par une mauvaise passe : dix minutes plus tard, il se rejuge et remonte.
+    stock.set('loggia-ciel-niveau-v3', JSON.stringify({ n: 'leger', t: Date.now() }));
+    const b = monteCompile({ meteo: 'sunny', qualite: 'auto' }).el;
+    assert.equal(b.nom, 'leger');
+    avance(10000);
+    assert.ok(imagesEn(1000) <= 22, 'léger et paisible : 20 images par seconde');
+    b.depuis -= 6e5; b.reessai -= 6e5;
+    avance(10000);
+    assert.equal(b.nom, 'plein', 'à 20 images par seconde, un appareil redevenu rapide n’est jamais reconnu');
+  } finally { desinstalle(); }
+});
+
+test('un appareil lent est toujours reconnu sous un ciel paisible : plein, léger, puis fixe', () => {
+  installe();
+  try {
+    E.vsync = 40; // 25 images par seconde au mieux : trop lent pour « plein », assez pour « léger »
+    const { el } = monteCompile({ meteo: 'sunny', qualite: 'auto' });
+    // ASSERTION MODIFIÉE (26/12, ADR 0429) : 16 s -> 38 s, le jugement attend que la page soit chargée.
+    avance(38000);
+    assert.equal(el.nom, 'leger', 'la cadence paisible cache un appareil lent');
+    demonte(el);
+    E.vsync = 90; // 11 par seconde : même « léger » est de trop
+    const b = monteCompile({ meteo: 'sunny', qualite: 'auto' }).el;
+    avance(60000);
+    assert.equal(b.nom, 'fixe', 'un appareil très lent garde un ciel qui bouge');
   } finally { desinstalle(); }
 });
 

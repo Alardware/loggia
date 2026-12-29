@@ -168,7 +168,8 @@ test('C27, § 4.2 : la popup Ouvertures — le mot, la phrase, un conseil seulem
   assert.equal(rangees.length, 5, 'une rangée par membre');
   // ASSERTION MODIFIÉE (audit du 08/12, C7) : un seul dessin de fenêtre, celui de la fiche Ouvertures (`DessinOuverture`).
   const dessin = m.trouver(e => e.props && e.props.etat !== undefined && e.props.hauteur !== undefined && e.props.type !== undefined)[0];
-  assert.deepEqual([dessin.props.etat, dessin.props.hauteur], ['ouverte', 28], 'la baie vitrée d’abord, son dessin ouvert, dans sa plaque');
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : en 3D, le dessin remplit sa plaque de 38 px.
+  assert.deepEqual([dessin.props.etat, dessin.props.hauteur, dessin.props.large], ['ouverte', 34, 32], 'la baie vitrée d’abord, son dessin ouvert, dans sa plaque');
   const bande = m.trouver(e => e.type === J.BandeJour)[0];
   assert.equal(bande.props.resume, 'ouverte une fois aujourd’hui');
   m.appuyer(rangees[0]);

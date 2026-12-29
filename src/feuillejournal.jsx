@@ -13,6 +13,7 @@ import { Ico } from './icones.jsx';
 import { puceHaute } from './styles.js';
 import { LOGGIA_INDEX } from './state.js';
 import { lignesJournal, parParties, alertesActives, PARTIES_DU_JOUR, GENRES_JOURNAL } from './journaljour.js';
+import { encreDe } from './ambrevif.js';
 
 const MONTREES = 12;
 const AUCUN_ETAT = Object.freeze({});
@@ -106,7 +107,7 @@ function FeuilleJournal({ hass, onEntite, onClose }) {
               <button key={l.cle} type="button" onClick={onEntite ? () => onEntite(l.id) : undefined}
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 11, padding: '8px 0', border: 'none', borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', background: 'none', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: onEntite ? 'pointer' : 'default' }}>
                 <span style={{ width: 44, flexShrink: 0, fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)', fontVariantNumeric: 'tabular-nums' }}>{heure(l.quand)}</span>
-                <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(' + TEINTES[l.genre] + ',.16)', color: 'rgb(' + TEINTES[l.genre] + ')' }}><Ico name={l.icone} size={14} /></span>
+                <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(' + TEINTES[l.genre] + ',.16)', color: encreDe(TEINTES[l.genre]) }}><Ico name={l.icone} size={14} /></span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.nom}</span>
                   <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--o-text2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.fois > 1 ? tr('{t} · ×{n}', { t: l.texte, n: l.fois }) : l.texte}</span>

@@ -46,6 +46,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import Event, HomeAssistant, callback
 
+from .appareils_registre import appareils_par_id
 from .refus import RefusNomme
 from .regles import demarrer, est_entite, est_ouvrant
 
@@ -244,7 +245,7 @@ def resoudre_cible(hass: Any, domaine: str, data: dict) -> list[str]:
             )
 
             entites = list(er.async_get(hass).entities.values())
-            appareils = dict(dr.async_get(hass).devices)
+            appareils = appareils_par_id(dr.async_get(hass))
             pieces = dict(ar.async_get(hass).areas)
         except Exception as err:  # noqa: BLE001 — un registre illisible : on ne devine pas
             raise CibleIllisible("registre illisible") from err

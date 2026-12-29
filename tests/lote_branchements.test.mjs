@@ -92,7 +92,8 @@ test('lot E — la démo porte chaque cas, ses noms dans les six langues', () =>
   // C14 : la pression de la météo a son unité.
   assert.match(d, /pressure: 1014, pressure_unit: 'hPa'/);
   // C13 : la pluie de l'heure se relit toutes les cinq minutes.
-  assert.match(d, /setInterval\(\(\) => \{ Object\.assign\(states, capteursMeteoFranceDemo\(\)\); el\.hass = \{ \.\.\.el\.hass, states \}; \}, 300000\);/);
+  // ASSERTION MODIFIÉE (26/12, ADR 0425) : la démo pose une liste NEUVE à chaque relevé, comme Home Assistant.
+  assert.match(d, /setInterval\(\(\) => \{ Object\.assign\(states, capteursMeteoFranceDemo\(\)\); el\.hass = \{ \.\.\.el\.hass, states: \{ \.\.\.states \} \}; \}, 300000\);/);
   for (const nom of ['Jours fériés', 'Jour ouvré', 'Noël', 'Fête locale', 'Vacances scolaires', 'Compteur de foudre', 'Distance de la foudre', 'Tomates']) {
     assert.match(d, new RegExp("^  '" + nom + "': \\{ en: '[^']+', de: '[^']+', nl: '[^']+', it: '[^']+', es: '[^']+', pl: '[^']+' \\},$", 'm'), nom);
   }

@@ -123,7 +123,8 @@ test('le branchement : en option dans le rail, rien sans capteur, la couleur dit
   const vue = lire('src', 'widgetsrail.jsx');
   const carte = vue.slice(vue.indexOf('export function Co2Rail('));
   assert.ok(!/#[0-9a-fA-F]{6}\b/.test(carte.replace(/#fff\b/g, '')), 'les teintes du rail, pas celles de la capture');
-  assert.ok(carte.includes("dernier ? (haut ? 'var(--o-warn)' : 'var(--o-accent-fond)') : (haut ? 'rgba(var(--o-warn-rgb),.45)' : 'rgba(var(--o-accent-rgb),.22)')"), 'la dernière barre est le moment ; au-dessus du seuil, l’ambre');
+  // ASSERTION MODIFIÉE (ADR 0419) : au-dessus du seuil, la barre se remplit à l'ambre vif du thème clair.
+  assert.ok(carte.includes("dernier ? (haut ? vif('var(--o-warn)') : 'var(--o-accent-fond)') : (haut ? 'rgba(var(--o-warn-rgb),.45)' : 'rgba(var(--o-accent-rgb),.22)')"), 'la dernière barre est le moment ; au-dessus du seuil, l’ambre');
   assert.ok(carte.includes("{action && (") && carte.includes('useHistoriqueJour(hass, capteur ? capteur.id : null)'), 'le bouton seulement s’il y a un geste ; l’historique relu toutes les cinq minutes');
   const en = lire('src', 'langues', 'en.js');
 });

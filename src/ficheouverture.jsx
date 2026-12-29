@@ -36,10 +36,12 @@ import {
   etatsVivants, journeeOuverture, semaineOuverture, lettreJour, vueHautOuverture, alerteOuverture, motsOuverture, ligneEpisode, totalSemaine,
 } from './ouverture.js';
 import DessinOuverture from './dessinouverture.jsx';
+import { vif } from './ambrevif.js';
 
 // Les repères de la fiche, en casse de phrase (audit du 08/12, A6) — sa maquette les voulait en capitales espacées.
 const CAPS = { fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' };
 const AMBRE = 'var(--o-warn)';
+const PLEIN = vif(AMBRE); // ce qui se remplit : le point, l'épisode, la barre (ADR 0419)
 /* Le liseré de l'ambre suit le réglage « Liserés » (`--o-bw`) comme celui des panneaux. */
 const LISERE_AMBRE = 'var(--o-bw,1px) solid rgba(var(--o-warn-rgb),.45)';
 // La liste du jour garde les six plus récentes : une porte poussée trente fois ne fait pas une popup de trois écrans.
@@ -137,12 +139,12 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
       <div className={haut.muet ? 'o-panne' : undefined} data-haut={haut.ouvert ? 'ouverte' : haut.muet ? 'muette' : 'fermee'}
         style={{ ...PANNEAU, padding: 18, display: 'flex', alignItems: 'center', gap: 18,
           ...(haut.ouvert ? { background: 'linear-gradient(135deg, rgba(var(--o-warn-rgb),.14), rgba(var(--o-warn-rgb),.04)), var(--o-s3)', border: LISERE_AMBRE } : null) }}>
-        <span style={{ flexShrink: 0, width: 104, height: 130, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <DessinOuverture type={dessinOuverture(classe)} etat={haut.muet ? 'muette' : haut.bascule ? 'basculee' : haut.ouvert ? 'ouverte' : 'fermee'} hauteur={130} />
+        <span style={{ flexShrink: 0, width: 112, height: 132, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <DessinOuverture type={dessinOuverture(classe)} etat={haut.muet ? 'muette' : haut.bascule ? 'basculee' : haut.ouvert ? 'ouverte' : 'fermee'} hauteur={132} large={112} />
         </span>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            {haut.ouvert && <span className="o-ouv-pouls" aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, background: AMBRE }} />}
+            {haut.ouvert && <span className="o-ouv-pouls" aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, '--o-point-r': 5, background: PLEIN }} />}
             <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.1, color: haut.ouvert ? AMBRE : haut.muet ? 'var(--o-bad)' : 'var(--o-text)', overflowWrap: 'anywhere' }}>{haut.etat}</span>
           </div>
           {haut.depuis && <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--o-text1)', fontVariantNumeric: 'tabular-nums' }}>{haut.depuis}</div>}
@@ -172,7 +174,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
             <span style={CAPS}>{tr('Aujourd’hui')}</span>
             <span aria-hidden="true" style={{ display: 'flex', gap: 12, fontSize: 11, fontWeight: 500, color: 'var(--o-text2)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: AMBRE }} />{mots.ouverte}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: PLEIN }} />{mots.ouverte}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: 2, background: 'rgba(var(--o-accent-rgb),.22)' }} />{mots.fermee}</span>
             </span>
           </div>
@@ -180,7 +182,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
           {/* Le passé de la journée au bleu éteint (fermée), l'ambre par-dessus (ouverte) ; ce qui reste à venir, creusé (`--o-well`). */}
           <div aria-hidden="true" data-bande-jour="" style={{ position: 'relative', height: 26, borderRadius: 8, background: 'var(--o-well)', overflow: 'hidden' }}>
             {jour && <span style={{ position: 'absolute', left: 0, width: jour.maintenant + '%', top: 0, bottom: 0, background: 'rgba(var(--o-accent-rgb),.22)' }} />}
-            {jour && jour.bandes.map((b) => <span key={b.l} data-episode="" style={{ position: 'absolute', top: 0, bottom: 0, left: b.l + '%', width: b.w + '%', minWidth: 3, background: AMBRE }} />)}
+            {jour && jour.bandes.map((b) => <span key={b.l} data-episode="" style={{ position: 'absolute', top: 0, bottom: 0, left: b.l + '%', width: b.w + '%', minWidth: 3, background: PLEIN }} />)}
             {jour && <span style={{ position: 'absolute', top: 0, bottom: 0, left: jour.maintenant + '%', width: 2, background: 'var(--o-text)' }} />}
           </div>
           <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 500, color: 'var(--o-text3)', marginTop: 8 }}>
@@ -194,7 +196,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
             const l = ligneEpisode(e);
             return (
               <div key={e.a} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 48, borderTop: filet(i) }}>
-                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: l.enCours ? AMBRE : 'var(--o-accent-soft)' }} />
+                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: l.enCours ? PLEIN : 'var(--o-accent-soft)' }} />
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{l.plage}</span>
                 <span style={{ fontSize: 13, fontWeight: 500, color: l.enCours ? AMBRE : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{l.duree}</span>
               </div>
@@ -216,7 +218,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
             {sept.map((j, i) => (
               <div key={j.debut} data-jour={i === 6 ? 'aujourdhui' : ''} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6, height: 84 }}>
                 <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--o-text1)' }}>{j.n}</span>
-                <span aria-hidden="true" style={{ width: '100%', maxWidth: 30, height: Math.max(6, Math.round(j.n / maxSemaine * 60)), borderRadius: '6px 6px 3px 3px', background: i === 6 ? AMBRE : 'rgba(var(--o-accent-rgb),.35)' }} />
+                <span aria-hidden="true" style={{ width: '100%', maxWidth: 30, height: Math.max(6, Math.round(j.n / maxSemaine * 60)), borderRadius: '6px 6px 3px 3px', background: i === 6 ? PLEIN : 'rgba(var(--o-accent-rgb),.35)' }} />
               </div>
             ))}
           </div>
@@ -266,7 +268,7 @@ export default function FicheOuvertureContent({ id, hass, briques, piece = null,
           <div style={{ ...LIGNE, borderTop: filet(1) }}>
             <span style={{ ...TITRE, flex: 1, minWidth: 0 }}>{tr('Pile')}</span>
             <span aria-hidden="true" style={{ width: 70, height: 8, borderRadius: 4, background: 'var(--o-s1)', overflow: 'hidden', flexShrink: 0 }}>
-              <span style={{ display: 'block', height: 8, width: Math.max(0, Math.min(100, pile)) + '%', borderRadius: 4, background: couleurPile(pile, 'var(--o-ok)') }} />
+              <span style={{ display: 'block', height: 8, width: Math.max(0, Math.min(100, pile)) + '%', borderRadius: 4, background: vif(couleurPile(pile, 'var(--o-ok)')) }} />
             </span>
             <span style={{ minWidth: 48, textAlign: 'right', fontSize: 14, fontWeight: 700, color: couleurPile(pile, 'var(--o-ok)'), fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{pile + ' %'}</span>
           </div>

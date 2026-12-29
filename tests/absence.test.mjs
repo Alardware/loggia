@@ -123,7 +123,7 @@ test('les mots de la carte et du bandeau', () => {
 });
 
 test('l’Accueil la montre en tête du rail, hors édition, et le bandeau la dit', () => {
-  assert.ok(DASHBOARD.includes("if (absence && !editMode) renduRail.unshift(<CarteAbsence key=\"absence\" absence={absence} />);"));
+  assert.ok(DASHBOARD.includes("if (absence && !editMode) renduRail.unshift(<CarteAbsence key=\"absence\" absence={absence} onOuvrir={dc.ouvrir} />);"));
   assert.ok(DASHBOARD.includes('const absence = useAbsence(dashHass, !editMode);'));
   assert.ok(DASHBOARD.includes('faits={absence && faits ? { ...faits, txt: [...faits.txt, phraseAbsence(absence)] } : faits}'));
 });

@@ -7,6 +7,7 @@ import { idsDe } from '../energieparts.js';
 import { LAVIS } from '../theme.js';
 import { Surface, nomCarte, Fi } from '../ui.jsx';
 import { pilesDeLaMaison as pilesCarte, vuePiles } from '../piles.js';
+import { composes } from '../composesboot.js';
 import { membresGroupes, nomsMembres, vuePresence, vueSecurite, vueOuvertures } from '../groupes.js';
 import { vueVigilance } from '../vigilance.js';
 import { useDerniersEvenements } from '../historique.jsx';
@@ -18,8 +19,8 @@ import { reduireDerniers } from '../evenement.js';
 import { tr } from '../i18n.js';
 import { ctxCapteurs, lavisCarte, SURF_CARTE, useHass, NOMS_GROUPES } from '../app/noyau.jsx';
 import { heureDe } from '../appareils/fiches.jsx';
-import { RM_NAME, RM_CARD, RM_ICO, ChiffreHaut, RM_SUB } from './briques.jsx';
-import { emPhrase, hassQuiConnait } from './mesure.jsx';
+import { RM_NAME, RM_CARD, RM_ICO, ChiffreHaut, RM_SUB, emPhrase } from './briques.jsx';
+import { hassQuiConnait } from './mesure.jsx';
 
 /* ── La carte d'un GROUPE (chantier Capteurs, étape 2 ; § 3 ; C20 à C24) ─────────────────────────────
  *
@@ -31,21 +32,25 @@ import { emPhrase, hassQuiConnait } from './mesure.jsx';
  *    ne tient pas devient « +{k} », estimé sur la plus étroite des cartes larges (188 px), comme la phrase (`emPhrase`).
  *    Le lavis, seulement en alerte : l'ambre à 0,08, le rouge à 0,16. Budget : 38 + 14 + 2 × 18 + 16 + 10 + 26 = 140 px.
  *  - La carte ÉTROITE (sous 188 px de contenu, la grille commune, ADR 0202) : la plaque, le nom en 14 px sur deux lignes, la
- *    phrase sur une ligne, de 12 à 10,5 px — pas de puces (la maquette « Moyennes » n'en montre pas).
+ *    phrase sur une ligne, de 12 à 11 px — pas de puces (la maquette « Moyennes » n'en montre pas).
  *  - La COMPACTE (88) : la plaque de 34, le nom, la phrase sur une ligne, et le chiffre à droite s'il y en a un.
  * Elle s'abonne à SES membres (`useHass`), jamais au domaine entier (la leçon des prises).
  */
-// Les membres des groupes, lus une fois par relevé de la maison et par index (`groupes.js`).
+/* Les membres des groupes, lus une fois par relevé de la maison, par index (`groupes.js`) et par découverte des appareils composés
+ * (27/12) : elle arrive après (`composesboot.js`), et les portières d'une voiture lues avant elle restaient parmi les portes de la
+ * maison — « 2 ouvertes sur 10 » au lieu de 6, page rechargée sur Objets. Les piles et les plantes, de même : `ctxCapteurs` la lit. */
 let MEMBRES_LUS = null;
 function membresDeLaMaison(S) {
-  if (!MEMBRES_LUS || MEMBRES_LUS.S !== S || MEMBRES_LUS.ix !== LOGGIA_INDEX) MEMBRES_LUS = { S, ix: LOGGIA_INDEX, m: membresGroupes(S || {}, ctxCapteurs()) };
+  const K = composes(LOGGIA_INDEX);
+  if (!MEMBRES_LUS || MEMBRES_LUS.S !== S || MEMBRES_LUS.ix !== LOGGIA_INDEX || MEMBRES_LUS.K !== K) MEMBRES_LUS = { S, ix: LOGGIA_INDEX, K, m: membresGroupes(S || {}, ctxCapteurs()) };
   return MEMBRES_LUS.m;
 }
 /* Les piles de la carte Piles (chantier Capteurs, C32, § 8), lues une fois par relevé et par index (piles.js) ; la batterie de la
  * maison — le rôle `batSoc` d'Énergie — reste à Énergie. */
 let PILES_LUES = null;
 function pilesDeLaMaisonCarte(S) {
-  if (!PILES_LUES || PILES_LUES.S !== S || PILES_LUES.ix !== LOGGIA_INDEX) PILES_LUES = { S, ix: LOGGIA_INDEX, p: pilesCarte(S || {}, ctxCapteurs(), { exclure: idsDe(enHaids(), 'batSoc') }) };
+  const K = composes(LOGGIA_INDEX);
+  if (!PILES_LUES || PILES_LUES.S !== S || PILES_LUES.ix !== LOGGIA_INDEX || PILES_LUES.K !== K) PILES_LUES = { S, ix: LOGGIA_INDEX, K, p: pilesCarte(S || {}, ctxCapteurs(), { exclure: idsDe(enHaids(), 'batSoc') }) };
   return PILES_LUES.p;
 }
 /* Le seuil de la veille des piles (§ 19.8), lu avec les veilles du serveur (`loggia/veilles/etat`, toutes les 30 s) et retenu pour

@@ -301,7 +301,8 @@ function useLayoutEditor(cfgKey, scope, derived) {
   // piece a piece, ecrit d'un bloc pour toutes les pieces).
   const rafraichir = () => setRev(v => v + 1);
 
-  return { ids: ordreTemp || ids, edits, layout, gridRef, dragId, dragStart, dragMove, dragEnd, remove, toggle, move, rename, replace, reset, rafraichir, labelOf, estLarge, basculerLarge, estCompact, basculerCompact };
+  // `ou` : où cet agencement se range, pour donner un nom à la carte dans toutes les vues (24/12, U13 ; ADR 0418).
+  return { ids: ordreTemp || ids, ou: { cle: cfgKey, scope }, edits, layout, gridRef, dragId, dragStart, dragMove, dragEnd, remove, toggle, move, rename, replace, reset, rafraichir, labelOf, estLarge, basculerLarge, estCompact, basculerCompact };
 }
 
 /* Les pieces de la maison : celles de la configuration, puis les zones Home
@@ -336,4 +337,4 @@ function refleterCarte(cfgKey, id, present) {
 // L'agencement de la vue : ordre, retraits, ajouts, noms — la meme cle qu'avant la refonte.
 const OBJ_LAYOUT_KEY = 'loggia_objlayout';
 
-export { layoutsOf, layoutOf, ROOM_LAYOUT_KEY, roomLabelOf, useLayoutEditor, piecesDeLaMaison, OBJ_LAYOUT_KEY };
+export { layoutsOf, layoutOf, setLayout, ROOM_LAYOUT_KEY, roomLabelOf, useLayoutEditor, piecesDeLaMaison, OBJ_LAYOUT_KEY };

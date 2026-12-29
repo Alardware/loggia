@@ -20,7 +20,7 @@
  */
 import { useState, useEffect } from 'react';
 import { tr, trN } from './i18n.js';
-import { Fi } from './ui.jsx';
+import { Fi, useLaisser } from './ui.jsx';
 import { listesTodo, peutCreer, peutCocher, peutSupprimer } from './todos.js';
 import { CARTE_RAIL } from './styles.js';
 import { LigneRappel } from './rappelsrail.jsx';
@@ -56,6 +56,10 @@ export function CarteCourses({ hass = null, liste, taches = null, onFait = null,
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const [ouvert, setOuvert] = useState(null);
+  const quitter = useLaisser();
+  /* Un article à la fois : passer de l'un à l'autre quitte le premier (27/12, ADR 0432). Sans sa clé, plus bas, le formulaire gardait
+   * le nom du premier article, et l'enregistrait sur le second. */
+  const ouvrir = (t) => (ouvert && ouvert.cle !== t.cle ? quitter(() => setOuvert(t)) : setOuvert(t));
   const [achetes, setAchetes] = useState(false);
   const [videArme, setVideArme] = useState(false);
   const etat = ((hass && hass.states) || {})[liste.id];
@@ -111,11 +115,11 @@ export function CarteCourses({ hass = null, liste, taches = null, onFait = null,
 
       {erreur && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--o-bad)' }}>{erreur}</div>}
 
-      {ouvert && <ArticleTodo hass={hass} t={ouvert} onClose={() => setOuvert(null)} onChange={onChange} />}
+      {ouvert && <ArticleTodo key={ouvert.cle} hass={hass} t={ouvert} onClose={() => setOuvert(null)} onChange={onChange} />}
 
       {articles.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {articles.map(t => <LigneRappel key={t.cle} t={t} onFait={onFait} cochable={cochable} onOuvrir={onChange && (cochable || supprimable) ? setOuvert : null} />)}
+          {articles.map(t => <LigneRappel key={t.cle} t={t} onFait={onFait} cochable={cochable} onOuvrir={onChange && (cochable || supprimable) ? ouvrir : null} />)}
         </div>
       )}
 

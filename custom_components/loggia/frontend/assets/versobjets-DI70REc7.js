@@ -1,0 +1,1 @@
+const s="loggia-objets-filtre",o="loggia-objets-filtre-demande";function a(t,e="tous"){try{sessionStorage.setItem(s,e)}catch{}t&&t("objets");try{window.dispatchEvent(new CustomEvent(o,{detail:e}))}catch{}}export{o as F,a as v};

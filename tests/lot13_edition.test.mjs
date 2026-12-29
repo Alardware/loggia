@@ -52,9 +52,10 @@ test('la carte du kit d’édition n’est plus un bouton : sa surface, sœur de
   // Et passent AU-DESSUS de la surface : un conteneur positionné est peint après elle.
   for (const r of [
     "<div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8 }}>",
-    "<div style={{ position: 'relative', display: 'flex', gap: 6 }}>",
+    // ASSERTION MODIFIÉE (27/12, ADR 0430) : « Modifier » et « Supprimer » portent `o-ed-paire` (les pictogrammes quand les mots ne tiennent pas).
+    "<div className=\"o-ed-paire\" data-mots={motsEdition()} style={{ position: 'relative', display: 'flex', gap: 6 }}>",
     "<div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>",
-    "<div style={{ position: 'relative', display: 'flex', gap: 8, marginTop: 12 }}>",
+    "<div className=\"o-ed-paire\" data-mots={motsEdition()} style={{ position: 'relative', display: 'flex', gap: 6, marginTop: 12 }}>",
   ]) assert.ok(c.includes(r), 'une rangée de commandes passe sous la surface : ' + r);
   assert.equal(compte(c, /\.\.\.petit(, marginRight: 8)?, position: 'relative' \}/g), 2, 'les deux boutons de l’intertitre');
 });

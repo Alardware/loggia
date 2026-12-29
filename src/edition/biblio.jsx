@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { Fi } from '../ui.jsx';
 import { HorlogeRail, Co2Rail } from '../widgetsrail.jsx';
 import { LISERE, etiquette } from '../styles.js';
+import { Ico } from '../icones.jsx';
 import { tr } from '../i18n.js';
 import { dec } from '../app/noyau.jsx';
 import { RM_ICO, RM_NAME, RM_SUB } from '../cartes/briques.jsx';
@@ -63,7 +64,7 @@ function ApplianceCard({ nom, etat, pct, restant, fin, conso, chip = false }) {
     return (
       <div className="o-piece o-cvdense" style={{ position: 'relative', height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '12px 14px', borderRadius: 'var(--o-radius,18px)', background: 'linear-gradient(180deg,var(--o-surfA),var(--o-surfB))', border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
         <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
-          <span className="o-cvico" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-purple-rgb),.16)', color: 'var(--o-purple)' }}><Fi i="soap" size={15} /></span>
+          <span className="o-cvico" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--o-purple-rgb),.16)', color: 'var(--o-purple)' }}><Ico name="washer" size={15} /></span>
           <div className="o-cvtxt">
             <div style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</div>
             <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-purple)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etat}</div>
@@ -83,7 +84,7 @@ function ApplianceCard({ nom, etat, pct, restant, fin, conso, chip = false }) {
     <div className="o-piece" style={{ ...CV_CADRE, height: '100%', minHeight: 172, overflow: 'hidden' }}>
       {/* Gabarit maison : icône hg, temps restant hd, TITRE SOUS L'ICÔNE. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <span style={RM_ICO('rgba(var(--o-purple-rgb),.16)', 'var(--o-purple)')}><Fi i="soap" size={16} /></span>
+        <span style={RM_ICO('rgba(var(--o-purple-rgb),.16)', 'var(--o-purple)')}><Ico name="washer" size={16} /></span>
         {restant && <span style={{ fontSize: 13, fontWeight: 800, flexShrink: 0, color: 'var(--o-purple)' }}>{restant}</span>}
       </div>
       <div style={{ marginTop: 8 }}>

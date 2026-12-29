@@ -335,7 +335,7 @@ test('la fiche : une feuille pour les deux robots, ouverte depuis leur carte —
   assert.ok(app.includes('else if (DOMAINES_ROBOT.indexOf(d) >= 0) setRobotPop(id);'), 'la carte d’un robot ouvre sa fiche, partout — plus de condition sur la navigation');
   assert.ok(app.includes('{robotPop && <FicheRobot id={robotPop} hass={hass} onClose={() => setRobotPop(null)} />}'));
   assert.ok(!app.includes('RobotView') && !app.includes("'Tondeuse': 'tondeuse'") && !app.includes("robotKeys(") && !app.includes('loggia-robot-'), 'la vue, ses routes et son poll ont disparu');
-  assert.ok(app.includes("vacuum: 'objets', lawn_mower: 'objets' }"), 'la recherche mène à Objets, où la carte du robot ouvre la fiche');
+  assert.ok(app.includes("vacuum: 'objets', lawn_mower: 'objets', camera:"), 'la recherche mène à Objets, où la carte du robot ouvre la fiche');
   const vues = lire('src', 'views.js');
   assert.ok(!vues.includes("'aspirateur'") && !vues.includes("'tondeuse'"), 'plus d’identifiant de vue');
   const ui = lire('src', 'ui.jsx');

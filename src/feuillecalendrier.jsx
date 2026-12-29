@@ -12,7 +12,7 @@
 import { useState, useMemo, Suspense } from 'react';
 import { lazyRecharge } from './recharge.js';
 import { tr, locale } from './i18n.js';
-import { Fi, CroixFeuille, NomFeuille } from './ui.jsx';
+import { Fi, CroixFeuille, NomFeuille, useLaisser } from './ui.jsx';
 import { cfgVal, cfgSet, compteOrdinaire } from './state.js';
 import { jourPlus, cleJour } from './agenda.js';
 import { planAction as actionsPlan, runPlan, actionCtx, peut } from './actions.js';
@@ -60,6 +60,10 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
    * au lieu d'attendre son quart d'heure. */
   const [tick, setTick] = useState(0);
   const [edition, setEdition] = useState(null);
+  /* Un formulaire à la fois : en ouvrir un autre quitte le premier (27/12, ADR 0432). Sans sa clé, plus bas, le formulaire gardait le
+   * titre et les heures du premier rendez-vous, et les enregistrait sur le second. */
+  const quitter = useLaisser();
+  const cleEdition = (e) => (e ? e.uid + '|' + (e.recurrence_id || '') : '');
   /* L'uid du rendez-vous dont on demande confirmation avant d'effacer. Un
    * seul a la fois : deux confirmations ouvertes, c'est un clic de trop au
    * mauvais endroit. */
@@ -164,11 +168,11 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
         <button onClick={() => bougerMois(-1)} aria-label={tr('Mois précédent')} style={btnRond}><Fi i="angle-left" size={14} /></button>
         <button onClick={() => bougerMois(1)} aria-label={tr('Mois suivant')} style={btnRond}><Fi i="angle-right" size={14} /></button>
         {calsEcrivables.length > 0 && (
-          <button onClick={() => { setNouveau(v => !v); setReglages(false); }} aria-label={tr('Nouvel événement')} aria-pressed={nouveau}
+          <button onClick={() => quitter(() => { setNouveau(v => !v); setEdition(null); setReglages(false); })} aria-label={tr('Nouvel événement')} aria-pressed={nouveau}
             style={{ ...btnRond, background: nouveau ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: nouveau ? '#fff' : 'var(--o-text1)' }}><Fi i="plus" size={14} /></button>
         )}
         {!ordinaire && tousCals.length > 1 && (
-          <button onClick={() => { setReglages(v => !v); setNouveau(false); }} aria-label={tr('Choisir les agendas')} aria-pressed={reglages}
+          <button onClick={() => quitter(() => { setReglages(v => !v); setNouveau(false); setEdition(null); })} aria-label={tr('Choisir les agendas')} aria-pressed={reglages}
             style={{ ...btnRond, background: reglages ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: reglages ? '#fff' : 'var(--o-text1)' }}><Fi i="settings-sliders" size={14} /></button>
         )}
         <CroixFeuille />
@@ -181,7 +185,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
       )}
 
       {edition && (
-        <Suspense fallback={null}><NouvelEvenement hass={hass} cals={calsEcrivables} jour={choisi} evenement={edition}
+        <Suspense fallback={null}><NouvelEvenement key={cleEdition(edition)} hass={hass} cals={calsEcrivables} jour={choisi} evenement={edition}
           onClose={() => setEdition(null)}
           onFait={() => { setEdition(null); setTick(t => t + 1); }} /></Suspense>
       )}
@@ -271,7 +275,7 @@ export default function FeuilleCalendrierContent({ hass, useAgenda }) {
                       </span>
                       <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--o-text1)', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{heureDe(e)}</span>
                       {modifiable && (
-                        <button onClick={() => { setEdition(e); setNouveau(false); setConfirme(null); }}
+                        <button onClick={() => { if (cleEdition(e) !== cleEdition(edition)) quitter(() => { setEdition(e); setNouveau(false); setConfirme(null); }); }}
                           aria-label={tr('Modifier') + ' · ' + e.summary} style={btnLigne}><Fi i="pencil" size={12} /></button>
                       )}
                       {supprimable && (

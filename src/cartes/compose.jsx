@@ -12,7 +12,7 @@ import { Suspense, useState } from 'react';
 import { SqueletteFiche, Attente } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet } from '../ui.jsx';
-import { LOGGIA_INDEX, getHass } from '../state.js';
+import { LOGGIA_INDEX, getHass, estTraceur } from '../state.js';
 import { useHass } from '../app/noyau.jsx';
 import { hassQuiConnait } from './mesure.jsx';
 import { RM_CARD, GlypheCarte } from './briques.jsx';
@@ -41,15 +41,28 @@ function composeDeCle(cle, S = null) {
   const appareil = String(cle || '').slice(CLE_COMPOSE.length);
   return composesDe(LOGGIA_INDEX, S || (getHass() || {}).states || {}).find(c => c.appareil === appareil) || null;
 }
+/* Un collier GPS, un sac, un vélo passait pour une voiture jusqu'au 25/12 (ADR 0422). La carte qu'on avait posée dans une pièce ou en
+ * favori garde sa place et son nom : elle devient celle du traceur, et ouvre sa popup. */
+const CarteTraceur = lazyRecharge(() => import('../cartetraceur.jsx'));
+const FicheTraceur = lazyRecharge(() => import('../fichetraceur.jsx'));
+function traceurDeCle(cle) {
+  const appareil = String(cle || '').slice(CLE_COMPOSE.length), table = LOGGIA_INDEX && LOGGIA_INDEX.entityMeta;
+  if (!appareil || !table) return null;
+  for (const [id, m] of table) if (m && m.deviceId === appareil && !m.hidden && !m.disabled && estTraceur(id)) return id;
+  return null;
+}
 // La case vide tient le squelette de la page au démarrage (`Attente`) : la carte n'apparaît pas vide sous les yeux.
 const repli = (chip) => <div className="o-rmcard" style={chip ? { height: '100%' } : RM_CARD}><Attente /></div>;
 
-/** La carte d'un appareil composé, large ou compacte (`chip`) — rien quand la découverte ne le connaît plus. */
+/** La carte d'un appareil composé, large ou compacte (`chip`) — rien quand la découverte ne le connaît plus, sauf un traceur. */
 export function CarteCompose({ cle, hass, label = null, onOpen = null, chip = false }) {
   const c = composeDeCle(cle, hass && hass.states);
   const cles = entitesCompose(c);
   const H = hassQuiConnait(useHass(cles), hass, cles[0]);
-  if (!c) return null;
+  if (!c) {
+    const traceur = traceurDeCle(cle);
+    return traceur ? <Suspense fallback={repli(chip)}><CarteTraceur id={traceur} hass={hass} nom={label} chip={chip} onOpen={onOpen} /></Suspense> : null;
+  }
   const Carte = CARTES[c.genre];
   return <Suspense fallback={repli(chip)}><Carte c={c} hass={H} nom={label || c.nom || nomGenre(c.genre)} chip={chip} onOpen={onOpen} Glyphe={GlypheCarte} /></Suspense>;
 }
@@ -60,7 +73,10 @@ export function FicheCompose({ cle, hass, onClose }) {
   const cles = entitesCompose(c);
   const H = hassQuiConnait(useHass(cles), hass, cles[0]);
   const [fiche, setFiche] = useState(null);
-  if (!c) return null;
+  if (!c) {
+    const traceur = traceurDeCle(cle);
+    return traceur ? <Suspense fallback={null}><FicheTraceur id={traceur} hass={hass} onClose={onClose} /></Suspense> : null;
+  }
   const FicheComposeContent = FICHES[c.genre];
   return (
     // La voiture a sa feuille À ONGLETS (ADR 0392) : hauteur fixe, comme le robot — elle ne saute pas d'un onglet à l'autre.

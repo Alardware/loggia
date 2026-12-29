@@ -21,17 +21,20 @@ import { nombre, symboleMonnaie } from '../format.js';
 import { facteurKwh, kwhDe } from '../unites.js';
 import { useStats, bornesStat, damier, sommeStat, libellePeriode, RECUL_MAX } from '../stats.js';
 import { ligneTempo } from '../tempoligne.js';
-import { plagesVraies, barreTarif, prixDuMoment, prixEnCours, prochainTarif, lirePrevision, prixVarie, fenetreMoinsChere } from '../tarif.js';
+import { plagesVraies, plagesAutour, journeeTarif, creusesDuJour, prixDuMoment, prixEnCours, prochainTarif, lirePrevision, prixVarie, fenetreMoinsChere } from '../tarif.js';
 import { useEtatsHist } from '../historique.jsx';
 import { EnHistoBarres, EnCalendrier, CalendrierMois } from '../engraphes.jsx';
 // La production de TOUS les onduleurs (chantier G3, D3) : la clé seule, sinon ses parts.
 import { idsDe } from '../energieparts.js';
+// Le total de la maison, et non son achat (24/12, audit des utilisateurs, U16 ; ADR 0418).
+import { compteursConso, piecesMaison, seriesMaison, capteurOuBilan } from '../energiemaison.js';
 // Les conseils et le moment le moins cher (07/11, usage étape 11).
 import { ConseilsEnergie, useMomentEco } from '../conseilsui.jsx';
 // La facture à ce rythme et l'amortissement des panneaux (lot D, ADR 0406, C16 et M7).
 import { projectionMois, amortissement } from '../energiecomptes.js';
 import { cfgVal, enPrix, enVente } from '../state.js';
 import { tarifsMaison, enDevise } from '../prisesfiche.js';
+import { vif } from '../ambrevif.js';
 
 /* « Et avec un autre contrat ? » (lot D, ADR 0406, C18) : une feuille, et une lecture d'un an, seulement sur demande. */
 const FeuilleContrat = lazyRecharge(() => import('./energiereglages.jsx').then(m => ({ default: m.FeuilleContrat })));
@@ -53,9 +56,14 @@ export const onglet = (actif) => ({
 });
 export const TITRE = { fontFamily: 'var(--o-serif, Newsreader, serif)', fontStyle: 'italic', fontSize: 19, fontWeight: 500, marginTop: 2 };
 export const SURTITRE = { fontSize: 13.5, fontWeight: 700, color: 'var(--o-text2)' };
+/* LA COULEUR DES HEURES CREUSES, une seule partout (24/12, audit des utilisateurs, U18 ; ADR 0418) : le vert de
+ * l'historique et de la feuille du jour. La barre du tarif les peignait en bleu clair, à côté du bleu des heures pleines. */
+const HC = 'var(--o-ok)';
+/* « Consommation », ou l'achat quand une pièce du bilan ne se lit pas (energiemaison.js) : l'étiquette suit le chiffre. */
+const motConso = (achatSeul) => (achatSeul ? tr('Achat réseau') : tr('Consommation'));
 /* Le titre du calendrier dit CE QU'IL MONTRE : « Consommation par jour ». Les
  * trois mots viennent du catalogue, pas d'une concatenation. */
-const MESURE_NOM = () => ({ conso: tr('Consommation'), prod: tr('Production'), cout: tr('Coût') });
+const MESURE_NOM = (achatSeul = false) => ({ conso: motConso(achatSeul), prod: tr('Production'), cout: tr('Coût') });
 /* Un repère horaire de l'axe : « 06h ». Hors du JSX, où le filet de traduction
  * prendrait le suffixe pour un mot resté en français (`rien_en_francais`) —
  * c'est une graduation, pas une phrase, et `casesStat` l'écrit déjà ainsi. */
@@ -73,23 +81,8 @@ function lecteurs(hass) {
   return { brut, avail, num, unite, kwh };
 }
 
-/* Les compteurs de consommation du réseau, dans l'ordre de préférence.
- *
- * `consoJourParts` : les compteurs d'un contrat à plusieurs tarifs, quand le
- * tableau de bord Énergie en déclare plus d'un (resolve.js). Aucun ne vaut pour
- * le tout — on les additionne, sinon on ne lirait que la moitié de la facture.
- */
-export function compteursConso(EN) {
-  /* DEUX COMPTEURS NOMMES D'ABORD. Depuis que la fiche et le tableau de bord
-   * se marient (07/10), les deux arrivent ensemble : `consoJourParts` porte
-   * les connexions du tableau, qui n'ont pas de nom, et `consoJourHc` /
-   * `consoJourHp` les compteurs que la fiche designe. En prenant les parts
-   * d'abord, l'historique perdait ses libelles et reunissait tout sous
-   * « Reseau » — alors que la maison sait dire lequel est lequel. */
-  if (EN.consoJourHc && EN.consoJourHp) return [EN.consoJourHc, EN.consoJourHp];
-  if (Array.isArray(EN.consoJourParts) && EN.consoJourParts.length) return EN.consoJourParts.filter(Boolean);
-  return [EN.consoJour || EN.consoReseauToday].filter(Boolean);
-}
+// La liste des compteurs du réseau a suivi le bilan (energiemaison.js) ; « Qui consomme le plus » la lit d'ici.
+export { compteursConso };
 
 /**
  * LA CARTE DU TARIF : ce que coûte le kilowattheure, et quand.
@@ -111,7 +104,6 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
   const t0 = jour.debut.getTime(), t1 = jour.fin.getTime();
   const etatsHc = useEtatsHist(hass, EN.hcActive || null, t0, t1, tour);
   const plages = etatsHc ? plagesVraies(etatsHc, t0, Math.min(Date.now(), t1)) : [];
-  const barre = barreTarif(plages, t0, t1);
   /* `avail` exige un NOMBRE : il ne dira jamais oui d'un capteur binaire. Un
    * « on »/« off » se lit directement, et tout le reste (`unknown`,
    * `unavailable`, entité absente) vaut « on ne sait pas » — pas « heures
@@ -185,6 +177,10 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
   const mo = eco.moment && eco.moment.sorte === 'hc' ? eco.moment : null;
   const bascule = mo ? { versHc: !mo.enCours, instant: mo.enCours ? mo.fin : mo.debut } : prochainTarif(plages, Date.now(), enHc);
   const heure = (ms) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  /* La barre dessine aussi ce qui VIENT (24/12, U18), des mêmes plages que la phrase « à partir de » ; quand le capteur les
+   * contredit (`mo` vide), elle s'arrête à maintenant. Rien tant que l'historique du capteur n'est pas lu. */
+  const barre = etatsHc ? journeeTarif({ vues: plages, prevues: mo ? plagesAutour(eco.plagesJour, Date.now()) : null, debut: t0, fin: t1, maintenant: Date.now() }) : [];
+  const creuses = creusesDuJour(barre).map(p => heure(p.debut) + '–' + heure(p.fin)).join(', ');
   const maintenant = Math.max(0, Math.min(100, (Date.now() - t0) / (t1 - t0) * 100));
   // En symbole : « € », pas le « EUR » brut du capteur (audit du 12/11).
   const parKwh = symboleMonnaie(unite(EN.hcPrice) || unite(EN.hpPrice) || (devise + '/kWh'));
@@ -244,7 +240,7 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
               * les deux ne se comparent que cote a cote. Absent tant que le
               * tableau de bord Energie ne declare pas de tarif de rachat. */}
             {prixVente != null && (
-              <div style={{ marginTop: 3, fontSize: etroit ? 10.5 : 12, fontWeight: 700, color: 'var(--o-ok)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              <div style={{ marginTop: 3, fontSize: etroit ? 11 : 12, fontWeight: 700, color: 'var(--o-ok)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                 {tr('Revendu {p}', { p: dec(prixVente, 4) + ' ' + parKwh })}
               </div>
             )}
@@ -277,9 +273,9 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
             * FRÈRE de la barre, pas dedans — l'`overflow: hidden` qui arrondit
             * les créneaux le couperait net. */}
           <div style={{ position: 'relative', marginTop: 20 }}>
-            <div style={{ position: 'relative', height: 10, borderRadius: 6, overflow: 'hidden', background: 'var(--o-accent-fond)' }}>
+            <div role="img" aria-label={tr('Heures creuses : {plages}', { plages: creuses })} style={{ position: 'relative', height: 10, borderRadius: 6, overflow: 'hidden', background: 'var(--o-well)' }}>
               {barre.map((p, i) => (
-                <span key={i} aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: p.gauche + '%', width: p.largeur + '%', background: 'rgba(var(--o-cold-rgb),.4)' }} />
+                <span key={i} aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: p.gauche + '%', width: p.largeur + '%', background: p.hc ? HC : 'var(--o-accent-fond)', opacity: p.avenir ? 0.4 : 1 }} />
               ))}
             </div>
             <span aria-hidden="true" style={{ position: 'absolute', top: -5, left: maintenant + '%', width: 3, height: 20, borderRadius: 2, background: 'var(--o-text)', boxShadow: '0 0 0 2px var(--o-surfB)', transform: 'translateX(-50%)' }} />
@@ -299,8 +295,10 @@ export function CarteTarif({ hass, EN = {}, tour = 0, devise = '€', etroit = f
               * tous les créneaux — en Tempo, le bleu creuses et le rouge
               * pleines, qui n'ont jamais cours le même jour. Les deux puces
               * restent : elles servent à lire la barre. */}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: 'rgba(var(--o-cold-rgb),.55)' }} />{tr('Heures creuses')}{!multi && hcLu != null && <span style={{ color: 'var(--o-text)', fontVariantNumeric: 'tabular-nums' }}>{dec(hcLu, 4)}</span>}</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: HC }} />{tr('Heures creuses')}{!multi && hcLu != null && <span style={{ color: 'var(--o-text)', fontVariantNumeric: 'tabular-nums' }}>{dec(hcLu, 4)}</span>}</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: 'var(--o-accent-fond)' }} />{tr('Heures pleines')}{!multi && hpLu != null && <span style={{ color: 'var(--o-text)', fontVariantNumeric: 'tabular-nums' }}>{dec(hpLu, 4)}</span>}</span>
+            {/* Le clair se dit en mots : la barre ne se lit pas qu'à la couleur. */}
+            {barre.some(p => p.avenir) && <span style={{ fontWeight: 500, color: 'var(--o-text3)' }}>{tr('Plus clair : à venir')}</span>}
           </div>
         </>
       )}
@@ -352,7 +350,7 @@ function RailComparer({ allume }) {
  * déclare un `state_class`. Sans statistiques — pas de `recorder`, ou des
  * compteurs trop jeunes — la section n'existe pas.
  */
-export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etroit = false }) {
+export function SectionHistorique({ hass, EN = {}, prefs = null, tour = 0, devise = '€', etroit = false }) {
   const { unite } = lecteurs(hass);
   const [periode, setPeriode] = useState('jour');
   const [recul, setRecul] = useState(0);
@@ -362,8 +360,9 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
   const aHcHp = !!(EN.consoJourHc && EN.consoJourHp);
   const consoIds = compteursConso(EN);
   const prodIds = idsDe(EN, 'prodJour');
-  // Le coût voyage avec les kWh : une seule requête pour la période entière.
-  const ids = [...consoIds, ...prodIds, EN.coutJour].filter(Boolean);
+  // Les pièces du bilan (achat, panneaux, revente, batterie) et le coût voyagent ensemble : une seule requête pour la période.
+  const pieces = piecesMaison(EN, prefs);
+  const ids = [...pieces.ids, EN.coutJour].filter(Boolean);
   const facteurs = {};
   ids.forEach(id => { facteurs[id] = id === EN.coutJour ? 1 : facteurKwh(unite(id)); });
   const hist = useStats(hass, ids, periode, recul, tour, facteurs);
@@ -392,7 +391,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
   const nommes = aHcHp && consoIds.length === 2 && consoIds[0] === EN.consoJourHc;
   const series = [
     ...(nommes
-      ? [une(EN.consoJourHc, tr('Heures creuses'), 'var(--o-ok)'), une(EN.consoJourHp, tr('Heures pleines'), 'var(--o-accent)')]
+      ? [une(EN.consoJourHc, tr('Heures creuses'), HC), une(EN.consoJourHp, tr('Heures pleines'), 'var(--o-accent)')]
       : [sommeDe(hist.series, consoIds, tr('Réseau'), 'var(--o-accent)')]),
     // Deux onduleurs, une seule courbe : le solaire de la maison.
     sommeDe(hist.series, prodIds, tr('Solaire'), 'var(--o-gold)'),
@@ -413,7 +412,10 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
     liste.filter(Boolean).forEach(id => { const v = sommeStat(hist.series[id]); if (v != null) s = (s || 0) + v; });
     return s;
   };
-  const tConso = totalDe(consoIds);
+  // Le total de la MAISON (24/12, U16) : les barres gardent leurs sources, le total dit ce qu'elles nourrissent.
+  const bilan = seriesMaison(hist.series, pieces);
+  const tConso = bilan ? bilan.total : null;
+  const nomConso = motConso(bilan && bilan.achatSeul);
   const tProd = totalDe(prodIds);
   const tCout = EN.coutJour ? sommeStat(hist.series[EN.coutJour]) : null;
   const PERIODES = [['jour', tr('Jour')], ['semaine', tr('Semaine')], ['mois', tr('Mois')], ['annee', tr('Année')]];
@@ -430,7 +432,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
     <section style={{ ...CARTE, padding: etroit ? 14 : '22px 24px 20px' }}>
       {(() => {
         const totaux = [
-          tConso != null && { l: tr('Consommation'), v: dec(tConso, 1), u: 'kWh' },
+          tConso != null && { l: nomConso, v: dec(tConso, 1), u: 'kWh' },
           tProd != null && { l: tr('Production'), v: dec(tProd, 1), u: 'kWh' },
           tCout != null && { l: tr('Coût'), v: dec(tCout, 2), u: devise },
         ].filter(Boolean);
@@ -493,7 +495,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
         {etroit && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: 6, width: '100%' }}>
             {[
-              tConso != null && { l: tr('Consommation'), v: dec(tConso, 1), u: 'kWh' },
+              tConso != null && { l: nomConso, v: dec(tConso, 1), u: 'kWh' },
               tProd != null && { l: tr('Production'), v: dec(tProd, 1), u: 'kWh' },
               tCout != null && { l: tr('Coût'), v: dec(tCout, 2), u: devise },
             ].filter(Boolean).map(x => (
@@ -513,7 +515,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
         {!etroit && (
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>
             {vu.series.map(s => (
-              <span key={s.nom} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: s.couleur }} />{s.nom}</span>
+              <span key={s.nom} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: vif(s.couleur) }} />{s.nom}</span>
             ))}
             {comparer && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 12, borderTop: '2px dashed var(--o-text3)' }} />{tr('Période précédente')}</span>}
           </div>
@@ -530,7 +532,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
       {etroit && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>
           {vu.series.map(s => (
-            <span key={s.nom} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: s.couleur }} />{s.nom}</span>
+            <span key={s.nom} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: 3, background: vif(s.couleur) }} />{s.nom}</span>
           ))}
           <span style={{ flex: 1 }} />
           <button className="o-doigt" onClick={() => setComparer(v => !v)} aria-pressed={comparer}
@@ -557,7 +559,7 @@ export function SectionHistorique({ hass, EN = {}, tour = 0, devise = '€', etr
  * de calendrier, pas en tranches de 24 h : celle du changement d'heure en fait
  * 23 ou 25, et la feuille se serait ouverte sur la veille.
  */
-function FeuilleJour({ hass, EN = {}, jour, devise = '\u20ac', onClose }) {
+function FeuilleJour({ hass, EN = {}, prefs = null, jour, devise = '\u20ac', onClose }) {
   const { unite } = lecteurs(hass);
   const dec = (v, d) => nombre(v, d);
   const d = new Date(jour);
@@ -566,7 +568,8 @@ function FeuilleJour({ hass, EN = {}, jour, devise = '\u20ac', onClose }) {
 
   const consoIds = compteursConso(EN);
   const prodIds = idsDe(EN, 'prodJour');
-  const ids = [...consoIds, ...prodIds, EN.coutJour].filter(Boolean);
+  const pieces = piecesMaison(EN, prefs);
+  const ids = [...pieces.ids, EN.coutJour].filter(Boolean);
   const facteurs = {};
   ids.forEach(id => { facteurs[id] = id === EN.coutJour ? 1 : facteurKwh(unite(id)); });
   const h = useStats(hass, ids, 'jour', recul, 0, facteurs);
@@ -602,27 +605,27 @@ function FeuilleJour({ hass, EN = {}, jour, devise = '\u20ac', onClose }) {
   const nommes = consoIds.length === 2 && consoIds[0] === EN.consoJourHc && consoIds[1] === EN.consoJourHp;
   const parts = [
     ...(nommes
-      ? [une(EN.consoJourHc, tr('Heures creuses'), 'var(--o-ok)'), une(EN.consoJourHp, tr('Heures pleines'), 'var(--o-accent)')]
+      ? [une(EN.consoJourHc, tr('Heures creuses'), HC), une(EN.consoJourHp, tr('Heures pleines'), 'var(--o-accent)')]
       : [reunies()]),
     solaire(),
   ].filter(Boolean);
 
+  // Le total de la maison, comme la case du calendrier qu'on vient de toucher (24/12, U16).
+  const bilan = seriesMaison(h.series, pieces);
   const chiffres = [
-    { l: tr('Consommation'), v: sommeDe(consoIds), u: 'kWh', d: 1 },
+    { l: motConso(bilan && bilan.achatSeul), v: bilan ? bilan.total : null, u: 'kWh', d: 1 },
     { l: tr('Production'), v: sommeDe(prodIds), u: 'kWh', d: 1 },
     { l: tr('Coût'), v: EN.coutJour ? sommeStat(h.series[EN.coutJour]) : null, u: devise, d: 2 },
   ].filter(x => x.v != null);
 
   /* L'HEURE LA PLUS CHARGEE : le genre de detail qu'on vient chercher en
-   * ouvrant une journee, et qu'un total ne dit pas. Le solaire en est exclu —
-   * la pointe cherchee est celle de la consommation. */
+   * ouvrant une journee, et qu'un total ne dit pas. La pointe cherchee est
+   * celle de la consommation : les cases du meme bilan que le total. */
   const pointe = (() => {
-    const conso = parts.filter(p => p.couleur !== 'var(--o-gold)');
-    if (!conso.length || !h.cases.length) return null;
+    if (!bilan || !h.cases.length) return null;
     let meilleur = null;
     h.cases.forEach((c, i) => {
-      let s = null;
-      conso.forEach(p => { const v = p.valeurs[i]; if (v != null && isFinite(v)) s = (s || 0) + v; });
+      const s = bilan.valeurs[i];
       if (s != null && s > 0 && (!meilleur || s > meilleur.v)) meilleur = { v: s, label: c.label };
     });
     return meilleur;
@@ -658,7 +661,7 @@ function FeuilleJour({ hass, EN = {}, jour, devise = '\u20ac', onClose }) {
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 16, fontSize: 12, fontWeight: 700, color: 'var(--o-text2)' }}>
               {parts.map(p => (
                 <span key={p.nom} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 3, background: p.couleur, flexShrink: 0 }} />{p.nom}
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 3, background: vif(p.couleur), flexShrink: 0 }} />{p.nom}
                 </span>
               ))}
             </div>
@@ -723,9 +726,9 @@ function ChiffresMois({ resume, fmt, etroit, hausseBonne }) {
     <div style={{ display: 'flex', marginTop: etroit ? 12 : 18 }}>
       {items.map((it, k) => (
         <div key={k} style={{ flex: '1 1 0', minWidth: 0, padding: k ? (etroit ? '0 0 0 10px' : '0 0 0 20px') : 0, marginLeft: k ? (etroit ? 10 : 20) : 0, borderLeft: k ? 'var(--o-bw,1px) solid var(--o-bd2)' : 'none' }}>
-          <div style={{ fontSize: etroit ? 10.5 : 11.5, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.lb}</div>
+          <div style={{ fontSize: etroit ? 11 : 11.5, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.lb}</div>
           <div style={{ marginTop: 3, fontSize: etroit ? 15 : 22, fontWeight: 800, letterSpacing: '-.01em', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.v}</div>
-          {it.sous && <div style={{ marginTop: 2, fontSize: etroit ? 10.5 : 12, fontWeight: 700, color: it.couleur || 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sous}</div>}
+          {it.sous && <div style={{ marginTop: 2, fontSize: etroit ? 11 : 12, fontWeight: 700, color: it.couleur || 'var(--o-text3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sous}</div>}
         </div>
       ))}
     </div>
@@ -738,7 +741,7 @@ function ChiffresMois({ resume, fmt, etroit, hausseBonne }) {
  * Il vient APRÈS les postes de consommation, d'où un composant à part : les
  * trois voyagent dans le même module, donc dans le même chargement.
  */
-export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etroit = false }) {
+export function EnergieCalendrier({ hass, EN = {}, prefs = null, tour = 0, devise = '€', etroit = false }) {
   const { unite } = lecteurs(hass);
   const [mesure, setMesure] = useState('conso');
   /* AU TELEPHONE, un MOIS a la fois : trente-et-une colonnes sur douze lignes
@@ -762,9 +765,9 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
   const dernierMois = useRef(null);
   const dec = (v, d) => nombre(v, d);
 
-  const consoIds = compteursConso(EN);
+  const pieces = piecesMaison(EN, prefs);
   const PAR_MESURE = {
-    conso: consoIds,
+    conso: pieces.achat.length ? pieces.ids : [],
     prod: idsDe(EN, 'prodJour'),
     cout: [EN.coutJour].filter(Boolean),
   };
@@ -786,8 +789,17 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
     }));
     return out;
   };
-  const serie = cumul(cal);
-  const serieVeille = enMois ? cumul(veille) : null;
+  /* La consommation est un BILAN, pas une somme (24/12, U16) : la revente et la charge s'en retirent. Le mois d'avant se
+   * compare à la même chose : à l'achat si ce mois-ci n'est qu'un achat, à rien si c'est lui qui a une pièce muette. */
+  const bilan = choix === 'conso' ? seriesMaison(cal.series, pieces) : null;
+  const bilanAvant = choix === 'conso' && enMois ? seriesMaison(veille.series, pieces) : null;
+  const serie = choix === 'conso' ? (bilan ? bilan.valeurs : null) : cumul(cal);
+  const serieVeille = !enMois ? null : choix !== 'conso' ? cumul(veille)
+    : !bilan || !bilanAvant ? null : bilan.achatSeul ? bilanAvant.achats : bilanAvant.achatSeul ? null : bilanAvant.valeurs;
+  // L'étiquette voyage avec la série affichée : le temps d'une lecture, l'ancienne garde son nom.
+  const nomme = useRef(false);
+  if (bilan) nomme.current = bilan.achatSeul;
+  const noms = MESURE_NOM(nomme.current);
   const frais = (serie && !enMois) ? damier(cal.cases, serie) : [];
   /* Comme l'historique : passer de « Consommation » à « Production » relance la
    * lecture, et un damier vide ferait disparaître la carte sous le doigt. */
@@ -808,7 +820,7 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <div style={SURTITRE}>{tr('Le calendrier')}</div>
-          <div style={TITRE}>{enMois ? tr('{m} par jour', { m: MESURE_NOM()[choix] || MESURE_NOM().conso }) : tr('Les douze derniers mois')}</div>
+          <div style={TITRE}>{enMois ? tr('{m} par jour', { m: noms[choix] || noms.conso }) : tr('Les douze derniers mois')}</div>
         </div>
         {!etroit && (
           <div className={CL_ONGLETS} style={ONGLETS}>
@@ -818,7 +830,7 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
           </div>
         )}
         <div className={CL_ONGLETS} style={ONGLETS}>
-          {[['conso', tr('Consommation')], ['prod', tr('Production')], ['cout', tr('Coût')]]
+          {[['conso', noms.conso], ['prod', noms.prod], ['cout', noms.cout]]
             .filter(([id]) => PAR_MESURE[id] && PAR_MESURE[id].length).map(([id, lb]) => (
               <button key={id} onClick={() => setMesure(id)} aria-pressed={choix === id} style={onglet(choix === id)}>{lb}</button>
             ))}
@@ -847,7 +859,7 @@ export function EnergieCalendrier({ hass, EN = {}, tour = 0, devise = '€', etr
         </div>
       )}
       {jourOuvert != null && (
-        <FeuilleJour hass={hass} EN={EN} jour={jourOuvert} devise={devise} onClose={() => setJourOuvert(null)} />
+        <FeuilleJour hass={hass} EN={EN} prefs={prefs} jour={jourOuvert} devise={devise} onClose={() => setJourOuvert(null)} />
       )}
     </section>
   );
@@ -907,12 +919,12 @@ function useMoisSolaires(hass, prodIds, exportIds, actif) {
   return lu;
 }
 
-export function BilansEnergie({ hass, EN = {}, tour = 0, devise = '€', etroit = false }) {
+export function BilansEnergie({ hass, EN = {}, prefs = null, tour = 0, devise = '€', etroit = false }) {
   const { avail, num, unite, kwh } = lecteurs(hass);
   const dec = (v, d) => nombre(v, d);
-  const consoIds = compteursConso(EN);
   const prodIds = idsDe(EN, 'prodJour');
-  const ids = [...consoIds, ...prodIds, EN.coutJour].filter(Boolean);
+  const pieces = piecesMaison(EN, prefs);
+  const ids = [...pieces.ids, EN.coutJour].filter(Boolean);
   const facteurs = {};
   ids.forEach(id => { facteurs[id] = id === EN.coutJour ? 1 : facteurKwh(unite(id)); });
   const an = useStats(hass, ids, 'annee', 0, tour, facteurs);
@@ -937,12 +949,17 @@ export function BilansEnergie({ hass, EN = {}, tour = 0, devise = '€', etroit 
   };
   // Le capteur de la fiche d'abord, la statistique ensuite.
   const ou = (id, calcule) => (avail(id) ? kwh(id) : calcule);
-  const consoMois = ou(EN.consoMois, dernierMois(consoIds));
-  const consoAn = ou(EN.consoAnnee, total(consoIds));
+  /* La consommation : le bilan de la maison (24/12, U16). Le mois en cours est sa dernière case lue ; une pièce sans une
+   * ligne CE mois-là, et ce n'est que l'achat. Un capteur de la fiche qui ne compte que l'achat cède au bilan. */
+  const bilanAn = seriesMaison(an.series, pieces);
+  const k = bilanAn ? bilanAn.achats.reduce((m, v, i) => (v != null ? i : m), -1) : -1;
+  const plein = k >= 0 && bilanAn.sur && !bilanAn.achatSeul && bilanAn.complete(k);
+  const bilanMois = k >= 0 ? { total: plein || !bilanAn.sur ? bilanAn.valeurs[k] : bilanAn.achats[k], achat: bilanAn.achats[k], achatSeul: bilanAn.sur && !plein, sur: bilanAn.sur } : null;
+  const consoMois = capteurOuBilan(avail(EN.consoMois) ? kwh(EN.consoMois) : null, bilanMois);
+  const consoAn = capteurOuBilan(avail(EN.consoAnnee) ? kwh(EN.consoAnnee) : null, bilanAn);
   const prodAn = ou(EN.prodAnnee, prodIds.length ? total(prodIds) : null);
   const coutMois = avail(EN.coutMois) ? num(EN.coutMois) : (EN.coutJour ? dernierMois([EN.coutJour]) : null);
   const uniteDe = (id) => symboleMonnaie(unite(id) || devise);
-const eco = avail(EN.ecoMois) ? num(EN.ecoMois) : null;
   /* L'amortissement (M7) : le coût saisi dans les réglages de l'énergie ; le prix d'achat, le moyen des tarifs de la maison ;
    * le prix de rachat, le plus haut que le tableau Énergie déclare. Rien sans coût, avant 90 jours, ni sans gain. */
   const coutPanneaux = Number((cfgVal('loggia_energie', null) || {}).installation) || 0;
@@ -953,9 +970,11 @@ const eco = avail(EN.ecoMois) ? num(EN.ecoMois) : null;
   const codeDevise = (hass && hass.config && hass.config.currency) || 'EUR';
 
   const tuiles = [
-    consoMois != null && { l: tr('Consommation du mois'), v: dec(consoMois, 1), u: 'kWh', s: coutMois != null ? dec(coutMois, 2) + ' ' + uniteDe(EN.coutMois || EN.coutJour) : null },
-    consoAn != null && { l: tr('Consommation de l’année'), v: dec(consoAn, 0), u: 'kWh', s: null },
-    prodAn != null && { l: tr('Production de l’année'), v: dec(prodAn, 0), u: 'kWh', s: eco != null ? tr('{v} économisés', { v: dec(eco, 2) + ' ' + uniteDe(EN.ecoMois) }) : null },
+    consoMois.kwh != null && { l: consoMois.achatSeul ? tr('Achat du mois') : tr('Consommation du mois'), v: dec(consoMois.kwh, 1), u: 'kWh', s: coutMois != null ? dec(coutMois, 2) + ' ' + uniteDe(EN.coutMois || EN.coutJour) : null },
+    consoAn.kwh != null && { l: consoAn.achatSeul ? tr('Achat de l’année') : tr('Consommation de l’année'), v: dec(consoAn.kwh, 0), u: 'kWh', s: null },
+    /* Plus rien sous la production de l'année (24/12, audit des utilisateurs, U17 ; ADR 0418) : c'était l'économie du MOIS,
+     * déjà dite sous son nom dans la carte du tarif. Le gain d'une année ne se connaît que panneaux chiffrés, plus bas. */
+    prodAn != null && { l: tr('Production de l’année'), v: dec(prodAn, 0), u: 'kWh', s: null },
     amorti && { l: tr('Panneaux remboursés'), v: String(Math.round(amorti.part * 100)), u: '%',
       s: [amorti.annee ? tr('vers {a}', { a: amorti.annee }) : null, tr('{e} par an', { e: enDevise(Math.round(amorti.gainAn), codeDevise) })].filter(Boolean).join(' · ') },
   ].filter(Boolean);

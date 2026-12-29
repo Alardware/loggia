@@ -22,6 +22,7 @@ import { decalageServeur, resteMinuteur, decompte } from './minuteur.js';
 import { EnteteFiche, FicheOnglets, PanneauOnglet, PETITES_CAPITALES, filet, focaliser, BoutonConfirme, useHistoriquePeriode, PasAPas } from './fichecommune.jsx';
 import { vitesseVoisine } from './reglagesair.js';
 import { PANNEAU, RANGEE, EN_BOUTON, TITRE, SOUS, ALERTE } from './fichekit.js';
+import { vif } from './ambrevif.js';
 import {
   vuePurificateur, PARTICULES, NIVEAUX, motNiveau, couleurNiveau, niveauDeLAir, modesPlanning, modeDe, hhmm, semaineType, journeePropre,
   plageEnCours, prochainChangement, phraseProchain, ajouterPlage, deplacerPlage, peutDeplacer, retirerPlage, modePlage, copierJour, bandesJour,
@@ -106,7 +107,7 @@ function Pales({ idBase, anime, duree }) {
  * animations » coupe tout (index.css). */
 function Scene({ vue, onFiltre }) {
   const idBase = 'pu' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const c = vue.couleur;
+  const c = vif(vue.couleur);
   const on = vue.allume && vue.f > 0;
   const f = on ? vue.f : 1;
   const mot = vue.muet ? tr('Indisponible') : vue.motNiveau;
@@ -135,7 +136,7 @@ function Scene({ vue, onFiltre }) {
           <div data-niveau={vue.allume ? vue.niveau || '' : 'eteint'} style={{ fontSize: 'calc(' + taille + 'px * var(--o-texte, 1))', fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.15, color: 'var(--o-text)' }}>{mot}</div>
           {vue.ligne && <div style={{ fontSize: 12.5, fontWeight: 700, color: 'color-mix(in srgb, ' + c + ' 70%, var(--o-text))' }}>{vue.ligne}</div>}
           {filtre && (filtre.pct <= 25
-            ? <button type="button" onClick={onFiltre} style={{ marginTop: 6, height: 32, padding: '0 12px', borderRadius: 16, border: '1px solid ' + mix('var(--o-warn)', 45), background: mix('var(--o-warn)', 14),
+            ? <button type="button" onClick={onFiltre} style={{ marginTop: 6, height: 32, padding: '0 12px', borderRadius: 16, border: '1px solid ' + mix(vif('var(--o-warn)'), 45), background: mix(vif('var(--o-warn)'), 14),
                 color: 'var(--o-warn)', fontFamily: 'inherit', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
                 <Fi i="triangle-warning" size={12} />{tr('Vérifier le filtre')}</button>
             : <button type="button" onClick={onFiltre} style={{ marginTop: 6, height: 32, padding: '0 10px 0 12px', borderRadius: 16, border: 'var(--o-bw,1px) solid var(--o-bd2)', background: 'var(--o-s1)',
@@ -154,7 +155,7 @@ function Bandeau({ vue }) {
   if (vue.muet) return null;
   const c = couleurNiveau(vue.niveau);
   return vue.alerte ? (
-    <div role="status" data-bandeau="alerte" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, background: mix(c, 12), border: '1px solid ' + mix(c, 50) }}>
+    <div role="status" data-bandeau="alerte" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, background: mix(vif(c), 12), border: '1px solid ' + mix(vif(c), 50) }}>
       <Fi i="triangle-warning" size={16} color={c} /><span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.4, minWidth: 0 }}>{vue.bandeau}</span>
     </div>
   ) : (
@@ -457,7 +458,7 @@ function OngletFiltre({ hass, vue }) {
           <span style={{ marginLeft: 'auto', fontSize: 14, fontWeight: 700, color: c }}>{f.etat}</span>
         </div>
         <div aria-hidden="true" style={{ height: 10, borderRadius: 5, background: 'var(--o-well)', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: f.pct + '%', borderRadius: 5, background: c }} />
+          <div style={{ height: '100%', width: f.pct + '%', borderRadius: 5, background: vif(c) }} />
         </div>
         <div style={{ fontSize: 12.5, fontWeight: 500, lineHeight: 1.5, color: 'var(--o-text2)' }}>
           {remise ? tr('Après un remplacement, remettez le compteur à zéro.') : tr('Après un remplacement, remettez son compteur à zéro dans l’application de l’appareil.')}</div>
@@ -494,7 +495,7 @@ function OngletHistorique({ hass, id, vue, t }) {
   });
   if (escalier.length) ligne += ' L' + LARGEUR + ' ' + yDe(dernier).toFixed(1);
   const aire = ligne ? ligne + ' L' + LARGEUR + ' ' + HAUTEUR + ' L0 ' + HAUTEUR + ' Z' : '';
-  const c = dernier >= 0 ? couleurNiveau(NIVEAUX[dernier]) : 'var(--o-text3)';
+  const c = dernier >= 0 ? vif(couleurNiveau(NIVEAUX[dernier])) : 'var(--o-text3)';
   const evenements = evenementsJour(listeDe(id), escalier, { presetAuto: vue.presetAuto, presetNuit: vue.presetNuit, n: vue.n, vitesse: vue.vitesse });
   const heure = (tt) => new Date(tt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   return (
@@ -511,7 +512,7 @@ function OngletHistorique({ hass, id, vue, t }) {
             </div>
             <div style={{ position: 'relative', flex: 1, minWidth: 0, height: HAUTEUR }}>
               <svg role="img" aria-label={tr('Qualité de l’air sur 24 heures')} width="100%" height={HAUTEUR} viewBox={'0 0 ' + LARGEUR + ' ' + HAUTEUR} preserveAspectRatio="none" style={{ display: 'block' }}>
-                {[4, 3, 2].map(n => <rect key={n} x="0" y={HAUTEUR - BANDE * (n + 1)} width={LARGEUR} height={BANDE} style={{ fill: mix(couleurNiveau(NIVEAUX[n]), 8) }} />)}
+                {[4, 3, 2].map(n => <rect key={n} x="0" y={HAUTEUR - BANDE * (n + 1)} width={LARGEUR} height={BANDE} style={{ fill: mix(vif(couleurNiveau(NIVEAUX[n])), 8) }} />)}
                 {aire && <path d={aire} style={{ fill: mix(c, 16) }} />}
                 {ligne && <path d={ligne} fill="none" style={{ stroke: c }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
               </svg>
@@ -527,7 +528,7 @@ function OngletHistorique({ hass, id, vue, t }) {
         {evenements.length ? evenements.map((e, i) => (
           <div key={i} style={{ ...RANGEE, gap: 14, minHeight: 52, borderTop: filet(i) }}>
             <span style={{ width: 44, flexShrink: 0, fontSize: 13, fontWeight: 700, color: 'var(--o-text2)', fontVariantNumeric: 'tabular-nums' }}>{heure(e.t)}</span>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: e.couleur, flexShrink: 0 }} />
+            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: vif(e.couleur), flexShrink: 0 }} />
             <span style={{ fontSize: 14, fontWeight: 500, minWidth: 0 }}>{e.texte}</span>
           </div>
         )) : <div style={{ ...RANGEE, fontSize: 13, fontWeight: 500, color: 'var(--o-text2)' }}>{tr('Rien de neuf depuis 24 h.')}</div>}
@@ -561,7 +562,7 @@ export default function FichePurificateurContent({ hass, id, piece = null, appar
   const prochain = semaine ? phraseProchain(prochainChangement(semaine, aujourdhui(t), minuteDuJour(t)), modesPlanning(avant), nomDansPhrase) : null;
   const vue = prochain ? vuePurificateur(LOGGIA_INDEX, S, id, { minuteur, prochain }) : avant;
   const nom = (vue.st && vue.st.attributes && vue.st.attributes.friendly_name) || id || tr('Purificateur d’air');
-  const plaque = { icone: 'wind', fond: vue.allume ? mix(vue.couleur, 18) : 'var(--o-s1)', encre: vue.allume ? vue.couleur : 'var(--o-text3)' };
+  const plaque = { icone: 'wind', fond: vue.allume ? mix(vif(vue.couleur), 18) : 'var(--o-s1)', encre: vue.allume ? vue.couleur : 'var(--o-text3)' };
   if (typeof glyphe === 'function') plaque.glyphe = glyphe(<Fi i="wind" size={18} />);
   // Le Planning : seulement s'il y a au moins deux modes que l'appareil sait ; le Filtre : seulement s'il publie son filtre.
   const onglets = [['accueil', tr('Accueil'), 'home'], modesPlanning(vue).length >= 2 && ['planning', tr('Planning'), 'calendar-clock'], vue.filtre && ['filtre', tr('Filtre'), 'filter'],

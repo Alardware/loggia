@@ -78,7 +78,8 @@ test('le cadran gradué reste lisible sur le fond translucide de la fiche', () =
     'le cadran repasse sur --o-accent, illisible en thème clair');
   // Les traits éteints ne portent aucune information : ils n'ont pas de seuil,
   // mais ils doivent rester distincts des allumés.
-  assert.match(c, /on \? couleur : 'var\(--o-bd1\)'/, 'les traits éteints ont changé de rôle');
+  // ASSERTION MODIFIÉE (ADR 0419) : un trait allumé se remplit, il passe par `vif`.
+  assert.match(c, /on \? vif\(couleur\) : 'var\(--o-bd1\)'/, 'les traits éteints ont changé de rôle');
 });
 
 test('les commandes restent au doigt', () => {

@@ -135,6 +135,7 @@ const CAMERAS = () => [
 const APPAREILS = {
   'humidité': { en: 'humidity', de: 'Luftfeuchte', nl: 'luchtvochtigheid', it: 'umidità', es: 'humedad', pl: 'wilgotność' },
   'température': { en: 'temperature', de: 'Temperatur', nl: 'temperatuur', it: 'temperatura', es: 'temperatura', pl: 'temperatura' },
+  'Achat du jour': { en: 'Grid import today', de: 'Netzbezug heute', nl: 'Netafname vandaag', it: 'Prelievo di oggi', es: 'Compra de hoy', pl: 'Pobór z sieci dzisiaj' },
   'Alarme': { en: 'Alarm', de: 'Alarm', nl: 'Alarm', it: 'Allarme', es: 'Alarma', pl: 'Alarm' },
   'Rez-de-chaussée': { en: 'Ground floor', de: 'Erdgeschoss', nl: 'Begane grond', it: 'Piano terra', es: 'Planta baja', pl: 'Parter' },
   'Étage': { en: 'Upstairs', de: 'Obergeschoss', nl: 'Verdieping', it: 'Piano superiore', es: 'Piso superior', pl: 'Piętro' },
@@ -198,6 +199,8 @@ const APPAREILS = {
   'Aspirateur Surface totale nettoyée': { en: 'Vacuum Total cleaned area', de: 'Staubsauger Gesamte gereinigte Fläche', nl: 'Stofzuiger Totaal schoongemaakt oppervlak', it: 'Aspirapolvere Superficie totale pulita', es: 'Aspiradora Superficie total limpiada', pl: 'Odkurzacz Łączna posprzątana powierzchnia' },
   'Avant mise à jour': { en: 'Before update', de: 'Vor dem Update', nl: 'Voor de update', it: 'Prima dell’aggiornamento', es: 'Antes de actualizar', pl: 'Przed aktualizacją' },
   // Les sauvegardes automatiques (ADR 0314) : l'appareil « Backup », puis le nom que Home Assistant traduit.
+  'Batterie rendu du jour': { en: 'Battery discharged today', de: 'Batterie heute entladen', nl: 'Batterij vandaag ontladen', it: 'Batteria scaricata oggi', es: 'Batería descargada hoy', pl: 'Bateria rozładowana dzisiaj' },
+  'Batterie stocké du jour': { en: 'Battery charged today', de: 'Batterie heute geladen', nl: 'Batterij vandaag geladen', it: 'Batteria caricata oggi', es: 'Batería cargada hoy', pl: 'Bateria naładowana dzisiaj' },
   'Backup Dernière sauvegarde automatique réussie': { en: 'Backup Last successful automatic backup', de: 'Backup Letzte erfolgreiche automatische Sicherung', nl: 'Backup Laatste geslaagde automatische back-up', it: 'Backup Ultimo backup automatico riuscito', es: 'Backup Última copia automática correcta', pl: 'Backup Ostatnia udana automatyczna kopia' },
   'Backup Dernière tentative de sauvegarde automatique': { en: 'Backup Last attempted automatic backup', de: 'Backup Letzter Versuch einer automatischen Sicherung', nl: 'Backup Laatste poging tot automatische back-up', it: 'Backup Ultimo tentativo di backup automatico', es: 'Backup Último intento de copia automática', pl: 'Backup Ostatnia próba automatycznej kopii' },
   'Backup Prochaine sauvegarde automatique programmée': { en: 'Backup Next scheduled automatic backup', de: 'Backup Nächste geplante automatische Sicherung', nl: 'Backup Volgende geplande automatische back-up', it: 'Backup Prossimo backup automatico programmato', es: 'Backup Próxima copia automática programada', pl: 'Backup Następna zaplanowana automatyczna kopia' },
@@ -249,7 +252,6 @@ const APPAREILS = {
   'Chauffage : consigne de nuit': { en: 'Heating: night setpoint', de: 'Heizung: Nachttemperatur', nl: 'Verwarming: nachtinstelling', it: 'Riscaldamento: temperatura notturna', es: 'Calefacción: consigna nocturna', pl: 'Ogrzewanie: temperatura nocna' },
   'Cinéma': { en: 'Cinema', de: 'Kino', nl: 'Bioscoop', it: 'Cinema', es: 'Cine', pl: 'Kino' },
   'Climatisation': { en: 'Air conditioner', de: 'Klimaanlage', nl: 'Airconditioner', it: 'Climatizzatore', es: 'Aire acondicionado', pl: 'Klimatyzator' },
-  'Consommation du jour': { en: 'Today’s consumption', de: 'Verbrauch heute', nl: 'Verbruik vandaag', it: 'Consumo di oggi', es: 'Consumo de hoy', pl: 'Zużycie dzisiaj' },
   'Consommation heures creuses': { en: 'Off-peak consumption', de: 'Verbrauch Nebenzeit', nl: 'Verbruik daltarief', it: 'Consumo fuori punta', es: 'Consumo en horas valle', pl: 'Zużycie poza szczytem' },
   'Consommation heures pleines': { en: 'Peak consumption', de: 'Verbrauch Hauptzeit', nl: 'Verbruik piektarief', it: 'Consumo di punta', es: 'Consumo en horas punta', pl: 'Zużycie w szczycie' },
   'Contrôle chaudière': { en: 'Boiler service', de: 'Heizungswartung', nl: 'Onderhoud cv-ketel', it: 'Controllo caldaia', es: 'Revisión de la caldera', pl: 'Przegląd kotła' },
@@ -541,7 +543,9 @@ const APPAREILS = {
   'Schefflera': { en: 'Schefflera', de: 'Schefflera', nl: 'Schefflera', it: 'Schefflera', es: 'Schefflera', pl: 'Schefflera' },
   // Le traceur d'objet de la démo (ADR 0318) : un vélo, son dernier signal.
   'Vélo': { en: 'Bike', de: 'Fahrrad', nl: 'Fiets', it: 'Bicicletta', es: 'Bicicleta', pl: 'Rower' },
+  'Vélo Précision de la position': { en: 'Bike Location accuracy', de: 'Fahrrad Positionsgenauigkeit', nl: 'Fiets Locatienauwkeurigheid', it: 'Bicicletta Precisione della posizione', es: 'Bicicleta Precisión de la posición', pl: 'Rower Dokładność lokalizacji' },
   'Vélo Dernier signal': { en: 'Bike Last seen', de: 'Fahrrad Zuletzt gesehen', nl: 'Fiets Laatst gezien', it: 'Bicicletta Ultimo segnale', es: 'Bicicleta Última señal', pl: 'Rower Ostatni sygnał' },
+  'Vélo État du traceur': { en: 'Bike Tracker status', de: 'Fahrrad Status des Trackers', nl: 'Fiets Status van de tracker', it: 'Bicicletta Stato del localizzatore', es: 'Bicicleta Estado del localizador', pl: 'Rower Stan lokalizatora' },
   'Traceur GPS': { en: 'GPS tracker', de: 'GPS-Tracker', nl: 'GPS-tracker', it: 'Localizzatore GPS', es: 'Localizador GPS', pl: 'Lokalizator GPS' },
   'Capteur de plante': { en: 'Plant sensor', de: 'Pflanzensensor', nl: 'Plantsensor', it: 'Sensore per piante', es: 'Sensor de planta', pl: 'Czujnik rośliny' },
   'MeteoAlarm': { en: 'MeteoAlarm', de: 'MeteoAlarm', nl: 'MeteoAlarm', it: 'MeteoAlarm', es: 'MeteoAlarm', pl: 'MeteoAlarm' },
@@ -805,20 +809,23 @@ function etatsInitiaux() {
      * nuit. C'est a cet attribut que l'apercu reconnait un compteur dont
      * l'etat EST le total de la journee, au lieu d'aller chercher la variation
      * du jour dans les statistiques (jourstat.js, ADR 0162). Une maison de
-     * demonstration doit se comporter comme une vraie. */
-    'sensor.conso_jour': s(6.16, { friendly_name: 'Consommation du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
-    'sensor.production_jour': s(4.32, { friendly_name: 'Production du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
-    'sensor.injection_jour': s(0.96, { friendly_name: 'Injection du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
-    'sensor.conso_jour_hc': s(3.90, { friendly_name: 'Consommation heures creuses', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
-    'sensor.conso_jour_hp': s(2.26, { friendly_name: 'Consommation heures pleines', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+     * demonstration doit se comporter comme une vraie.
+     *
+     * LEURS VALEURS NE S'ÉCRIVENT PLUS ICI (24/12, audit des utilisateurs, U20 ; ADR 0418) : 184,6 kWh du mois en haut, 74,8 au
+     * calendrier. Un seul modèle les compte tous, du jour à l'année (`etatsEnergieDemo`, plus bas). */
+    'sensor.conso_jour': s(0, { friendly_name: 'Achat du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+    'sensor.production_jour': s(0, { friendly_name: 'Production du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+    'sensor.injection_jour': s(0, { friendly_name: 'Injection du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+    'sensor.conso_jour_hc': s(0, { friendly_name: 'Consommation heures creuses', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+    'sensor.conso_jour_hp': s(0, { friendly_name: 'Consommation heures pleines', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     /* Le cout du jour : Home Assistant le calcule lui-meme a partir du tarif
      * declare dans son tableau de bord Energie (`stat_cost`). La devise se lit
      * sur l'entite, jamais supposee en euros. */
-    'sensor.cout_du_jour': s(1.84, { friendly_name: etiquette('Coût du jour'), unit_of_measurement: '€', device_class: 'monetary', last_reset: MINUIT }),
+    'sensor.cout_du_jour': s(0, { friendly_name: etiquette('Coût du jour'), unit_of_measurement: '€', device_class: 'monetary', last_reset: MINUIT }),
     /* Ce que le surplus RAPPORTE. Home Assistant le tient lui-meme des qu'un
      * tarif de rachat est declare (`stat_compensation`), comme il tient le
-     * cout : 0,96 kWh injectes a 0,1269 EUR. */
-    'sensor.revente_du_jour': s(0.12, { friendly_name: etiquette('Revente du jour'), unit_of_measurement: '€', device_class: 'monetary', last_reset: MINUIT }),
+     * cout : 0,1269 EUR le kWh injecte. */
+    'sensor.revente_du_jour': s(0, { friendly_name: etiquette('Revente du jour'), unit_of_measurement: '€', device_class: 'monetary', last_reset: MINUIT }),
     'sensor.part_fossile_reseau': s(38, { friendly_name: 'Part fossile du réseau', unit_of_measurement: '%' }),
     // Electricity Maps (ADR 0319) : son intensité carbone, à côté de sa part fossile ; l'une et l'autre reconnues à leur clé.
     'sensor.intensite_carbone_reseau': s(56, { friendly_name: 'Intensité carbone du réseau', unit_of_measurement: 'gCO2eq/kWh' }),
@@ -826,13 +833,13 @@ function etatsInitiaux() {
      * jamais de quoi la remplir. Chacun sa puissance et ses kWh du jour, comme
      * ce qu'un tableau de bord Energie declare. */
     'sensor.pc_bureau_puissance': s(153, { friendly_name: etiquette('PC bureau'), unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.pc_bureau_jour': s(1.42, { friendly_name: etiquette('PC bureau du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.pc_bureau_jour': s(0, { friendly_name: etiquette('PC bureau du jour'), unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     'sensor.nas_puissance': s(34, { friendly_name: etiquette('Serveur de fichiers'), unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.nas_jour': s(0.81, { friendly_name: etiquette('Serveur de fichiers du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.nas_jour': s(0, { friendly_name: etiquette('Serveur de fichiers du jour'), unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     'sensor.lave_vaisselle_puissance': s(0, { friendly_name: etiquette('Lave-vaisselle'), unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.lave_vaisselle_jour': s(0.94, { friendly_name: etiquette('Lave-vaisselle du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.lave_vaisselle_jour': s(0, { friendly_name: etiquette('Lave-vaisselle du jour'), unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     'sensor.radiateur_chambre_puissance': s(0, { friendly_name: etiquette('Radiateur chambre'), unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.radiateur_chambre_jour': s(0.61, { friendly_name: etiquette('Radiateur chambre du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.radiateur_chambre_jour': s(0, { friendly_name: etiquette('Radiateur chambre du jour'), unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     // La puissance du module du bureau (planning de chauffe) : le moteur de la démo la fait suivre le mode.
     'sensor.radiateur_bureau_puissance': s(0, { friendly_name: etiquette('Radiateur bureau'), unit_of_measurement: 'W', device_class: 'power' }),
     /* Un onduleur de secours (lot B, ADR 0402, M5) : l'intégration NUT, passé sur batterie — la ligne « Coupure de courant » du rail
@@ -843,23 +850,23 @@ function etatsInitiaux() {
     // Le mode invité (ADR 0016) : allumé, avec son heure de fin dans la configuration de la présence (lot B, C25).
     'input_boolean.invite_demo': s('on', { friendly_name: etiquette('Mode invité') }),
     'sensor.box_internet_puissance': s(11, { friendly_name: etiquette('Box internet'), unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.box_internet_jour': s(0.26, { friendly_name: etiquette('Box internet du jour'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.box_internet_jour': s(0, { friendly_name: etiquette('Box internet du jour'), unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     /* Le TARIF (06/10) : deux prix, et le capteur binaire qui dit lequel court.
      * Home Assistant ne publie jamais les CRENEAUX d'un contrat — la barre des
      * vingt-quatre heures se reconstitue depuis l'historique de ce binaire
      * (tarif.js), ce que la demo doit donc savoir rendre. */
     // Il suit l'heure (usage étape 11) : figé à « off », il contredisait ses propres créneaux de 2 h à 7 h et de 13 h à 16 h.
     'binary_sensor.heures_creuses': s(enCreuse(new Date().getHours() + new Date().getMinutes() / 60) ? 'on' : 'off', { friendly_name: etiquette('Heures creuses actives') }),
-    'sensor.prix_hc': s(0.1605, { friendly_name: etiquette('Prix heures creuses'), unit_of_measurement: '€/kWh', device_class: 'monetary' }),
-    'sensor.prix_hp': s(0.2092, { friendly_name: etiquette('Prix heures pleines'), unit_of_measurement: '€/kWh', device_class: 'monetary' }),
+    'sensor.prix_hc': s(PRIX_DEMO.hc, { friendly_name: etiquette('Prix heures creuses'), unit_of_measurement: '€/kWh', device_class: 'monetary' }),
+    'sensor.prix_hp': s(PRIX_DEMO.hp, { friendly_name: etiquette('Prix heures pleines'), unit_of_measurement: '€/kWh', device_class: 'monetary' }),
     'sensor.abonnement_mois': s(16.73, { friendly_name: etiquette('Abonnement'), unit_of_measurement: '€/mois', device_class: 'monetary' }),
     // Les bilans du mois et de l'annee : les tuiles a cote du tarif.
-    'sensor.cout_du_mois': s(41.27, { friendly_name: etiquette('Coût du mois'), unit_of_measurement: '€', device_class: 'monetary' }),
-    'sensor.eco_du_mois': s(18.40, { friendly_name: etiquette('Économie du mois'), unit_of_measurement: '€', device_class: 'monetary' }),
-    'sensor.conso_mois': s(184.6, { friendly_name: etiquette('Consommation du mois'), unit_of_measurement: 'kWh', device_class: 'energy' }),
-    'sensor.production_mois': s(97.3, { friendly_name: etiquette('Production du mois'), unit_of_measurement: 'kWh', device_class: 'energy' }),
-    'sensor.conso_annee': s(2140, { friendly_name: etiquette('Consommation de l’année'), unit_of_measurement: 'kWh', device_class: 'energy' }),
-    'sensor.production_annee': s(1386, { friendly_name: etiquette('Production de l’année'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.cout_du_mois': s(0, { friendly_name: etiquette('Coût du mois'), unit_of_measurement: '€', device_class: 'monetary' }),
+    'sensor.eco_du_mois': s(0, { friendly_name: etiquette('Économie du mois'), unit_of_measurement: '€', device_class: 'monetary' }),
+    'sensor.conso_mois': s(0, { friendly_name: etiquette('Consommation du mois'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.production_mois': s(0, { friendly_name: etiquette('Production du mois'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.conso_annee': s(0, { friendly_name: etiquette('Consommation de l’année'), unit_of_measurement: 'kWh', device_class: 'energy' }),
+    'sensor.production_annee': s(0, { friendly_name: etiquette('Production de l’année'), unit_of_measurement: 'kWh', device_class: 'energy' }),
     // De quoi remplir les cartes de la vue Meteo : indice d'air et vigilance.
     'sensor.qualite_air_exterieur': s(62, { friendly_name: "Qualité de l'air", device_class: 'aqi' }),
     /* Atmo France (chantier G4, A1 et A6 ; ADR 0303), comme l'intégration HACS se déclare : l'indice ATMO du jour SANS classe,
@@ -961,13 +968,16 @@ function etatsInitiaux() {
     /* La batterie AU SENS DE HOME ASSISTANT (chantier G3, E1) : son `stat_rate` est positif en DÉCHARGE — elle rend 310 W à la
      * maison. Le tableau Énergie de la démo la déclare (`energy/get_prefs`, `prefsEnergieDemo`) ; Loggia l'inverse à la lecture. */
     'sensor.batterie_maison': s(310, { friendly_name: 'Batterie maison', device_class: 'power', unit_of_measurement: 'W' }),
+    // Ce qu'elle a rendu et stocké depuis minuit : le tableau Énergie de la démo les nomme, et ils n'existaient pas (24/12, U20).
+    'sensor.batterie_rendu': s(0, { friendly_name: 'Batterie rendu du jour', device_class: 'energy', unit_of_measurement: 'kWh', last_reset: MINUIT }),
+    'sensor.batterie_stocke': s(0, { friendly_name: 'Batterie stocké du jour', device_class: 'energy', unit_of_measurement: 'kWh', last_reset: MINUIT }),
     'sensor.batterie_niveau': s(78, { friendly_name: 'Batterie niveau', device_class: 'battery', unit_of_measurement: '%' }),
-    /* DEUX ONDULEURS (chantier G3, D3) : le tableau Énergie les déclare tous deux — 1 100 + 740 W, 2,61 + 1,71 kWh. La vue
-     * Énergie les additionne : 1 840 W, 4,32 kWh, ce que disait le capteur unique d'avant. */
+    /* DEUX ONDULEURS (chantier G3, D3) : le tableau Énergie les déclare tous deux — 1 100 + 740 W, et chacun
+     * ses kWh du jour. La vue Énergie les additionne : 1 840 W, ce que disait le capteur unique d'avant. */
     'sensor.solaire_est_puissance': s(1100, { friendly_name: 'Onduleur est', unit_of_measurement: 'W', device_class: 'power' }),
     'sensor.solaire_ouest_puissance': s(740, { friendly_name: 'Onduleur ouest', unit_of_measurement: 'W', device_class: 'power' }),
-    'sensor.solaire_est_jour': s(2.61, { friendly_name: 'Onduleur est du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
-    'sensor.solaire_ouest_jour': s(1.71, { friendly_name: 'Onduleur ouest du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+    'sensor.solaire_est_jour': s(0, { friendly_name: 'Onduleur est du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
+    'sensor.solaire_ouest_jour': s(0, { friendly_name: 'Onduleur ouest du jour', unit_of_measurement: 'kWh', device_class: 'energy', last_reset: MINUIT }),
     /* LA BORNE, trouvée SANS réglage (chantier G3, E3) : sa puissance (`sensor.borne_recharge`), un courant réglable, la prise
      * branchée, un état `enum` — et une ligne des appareils mesurés du tableau Énergie. La voiture est branchée depuis 18 h 05,
      * la charge en attente des heures creuses. */
@@ -1065,7 +1075,7 @@ function etatsInitiaux() {
     'binary_sensor.porte_entree': s('off', { friendly_name: "Porte d'entrée", device_class: 'door' }),
     // Trois portes de plus (02/10) : a une seule, la vue Securite annoncait
     // « 1/1 fermee » et sa rangee d'ouvrants tenait sur un quart de ligne.
-    'binary_sensor.porte_garage': s('off', { friendly_name: 'Porte de garage', device_class: 'door' }),
+    'binary_sensor.porte_garage': s('off', { friendly_name: 'Porte de garage', device_class: 'garage_door' }),
     'binary_sensor.porte_service': s('off', { friendly_name: 'Porte de service', device_class: 'door' }),
     // Ouverte devant le volet du salon (chantier Volets, § 9) : sa fermeture du soir l'attend.
     'binary_sensor.baie_vitree': s('on', { friendly_name: 'Baie vitrée', device_class: 'door' }),
@@ -1114,6 +1124,10 @@ function etatsInitiaux() {
      * appareil (clé `last_seen`) — comme l'intégration Invoxia les publie. Ce n'est pas une personne : la présence ne le lit pas. */
     'device_tracker.velo': { ...s('home', { friendly_name: 'Vélo', source_type: 'gps', battery_level: 64, latitude: 48.8563, longitude: 2.3527, gps_accuracy: 30 }), last_changed: ilYaMin(26 * 60) },
     'sensor.velo_dernier_signal': s(ilYaMin(35), { friendly_name: 'Vélo Dernier signal', device_class: 'timestamp' }),
+    // La précision de sa position, une distance en mètres : elle le faisait passer pour une voiture (ADR 0422).
+    'sensor.velo_precision_position': s(30, { friendly_name: 'Vélo Précision de la position', device_class: 'distance', unit_of_measurement: 'm' }),
+    // Son état, un mot anglais de son service : la fiche le dit dans la langue de l'écran (ADR 0423).
+    'sensor.velo_etat_du_traceur': s('online', { friendly_name: 'Vélo État du traceur' }),
     'climate.salon': s('heat', { friendly_name: 'Thermostat salon', current_temperature: 21.4, temperature: 22, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: .5 }),
     'climate.chambre': s('off', { friendly_name: 'Thermostat chambre', current_temperature: 19.6, temperature: 19, hvac_action: 'off', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: .5 }),
     /* Le poêle du salon (planning de chauffe) : un thermostat pour le serveur —
@@ -1198,6 +1212,8 @@ function etatsInitiaux() {
   });
   // Les lampes de sa maquette « Cartes lumières » (chantier Lumières, § 9) : le bureau, la chambre et la cuisine prennent les leurs.
   Object.assign(states, etatsDistributeur(), etatsPrisesDemo(), etatsLumieresDemo());
+  // Les kWh et les euros, tous d'un même modèle (24/12, U20) — APRÈS les prises, dont il compte l'histoire du jour.
+  etatsEnergieDemo(states);
   // Les mesures de sa maquette « Cartes capteurs » (chantier Capteurs, § 9).
   // Les capteurs binaires, les plantes et les piles de sa maquette « Cartes capteurs » (chantier Capteurs, étapes 2 et 3, § 12).
   // Les lecteurs de sa maquette « Cartes médias » (chantier Médias, § 8) : chaque état de la maquette, et la paire jumelle d'une Echo.
@@ -1209,7 +1225,7 @@ function etatsInitiaux() {
 /* La fiche Énergie de la démo (chantier G3) : le réseau, les compteurs, le tarif et les bilans. Le solaire, la batterie et la voiture
  * viennent du tableau Énergie (`prefsEnergieDemo`). Le prix dynamique (`?demo&tarif=dynamique`) n'a ni heures creuses ni deux prix :
  * une seule connexion, dont le prix vient d'une entité qui VARIE. */
-function ficheEnergieDemo() {
+export function ficheEnergieDemo() {
   const tarif = VARIANTE_TARIF === 'dynamique' ? {} : { consoJourHc: 'sensor.conso_jour_hc', consoJourHp: 'sensor.conso_jour_hp',
     hcActive: 'binary_sensor.heures_creuses', hcPrice: 'sensor.prix_hc', hpPrice: 'sensor.prix_hp' };
   return { consoNow: 'sensor.reseau', surplusNow: 'sensor.surplus', consoJour: 'sensor.conso_jour', injectionJour: 'sensor.injection_jour', revenuJour: 'sensor.revente_du_jour', coutJour: 'sensor.cout_du_jour',
@@ -1233,15 +1249,21 @@ export function prefsEnergieDemo() {
     { stat_consumption: 'sensor.prise_pc_bureau_atlas_energy', included_in_stat: 'sensor.tableau_bureau_energie' }] };
 }
 
+/* Les prix du contrat, la journée du soleil (12 heures dès 7 h, la part de chacune) et celle du prix spot : la prévision, le tarif et le
+ * modèle de l'énergie (`heuresEnergieDemo`) lisent les mêmes. */
+const PRIX_DEMO = { hc: 0.1605, hp: 0.2092, rachat: 0.1269 };
+const CLOCHE_SOLAIRE_DEMO = [0.02, 0.05, 0.08, 0.11, 0.13, 0.14, 0.13, 0.11, 0.09, 0.07, 0.04, 0.03];
+const PREVU_AUJOURDHUI_DEMO = 12.4;
+const CLOCHE_SPOT_DEMO = [0.21, 0.2, 0.19, 0.19, 0.19, 0.2, 0.24, 0.29, 0.31, 0.27, 0.22, 0.17, 0.14, 0.09, 0.1, 0.15, 0.2, 0.27, 0.33, 0.35, 0.31, 0.26, 0.24, 0.22];
+
 /* La production prévue (`energy/solar_forecast`) : une cloche, aujourd'hui 12,4 kWh, demain 9,8 kWh, en Wh par heure. */
 export function previsionSolaireDemo(t = Date.now()) {
   const wh = {};
   const jour = (decalage, total) => {
     const d = new Date(t); d.setDate(d.getDate() + decalage);
-    const cloche = [0.02, 0.05, 0.08, 0.11, 0.13, 0.14, 0.13, 0.11, 0.09, 0.07, 0.04, 0.03];
-    cloche.forEach((part, i) => { const h = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7 + i); wh[h.toISOString()] = Math.round(total * 1000 * part); });
+    CLOCHE_SOLAIRE_DEMO.forEach((part, i) => { const h = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7 + i); wh[h.toISOString()] = Math.round(total * 1000 * part); });
   };
-  jour(0, 12.4); jour(1, 9.8);
+  jour(0, PREVU_AUJOURDHUI_DEMO); jour(1, 9.8);
   return { demo_prevision: { wh_hours: wh } };
 }
 
@@ -1249,9 +1271,8 @@ export function previsionSolaireDemo(t = Date.now()) {
  * la forme d'une liste d'objets « début + prix ». */
 function prixSpotDemo(t = Date.now()) {
   const base = new Date(t); base.setHours(0, 0, 0, 0);
-  const cloche = [0.21, 0.2, 0.19, 0.19, 0.19, 0.2, 0.24, 0.29, 0.31, 0.27, 0.22, 0.17, 0.14, 0.09, 0.1, 0.15, 0.2, 0.27, 0.33, 0.35, 0.31, 0.26, 0.24, 0.22];
   const prices = [];
-  for (let h = 0; h < 48; h++) prices.push({ time: new Date(base.getTime() + h * 3600000).toISOString(), price: Math.round((cloche[h % 24] + (h >= 24 ? 0.02 : 0)) * 1000) / 1000 });
+  for (let h = 0; h < 48; h++) prices.push({ time: new Date(base.getTime() + h * 3600000).toISOString(), price: Math.round((CLOCHE_SPOT_DEMO[h % 24] + (h >= 24 ? 0.02 : 0)) * 1000) / 1000 });
   const ici = prices[Math.min(47, Math.max(0, Math.floor((t - base.getTime()) / 3600000)))];
   return s(ici.price, { friendly_name: 'Prix spot', unit_of_measurement: '€/kWh', device_class: 'monetary', prices });
 }
@@ -1569,12 +1590,15 @@ function scnDernierCompose() {
   return id;
 }
 /* Arrêter le script d'un scénario lié, comme `loggia/scenarios/arreter` : seulement s'il tourne. */
-function scenariosArreter(id, states) {
+/* `publier` (ici et au lancement) : l'écran reçoit une COPIE des états depuis le 26/12 ; ce qu'un scénario change lui est donc redonné,
+ * sans quoi « Je pars » n'éteignait rien à l'écran avant le geste suivant (29/12, ADR 0438). */
+function scenariosArreter(id, states, publier = () => {}) {
   const s = scnEffectifs().find(x => x.id === id);
   if (!s || !s.lien || s.lien.indexOf('script.') !== 0) return null;
   const st = states[s.lien];
   if (!st || st.state !== 'on') return { id, arrete: false, refusees: 0 };
   states[s.lien] = { ...st, state: 'off', attributes: { ...st.attributes, current: 0 }, last_changed: new Date().toISOString() };
+  publier();
   return { id, arrete: true, refusees: 0 };
 }
 function scenariosPatch(patch) {
@@ -1646,7 +1670,7 @@ function scenariosCapturer(msg, states) {
   });
   return { etats };
 }
-function scenariosLancer(id, states) {
+function scenariosLancer(id, states, publier = () => {}) {
   const s = scnEffectifs().find(x => x.id === id);
   if (!s) return null;
   const fait = []; let n = 0;
@@ -1656,7 +1680,7 @@ function scenariosLancer(id, states) {
     const st = states[s.lien];
     if (st && s.lien.indexOf('script.') === 0 && st.state !== 'unavailable') {
       states[s.lien] = { ...st, state: 'on', attributes: { ...st.attributes, current: 1, last_triggered: new Date().toISOString() }, last_changed: new Date().toISOString() };
-      setTimeout(() => { const x = states[s.lien]; if (x && x.state === 'on') states[s.lien] = { ...x, state: 'off', attributes: { ...x.attributes, current: 0 } }; }, 20000);
+      setTimeout(() => { const x = states[s.lien]; if (x && x.state === 'on') { states[s.lien] = { ...x, state: 'off', attributes: { ...x.attributes, current: 0 } }; publier(); } }, 20000);
     }
   }
   else if (s.etats) {
@@ -1696,6 +1720,7 @@ function scenariosLancer(id, states) {
     });
   }
   SCN_DERNIERS[id] = Date.now() / 1000;
+  publier();
   return { id, fait, n };
 }
 
@@ -1795,18 +1820,183 @@ const MINUIT = (() => {
  * moyenne, tranche par tranche — le Confort du matin et du soir, une veille le reste du temps. Seulement des
  * tranches FINIES, comme Home Assistant, et la même valeur à chaque lecture. */
 const WATTS_RADIATEURS_DEMO = { 'sensor.radiateur_chambre_puissance': 1500, 'sensor.radiateur_bureau_puissance': 1000 };
+/* La saison d'un instant : 1 à la mi-janvier, −1 à la mi-juillet — l'hiver chauffe. */
+const jourAnnee = (d) => Math.round((d - new Date(d.getFullYear(), 0, 1)) / 864e5);
+const saisonDemo = (d) => Math.cos(2 * Math.PI * (jourAnnee(d) - 15) / 365);
+const chauffeDemo = (d) => Math.max(0.08, Math.min(1, 0.55 + 0.6 * saisonDemo(d)));
+/** La puissance moyenne d'un radiateur de la démo autour de l'instant `t` (W) : la fiche et la maison lisent la même (24/12, U20). */
+function wattsRadiateurDemo(id, t, chauffe = chauffeDemo(new Date(t))) {
+  const d = new Date(t);
+  const h = d.getHours() + d.getMinutes() / 60;
+  const confort = (h >= 6.5 && h < 8.5) || (h >= 18 && h < 22.5);
+  return WATTS_RADIATEURS_DEMO[id] * chauffe * (confort ? 0.55 : 0.08) * (0.7 + 0.6 * hasardStable(Math.floor(t / 3600e3) * 31 + id.length));
+}
 function statsRadiateurDemo(id, msg) {
   const pas = msg.period === '5minute' ? 300e3 : 3600e3;
   const t1 = Math.min(Date.parse(msg.end_time || new Date().toISOString()), Date.now());
   const lignes = [];
   for (let t = Math.floor(Date.parse(msg.start_time) / pas) * pas; t + pas <= t1; t += pas) {
-    const d = new Date(t);
-    const h = d.getHours() + d.getMinutes() / 60;
-    const confort = (h >= 6.5 && h < 8.5) || (h >= 18 && h < 22.5);
-    const alea = hasardStable(Math.floor(t / pas) * 31 + id.length);
-    lignes.push({ start: t, end: t + pas, mean: Math.round(WATTS_RADIATEURS_DEMO[id] * (confort ? 0.55 : 0.08) * (0.7 + 0.6 * alea)) });
+    // Une heure peut commencer en veille et finir en confort (6 h 30) : la moyenne de ses deux moitiés.
+    lignes.push({ start: t, end: t + pas, mean: Math.round((wattsRadiateurDemo(id, t + pas / 4) + wattsRadiateurDemo(id, t + pas * 3 / 4)) / 2) });
   }
   return lignes;
+}
+
+/* --- L'ÉNERGIE DE LA DÉMO : UNE SEULE MAISON (24/12, audit des utilisateurs, U20 ; ADR 0418) ----------------------------------------
+ *
+ * Les tuiles disaient 184,6 kWh pour le mois et le calendrier 74,8 : les unes étaient écrites à la main, l'autre calculé, et la
+ * saison du calcul était à l'envers (l'été chauffait, l'hiver produisait). Tout part maintenant d'une ligne PAR HEURE, et le jour, le
+ * mois, l'année, les coûts, la revente et les parts en sont les sommes. Chaque heure s'équilibre :
+ *
+ *     achat + soleil + batterie rendue  =  maison + revente + batterie stockée
+ *
+ * La maison est la somme de ce qu'on voit ailleurs : les radiateurs (la courbe de leur fiche), le chauffe-eau la nuit, la borne (les
+ * 6,4 kWh de sa popup), les prises du jour, et le reste. L'heure du modèle est celle où la démo s'ouvre : les tuiles sont écrites à
+ * ce moment-là, une statistique qui avancerait seule les contredirait. Le lendemain, il se refait. */
+const HISTOIRE_ENERGIE_ANS = 2;
+const milli = (x) => Math.round(x * 1000) / 1000;
+const RESERVE_BATTERIE_DEMO = 1, PLEIN_BATTERIE_DEMO = 9.5;                  // kWh, sur les 10 du tableau Énergie
+// La charge du branchement (`historiqueDemo`) : 6,4 kWh en 1 h 45, puis plus rien — la borne attend les heures creuses, à 0 W.
+const CHARGE_BORNE_DEMO = { kwh: 6.4, debut: 140 * 60000, fin: 35 * 60000 };
+let ENERGIE_DEMO = null;                                                     // { ici, jour, hier, annees: Map(année → lignes) }
+
+function modeleEnergieDemo(neuf = false) {
+  const t = horlogePrises();
+  const jour = aJour(t, 0, 0, 0);
+  if (neuf || !ENERGIE_DEMO || ENERGIE_DEMO.jour !== jour) ENERGIE_DEMO = { ici: t, jour, hier: aJour(t, -1, 0, 0), annees: new Map() };
+  return ENERGIE_DEMO;
+}
+
+/** Ce qu'une journée a de propre : son soleil (aujourd'hui, celui de la prévision), son chauffage, la nuit où la borne charge. */
+function journeeEnergieDemo(minuit, m) {
+  const d = new Date(minuit), n = Math.round((minuit - d.getTimezoneOffset() * 60000) / 864e5);
+  return { minuit, n, chauffe: chauffeDemo(d), borne: minuit < m.jour && n % 3 === 0,
+    soleil: minuit === m.jour ? PREVU_AUJOURDHUI_DEMO : (13.2 - 5.7 * Math.cos(2 * Math.PI * (jourAnnee(d) + 10) / 365)) * (0.3 + 1.35 * hasardStable(n * 7919)) };
+}
+
+/** Un radiateur sur l'heure de `t` (kWh) : les deux moitiés de sa courbe, au prorata de l'heure. */
+const kwhRadiateurDemo = (id, t, part, chauffe) => (wattsRadiateurDemo(id, t + 900e3, chauffe) + wattsRadiateurDemo(id, t + 2700e3, chauffe)) / 2000 * part;
+
+/** La borne sur [t, fin] : la charge d'avant l'ouverture de la démo, et deux heures creuses une nuit sur trois. */
+function borneDemo(t, fin, h, J, m) {
+  const { kwh, debut, fin: pause } = CHARGE_BORNE_DEMO;
+  const commun = Math.max(0, Math.min(fin, m.ici - pause) - Math.max(t, m.ici - debut));
+  return kwh * commun / (debut - pause) + (J.borne && (h === 2 || h === 3) ? 3.6 * (fin - t) / HEURE_MS : 0);
+}
+
+/** La maison sur [t, fin], au plus une heure (`h`) du jour `J`, la batterie à `stock` : une ligne du modèle, équilibrée au watt-heure. */
+function ligneEnergieDemo(t, fin, h, stock, J, m) {
+  const part = (fin - t) / HEURE_MS;
+  const soleil = J.soleil * (CLOCHE_SOLAIRE_DEMO[h - 7] || 0) * (0.94 + 0.12 * hasardStable(J.n * 131 + h)) * part;
+  const versEst = Math.max(0, 0.86 - (h - 7) * 0.05);
+  const est = milli(soleil * versEst), ouest = milli(soleil * (1 - versEst));
+  const pointe = Math.exp(-(((h - 7.5) / 1.6) ** 2)) + Math.exp(-(((h - 20) / 2.2) ** 2));
+  const borne = milli(borneDemo(t, fin, h, J, m));
+  // L'ordinaire de la maison, le chauffe-eau la nuit, les radiateurs, la borne.
+  let maison = (0.32 + 0.28 * pointe + (h >= 2 && h <= 4 ? 0.55 : 0)) * (0.92 + 0.3 * hasardStable(Math.floor(t / HEURE_MS) * 17)) * part + borne;
+  for (const id of Object.keys(WATTS_RADIATEURS_DEMO)) maison += kwhRadiateurDemo(id, t, part, J.chauffe);
+  // Les cycles d'hier et d'aujourd'hui, tels que les prises les racontent ; ceux d'avant tiennent dans l'ordinaire.
+  if (t >= m.hier) maison += kwhPriseDemo('switch.prise_lave_vaisselle', t, fin) + kwhPriseDemo('switch.poele', t, fin);
+  maison = milli(maison);
+  // Un vrai compteur avance toujours un peu, même quand le soleil et la batterie suffisent : c'est lui qui dit le tarif de l'heure.
+  const filet = milli(0.012 * part);
+  const net = milli(maison - est - ouest - filet);
+  const rendu = net > 0 ? milli(Math.max(0, Math.min(net, stock - RESERVE_BATTERIE_DEMO, 1.5 * part))) : 0;
+  const stocke = net < 0 ? milli(Math.max(0, Math.min(-net, PLEIN_BATTERIE_DEMO - stock, 0.8 * part))) : 0;
+  const achat = milli(filet + (net > 0 ? net - rendu : 0)), vente = net < 0 ? milli(-net - stocke) : 0;
+  const creuse = enCreuse(h);
+  const prix = VARIANTE_TARIF === 'dynamique' ? CLOCHE_SPOT_DEMO[h] : creuse ? PRIX_DEMO.hc : PRIX_DEMO.hp;
+  return { est, ouest, maison, borne, rendu, stocke, achat, vente, hc: creuse ? achat : 0, hp: creuse ? 0 : achat,
+    cout: achat * prix, revente: vente * PRIX_DEMO.rachat, eco: Math.max(0, maison - achat) * prix };
+}
+
+/** Les lignes d'une année, heure par heure, jusqu'à l'ouverture de la démo ; l'heure en cours s'arrête à cet instant. Aujourd'hui se
+ * calcule de dix en dix minutes : la charge finie au milieu d'une heure rend le surplus au réseau tout de suite. */
+function heuresEnergieDemo(annee) {
+  const m = modeleEnergieDemo();
+  if (m.annees.has(annee)) return m.annees.get(annee);
+  const lignes = [];
+  const bout = Math.min(new Date(annee + 1, 0, 1).getTime(), m.ici);
+  let stock = 3, J = null, demain = 0;
+  for (let t = new Date(annee, 0, 1).getTime(); t < bout; t += HEURE_MS) {
+    if (t >= demain) { J = journeeEnergieDemo(t, m); demain = aJour(t, 1, 0, 0); }
+    const fin = Math.min(t + HEURE_MS, m.ici), pas = t >= m.jour ? HEURE_MS / 6 : HEURE_MS, h = new Date(t).getHours();
+    const ligne = { t, fin };
+    for (let x = t; x < fin; x += pas) {
+      const l = ligneEnergieDemo(x, Math.min(x + pas, fin), h, stock, J, m);
+      stock += l.stocke - l.rendu;
+      for (const c of Object.keys(l)) ligne[c] = (ligne[c] || 0) + l[c];
+    }
+    lignes.push(ligne);
+  }
+  m.annees.set(annee, lignes);
+  return lignes;
+}
+
+/** Un poste sur [t, fin] : ce que sa prise raconte sur les dernières semaines, sa moyenne au-delà. */
+function posteDemo(prise, { t, fin }) {
+  if (t >= ENERGIE_DEMO.ici - 70 * 864e5) return kwhPriseDemo(prise, t, fin);
+  const h = new Date(t).getHours();
+  if (prise === 'switch.prise_pc_bureau_atlas') return h >= 9 ? 0.13 * (fin - t) / HEURE_MS : 0;
+  return h === 14 && Math.round(aJour(t, 0, 12, 0) / 864e5) % 3 === 0 ? 1.08 : 0;
+}
+
+/* Ce que chaque capteur compte dans une heure du modèle. */
+const COMPTES_ENERGIE_DEMO = {
+  'sensor.conso_jour': r => r.achat, 'sensor.conso_jour_hc': r => r.hc, 'sensor.conso_jour_hp': r => r.hp,
+  'sensor.cout_du_jour': r => r.cout, 'sensor.cout_du_mois': r => r.cout, 'sensor.eco_du_mois': r => r.eco,
+  'sensor.injection_jour': r => r.vente, 'sensor.revente_du_jour': r => r.revente,
+  'sensor.solaire_est_jour': r => r.est, 'sensor.solaire_ouest_jour': r => r.ouest,
+  'sensor.production_jour': r => r.est + r.ouest, 'sensor.production_mois': r => r.est + r.ouest, 'sensor.production_annee': r => r.est + r.ouest,
+  'sensor.batterie_rendu': r => r.rendu, 'sensor.batterie_stocke': r => r.stocke,
+  'sensor.conso_mois': r => r.maison, 'sensor.conso_annee': r => r.maison,
+  'sensor.borne_energie': r => r.borne,
+  // Le bureau : son PC, qui se range sous lui, et le reste de la pièce.
+  'sensor.tableau_bureau_energie': r => posteDemo('switch.prise_pc_bureau_atlas', r) + 0.045 * (r.fin - r.t) / HEURE_MS,
+  'sensor.pc_bureau_jour': r => posteDemo('switch.prise_pc_bureau_atlas', r), 'sensor.lave_vaisselle_jour': r => posteDemo('switch.prise_lave_vaisselle', r),
+  'sensor.nas_jour': r => 0.034 * (r.fin - r.t) / HEURE_MS, 'sensor.box_internet_jour': r => 0.011 * (r.fin - r.t) / HEURE_MS,
+  'sensor.radiateur_chambre_jour': r => kwhRadiateurDemo('sensor.radiateur_chambre_puissance', r.t, (r.fin - r.t) / HEURE_MS),
+};
+
+/** Les heures du modèle entre deux instants : elles commencent il y a deux ans, au 1er janvier. */
+function entreEnergieDemo(t0, t1) {
+  const m = modeleEnergieDemo();
+  const bout = Math.min(t1, m.ici), an = new Date(m.ici).getFullYear();
+  const lignes = [];
+  for (let a = Math.max(an - HISTOIRE_ENERGIE_ANS, new Date(t0).getFullYear()); a <= new Date(bout).getFullYear(); a++) for (const r of heuresEnergieDemo(a)) if (r.t >= t0 && r.t < bout) lignes.push(r);
+  return lignes;
+}
+
+/** Les tuiles : le jour, le mois et l'année, sommes des mêmes heures. */
+function etatsEnergieDemo(states) {
+  const m = modeleEnergieDemo(true);
+  const d = new Date(m.ici);
+  const debuts = { jour: m.jour, mois: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), annee: new Date(d.getFullYear(), 0, 1).getTime() };
+  const annee = entreEnergieDemo(debuts.annee, m.ici), mois = annee.filter(r => r.t >= debuts.mois);
+  const lignes = { annee, mois, jour: mois.filter(r => r.t >= debuts.jour) };
+  for (const id of Object.keys(COMPTES_ENERGIE_DEMO)) {
+    // La borne et le tableau du bureau sont des INDEX : ils gardent le leur.
+    if (!states[id] || /_energie$/.test(id)) continue;
+    const total = lignes[/_mois$/.test(id) ? 'mois' : /_annee$/.test(id) ? 'annee' : 'jour'].reduce((n, r) => n + COMPTES_ENERGIE_DEMO[id](r), 0);
+    states[id] = { ...states[id], state: String(Math.round(total * 100) / 100) };
+  }
+}
+
+/** Les statistiques d'un compteur du modèle, par heure, par jour ou par mois. */
+function statsEnergieDemo(id, t0, t1, pas) {
+  const compte = COMPTES_ENERGIE_DEMO[id];
+  const lignes = [];
+  for (const r of entreEnergieDemo(t0, t1)) {
+    const d = new Date(r.t);
+    const debut = pas === 'hour' ? r.t : new Date(d.getFullYear(), d.getMonth(), pas === 'month' ? 1 : d.getDate()).getTime();
+    let l = lignes[lignes.length - 1];
+    if (!l || l.start !== debut) {
+      l = { start: debut, end: pas === 'hour' ? debut + HEURE_MS : new Date(d.getFullYear(), d.getMonth() + (pas === 'month' ? 1 : 0), pas === 'month' ? 1 : d.getDate() + 1).getTime(), change: 0 };
+      lignes.push(l);
+    }
+    l.change += compte(r);
+  }
+  return lignes.map(l => ({ ...l, change: Math.round(l.change * 10000) / 10000 }));
 }
 
 function statistiquesDemo(msg) {
@@ -1829,12 +2019,10 @@ function statistiquesDemo(msg) {
     // La puissance d'un radiateur de la démo (30/10) : l'énergie de l'Historique de sa fiche.
     if (WATTS_RADIATEURS_DEMO[id]) { out[id] = statsRadiateurDemo(id, msg); continue; }
     if (msg.period === '5minute') { const l = statsMesureDemo(id, msg); if (l) out[id] = l; continue; }
-    /* Ce que l'entite MESURE se lit sur son nom : la demo se donne ici le droit
-     * de connaitre ses propres capteurs, comme partout ailleurs dans ce
-     * fichier. */
-    const hc = /_hc$/.test(id), hp = /_hp$/.test(id);
-    const prod = /production|solaire/.test(id);
-    const cout = /cout/.test(id);
+    // L'énergie de la maison : le modèle, et lui seul (24/12, U20).
+    if (COMPTES_ENERGIE_DEMO[id]) { out[id] = statsEnergieDemo(id, t0, isNaN(t1) ? maintenant : t1, pas); continue; }
+    /* Un autre compteur (l'eau, le gaz) : une journee a deux pointes, et la
+     * meme valeur a chaque lecture. */
     const lignes = [];
     let curseur = new Date(t0);
     while (curseur.getTime() < t1 && curseur.getTime() < maintenant) {
@@ -1843,31 +2031,13 @@ function statistiquesDemo(msg) {
           : new Date(curseur.getTime() + 3600e3);
       const jours = Math.max(1, Math.round((suivant - curseur) / 864e5));
       const h = curseur.getHours();
-      /* La saison : l'hiver chauffe, l'ete produit. Un cosinus cale sur le
-       * solstice, comme le vrai ciel. */
-      const doy = Math.round((curseur - new Date(curseur.getFullYear(), 0, 1)) / 864e5);
-      const saison = Math.cos(2 * Math.PI * (doy - 172) / 365);
-      const alea = hasardStable(doy * 7919 + h * 31 + id.length * 104729);
-      // Le solaire en cloche, la consommation en deux pointes : matin et soir.
-      const soleil = Math.max(0, Math.sin((h - 6.5) / 11 * Math.PI));
+      // L'hiver consomme un peu plus ; deux pointes, matin et soir.
+      const alea = hasardStable(jourAnnee(curseur) * 7919 + h * 31 + id.length * 104729);
+      const saison = Math.max(0, saisonDemo(curseur));
       const pointe = Math.exp(-(((h - 7.5) / 1.6) ** 2)) + Math.exp(-(((h - 20) / 2.2) ** 2));
-      const parHeure = 0.14 + 0.1 * Math.max(0, saison) + 0.3 * pointe;
-      const parJour = jours * (3.1 + 2.6 * Math.max(0, saison)) * (0.85 + 0.3 * alea);
-      let v;
-      if (cout) {
-        // Le cout suit la consommation, au tarif de son creneau.
-        const kwh = pas === 'hour' ? parHeure : parJour;
-        v = kwh * (pas === 'hour' && enCreuse(h) ? 0.1605 : 0.1905);
-      } else if (prod) {
-        v = pas === 'hour'
-          ? 1.35 * (0.55 + 0.45 * -saison) * soleil * (0.75 + 0.5 * alea)
-          : jours * 3.4 * (0.5 + 0.5 * -saison) * (0.6 + 0.8 * alea);
-      } else if (pas === 'hour') {
-        // Les heures creuses ne comptent que pendant leurs creneaux.
-        v = enCreuse(h) ? (hp ? 0 : parHeure * 1.35) : (hc ? 0 : parHeure);
-      } else {
-        v = parJour * (hc ? 0.42 : hp ? 0.58 : 1);
-      }
+      const v = pas === 'hour' ? 0.14 + 0.1 * saison + 0.3 * pointe : jours * (3.1 + 2.6 * saison) * (0.85 + 0.3 * alea);
+      // Le prix spot se MESURE : sa moyenne de l'heure, celle du coût (`?demo&tarif=dynamique`).
+      if (id === 'sensor.prix_spot') { lignes.push({ start: curseur.getTime(), end: suivant.getTime(), mean: pas === 'hour' ? CLOCHE_SPOT_DEMO[h] : CLOCHE_SPOT_DEMO.reduce((n, x) => n + x, 0) / 24 }); curseur = suivant; continue; }
       lignes.push({ start: curseur.getTime(), end: suivant.getTime(), change: Math.round(Math.max(0, v) * 1000) / 1000 });
       curseur = suivant;
     }
@@ -1943,11 +2113,35 @@ function historiqueAbsenceDemo(ids, t0, t1, states) {
   });
 }
 
+/* La bande du jour des cartes (25/12, ADR 0421) : des heures INVENTÉES, `[heure, minute, état, recul]` — le recul, en minutes avant
+ * maintenant, quand la démo s'ouvre plus tôt que cette heure. Le planning du bureau est allumé toute la journée, exprès : sa carte
+ * reste sans bande. La dernière bascule, si l'état du moment en suppose une de plus, est à son `last_changed`. */
+const JOURNEES_DEMO = {
+  'switch.radiateur_salon': [[6, 0, 'on', 480], [8, 15, 'off', 345], [15, 50, 'on', 110]],
+  'switch.schedule_radiateur_bureau': [],
+  'switch.applique_exterieur': [[6, 40, 'on', 420], [8, 5, 'off', 335]],
+  'binary_sensor.lave_linge_vibration': [[10, 5, 'on', 200], [10, 21, 'off', 184], [10, 58, 'on', 147], [11, 10, 'off', 135]],
+  'sensor.litiere_passages': [[1, 20, '1', 330], [5, 50, '2', 250], [8, 45, '3', 170], [13, 15, '4', 90], [16, 10, '5', 20]],
+};
+function historiqueJourneeDemo(id, t0, t1, states) {
+  const t = Date.now(), point = (etat, ms) => ({ state: etat, last_changed: new Date(ms).toISOString() });
+  const st = states[id], fin = st ? String(st.state) : null, suite = JOURNEES_DEMO[id].map(([h, m, etat, recul]) => [Math.min(aJour(t, 0, h, m), t - recul * MINUTE_MS), etat]);
+  if (st && suite.length && suite[suite.length - 1][1] !== fin) suite.push([Date.parse(st.last_changed), fin]);
+  const debut = !suite.length ? fin : /^\d+$/.test(suite[0][1]) ? '0' : suite[0][1] === 'on' ? 'off' : 'on';
+  const avant = suite.filter(([ms]) => t0 >= ms).pop();
+  return [[{ entity_id: id, ...point(avant ? avant[1] : debut, t0) }, ...suite.filter(([ms]) => ms > t0 && ms <= t1).map(([ms, etat]) => point(etat, ms))]];
+}
+
 /* L'historique de la démo, au format de `history/period` : exportée pour
  * tests/demo_chauffage.test.mjs, qui tient la température plausible. */
 export function historiqueDemo(chemin, states) {
   const m = String(chemin).match(/filter_entity_id=([^&]+)/);
   const plusieurs = m ? decodeURIComponent(m[1]).split(',') : [];
+  // La bande du jour des cartes (ADR 0421) : toutes demandées d'un coup, chacune a son histoire.
+  if (plusieurs.length > 1 && plusieurs.some(x => JOURNEES_DEMO[x])) {
+    return plusieurs.flatMap(un => historiqueDemo(String(chemin).replace(/filter_entity_id=[^&]+/, 'filter_entity_id=' + encodeURIComponent(un)), states)
+      .slice(0, 1).filter(l => Array.isArray(l) && l.length).map(l => [{ ...l[0], entity_id: un }, ...l.slice(1)]));
+  }
   if (plusieurs.some(x => /^(vacuum|lawn_mower)\./.test(x))) return historiqueRobotDemo(plusieurs, states);
   if (plusieurs.some(x => SERIES_DIST.has(x))) return historiqueDistributeurDemo(plusieurs, String(chemin), states);
   // Le purificateur (ADR 0387) : sa qualité d'air et ses modes de la journée.
@@ -1959,6 +2153,7 @@ export function historiqueDemo(chemin, states) {
   const t0 = d ? Date.parse(decodeURIComponent(d[1])) : Date.now() - 86400000;
   const finVoulue = String(chemin).match(/end_time=([^&]+)/);
   const t1 = Math.min(Date.now(), finVoulue ? Date.parse(decodeURIComponent(finVoulue[1])) : Date.now());
+  if (plusieurs.length === 1 && JOURNEES_DEMO[id]) return historiqueJourneeDemo(id, t0, t1, states);
   // Des niveaux qui baissent (lot C, ADR 0405) : les estimations de C21, la cuve, l'imprimante ; la qualité du lien muette (C23).
   if (plusieurs.some(x => DECLINS_DEMO[x] || x === LIEN_DEMO)) return historiqueDeclinDemo(plusieurs, t0, t1, states);
   // « Pendant votre absence » (05/11, étape 3) : la présence de la maison, puis ce qui s'est passé pendant l'absence.
@@ -2024,7 +2219,8 @@ export function historiqueDemo(chemin, states) {
     const t = t0 + pas * i;
     let v;
     // L'index de la borne (chantier G3, E3) : 6,4 kWh pris depuis le branchement, pas 1 520 kWh depuis minuit.
-    if (cumul && id === 'sensor.borne_energie') v = cur - 6.4 * (1 - i / 48);
+    // La charge s'est arrêtée aux trois quarts (24/12, U20) : la borne est à 0 W, son index ne monte plus.
+    if (cumul && id === 'sensor.borne_energie') v = cur - 6.4 * Math.max(0, 1 - i / 36);
     else if (cumul) { acc += cur * parts[i] / somme; v = acc; }
     else {
       const heure = new Date(t).getHours() + new Date(t).getMinutes() / 60;
@@ -3290,8 +3486,8 @@ export function maisonLumieresDemo({ quand = null } = {}) {
     etatScenarios: () => scenariosDemo(states),
     // Les cibles d'une action de scénario (`scnCibles`), et le lancement d'un scénario, comme `loggia/scenarios/lancer`.
     cibles: (a) => scnCibles(a, states, null),
-    lancerScenario: (id) => scenariosLancer(id, states),
-    arreterScenario: (id) => scenariosArreter(id, states),
+    lancerScenario: (id, publier) => scenariosLancer(id, states, publier),
+    arreterScenario: (id, publier) => scenariosArreter(id, states, publier),
     geste: (id, service, data = {}) => gesteLumiereDemo(states, id, service, data, { maintenant: t }),
   };
 }
@@ -4581,10 +4777,11 @@ function indexDemo(states) {
       device_class: null, unit: null, hidden: false });
   });
   // Le traceur d'objet (ADR 0318) : un appareil Invoxia, le traceur et son dernier signal, reconnus à leur plateforme et à leur clé.
-  [['device_tracker.velo', null, null], ['sensor.velo_dernier_signal', 'last_seen', 'diagnostic']].forEach(([id, key, category]) => {
+  [['device_tracker.velo', null, null], ['sensor.velo_dernier_signal', 'last_seen', 'diagnostic'], ['sensor.velo_precision_position', 'location_accuracy', 'diagnostic'],
+    ['sensor.velo_etat_du_traceur', 'tracker_state', 'diagnostic']].forEach(([id, key, category]) => {
     if (!states[id]) return;
     entities.push({ id, name: states[id].attributes.friendly_name, device: 'traceur_velo', area: null, platform: 'invoxia_biotracker', key, category,
-      device_class: states[id].attributes.device_class || null, unit: null, hidden: false });
+      device_class: states[id].attributes.device_class || null, unit: states[id].attributes.unit_of_measurement || null, hidden: false });
   });
   // Electricity Maps (ADR 0319) : la plateforme `co2signal`, ses deux capteurs reconnus à leur clé, jamais à leur nom.
   [['sensor.part_fossile_reseau', 'fossil_fuel_percentage'], ['sensor.intensite_carbone_reseau', 'carbon_intensity']].forEach(([id, key]) => {
@@ -4958,8 +5155,9 @@ function veillesDemo(states) {
     capteurs_co2: classe('carbon_dioxide'),
     capteurs_batterie: classe('battery'),
     notification: true,
-    // Deux piles à changer : la santé du système les compte (lot H, ADR 0410, S1).
-    signales: ['coupure:onduleur_secours', 'bat:demo_detecteur_entree', 'bat:demo_telecommande'],
+    // Deux piles à changer : la santé du système les compte (lot H, ADR 0410, S1), l'Accueil les nomme et les ouvre (24/12, U11).
+    // `ancien_traceur` : un appareil désactivé, sans état ; il ne fait ni point ni pile à changer (ADR 0423).
+    signales: ['coupure:onduleur_secours', 'bat:sensor.pile_porte_entree', 'bat:sensor.tablette_murale_batterie', 'bat:sensor.ancien_traceur_batterie'],
     // Les pièces qui portent un thermomètre, avec la température du moment (lot B, C4) : la chaleur les surveille.
     pieces: [{ id: 'salon', nom: lieu('Salon'), t: 22.6, dehors: false }, { id: 'chambre', nom: lieu('Chambre'), t: 19.8, dehors: false },
       { id: 'bureau', nom: lieu('Bureau'), t: 23.1, dehors: false }, { id: 'zone_terrasse', nom: lieu('Terrasse'), t: 29.4, dehors: true }],
@@ -7811,13 +8009,16 @@ export function installerDemo(langue) {
    * en vigueur AVANT le premier rendu — la carte ne passe pas d'un mode à
    * l'autre sous les yeux à l'ouverture. */
   demarrerChauffageDemo(states, () => new Date());
+  /* Une liste NEUVE à chaque relevé, comme Home Assistant (26/12) : modifiée sur place, l'avant et l'après étaient le même objet, et une
+   * carte qui les compare restait sur « Ouverture… », le portail ouvert. */
+  const publier = () => { el.hass = { ...el.hass, states: { ...states } }; };
   const toucher = (id, patch, attrs) => {
     // entity_id à la manière de HA : une chaîne ou un tableau d'ids.
     if (Array.isArray(id)) { id.forEach(x => toucher(x, patch, attrs)); return; }
     const cur = states[id]; if (!cur) return;
     states[id] = { state: patch != null ? String(patch) : cur.state, attributes: { ...cur.attributes, ...(attrs || {}) }, last_updated: maintenant(), last_changed: maintenant() };
     minuteurSiEteint(id, states[id].state);
-    el.hass = { ...el.hass, states };
+    publier();
   };
   /* Le faux moteur des volets (chantier Volets, § 9) : 6 % par seconde — une
    * course complète en 17 s —, `opening` ou `closing` pendant qu'il tourne, une
@@ -7966,7 +8167,7 @@ export function installerDemo(langue) {
        * (`gesteLumiereDemo`) ; le reste bascule, comme avant. */
       const lampes = [].concat(id || []).filter(lampeDemo);
       const autres = [].concat(id || []).filter(x => !lampeDemo(x));
-      if (lampes.filter(x => gesteLumiereDemo(states, x, service, data || {})).length) el.hass = { ...el.hass, states };
+      if (lampes.filter(x => gesteLumiereDemo(states, x, service, data || {})).length) el.hass = { ...el.hass, states: { ...states } };
       // Un ventilateur rallumé dans un mode le garde (ticket #43) ; un préréglage ou une vitesse le rallume (17/11).
       if (domaine === 'fan' && service === 'set_preset_mode') toucher(autres, 'on', { preset_mode: (data || {}).preset_mode });
       else if (domaine === 'fan' && service === 'set_percentage') {
@@ -8133,7 +8334,7 @@ export function installerDemo(langue) {
         PRISES_JOURNAL.push(ligneJournal({ module: 'minuteurs', regle: 'minuteur', quoi: f.quoi, cibles: [x], n: 1, motif: 'minuteur', detail: '', simule: false, ts: Date.now() / 1000 }));
         return;
       }
-      if (lampeDemo(x)) { if (gesteLumiereDemo(states, x, 'turn_off', {}, { utilisateur: null })) el.hass = { ...el.hass, states }; }
+      if (lampeDemo(x)) { if (gesteLumiereDemo(states, x, 'turn_off', {}, { utilisateur: null })) el.hass = { ...el.hass, states: { ...states } }; }
       else toucher(x, 'off');
       gestePriseDemo(x);
       PRISES_JOURNAL.push(ligneJournal({ module: 'minuteurs', regle: 'minuteur', quoi: 'eteindre', cibles: [x], n: 1, motif: 'minuteur', detail: '', simule: false, ts: Date.now() / 1000 }));
@@ -8157,7 +8358,7 @@ export function installerDemo(langue) {
 
   const el = document.createElement('home-assistant');
   el.hass = {
-    states,
+    states: { ...states },
     connected: true,
     /* La langue de la maison est celle de la démonstration (23/12). Écrite « fr » en dur, elle l'emportait sur celle du
      * navigateur : sans `?lang=`, un visiteur anglais ou allemand avait le titre et les pièces dans sa langue, et tous les
@@ -8226,10 +8427,10 @@ export function installerDemo(langue) {
       if (msg && msg.type === 'loggia/scenarios/config') return Promise.resolve({ config: scenariosPatch(msg.patch), etat: scenariosDemo(states) });
       // Ranger (audit du 03/10) : la commande ouverte a tout compte ne touche qu'a l'ordre.
       if (msg && msg.type === 'loggia/scenarios/ordre') return Promise.resolve({ ordre: scenariosPatch({ ordre: msg.ordre }).ordre, etat: scenariosDemo(states) });
-      if (msg && msg.type === 'loggia/scenarios/lancer') return Promise.resolve(scenariosLancer(msg.scenario, states));
+      if (msg && msg.type === 'loggia/scenarios/lancer') return Promise.resolve(scenariosLancer(msg.scenario, states, publier));
       if (msg && typeof msg.type === 'string' && msg.type.indexOf('loggia/wifi/') === 0) return wifiDemoRepondre(msg, !ordinaire);
       if (msg && typeof msg.type === 'string' && msg.type.indexOf('loggia/acces/') === 0) return accesDemoRepondre(msg, !ordinaire);
-      if (msg && msg.type === 'loggia/scenarios/arreter') return Promise.resolve(scenariosArreter(msg.scenario, states));
+      if (msg && msg.type === 'loggia/scenarios/arreter') return Promise.resolve(scenariosArreter(msg.scenario, states, publier));
       if (msg && msg.type === 'loggia/scenarios/capturer') return Promise.resolve(scenariosCapturer(msg, states));
       if (msg && msg.type === 'loggia/interrupteurs/etat') return Promise.resolve(interDemo());
       if (msg && msg.type === 'loggia/interrupteurs/ecouter') {
@@ -8623,7 +8824,7 @@ export function installerDemo(langue) {
   if (VARIANTE_DEMAIN === 'vacances') states['calendar.vacances_scolaires'] = s('on', { friendly_name: 'Vacances scolaires', supported_features: 0 });
   /* La pluie de l'heure se relit toutes les cinq minutes, comme chez Météo-France (lot E, ADR 0407, C13) : une démo restée ouverte
    * ne dit pas « prévision périmée » au bout de vingt minutes. */
-  setInterval(() => { Object.assign(states, capteursMeteoFranceDemo()); el.hass = { ...el.hass, states }; }, 300000);
+  setInterval(() => { Object.assign(states, capteursMeteoFranceDemo()); el.hass = { ...el.hass, states: { ...states } }; }, 300000);
 
   /* Deux LISTES DE TACHES (`todo.*`) : les rappels de l'Accueil. Les categories
    * sont les listes elles-memes — chez chacun les siennes. « Partagee » est en
@@ -8639,6 +8840,9 @@ export function installerDemo(langue) {
    * Home Assistant, qui passe par l'API commune. */
   states['conversation.demo'] = s('unknown', { friendly_name: 'Démo' });
   states['conversation.home_assistant'] = s('unknown', { friendly_name: 'Home Assistant' });
+  /* La maison entière part ICI (27/12, ADR 0432) : la connexion naît avec une copie des états (26/12), et ce qui se déclare depuis,
+   * agendas, listes de tâches, assistants, n'y était pas. L'Accueil de la démo n'avait plus ni Rappels, ni Courses, ni Agenda. */
+  el.hass = { ...el.hass, states: { ...states } };
 
   // ── 3. Le badge ───────────────────────────────────────────────────────────
   /* Au-dessus de la barre du bas quand elle est là (`--o-navh`, sa hauteur

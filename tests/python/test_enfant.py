@@ -28,7 +28,7 @@ from datetime import datetime
 
 import pytest
 
-from conftest import COMPOSANT, FauxStore, charger
+from conftest import COMPOSANT, FauxStore, VueAppareils, charger
 from test_chauffage import FuseauParis
 
 PARIS = FuseauParis()
@@ -179,7 +179,7 @@ def maison():
         CAM_HP: FauxEtat("idle", {"friendly_name": "Sonnette", "supported_features": 136708, "volume_level": .9}),
     }
     registre = types.SimpleNamespace(entities=entites)
-    return registre, types.SimpleNamespace(devices=appareils), etats
+    return registre, types.SimpleNamespace(devices=VueAppareils(appareils)), etats
 
 
 class Horloge:

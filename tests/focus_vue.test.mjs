@@ -152,7 +152,8 @@ test('App : le titre de la vue reçoit le focus après un changement de vue', ()
   assert.ok(app.includes('<div key={view} ref={vueRef} className="o-view"'), 'le conteneur de la vue est la racine où chercher le titre');
   const eff = bloc(app, 'const vueFocus = useRef(view);', '}, [view]);');
   assert.ok(eff.includes('if (vueFocus.current === view) return undefined;'), 'le premier rendu ne prend pas le focus à une page qui s’ouvre');
-  assert.ok(eff.includes('return reposerFocus(() => titreDeVue(vueRef.current), { voir: true });'), 'le titre, ramené à l’écran au clavier (le changement de vue ne remonte pas la page), et le nettoyage au changement suivant');
+  // ASSERTION MODIFIÉE (24/12, ADR 0417) : une page s'ouvre en haut ; par Retour, elle reprend sa hauteur, et le titre n'y remonte pas.
+  assert.ok(eff.includes('return reposerFocus(() => titreDeVue(vueRef.current), { voir: !(hauteurVoulue.current > 0) });'), 'le titre, ramené à l’écran au clavier — sauf par Retour —, et le nettoyage au changement suivant');
   // setView reste nu : les vues et l'en-tête le reçoivent tel quel.
   assert.ok(app.includes('onNav: setView,'), 'l’en-tête reçoit setView tel quel');
   assert.ok((app.match(/onNav=\{setView\}/g) || []).length >= 10, 'les vues reçoivent setView tel quel');

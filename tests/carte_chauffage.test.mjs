@@ -50,7 +50,8 @@ register('data:text/javascript,' + encodeURIComponent([
   `  if (!url.endsWith('/src/App.jsx${SUFFIXE}')) return next(url, ctx);`,
   `  const r = await next(url.slice(0, -${SUFFIXE.length}), ctx);`,
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : la paire valeur / étiquette de la grille commune, et la longueur du plus long mot (T18), s'exportent aussi.
-  "  return { ...r, source: String(r.source) + ';export { RoomClimateCard, RoomPilotCard, objetsDeLaMaison, reprendreLaMain, chauffentParmi, chauffeDeZone, motLong, MOT_MODE, CvCard, CvChip, ValeurEtiquette, motLePlusLong };' };",
+  // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+  "  return { ...r, source: String(r.source) + ';export { RoomClimateCard, RoomPilotCard, reprendreLaMain, chauffentParmi, chauffeDeZone, motLong, MOT_MODE, CvCard, CvChip, ValeurEtiquette, motLePlusLong }; export { objetsDeLaMaison } from \"./vues/objets.jsx\";' };",
   '}',
 ].join('\n')));
 const { RoomClimateCard, RoomPilotCard, objetsDeLaMaison, reprendreLaMain, chauffentParmi, chauffeDeZone, motLong, MOT_MODE, CvCard, CvChip, ValeurEtiquette, motLePlusLong } = await import(new URL('../src/App.jsx' + SUFFIXE, import.meta.url).href);
@@ -738,7 +739,7 @@ test('l’étiquette sous la valeur : Mode à l’arrêt, Planning, Manuel, Cons
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : l'étiquette porte la classe de la grille commune (`o-gab-etiquette`) ; son style de carte large ne change pas.
   // ASSERTION MODIFIÉE (audit du 08/12, A6) : en casse de phrase, la graisse d'un nom — plus de capitales espacées.
   assert.match(radiateur(hassModule('eco')),
-    /class="o-gab-etiquette" style="font-weight:700;color:var\(--o-text3\);margin-top:3px;overflow:hidden;text-overflow:ellipsis;--o-taille:10px;--o-n:6">Manuel</);
+    /class="o-gab-etiquette" style="font-weight:700;color:var\(--o-text3\);margin-top:3px;overflow:hidden;text-overflow:ellipsis;--o-larg:[\d.]+">Manuel</); // ASSERTION MODIFIÉE (26/12, ADR 0424) : sa largeur estimée, plus sa taille ni sa longueur.
   vider();
 });
 
@@ -785,7 +786,8 @@ test('un module : le point et la plaque prennent la couleur de son mode', () => 
   assert.deepEqual(plaqueDe(html), { fond: 'rgba(var(--o-purple-rgb),.16)', encre: 'var(--o-purple)' });
   html = radiateur(hassModule('comfort_-1'));
   assert.equal(pointDe(html), 'rgba(var(--o-warn2-rgb),.7)');
-  assert.deepEqual(plaqueDe(html), { fond: 'rgba(var(--o-warn2-rgb),.16)', encre: 'rgba(var(--o-warn2-rgb),.7)' });
+  // ASSERTION MODIFIÉE (ADR 0419) : l'icône prend l'orange des textes, à .7 ; le point garde sa couleur de remplissage.
+  assert.deepEqual(plaqueDe(html), { fond: 'rgba(var(--o-warn2-rgb),.16)', encre: 'color-mix(in srgb, var(--o-warn2) 70%, transparent)' });
   assert.deepEqual(plaqueDe(radiateur(hassModule('frost_protection'))), { fond: 'rgba(var(--o-cyan-rgb),.16)', encre: 'var(--o-cyan)' });
   html = radiateur(hassModule('off'));
   assert.equal(pointDe(html), 'var(--o-text3)');
@@ -817,8 +819,9 @@ test('la valeur : sa taille large, sa longueur pour l’étroite ; un mot trop l
    * dans la langue de l'écran, ou coupure (`overflowWrap: 'anywhere'`, `hyphens:
    * 'auto'`) : « Wyłączone » devenait « Wyłączon / e » à 360 px. Il finit en « … »
    * (`overflow: 'hidden'`, `textOverflow: 'ellipsis'`). */
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, le plancher des textes, au lieu de 10.
   assert.deepEqual(MOT_MODE('Ochrona przed zamarzaniem'),
-    { minWidth: 0, '--o-taille': '10px', '--o-n': 25, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis' });
+    { minWidth: 0, '--o-taille': '11px', '--o-n': 25, lineHeight: 1.1, overflow: 'hidden', textOverflow: 'ellipsis' });
   assert.equal(MOT_MODE('Frost protection')['--o-taille'], '12px');
   assert.equal(MOT_MODE('Confort −1')['--o-taille'], '15px', 'la taille de la maquette tant que le mot est court');
   assert.equal(MOT_MODE('Éco')['--o-taille'], '15px');
@@ -836,13 +839,15 @@ test('la valeur : sa taille large, sa longueur pour l’étroite ; un mot trop l
   for (const nom of ['RoomClimateCard', 'RoomPilotCard']) assert.ok(corps(nom).includes("className={'o-rmcard o-gabarit' + (mort ? ' o-panne' : '')} data-chauffage=\"\""), nom + ' : la grille commune');
 });
 
-test('l’étiquette ne s’efface plus : elle rétrécit de 10 à 8 px, et passe sur deux lignes s’il le faut', () => {
+// TITRE MODIFIÉ (26/12, ADR 0424) : il disait « de 10 à 8 px ».
+test('l’étiquette ne s’efface plus : 11 px, moins pour un mot trop large, et elle passe sur deux lignes s’il le faut', () => {
   /* Relecture de la partie A : à 360 px, « 20,9° » (la pièce) et « 20,0° »
    * (la consigne) se retrouvaient côte à côte sans un mot pour les
    * distinguer. Mesurées en capitales Manrope 800, les étiquettes des six
    * langues font de 0,65 à 0,85 em par lettre : 0,86 les couvre. */
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : la règle de l'étiquette est celle de la grille commune (`o-gab-etiquette`).
-  assert.match(CSS, /\n\.o-gab-etiquette \{ font-size: var\(--o-taille, 10px\); \}/, 'sa taille large');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, le plancher des textes, pour tous les mots.
+  assert.match(CSS, /\n\.o-gab-etiquette \{ font-size: 11px; \}/, 'sa taille large');
   /* ASSERTION MODIFIÉE (relecture de la dernière passe) : en étroit, son
    * interligne passe à 1,1. Mesuré à 320 px (cartes de 141 px), un mot sur
    * deux lignes (« Confort −1 », 23 px) et une étiquette sur deux lignes
@@ -851,7 +856,8 @@ test('l’étiquette ne s’efface plus : elle rétrécit de 10 à 8 px, et pass
    * ASSERTION MODIFIÉE (passe téléphone, tâche 4 ; T9) : sur une carte étroite, l'étiquette passe en minuscules, comme sur 1c, en 700 — en capitales,
    * « CONSIGNE » à 8 px faisait 47,2 px pour 46 ; en minuscules, 0,63 em par lettre couvre « Harmonogram » et « Programma ». La place est celle que
    * les boutons laissent (`--o-reserve`), qui cèdent sous 142 px de contenu. */
-  assert.equal(regleEtroite('.o-gab-etiquette'), 'font-size: clamp(8px, calc((100cqi - var(--o-reserve)) / (0.63 * var(--o-n, 8))), 10px); line-height: 1.1; text-transform: none !important; letter-spacing: 0 !important; font-weight: 700 !important;');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, et sa largeur estimée (`--o-larg`) au lieu de sa longueur : seul un mot vraiment trop large descend.
+  assert.equal(regleEtroite('.o-gab-etiquette'), 'font-size: clamp(8px, calc((100cqi - var(--o-reserve)) / var(--o-larg, 5)), 11px); line-height: 1.1; text-transform: none !important; letter-spacing: -.02em !important; font-weight: 700 !important;');
   // Plus aucune règle ne la cache, sauf sous un mot de mode de plus de 16 lettres (`data-long`).
   const caches = [...CSS.matchAll(/\.o-gab-etiquette([^{]*)\{[^}]*display: none/g)].map(m => m[1].trim());
   assert.deepEqual(caches, ['[data-long]'], 'l’étiquette s’efface de nouveau');
@@ -876,9 +882,10 @@ test('étroite : − et + font 44 px dès 142 px de contenu, et cèdent en desso
    * mot de mode trop long leur prend la place qu'il lui faut (`--o-mot`, 6,2 px par lettre). La grille commune les règle pour toutes les cartes ;
    * l'arithmétique, aux trois largeurs et dans les trois vues, est dans tests/chiffre_carte_etroite.test.mjs. */
   const vars = styleDe(regleEtroite('.o-gabarit > *').replace(/\s*;\s*/g, ';').replace(/:\s+/g, ':'));
-  assert.equal(vars['--o-pas'], 'clamp(28px, calc((100cqi - 8px - max(46px, 6.2px * var(--o-mot, 0))) / 2), 44px)', '44 px, puis ils cèdent, jamais sous 28 px');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : à 11 px, un mot demande 6,5 px par lettre, moins les 6 px que les écarts rendent à la valeur. Les carrés ne perdent rien.
+  assert.equal(vars['--o-pas'], 'clamp(28px, calc((100cqi - 8px - max(46px, 6.5px * var(--o-mot, 0) - 6px)) / 2), 44px)', '44 px, puis ils cèdent, jamais sous 28 px');
   assert.equal(vars['--o-pas-ecart'], '4px', '4 px d’écart en étroit');
-  assert.equal(vars['--o-reserve'], 'calc(2 * var(--o-pas) + 8px)', 'la place des deux boutons et de leurs écarts');
+  assert.equal(vars['--o-reserve'], 'calc(2 * var(--o-pas) + 2px)', 'la place des deux boutons, et 1 px d’air de chaque côté'); // ASSERTION MODIFIÉE (26/12, ADR 0424)
   // Aucune règle ne touche aux boutons : leur largeur vient de `--o-pas`, leur hauteur reste 44 px.
   assert.ok(!/\.o-rmbtn|flex-shrink|min-width/.test(ETROITE), 'une règle étroite touche aux boutons');
   const pas = /\nconst RM_PAS = (\{[^\n]*\});/.exec(APP);
@@ -889,17 +896,19 @@ test('étroite : − et + font 44 px dès 142 px de contenu, et cèdent en desso
   assert.ok(corps('RoomPilotCard').includes("'--o-mot': motLePlusLong(estModule ? motDuMode : consigne) }}>"), 'le fil pilote');
 });
 
-test('étroite : la valeur tient sur une ligne en réduisant sa police, entre 10 et 15 px ; le point s’efface', () => {
+// TITRE MODIFIÉ (26/12, ADR 0424) : il disait « entre 10 et 15 px ».
+test('étroite : la valeur tient sur une ligne en réduisant sa police, entre 11 et 15 px ; le point s’efface', () => {
   /* `100cqi` est la boîte de CONTENU de la carte, comme la requête : la
    * réserve ne compte que les deux boutons de 34 px et leurs écarts de 4.
    * ASSERTION MODIFIÉE (passe téléphone, tâche 4 ; T9, T18) : la réserve est ce que prennent les boutons, qui cèdent sous 142 px de contenu ou devant un
    * mot long (`--o-reserve`) ; la règle est celle de la grille commune (`o-gab-valeur`). */
-  assert.equal(regleEtroite('.o-gab-valeur'), 'font-size: clamp(10px, calc((100cqi - var(--o-reserve)) / (0.62 * var(--o-n, 5))), 15px);');
-  const pas = (contenu, mot) => Math.min(44, Math.max(28, (contenu - 8 - Math.max(46, 6.2 * mot)) / 2));
-  const taille = (contenu, n, mot = n) => Math.min(15, Math.max(10, (contenu - 2 * pas(contenu, mot) - 8) / (0.62 * n)));
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, le plancher des textes.
+  assert.equal(regleEtroite('.o-gab-valeur'), 'font-size: clamp(11px, calc((100cqi - var(--o-reserve)) / (0.62 * var(--o-n, 5))), 15px); letter-spacing: clamp(-.3px, calc((100cqi - var(--o-reserve)) / var(--o-n, 5) - 6.5px), 0px);');
+  const pas = (contenu, mot) => Math.min(44, Math.max(28, (contenu - 8 - Math.max(46, 6.5 * mot - 6)) / 2));
+  const taille = (contenu, n, mot = n) => Math.min(15, Math.max(11, (contenu - 2 * pas(contenu, mot) - 2) / (0.62 * n)));
   assert.equal(taille(142, 3), 15, '« Éco » à 390 px : la taille de la maquette');
-  assert.ok(Math.abs(taille(127, 8) - 10) < 0.01, '« Hors-gel » à 360 px : 10 px, sur une ligne — sa place s’élargit pour lui');
-  assert.equal(taille(127, 25, 11), 10, 'le Hors-gel polonais : 10 px, et il passe à la ligne');
+  assert.equal(taille(127, 8), 11, '« Hors-gel » à 360 px : 11 px, sur une ligne — 46,7 px pour 52');
+  assert.equal(taille(127, 25, 11), 11, 'le Hors-gel polonais : 11 px, et il passe à la ligne');
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : le point du mode ne s'écrit que pour la carte large (`o-seul-large`) — la plaque de l'icône porte déjà sa couleur.
   poser(chModule({ planning: false, mode: null, source: null, jour: null }));
   const html = radiateur(hassModule('eco'));
@@ -942,7 +951,8 @@ test('étroite : le nom sur deux lignes en 14 px, coupé aux espaces — un mot 
   assert.ok(!/overflow-wrap: anywhere|word-break/.test(nom), 'le nom se couperait n’importe où, même entre deux mots qui tiennent');
   // ASSERTION MODIFIÉE (passe téléphone, tâche 4) : le texte ne s'efface plus dans la grille du milieu ; la phrase est celle de la grille commune, sur une ligne.
   assert.ok(!CSS.includes('.o-chauffage-texte'), 'le texte ne s’efface plus dans la grille');
-  assert.equal(regleEtroite('.o-gab-phrase'), 'line-height: 15px; font-size: clamp(10.5px, calc(100cqi / (0.58 * var(--o-n, 20))), 12px) !important;');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : 11 px, et des lettres resserrées d'au plus 0,29 px.
+  assert.equal(regleEtroite('.o-gab-phrase'), 'line-height: 15px; font-size: clamp(11px, calc(100cqi / (0.58 * var(--o-n, 20))), 12px) !important; letter-spacing: clamp(-.29px, calc(100cqi / var(--o-n, 20) - 6.38px), 0px);');
   /* La température rétrécit — 20 px, « ° » de 12 — et s'approche du nom (4 px) :
    * mesuré sur une carte de 161 px, « Thermostat » en 13 px demande 74 px, et
    * 10 px d'écart ne lui en laissaient que 70. ASSERTION MODIFIÉE (relecture de
@@ -1250,12 +1260,12 @@ test('11 bis, R8 : l’étiquette et le mot du mode ne se coupent plus — pass�
   assert.ok(!/overflow-wrap|hyphens/.test(etiquette[1]), 'l’étiquette ne se coupe plus dans le mot : ' + etiquette[1]);
   assert.ok(etiquette[1].includes('overflow:hidden;text-overflow:ellipsis'), 'elle finit en « … » : ' + etiquette[1]);
   // ASSERTION MODIFIÉE (audit du 08/12, A6) : plus de capitales forcées.
-  assert.ok(!etiquette[1].includes('text-transform:uppercase') && etiquette[1].includes('margin-top:3px') && etiquette[1].includes('--o-taille:10px;--o-n:8'), 'le reste de l’étiquette ne bouge pas : ' + etiquette[1]);
+  assert.ok(!etiquette[1].includes('text-transform:uppercase') && etiquette[1].includes('margin-top:3px') && etiquette[1].includes('--o-larg:'), 'le reste de l’étiquette ne bouge pas : ' + etiquette[1]);
   // Le mot du mode : la consigne d'un thermostat, ou le mode d'un module.
   const mot = MOT_MODE('Ochrona przed zamarzaniem');
   assert.ok(!('overflowWrap' in mot) && !('hyphens' in mot), 'le mot du mode ne se coupe plus : ' + JSON.stringify(mot));
   assert.deepEqual([mot.overflow, mot.textOverflow], ['hidden', 'ellipsis'], 'et finit en « … »');
-  assert.deepEqual([mot.minWidth, mot['--o-taille'], mot['--o-n'], mot.lineHeight], [0, '10px', 25, 1.1], 'sa taille et son interligne ne bougent pas');
+  assert.deepEqual([mot.minWidth, mot['--o-taille'], mot['--o-n'], mot.lineHeight], [0, '11px', 25, 1.1], 'sa taille et son interligne'); // ASSERTION MODIFIÉE (26/12, ADR 0424)
   assert.ok(/class="o-gab-valeur" style="min-width:0;[^"]*overflow:hidden;text-overflow:ellipsis/.test(thermostat(hassPoele())), 'rendu : la consigne rogne aussi');
   // Une seule règle : aucune déclaration du bloc du chauffage — la feuille, hors commentaires — ne coupe un mot, et le code de la carte non plus.
   assert.ok(!/break-word|anywhere|word-break|hyphens/.test(BLOC_CHAUFFAGE()), 'une déclaration coupe encore un mot : ' + (BLOC_CHAUFFAGE().match(/[^;{}]*(break-word|anywhere|word-break|hyphens)[^;{}]*/) || [])[0]);
@@ -1293,7 +1303,8 @@ test('passe téléphone, T13 : la bascule ne s’écrit que pour la carte large 
 test('passe téléphone, § 2.2 : la paire valeur / étiquette — le préfixe lu, l’étiquette tue sauf quand elle dit qui décide, le point du mode avant la valeur', () => {
   const rendre = (p) => renderToStaticMarkup(createElement(ValeurEtiquette, p));
   const consigne = rendre({ valeur: '22,0°', dit: 'Consigne', etiquette: 'Consigne' });
-  assert.ok(consigne.startsWith('<div style="flex:1 1 0%;min-width:0;text-align:center;line-height:1.15">'), 'jamais positionnée : un appui sur elle ouvre la fiche');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : sur une carte étroite, elle prend les deux écarts de 4 px, que rien n'occupe (`--o-pas-ecart` n'existe que là).
+  assert.ok(consigne.startsWith('<div style="flex:1 1 0%;min-width:0;text-align:center;line-height:1.15;margin:0 calc(-1 * var(--o-pas-ecart, 0px))">'), 'jamais positionnée : un appui sur elle ouvre la fiche');
   assert.ok(consigne.includes('<span class="o-gab-valeur" style="min-width:0;--o-taille:15px;--o-n:5;line-height:1.15;overflow:hidden;text-overflow:ellipsis"><span class="o-vh">Consigne </span>22,0°</span>'), 'la valeur, et ce qu’elle est au lecteur d’écran');
   assert.ok(consigne.includes('<div aria-hidden="true" class="o-gab-etiquette" style="'), 'l’étiquette ne répète pas « Consigne »');
   const planning = rendre({ valeur: 'Éco', dit: 'Mode', etiquette: 'Planning', lue: true, point: createElement('span', { className: 'o-chauffage-point o-seul-large' }) });

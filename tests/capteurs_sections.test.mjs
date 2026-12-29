@@ -56,7 +56,8 @@ register('data:text/javascript,' + encodeURIComponent([
   'export async function load(url, ctx, next) {',
   "  if (!url.endsWith('/src/App.jsx?capteurs_sections')) return next(url, ctx);",
   "  const r = await next(url.slice(0, -'?capteurs_sections'.length), ctx);",
-  "  return { ...r, source: String(r.source) + ';export { objetsDeLaMaison, vueMesure, estDehors, mesureJugee };' };",
+  // 27/12, ADR 0433 : la vue Objets a quitté le démarrage ; ses fonctions se prennent chez elle, plus dans App.jsx.
+  "  return { ...r, source: String(r.source) + ';export { vueMesure, estDehors, mesureJugee }; export { objetsDeLaMaison } from \"./vues/objets.jsx\";' };",
   '}',
 ].join('\n')));
 const { setLoggiaState } = await import('../src/state.js');

@@ -148,7 +148,9 @@ test('les commandes passent au-dessus de la surface, le dessin laisse passer le 
     assert.equal(compter(f, '<ValeurEtiquette '), 1, nom + ' : la valeur a quitté son bloc, qui ne se positionne pas');
   }
   // ASSERTION MODIFIÉE (passe téléphone, tâche 5) : les kWh d'une prise s'alignent à droite (`kwh`) ; le bloc reste RM_VALEUR, jamais positionné.
-  assert.equal(compter(corps('ValeurEtiquette'), "<div style={kwh ? { ...RM_VALEUR, textAlign: 'right' } : RM_VALEUR}>"), 1, 'le bloc de la valeur');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : entre − et +, le bloc prend aussi les écarts vides (`RM_VALEUR_PAS` = RM_VALEUR et une marge) ; toujours jamais positionné.
+  assert.equal(compter(corps('ValeurEtiquette'), "<div style={kwh ? { ...RM_VALEUR, textAlign: 'right' } : RM_VALEUR_PAS}>"), 1, 'le bloc de la valeur');
+  assert.ok(/\nconst RM_VALEUR_PAS = \{ \.\.\.RM_VALEUR, margin: '[^']*' \};/.test(APP), 'RM_VALEUR et une marge, rien d’autre');
   // La glissière et l'interrupteur sont positionnés d'eux-mêmes.
   assert.ok(corps('RmJauge').includes("position: 'relative'"), 'la glissière n’est plus positionnée : elle passerait sous la surface');
   assert.ok(corps('RmBascule').includes("position: 'relative'"), 'l’interrupteur n’est plus positionné : il passerait sous la surface');

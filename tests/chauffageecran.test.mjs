@@ -588,7 +588,8 @@ test('la plaque : l’orange de la chauffe, le bleu du froid, éteinte au gris ;
   assert.deepEqual(plaqueMode({ froid: true }), ['rgba(var(--o-cold-rgb),.2)', 'var(--o-cold)']);
   assert.deepEqual(plaqueMode({ eteint: true, mode: 'eco' }), ['var(--o-s1)', 'var(--o-text3)']);
   assert.deepEqual(plaqueMode({ mode: 'eco' }), ['rgba(var(--o-purple-rgb),.16)', 'var(--o-purple)']);
-  assert.deepEqual(plaqueMode({ mode: 'confort_1' }), ['rgba(var(--o-warn2-rgb),.16)', 'rgba(var(--o-warn2-rgb),.7)']);
+  // ASSERTION MODIFIÉE (ADR 0419) : l'icône prend l'orange des textes, à .7 ; son « -rgb » est l'orange vif des remplissages.
+  assert.deepEqual(plaqueMode({ mode: 'confort_1' }), ['rgba(var(--o-warn2-rgb),.16)', 'color-mix(in srgb, var(--o-warn2) 70%, transparent)']);
   assert.deepEqual(plaqueMode({ mode: 'hors_gel' }), ['rgba(var(--o-cyan-rgb),.16)', 'var(--o-cyan)']);
   for (const neutre of [{}, { mode: null }, { mode: 'arret' }, { mode: 'turbo' }, undefined]) {
     assert.deepEqual(plaqueMode(neutre), ['var(--o-s1)', 'var(--o-text1)'], JSON.stringify(neutre));

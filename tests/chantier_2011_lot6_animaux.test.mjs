@@ -33,7 +33,8 @@ test('litière : les passages du jour sont le chiffre du haut, nommé', () => {
   const v = vueAnimal({ c: LITIERE, S: litiere('rdy'), nom: 'Litière du salon' });
   assert.deepEqual(v.chiffre, { v: '5', u: '', nom: 'Passages du jour' });
   assert.equal(v.nom, 'Litière du salon');
-  assert.equal(v.icone, 'paw');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : son bac — la patte reste au distributeur.
+  assert.equal(v.icone, 'inbox');
 });
 
 test('litière : sans compteur, la SOMME des passages de chaque chat ; le détail porte le nom sans « Passages… » répété', () => {
@@ -118,7 +119,8 @@ const fontaine = (plus = {}) => ({
 test('fontaine : le filtre en chiffre, sinon l’eau ; l’unité est celle de l’entité', () => {
   const v = vueAnimal({ c: FONTAINE, S: fontaine() });
   assert.deepEqual(v.chiffre, { v: '78', u: '%', nom: 'Filtre' });
-  assert.equal(v.icone, 'water');
+  // ASSERTION MODIFIÉE (26/12, ADR 0424) : un verre — les vagues restent à l'arrivée d'eau.
+  assert.equal(v.icone, 'glass');
   const eau = vueAnimal({ c: { ...FONTAINE, filtre: null, eau: 'sensor.f_eau' }, S: fontaine({ 'sensor.f_eau': st('64', { unit_of_measurement: '%' }) }) });
   assert.deepEqual(eau.chiffre, { v: '64', u: '%', nom: 'Eau' });
   assert.equal(vueAnimal({ c: { ...FONTAINE, filtre: null }, S: fontaine() }).chiffre, null);
@@ -242,9 +244,9 @@ test('source : la carte lit la vue, la fiche commande par les services de la mai
   assert.doesNotMatch(jsx + vue, /#[0-9a-fA-F]{3,6}\b(?<!#fff)/);
   assert.doesNotMatch(jsx, /<select/);
   assert.doesNotMatch(jsx + vue, /localeCompare/);
-  // Les icônes de la plaque.
-  assert.match(vue, /icone: 'paw'/);
-  assert.match(vue, /icone: 'water'/);
+  // Les icônes de la plaque. ASSERTION MODIFIÉE (26/12, ADR 0424) : une par appareil.
+  assert.match(vue, /icone: 'inbox'/);
+  assert.match(vue, /icone: 'glass'/);
 });
 
 test('source : fichiers en LF', () => {

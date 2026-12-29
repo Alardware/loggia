@@ -30,6 +30,7 @@ const Sans = ({ children }) => children;
 const MUETS = ['unavailable', 'unknown'];
 const chiffre = (S, id) => { const st = id && S[id]; const n = st && MUETS.indexOf(String(st.state)) < 0 ? Number(st.state) : NaN; return Number.isFinite(n) ? n : null; };
 import { CLE_CUVES, DELAI_MAX, UNITES_DISTANCE, avecDelai, reglageCuve } from './cuves.js';
+import { vif } from './ambrevif.js';
 
 /* Les derniers niveaux connus d'une imprimante qui dort : son mois d'historique, lu UNE fois, quand elle ne répond plus. */
 function useDerniers(hass, ids, actif) {
@@ -74,7 +75,7 @@ function useVueReserve(c, hass, nom, popup = false) {
 /** Une jauge : le fond creux, le niveau à sa teinte. */
 const Jauge = ({ niveau, teinte, hauteur = 6 }) => (
   <span aria-hidden="true" style={{ display: 'block', flex: 1, minWidth: 0, height: hauteur, borderRadius: hauteur / 2, background: 'var(--o-well)', overflow: 'hidden' }}>
-    <span style={{ display: 'block', height: '100%', width: Math.max(0, Math.min(100, niveau || 0)) + '%', borderRadius: hauteur / 2, background: teinte }} />
+    <span style={{ display: 'block', height: '100%', width: Math.max(0, Math.min(100, niveau || 0)) + '%', borderRadius: hauteur / 2, background: vif(teinte) }} />
   </span>
 );
 /** Les jauges d'une carte : une par cartouche, ou celle de la cuve. */
@@ -184,7 +185,7 @@ export function FicheReserve({ c, hass, nom = null, onFiche = null, Glyphe = nul
           {v.cartouches.map((e, i) => (
             <div key={e.id} data-cartouche="" style={{ ...RANGEE, flexDirection: 'column', alignItems: 'stretch', gap: 8, borderTop: filet(i) }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, background: e.teinte, border: 'var(--o-bw,1px) solid var(--o-bd2)' }} />
+                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 5, flexShrink: 0, background: vif(e.teinte), border: 'var(--o-bw,1px) solid var(--o-bd2)' }} />
                 <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.nom}</span>
                 <span style={{ ...VALEUR, color: e.ton ? ENCRES[e.ton] : e.ancien ? 'var(--o-text3)' : 'var(--o-text)' }}>{e.niveau != null ? Math.round(e.niveau) + ' %' : '—'}</span>
               </div>

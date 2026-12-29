@@ -34,9 +34,9 @@ html.loggia-prisme .loggia-aside > div:last-child > div:first-child { border-rad
  *    bande derrière : les commandes sont posées sur la page (ou sur le ciel),
  *    chacune avec son remplissage tonal et son filet fin. */
 html.loggia-prisme .loggia-hdr,
-html.loggia-prisme main:has(.o-wx3d) .loggia-hdr,
-html.loggia-prisme.loggia-light main:has(.o-wx3d) .loggia-hdr,
-html.loggia-prisme.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.loggia-prisme main.o-ciel-la .loggia-hdr,
+html.loggia-prisme.loggia-light main.o-ciel-la .loggia-hdr,
+html.loggia-prisme.loggia-light main.o-ciel-sombre .loggia-hdr { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.loggia-prisme .loggia-hdr .o-hdr-div { display: none !important; }
 html.loggia-prisme .loggia-hdr > button,
 html.loggia-prisme .loggia-hdr .o-hdr-search,
@@ -54,13 +54,13 @@ html.loggia-prisme .loggia-hdr .o-hdr-kbd { border-radius: 999px !important; bac
 html.loggia-prisme .loggia-hdr .o-hdr-date > div:first-child { font-size: calc(13px * var(--o-texte, 1)) !important; font-weight: 600 !important; }
 /* En clair, sur le ciel : sans bande derrière, les commandes portent leur propre
  * fond, et la date reprend l'encre des textes posés sur un ciel sombre. */
-html.loggia-prisme.loggia-light main:has(.o-wx3d) .loggia-hdr > button,
-html.loggia-prisme.loggia-light main:has(.o-wx3d) .loggia-hdr .o-hdr-search,
-html.loggia-prisme.loggia-light main:has(.o-wx3d) .loggia-hdr .o-hdr-assist > button,
-html.loggia-prisme.loggia-light main:has(.o-wx3d) .loggia-hdr > div:last-child > button:not(:last-of-type) { background: rgba(255, 255, 255, .78) !important; border-color: rgba(14, 22, 44, .10) !important; color: var(--o-text1); }
-html.loggia-prisme.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr .o-hdr-date,
-html.loggia-prisme.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr .o-hdr-date *,
-html.loggia-prisme.loggia-light main:has(.o-wx3d-sombre) .loggia-hdr .o-noel-entete { color: #fff !important; text-shadow: 0 1px 3px rgba(8, 12, 20, .62), 0 0 18px rgba(8, 12, 20, .38); }
+html.loggia-prisme.loggia-light main.o-ciel-la .loggia-hdr > button,
+html.loggia-prisme.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-search,
+html.loggia-prisme.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-assist > button,
+html.loggia-prisme.loggia-light main.o-ciel-la .loggia-hdr > div:last-child > button:not(:last-of-type) { background: rgba(255, 255, 255, .78) !important; border-color: rgba(14, 22, 44, .10) !important; color: var(--o-text1); }
+html.loggia-prisme.loggia-light main.o-ciel-sombre .loggia-hdr .o-hdr-date,
+html.loggia-prisme.loggia-light main.o-ciel-sombre .loggia-hdr .o-hdr-date *,
+html.loggia-prisme.loggia-light main.o-ciel-sombre .loggia-hdr .o-noel-entete { color: #fff !important; text-shadow: 0 1px 3px rgba(8, 12, 20, .62), 0 0 18px rgba(8, 12, 20, .38); }
 /* Le profil : son anneau d'accent, et SON image (15/11 : « l'icône de l'avatar ne s'affiche plus avec Prisme »). Un fond
  * d'accent imposé ici effaçait la photo, que le bouton porte en fond. Et il est le dernier BOUTON du groupe, pas son dernier
  * enfant : un menu ouvert vient après lui, et il prenait alors le remplissage gris de ses voisins. */

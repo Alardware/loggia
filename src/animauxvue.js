@@ -100,11 +100,14 @@ function vueLitiere({ c, S, nom }) {
   }
   const nomDe = nom || nomGenre('litiere');
   return {
-    genre: 'litiere', nom: nomDe, mort, icone: 'paw', phrase, chiffre,
+    // Un bac, un verre (ADR 0424) : la patte est au distributeur, les vagues à l'arrivée d'eau.
+    genre: 'litiere', nom: nomDe, mort, icone: 'inbox', phrase, chiffre,
     etat: mort ? 'muette' : plein ? 'plein' : bas ? 'bas' : mot && mot.travail ? 'travail' : 'repos',
     plaque: mort ? ETEINT : plein ? ROUGE : bas ? AMBRE : mot && mot.travail ? VERT : GRIS,
     ancre: c.etat || c.bac || c.tiroir || c.sable || c.sableBas || c.passages || visites[0] || null,
     ids,
+    // Les compteurs de la bande du jour : celui de l'appareil, sinon celui de chaque chat.
+    pct: null, passages: chiffreDe(S, c.passages) != null ? [c.passages] : parChat,
     fiche: {
       etat: mot ? { texte: mot.texte, encre: ENCRE[mot.ton] || 'var(--o-text)' } : null,
       bac,
@@ -148,11 +151,13 @@ function vueFontaine({ c, S, nom }) {
   const reste = [filtre != null ? nombre(filtre, 0) + ' ' + uniteDe(S, c.filtre, '%') : null, jours].filter(Boolean);
   const remise = c.remise && S[c.remise] && String(S[c.remise].state) !== 'unavailable' ? c.remise : null;
   return {
-    genre: 'fontaine', nom: nom || nomGenre('fontaine'), mort, icone: 'water', phrase, chiffre,
+    genre: 'fontaine', nom: nom || nomGenre('fontaine'), mort, icone: 'glass', phrase, chiffre,
     etat: mort ? 'muette' : manque ? 'remplir' : use ? 'filtre' : marche ? 'marche' : 'repos',
     plaque: mort ? ETEINT : manque || use ? AMBRE : marche ? ['var(--o-accent-fond)', '#fff'] : GRIS,
     ancre: c.pompe || c.filtre || c.eauBasse || c.eau || c.filtreChanger || c.filtreJours || null,
     ids,
+    // Le chiffre de la carte, quand c'est un pourcentage : sa barre.
+    pct: !chiffre || chiffre.u !== '%' ? null : filtre != null ? filtre : eau, passages: [],
     fiche: {
       niveau,
       filtre: !mort && reste.length ? { texte: reste.join(' · '), encre: use ? ENCRE.warn : 'var(--o-text)' } : null,
