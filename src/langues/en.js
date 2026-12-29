@@ -4052,7 +4052,6 @@ export default {
   'Un filet d’un pixel autour des cartes': 'A one-pixel line around the cards',
   'Le relief des cartes': 'The cards’ depth',
   'Les nuages de l’Accueil bougent lentement': 'The Home clouds drift slowly',
-  'Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.': 'Nine built-in themes and nine from the community, each in light and dark.',
   'Thèmes natifs': 'Built-in themes',
   'Thèmes de la communauté': 'Community themes',
   'Accès rapide en bas de l’écran, sur tablette et téléphone.': 'Quick access at the bottom of the screen, on tablet and phone.',
@@ -5314,4 +5313,14 @@ export default {
   'Palette de couleurs': 'Colour palette',
   'Continuer la saisie': 'Keep editing',
   // Scénarios : la fiche et le mode édition (27/12, ADR 0430) — fin
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440)
+  'Aube': 'Dawn',
+  'Soir · thème': 'Evening',
+  'Nuit et Jour': 'Night and Day',
+  'Soir et Aube': 'Evening and Dawn',
+  'Bleu nuit, le premier thème': 'Midnight blue, the first theme',
+  'Vert sombre, puis rose clair': 'Dark green, then light pink',
+  'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Four moments of the day, then the other themes, each in light and dark.',
+  'Autres thèmes': 'Other themes',
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
 };

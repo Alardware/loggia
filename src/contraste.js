@@ -353,8 +353,12 @@ export function garde(lire) {
     if (versHex(a) !== versHex(accent)) { out['--o-accent'] = versHex(a); out['--o-accent-rgb'] = versRgb(a); }
     // Le fond d'accent PORTE du texte blanc (puce choisie, bouton plein) : la
     // teinte a 82 %, assombrie encore s'il le faut pour tenir le seuil.
-    const base = [0, 1, 2].map(i => a[i] * 0.82);
-    out['--o-accent-fond'] = versHex(ajuster(base, [[255, 255, 255]], SEUILS.surAccent, -1));
+    /* Un thème peut dire son fond (`--o-accent-plein`) et une autre encre que le blanc (`--o-sur-accent`, ADR 0440) : le sable
+     * de Soir porte un texte foncé, et c'est vers le clair que la garde le pousse alors. */
+    const encre = (lireCouleur(lire('--o-sur-accent')) || [255, 255, 255]).slice(0, 3);
+    const plein = lireCouleur(lire('--o-accent-plein'));
+    const base = plein ? plein.slice(0, 3) : [0, 1, 2].map(i => a[i] * 0.82);
+    out['--o-accent-fond'] = versHex(ajuster(base, [encre], SEUILS.surAccent, contraste(encre, [0, 0, 0]) > contraste(encre, [255, 255, 255]) ? -1 : 1));
   }
   /* Le rouge qui PORTE du texte blanc — un bouton armé (« Confirmer ? », « Supprimer ? ») — a lui aussi son fond : le rouge d'un
    * thème sombre est clair, le blanc n'y tenait que 3,3:1 (audit du 12/11). `--o-bad` reste le rouge qui écrit et qui signale. */

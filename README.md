@@ -236,8 +236,9 @@ helps keep it alive:
 ## Credits
 
 Manrope (Mikhail Sharanda), Newsreader (Production Type), Outfit (The Outfit
-Project Authors), Roboto (The Roboto Project Authors) and Mona Sans (The Mona
-Sans Project Authors, GitHub) fonts, under the SIL Open Font License 1.1.
+Project Authors), Roboto (The Roboto Project Authors), Mona Sans (The Mona Sans
+Project Authors, GitHub) and Figtree (The Figtree Project Authors) fonts, under
+the SIL Open Font License 1.1.
 Interface icons: [UIcons by Flaticon](https://www.flaticon.com/uicons).
 Weather icons: Meteocons, by Bas Milius (`@bybas/weather-icons`), under the MIT
 license. React and three.js, under the MIT license; Leaflet, for the map, under

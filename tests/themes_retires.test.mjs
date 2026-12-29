@@ -29,7 +29,8 @@ test('les thèmes retirés n’ont plus ni preset, ni carte, ni place dans les l
   // Brume (14/12) : ni son nom, ni sa pastille, ni sa description ne restent dans Paramètres.
   assert.ok(!/APERCU_BRUME|'brume'|Verre dépoli sur ardoise/.test(par), 'Brume a laissé une trace dans Paramètres');
   const l = (nom) => JSON.parse(par.match(new RegExp('const ' + nom + ' = (\\[[^\\]]*\\]);'))[1].replace(/'/g, '"'));
-  assert.deepEqual(l('NATIFS'), ['', 'prisme', 'saphir', 'acier', 'atrium', 'ios', 'google', 'neumorphix']);
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : Nuit et Jour, puis Soir et Aube, en tête.
+  assert.deepEqual(l('NATIFS'), ['nuitjour', 'soiraube', '', 'prisme', 'saphir', 'acier', 'atrium', 'ios', 'google', 'neumorphix']);
   assert.deepEqual(l('COMMU'), ['frosted', 'onedark', 'dracula', 'github', 'tokyo', 'nightowl', 'material']);
   // Les thèmes chargés à la demande : Givre n'en est plus.
   assert.match(theme, /const BLEUS = \['saphir', 'acier'\];/);
@@ -45,6 +46,7 @@ test('un écran qui gardait un thème retiré retombe sur Loggia, et Paramètres
   for (const id of ['', 'prisme', 'saphir', 'acier', 'dracula']) assert.equal(themeConnu(id), id, id + ' est touché à tort');
   assert.equal(themeConnu(null), '');
   // Les deux portes par où un thème enregistré entre dans l'état : le stockage de l'écran et l'apparence du profil.
-  assert.ok(app.includes("const t = localStorage.getItem('loggia-theme'); return t != null ? themeConnu(t) : ''; }"), 'le stockage de l’écran');
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : lu dans theme.js ; un écran sans thème rend `null`, et la maison décide.
+  assert.ok(theme.includes("const t = localStorage.getItem('loggia-theme'); return t != null ? themeConnu(t) : null; }") && app.includes('useState(themeEnregistre)'), 'le stockage de l’écran');
   assert.ok(app.includes("if (typeof ap.theme === 'string') setLoggiaTheme(themeConnu(ap.theme));"), 'l’apparence du profil');
 });

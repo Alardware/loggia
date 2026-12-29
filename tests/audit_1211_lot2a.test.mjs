@@ -47,7 +47,9 @@ test('B1 — un cran vaut le pas de l’appareil : « − » baisse un thermosta
   assert.equal(consigneVoisine(70, -1, {}, 'F'), 69, 'en °F sans pas publié : un degré');
   const c = lire('src/cartescustom/cartes.jsx');
   assert.ok(c.includes('const vise = consigneVoisine(base, sens, a, uniteTemp(a, hass)) ?? base + sens * 0.5;'), 'la carte d’une vue perso ne suit plus le pas de l’appareil');
-  assert.equal(fois(c, 'const v = bougerConsigne(hass, id, a, base, sens); if (v != null) poseT(v);'), 2, 'la compacte ET la standard');
+  // ASSERTION MODIFIÉE (29/12, ADR 0439) : un seul geste, `bougerClimat`, pour les deux tailles ; hors du planning, il suit toujours le pas de l'appareil.
+  assert.equal(fois(c, 'const v = bougerConsigne(hass, id, att, base, sens);'), 1);
+  assert.deepEqual([fois(c, 'bougerClimat(-1)'), fois(c, 'bougerClimat(1)')], [2, 2], 'la compacte ET la standard');
   assert.ok(!c.includes('bouge(-0.5)') && !c.includes('a.temperature - .5') && !c.includes('a.temperature + .5'), 'un demi-degré en dur est revenu');
 });
 

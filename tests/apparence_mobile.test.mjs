@@ -67,17 +67,19 @@ test('la pastille « Couleur du thème » montre l’accent du thème, pas l’a
   assert.ok(APP.includes("'--o-accent', '--o-accent-rgb',"), '`--o-accent` n’est plus purgé au changement de thème');
 });
 
-test('au téléphone, les thèmes par trois — par deux sous 350 px ; ailleurs, rien ne change', () => {
+/* TEST MODIFIÉ (29/12, ADR 0440) : la carte de thème est une tuile, la même à tous les formats (themestuiles.jsx). Sur une
+ * fenêtre étroite, la grille reste par trois, par deux sous 350 px ; ce qui change là vit toujours dans ce bloc. */
+test('au téléphone, les thèmes par trois — par deux sous 350 px', () => {
   assert.ok(CSS.indexOf(DEBUT_TEL) > 0, 'le bloc des thèmes au téléphone a changé de forme');
   assert.ok(TEL.includes('.grid-par-pal { grid-template-columns: repeat(3, minmax(0, 1fr)) !important;'), 'les thèmes ne passent plus par trois au téléphone');
   assert.ok(CSS.includes('@media (max-width: 350px) { .grid-par-pal { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }'));
   assert.doesNotMatch(CSS, /\.grid-par-pal \{ grid-template-columns: 1fr/, 'une carte par rangée est revenue');
-  // La carte s'adapte : le nom sur deux lignes au plus, la coche s'efface (le liseré suffit).
-  assert.ok(TEL.includes('.o-theme-nom { white-space: normal !important;') && TEL.includes('-webkit-line-clamp: 2;'));
-  assert.ok(TEL.includes('.o-theme-ok { display: none !important; }'));
-  for (const classe of ['o-theme', 'o-theme-tete', 'o-theme-nom', 'o-theme-ok', 'o-theme-pts', 'o-theme-pt', 'o-theme-desc']) {
-    assert.ok(PAR.includes('className="' + classe + '"'), classe + ' a disparu de la carte de thème');
+  // Le nom sur deux lignes au plus, dans une tuile de cent pixels ; la coche reste, plus petite.
+  assert.ok(TEL.includes('.o-theme-nom > span { white-space: normal;') && TEL.includes('-webkit-line-clamp: 2;'));
+  assert.ok(TEL.includes('.o-theme-ok { top: -9px; right: -8px; width: 20px; height: 20px; }'));
+  const TUILES = lire('src', 'views', 'themestuiles.jsx');
+  for (const classe of ['o-theme', 'o-theme-nom', 'o-theme-ok', 'o-theme-pts', 'o-theme-pt']) {
+    assert.ok(TUILES.includes('className="' + classe + '"'), classe + ' a disparu de la tuile de thème');
+    assert.ok(CSS.includes('\n.' + classe + ' {'), classe + ' n’a plus de règle');
   }
-  // Toute règle des cartes vit dans le bloc du téléphone : l'ordinateur et la tablette gardent leurs cartes.
-  assert.doesNotMatch(CSS.replace(TEL, ''), /\.o-theme(-[a-z]+)? \{/, 'une règle des cartes de thème touche l’ordinateur ou la tablette');
 });

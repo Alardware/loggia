@@ -214,7 +214,8 @@ test('le theme vit dans son fichier, et n’est plus un morceau du monolithe', (
    * `exports_sans_client.test.mjs` la refuse. */
   // ASSERTION MODIFIÉE (ADR 0283) : App.jsx et les modules qui en sont sortis importent, ENSEMBLE, exactement ce qu'ils lisent.
   // ASSERTION MODIFIÉE (19/11) : `themeConnu`, la garde des thèmes retirés (Givre, Plum Wine, Lavande, The Projekt).
-  assert.deepEqual([...importsDe(appSeul, './theme.js')].sort(), ['LAVIS', 'SAFE_NOLOOK', 'applyTheme', 'lav', 'readLook', 'signatureHaTheme', 'themeConnu'].sort(),
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : le thème d'une maison neuve, et celui d'un écran qui n'en a jamais choisi.
+  assert.deepEqual([...importsDe(appSeul, './theme.js')].sort(), ['LAVIS', 'SAFE_NOLOOK', 'THEME_NEUF', 'applyTheme', 'lav', 'readLook', 'signatureHaTheme', 'themeConnu', 'themeDeLaMaison', 'themeEnregistre'].sort(),
     'App.jsx n’importe plus du thème exactement ce qu’il lit');
   assert.ok(!/^export function lum\(/m.test(theme), '`lum` est exporté sans client : il ne sert qu’au thème');
   assert.ok(!/^export function cssToRgb\(/m.test(theme), '`cssToRgb` est exporté sans client');
@@ -234,7 +235,8 @@ test('les thèmes bleus arrivent à la demande, et le thème se rejoue à leur a
   const liste = theme.match(/const BLEUS = \[([^\]]*)\]/);
   assert.ok(liste, 'la liste des thèmes chargés à la demande a disparu');
   const declares = [...liste[1].matchAll(/'([a-z]+)'/g)].map(m => m[1]).sort();
-  const fichier = [...bleus.matchAll(/\n {2}([a-z]+): \{/g)].map(m => m[1]).sort();
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : le fichier porte aussi les couleurs de Loggia pour sa tuile (`LOGGIA_BASE`) ; les thèmes sont dans THEMES_BLEUS.
+  const fichier = [...bleus.slice(bleus.indexOf('export const THEMES_BLEUS = {')).matchAll(/\n {2}([a-z]+): \{/g)].map(m => m[1]).sort();
   assert.deepEqual(declares, fichier,
     'BLEUS ne nomme pas les mêmes thèmes que themes-bleus.js : celui qui manque ne se chargera jamais');
 

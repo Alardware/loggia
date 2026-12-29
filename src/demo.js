@@ -1128,8 +1128,8 @@ function etatsInitiaux() {
     'sensor.velo_precision_position': s(30, { friendly_name: 'Vélo Précision de la position', device_class: 'distance', unit_of_measurement: 'm' }),
     // Son état, un mot anglais de son service : la fiche le dit dans la langue de l'écran (ADR 0423).
     'sensor.velo_etat_du_traceur': s('online', { friendly_name: 'Vélo État du traceur' }),
-    'climate.salon': s('heat', { friendly_name: 'Thermostat salon', current_temperature: 21.4, temperature: 22, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: .5 }),
-    'climate.chambre': s('off', { friendly_name: 'Thermostat chambre', current_temperature: 19.6, temperature: 19, hvac_action: 'off', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: .5 }),
+    'climate.salon': s('heat', { friendly_name: 'Thermostat salon', current_temperature: 21.4, temperature: 22, hvac_action: 'heating', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: .5, supported_features: 385 }),
+    'climate.chambre': s('off', { friendly_name: 'Thermostat chambre', current_temperature: 19.6, temperature: 19, hvac_action: 'off', hvac_modes: ['off', 'heat'], min_temp: 7, max_temp: 30, target_temp_step: .5, supported_features: 385 }),
     /* Le poêle du salon (planning de chauffe) : un thermostat pour le serveur —
      * il reçoit une consigne, le bit 1 de `supported_features` (1 + 16 + 128 +
      * 256 : consigne, préréglages, arrêt, marche) —, dont le planning n'a
@@ -1406,6 +1406,8 @@ function configDemo() {
     // mettait deux et la rangee prenait la moitie de la page.
     loggia_camdispo: { pc: '3' },
     loggia_onboarded: 1,
+    // La maison de démonstration s'ouvre comme une maison neuve : Nuit et Jour (ADR 0440).
+    loggia_theme_maison: 'nuitjour',
   };
 }
 
@@ -7983,6 +7985,8 @@ export function installerDemo(langue) {
   const mem = new Map();
   const cfg = configDemo();
   Object.keys(cfg).forEach(k => mem.set(k, JSON.stringify(cfg[k])));
+  // Dès le premier dessin, sans attendre le faux serveur ; `?theme=` passe après (main.jsx).
+  mem.set('loggia-theme', cfg.loggia_theme_maison);
   const faux = {
     getItem: (k) => (mem.has(k) ? mem.get(k) : null),
     setItem: (k, v) => { mem.set(String(k), String(v)); },

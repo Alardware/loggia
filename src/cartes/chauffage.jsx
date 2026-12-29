@@ -146,6 +146,52 @@ function repondreFenetre(ch, auPlanning) {
   dire(tr('Fenêtre ouverte : il reprendra à la fermeture'));
   return true;
 }
+/* Un cran de consigne au planning, pour la carte d'un thermostat et pour sa compacte (ADR 0439) : fenêtre ouverte, la réponse ; un
+ * VTherm, un cran de mode ; sinon la consigne visée, en reprise en main. `poser` montre l'avance, et la retire (null) au refus. */
+function reprendreConsigne(hass, id, ch, a, uT, base, d, poser) {
+  if (repondreFenetre(ch, true)) return;
+  if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d); if (m) reprendreLaMain(hass, ch, { mode: m }, () => {}); return; }
+  const vise = consigneVoisine(base, d, a, uT);
+  const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));
+  if (!p) return;
+  if (!p.ok) { commander(hass, id, 'set_temperature', vise, 'temperature'); return; } // refusée d'avance : rien ne part, et l'écran le dit
+  if (p.data.temperature === base) return;
+  poser(p.data.temperature);
+  reprendreLaMain(hass, ch, { temperature: Math.round((versCelsius(p.data.temperature, uT) - decalageEn(ch, 'C')) * 10) / 10 }, () => poser(null));
+}
+/* Le planning tient-il ce thermostat ? LA règle de sa carte : pas en « Observer sans agir », ni quand il refroidit. */
+const climatAuPlanning = (ch, etat) => !!(ch && ch.planning && !(etat && etat.simulation) && !refroidit(ch));
+/** Le − et le + d'un thermostat hors de sa carte (la compacte, ADR 0439). Rend vrai si le planning le tient : le geste est passé par
+ * le moteur, ou a eu sa réponse. Faux, l'appelant commande l'appareil, comme avant. */
+export function consigneAuPlanning(hass, id, etat, base, sens, poser) {
+  const ch = chauffageDe(etat, id);
+  if (!climatAuPlanning(ch, etat)) return false;
+  const st = hass && hass.states ? hass.states[id] : null;
+  const a = (st && st.attributes) || {};
+  if (typeof base === 'number' && Number.isFinite(base)) reprendreConsigne(hass, id, ch, a, uniteTemp(a, hass), base, sens, poser);
+  else repondreFenetre(ch, true);
+  return true;
+}
+/** La bascule d'un THERMOSTAT hors de sa carte : la mini de sa pièce, à l'Accueil (ADR 0439). La règle de `basculer`
+ * (RoomClimateCard), sans son optimiste : au planning, une reprise en main — Confort pour allumer, Arrêt pour éteindre —, et
+ * fenêtre ouverte, la réponse. Elle commandait l'appareil dans le dos du moteur : le radiateur repartait fenêtre ouverte, le moteur
+ * le recoupait, et une reprise en main restait posée sans un mot. null pour un thermostat muet, comme sur sa carte. */
+export function basculeClimat(hass, id, etat) {
+  const st = hass && hass.states ? hass.states[id] : null;
+  if (!st || estMuet(st.state)) return null;
+  const a = st.attributes || {};
+  const ch = chauffageDe(etat, id);
+  const auPlanning = climatAuPlanning(ch, etat);
+  const on = st.state !== 'off';
+  return { on, froid: st.state === 'cool' || a.hvac_action === 'cooling', onToggle: () => {
+    if (repondreFenetre(ch, auPlanning)) return;
+    if (auPlanning) { reprendreLaMain(hass, ch, { mode: on ? 'arret' : 'confort' }, () => {}); return; }
+    // Rallumer : le premier mode que l'entité connaît, le chauffage d'abord.
+    const modes = modesClimat(a, []);
+    const cible = on ? 'off' : (['heat', 'auto', 'heat_cool', 'cool'].find(mo => modes.indexOf(mo) >= 0) || 'heat');
+    commanderService(hass, id, 'climate', 'set_hvac_mode', { entity_id: id, hvac_mode: cible });
+  } };
+}
 /** La bascule d'un MODULE fil pilote hors de sa carte : la mini de sa pièce, à
  * l'Accueil (03/11 — « les radiateurs des chambres n'apparaissent pas sur les
  * cartes de l'Accueil »). La règle de `basculer` (RoomPilotCard), sans son
@@ -210,7 +256,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
   const { etat } = useEtatChauffage();
   const ch = chauffageDe(etat, id);
   // Une pompe à chaleur qui refroidit : le moteur attend, la carte commande l'appareil (audit du 19/10).
-  const auPlanning = !!(ch && ch.planning && !etat.simulation && !refroidit(ch));
+  const auPlanning = climatAuPlanning(ch, etat);
   // Le décalage de son capteur (30/10) : au planning, la carte dit et règle la consigne de la PIÈCE.
   const dec = auPlanning ? decalageEn(ch, uT) : 0;
   // Bascule optimiste, comme la lampe : arrêt ↔ le mode de marche de l'entité.
@@ -236,15 +282,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
    * préréglage passerait à « none », spec § 3.1 ; le serveur la refuse) :
    * − / + y passent d'un cran de mode — à partir de celui qu'il REÇOIT
    * (`applique`, relecture de la partie B, point c). */
-  const reprendreT = (d) => {
-    if (!reglable || repondreFenetre(ch, auPlanning)) return;
-    if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d); if (m) reprendreLaMain(hass, ch, { mode: m }, () => {}); return; }
-    const vise = consigneVoisine(target, d, a, uT);
-    const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));
-    if (!p || !p.ok || p.data.temperature === target) return;
-    setOv(p.data.temperature);
-    reprendreLaMain(hass, ch, { temperature: Math.round((versCelsius(p.data.temperature, uT) - decalageEn(ch, 'C')) * 10) / 10 }, () => setOv(null));
-  };
+  const reprendreT = (d) => { if (reglable) reprendreConsigne(hass, id, ch, a, uT, target, d, setOv); };
   /* La carte « 1a » (maquette « Cartes chauffage », tâche 10 bis A). L'état,
    * une phrase qui ne redit pas le bas de la carte (son choix du 12/10, « Ne
    * pas répéter le bas ») : au planning, jusqu'à quand (`phrasePlanning`) —

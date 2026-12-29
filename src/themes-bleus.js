@@ -33,6 +33,13 @@ const SEM_CLAIR = {
   '--o-warn': '#9a6809', '--o-warn-rgb': '154,104,9',
 };
 
+/* Les couleurs de Loggia (`''`), que ce thème prend dans index.css : ici pour sa tuile de Paramètres › Apparence seulement, qui
+ * les montre même sous un autre thème (ADR 0440). Un test les compare à la feuille. */
+export const LOGGIA_BASE = {
+  dark: { bg: '#0b101b', surface: 'rgba(21,30,46,.62)', text: '#eaf0fb', muted: '#97a3bc', border: 'rgba(255,255,255,.08)', accent: '#70a2ff' },
+  light: { bg: '#edeff3', surface: 'rgba(250,251,253,.62)', text: '#181c23', muted: '#515762', border: 'rgba(18,24,38,0.11)', accent: '#104fca' },
+};
+
 export const THEMES_BLEUS = {
   /* ── Saphir — planche « Primary Blue ».
    * Un quasi-noir #02060A éclairé d'en haut par le bleu roi (le dégradé

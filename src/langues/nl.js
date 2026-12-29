@@ -4021,7 +4021,6 @@ export default {
   'Un filet d’un pixel autour des cartes': 'Een lijn van één pixel rond de kaarten',
   'Le relief des cartes': 'Het reliëf van de kaarten',
   'Les nuages de l’Accueil bougent lentement': 'De wolken van Home bewegen langzaam',
-  'Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.': 'Negen ingebouwde thema’s en negen uit de community, elk in licht en donker.',
   'Thèmes natifs': 'Ingebouwde thema’s',
   'Thèmes de la communauté': 'Community-thema’s',
   'Accès rapide en bas de l’écran, sur tablette et téléphone.': 'Snelle toegang onderaan het scherm, op tablet en telefoon.',
@@ -5283,4 +5282,14 @@ export default {
   'Palette de couleurs': 'Kleurenpalet',
   'Continuer la saisie': 'Verder bewerken',
   // Scénarios : la fiche et le mode édition (27/12, ADR 0430) — fin
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440)
+  'Aube': 'Dageraad',
+  'Soir · thème': 'Avond',
+  'Nuit et Jour': 'Nacht en Dag',
+  'Soir et Aube': 'Avond en Dageraad',
+  'Bleu nuit, le premier thème': 'Nachtblauw, het eerste thema',
+  'Vert sombre, puis rose clair': 'Donkergroen, dan lichtroze',
+  'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Vier momenten van de dag, dan de andere thema’s, elk in licht en donker.',
+  'Autres thèmes': 'Andere thema’s',
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
 };

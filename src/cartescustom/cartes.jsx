@@ -39,7 +39,8 @@ import { tr, locale, trSens, trN } from '../i18n.js';
 import { iconeChoisie, cvEstLumiere, priseDe, useGardeSwitch, estClair, decMax, lavisCarte, SURF_CARTE, hx, useAgenda } from '../app/noyau.jsx';
 import { FicheEntete, zoneDe, FicheRangee, FicheValeur, FicheBouton, Epingles, FeuilleCalendrierContent } from '../appareils/fiches.jsx';
 import { RmBascule, RM_ICO, GlypheCarte, RM_NAME, RM_SUB, RM_BTN } from '../cartes/briques.jsx';
-import { RM_INERTE } from '../cartes/chauffage.jsx';
+import { RM_INERTE, consigneAuPlanning } from '../cartes/chauffage.jsx';
+import { useEtatChauffage, lireEtatChauffage } from '../chauffageetat.js';
 import { CarteVanne } from '../cartes/distributeur.jsx';
 import { CarteEauChaude } from '../cartes/eauborne.jsx';
 // La carte d'un traceur d'objet (ADR 0318) : chargée à la demande, elle s'abonne elle-même aux capteurs de son appareil.
@@ -278,6 +279,9 @@ function bougerConsigne(hass, id, a, base, sens) {
   const v = commander(hass, id, 'set_temperature', vise, 'temperature');
   return v != null ? v : vise;
 }
+/* Tient à jour l'état du planning pour une compacte de thermostat, qui ne le lit qu'à l'appui (ADR 0439) : à part, pour que la carte
+ * ne se redessine pas à chaque relecture du serveur, et que les autres domaines ne s'abonnent à rien. */
+function VeilleChauffage() { useEtatChauffage(); return null; }
 function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   const st = hass && hass.states ? hass.states[id] : null;
   const call = (d, s, data) => commanderService(hass, id, d, s, { entity_id: id, ...(data || {}) });
@@ -286,6 +290,15 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   const ovTRef = useRef(0);
   useEffect(() => () => clearTimeout(ovTRef.current), []);
   const poseT = (v) => { setOvT(v); clearTimeout(ovTRef.current); ovTRef.current = setTimeout(() => setOvT(null), 4000); };
+  /* − et + d'un thermostat, compacte et standard. Le planning d'abord, comme sur sa grande carte : une reprise en main, ou la
+   * réponse d'une fenêtre ouverte (ADR 0439) ; sinon un cran de l'appareil, depuis la consigne MONTRÉE (B1). */
+  const bougerClimat = (sens) => {
+    const att = (st && st.attributes) || {};
+    const base = ovT != null ? ovT : att.temperature;
+    if (consigneAuPlanning(hass, id, lireEtatChauffage().etat, base, sens, poseT)) return;
+    const v = bougerConsigne(hass, id, att, base, sens);
+    if (v != null) poseT(v);
+  };
   const dom = cvDomain(id);
   const name = label || cvName(st, id);
   /* Une PRISE (P1 ; chantier Prises, § 3.3) : la compacte garde sa disposition
@@ -476,6 +489,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
     <div className={'o-piece' + (dense ? ' o-cvdense' : '') + (dead ? ' o-panne' : '') + ' o-cvcarte'}
       style={{ position: 'relative', background: vl ? (vl.on && LAVIS ? lavisCarte(vl.couleurs.rgb, lavisLumiere(vl.bri).haut, lavisLumiere(vl.bri).bas) : SURF_CARTE) : vm ? (tm && LAVIS ? lavisCarte(tm.rgb, tm.i === vm.barre.zones.length - 1 ? .16 : .1, .03) : SURF_CARTE) : vp ? (vp.vive ? lavisCarte(vp.tp.rgb, .16) : SURF_CARTE) : vd ? (vdJoue && LAVIS ? lavisCarte(vd.teinte, vd.playing ? .16 : .08, .03) : SURF_CARTE) : vr ? (vr.travail && LAVIS ? lavisCarte(vr.teinte[0], .14, .03) : SURF_CARTE) : on && !neutre ? lavisCarte((a) => hx(teinte || 'var(--o-accent)', a)) : SURF_CARTE, border: LISERE, borderRadius: 'var(--o-radius,18px)', padding: dense ? '12px 14px' : 16, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))', opacity: dead ? .55 : 1, cursor: ouvrable ? 'pointer' : 'default', ...(dense ? { height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'center' } : {}) }}>
       {ouvrable && <Surface onClick={() => onOpen(id)} label={vr ? nomCarte(name, sousTitre, vr.panne || vr.batterie == null ? null : tr('batterie {p}\u00A0%', { p: vr.batterie })) : nomCarte(name, vm && vm.chiffre != null ? vm.chiffre + (vm.unite ? ' ' + vm.unite : '') : null, sousTitre)} />}
+      {dom === 'climate' && <VeilleChauffage />}
       <div className="o-cvrow" style={{ display: 'flex', alignItems: 'center' }}>
         <span className="o-cvpastille" style={{ background: vl ? (on ? 'rgba(' + vl.couleurs.rgb + ',.22)' : 'var(--o-s1)') : vm ? (tm ? 'rgba(' + tm.rgb + ',.16)' : 'var(--o-s1)') : vp ? (on ? 'rgba(' + vp.tp.rgb + ',.16)' : 'var(--o-s1)') : vd ? (vdJoue ? 'rgba(' + vd.teinte + ',.16)' : 'var(--o-s1)') : vr ? (vr.travail ? 'rgba(' + vr.teinte[0] + ',.18)' : 'var(--o-s1)') : on && !neutre ? (teinte ? hx(teinte, .16) : 'rgba(var(--o-accent-rgb),.16)') : 'var(--o-s1)',
           color: vl ? (on ? vl.encre : 'var(--o-text3)') : vm ? (tm ? tm.c : vm.muette ? 'var(--o-text3)' : 'var(--o-text1)') : vp ? (on ? vp.tp.col : 'var(--o-text3)') : vd ? (vd.indispo || !vd.on ? 'var(--o-text3)' : 'var(--o-text1)') : vr ? (vr.panne ? 'var(--o-text3)' : vr.travail ? vr.teinte[1] : 'var(--o-text1)') : neutre ? 'var(--o-text1)' : on ? (teinteLu || 'var(--o-accent-soft)') : 'var(--o-text3)',
@@ -550,7 +564,6 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
           // Climat : la consigne ENTRE les deux boutons, comme la maquette.
           if (dom === 'climate') {
             const base = ovT != null ? ovT : a.temperature;
-            const bouge = (sens) => { const v = bougerConsigne(hass, id, a, base, sens); if (v != null) poseT(v); };
             /* Groupe serré, ancré à droite — l'espace libre reste à gauche.
              * PLUS SERRÉ QUE LES AUTRES depuis le gabarit à deux rangées
              * (05/10) : il partage sa ligne avec l'ICÔNE, qui ne s'efface plus.
@@ -563,9 +576,9 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
             const miniClim = { ...mini, width: 30 };
             return (
               <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto', flexShrink: 0 }}>
-                <button style={miniClim} aria-label={tr('Baisser la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(-1); }}>−</button>
+                <button style={miniClim} aria-label={tr('Baisser la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bougerClimat(-1); }}>−</button>
                 <span style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 34, textAlign: 'center' }}>{base != null ? decMax(base, 1) + '°' : '—'}</span>
-                <button style={miniClim} aria-label={tr('Monter la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(1); }}>+</button>
+                <button style={miniClim} aria-label={tr('Monter la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bougerClimat(1); }}>+</button>
               </span>
             );
           }
@@ -628,12 +641,11 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
       {!dense && dom === 'climate' && !dead && (() => {
         // Le même cran et la même avance que la compacte (B1) : deux appuis rapides partent de la consigne MONTRÉE.
         const base = ovT != null ? ovT : a.temperature;
-        const bouge = (sens) => { const v = bougerConsigne(hass, id, a, base, sens); if (v != null) poseT(v); };
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
-            <button aria-label={tr('Baisser la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(-1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>−</button>
+            <button aria-label={tr('Baisser la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bougerClimat(-1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>−</button>
             <span style={{ fontSize: 15, fontWeight: 800, minWidth: 52, textAlign: 'center' }}>{base != null ? decMax(base, 1) + '°' : '—'}</span>
-            <button aria-label={tr('Monter la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bouge(1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>+</button>
+            <button aria-label={tr('Monter la consigne de {nom}', { nom: name })} onClick={(e) => { e.stopPropagation(); bougerClimat(1); }} style={{ position: 'relative', flex: 1, padding: 8, borderRadius: 10, background: 'var(--o-s1)', border: 'var(--o-bw,1px) solid var(--o-bd2)', color: 'var(--o-text)', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>+</button>
           </div>
         );
       })()}

@@ -4,7 +4,8 @@ import { useRef, useState, useEffect, useMemo, useCallback, useLayoutEffect } fr
 import { fondre, marquerLues } from '../journal.js';
 import { poserApparence, apparence, readLS, compteOrdinaire, ficheAppareil, normRooms, cfgVal } from '../state.js';
 import { pieceDeCetEcran, vueDeRetour } from '../pieceecran.js';
-import { SAFE_NOLOOK } from '../theme.js';
+import { SAFE_NOLOOK, THEME_NEUF } from '../theme.js';
+import { MOMENTS } from '../moments.jsx';
 import { healthReport } from '../health.js';
 import { CONFIG_VERSION } from '../config.js';
 import { texteRefus, estRefus } from '../refus.js';
@@ -338,9 +339,16 @@ function useReglagesEcran({ haTheme, look, setHaTheme, setLoggiaTheme, setThemeM
   /* Un GESTE écrit l'apparence (ADR 0223) ; le démarrage, jamais — sinon le
    * premier écran allumé imposerait son thème à tous ceux du profil. */
   const onMode = (m) => { setThemeMode(m); setHaTheme(''); if (!SAFE_NOLOOK) poserApparence({ mode: m, ha: '' }); };
-  const onPickTheme = (id) => { setLoggiaTheme(id); setHaTheme(''); if (!SAFE_NOLOOK) poserApparence({ theme: id, ha: '' }); };
+  // `mode` : une tuile Nuit, Soir, Aube ou Jour choisit le thème ET son clair ou foncé, en une seule écriture (ADR 0440).
+  const onPickTheme = (id, mode = null) => { setLoggiaTheme(id); setHaTheme(''); if (mode) setThemeMode(mode); if (!SAFE_NOLOOK) poserApparence({ theme: id, ha: '', ...(mode ? { mode } : null) }); };
   const onFollowHa = () => { const n = haTheme === 'FOLLOW' ? '' : 'FOLLOW'; setHaTheme(n); if (!SAFE_NOLOOK) poserApparence({ ha: n }); };
-  const toggle = () => { setHaTheme(''); setThemeMode(m => m === 'light' ? 'dark' : 'light'); }; // bouton flottant = bascule clair/foncé Loggia
+  /* Le bouton de l'en-tête : la bascule clair / foncé. Sous Nuit, Soir, Aube ou Jour (`moment`, 0 à 3), le moment suivant. */
+  const toggle = (moment = -1) => {
+    setHaTheme('');
+    if (moment < 0) { setThemeMode(m => m === 'light' ? 'dark' : 'light'); return; }
+    const [id, mode] = MOMENTS[(moment + 1) % MOMENTS.length];
+    setLoggiaTheme(id); setThemeMode(mode);
+  };
   const [navOpen, setNavOpen] = useState(() => { try { return (typeof window !== 'undefined' ? window.innerWidth : 1000) > 820; } catch { return true; } });
   /* Interface TACTILE — téléphone ET tablette, portrait comme paysage : la
    * classe `loggia-tactile` masque le bandeau du haut, met la sidebar en
@@ -621,7 +629,8 @@ function useOnboardingApp({ discovery, hass, loggiaRuntime, saveCfg, serverCfg, 
    * Assistant ordinaire n'en garderait rien : il ne le voit pas, et attend
    * qu'un administrateur l'ait fait. */
   const showOnboarding = !onboarded && loggiaRuntime.ready && !compteOrdinaire(hass);
-  const closeOnboarding = (patch) => saveCfg({ ...(patch || {}), loggia_onboarded: CONFIG_VERSION });
+  // La maison note le thème de ses débuts (ADR 0440) : ses prochains écrans s'ouvriront comme le premier.
+  const closeOnboarding = (patch) => saveCfg({ ...(patch || {}), loggia_onboarded: CONFIG_VERSION, loggia_theme_maison: THEME_NEUF });
   return { santeAccueil, showOnboarding, closeOnboarding };
 }
 

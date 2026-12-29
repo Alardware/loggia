@@ -63,5 +63,6 @@ test('F6 — le moteur pose le relief et le purge ; la fiche des Paramètres dit
   assert.ok(theme.includes("set('--o-relief', v.relief ? '1' : '');"));
   const cles = theme.slice(theme.indexOf('const THEME_KEYS = ['), theme.indexOf('const LOGGIA_PRESETS'));
   assert.ok(cles.includes("'--o-relief'"), '--o-relief resterait posé au thème suivant');
-  assert.ok(lire('src', 'views', 'parametres.jsx').includes("{ id: 'neumorphix', name: 'Neumorphix', desc: 'Doux, en relief', cols: ['#6c7ae0', '#1e2128', '#5de0d8'], opaque: true },"));
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : la fiche ne recopie plus de couleurs, la tuile les lit dans la palette.
+  assert.ok(lire('src', 'views', 'parametres.jsx').includes("{ id: 'neumorphix', name: 'Neumorphix', desc: 'Doux, en relief', opaque: true },"));
 });

@@ -87,7 +87,8 @@ test('D4a — la matière suit le thème : un thème opaque n’a ni voile ni fl
 
 test('D4a — « Verre des cartes » ne s’affiche que pour un thème en verre, aux deux formats', () => {
   const p = lire('src', 'views', 'parametres.jsx');
-  // Paramètres ne charge PAS le moteur des thèmes (il poserait ses classes avant l'heure) : la fiche du thème le dit.
+  // Paramètres ne lit PAS le moteur des thèmes : la fiche du thème dit sa matière.
+  // COMMENTAIRE MODIFIÉ (29/12, ADR 0440) : ses tuiles, elles, lisent les palettes dans theme.js, que le démarrage a déjà chargé.
   assert.ok(!/from '\.\.\/theme\.js'/.test(p), 'Paramètres importe le moteur des thèmes');
   assert.ok(p.includes("const themeEnVerre = haTheme === 'FOLLOW' || !(PRESET_META().find(x => x.id === (loggiaTheme || '')) || {}).opaque;"));
   assert.ok(p.includes("{themeEnVerre && (\n            <OptRow ici title={tr('Verre')} desc={descVerre}>"), 'à l’ordinateur');
@@ -96,9 +97,10 @@ test('D4a — « Verre des cartes » ne s’affiche que pour un thème en verre,
   const fiches = [...p.matchAll(/\{ id: '([a-z]*)', name: [^\n]*?(opaque: true)? \},/g)].filter(m => m[1]);
   // ASSERTION MODIFIÉE (19/11) : quatre thèmes retirés, il reste 14 fiches (sans compter Loggia).
   assert.ok(fiches.length >= 14, 'les fiches des thèmes ne se lisent plus : ' + fiches.length);
+  assert.match(theme, /const MOMENT = \{[^}]*matiere: 'opaque'/);
   for (const [, id, opaque] of fiches) {
     const i = theme.indexOf('\n  ' + id + ': {');
-    const dit = i >= 0 && theme.slice(i, theme.indexOf('\n  },', i)).includes("matiere: 'opaque'");
+    const dit = i >= 0 && theme.slice(i, theme.indexOf('\n  },', i)).match(/matiere: 'opaque'|\.\.\.MOMENT,/) !== null; // ASSERTION MODIFIÉE (29/12, ADR 0440) : `MOMENT`, le fonds commun de Nuit, Jour, Soir et Aube
     assert.equal(!!opaque, dit, id + ' : la fiche des Paramètres et le thème ne disent pas la même matière');
   }
 });

@@ -79,10 +79,45 @@ const THEME_KEYS = ['--o-serif', '--o-bg', '--o-bggrad', '--o-bg2', '--o-side1',
    * pouvoir les reteindre — un thème les déclare (`flux`) ou les tire de ses couleurs d'état (`fluxDesEtats`). La couleur de
    * l'ombre d'une fiche (T13) et les trois flous (T12), pour la même raison : un thème qui les pose ne les laisse pas au suivant. */
   '--o-flux-solaire', '--o-flux-panneau', '--o-flux-maison', '--o-flux-reseau', '--o-flux-ve', '--o-flux-batterie',
-  '--o-ombre-fiche', '--o-flou-carte', '--o-flou-puce', '--o-flou-fiche'];
+  '--o-ombre-fiche', '--o-flou-carte', '--o-flou-puce', '--o-flou-fiche',
+  /* L'encre posée sur l'accent et le fond plein qui la porte (ADR 0440) : Soir a un accent de sable, le blanc n'y tient pas. */
+  '--o-sur-accent', '--o-accent-plein'];
 // Thèmes natifs Loggia (créés pour Loggia, adaptés des thèmes HA fournis). Chaque preset a une variante claire + sombre,
 // pilotée par le Mode d'affichage. Forme = entrée de applyVars (bg/surface/text/accent/radius/shadow/border/font/bggrad).
-const LOGGIA_PRESETS = {
+/* Ce que Nuit, Jour, Soir et Aube ont en commun (ADR 0440) : des aplats, un filet d'un pixel, une ombre courte, une écriture droite. */
+const MOMENT = {
+  radius: '16px', borderWidth: '1px', bggrad: '', matiere: 'opaque',
+  shadow: '.3px .5px .7px rgba(0,0,0,.08), .8px 1.6px 2px -.8px rgba(0,0,0,.08), 2.1px 4.1px 5.2px -1.7px rgba(0,0,0,.08), 5px 10px 12.6px -2.5px rgba(0,0,0,.08)',
+  font: "'Figtree', 'Manrope', -apple-system, sans-serif",
+};
+export const LOGGIA_PRESETS = {
+  /* ── Nuit et Jour, Soir et Aube (29/12, ADR 0440) : quatre moments de la journée, deux thèmes. Le premier est celui d'une
+   *    maison neuve (`THEME_NEUF`, plus bas). Les moments, leur ordre et leur icône sont dans moments.jsx.
+   *    `accentPlein` : le fond d'une puce choisie, que la garde de contraste ajuste encore s'il le faut (contraste.js).
+   *    `surAccent` : ce qui s'écrit dessus quand ce n'est pas du blanc. Le premier trait est translucide : c'est lui qui
+   *    dessine les barres de défilement, un trait plein s'y voyait trop. */
+  nuitjour: {
+    dark: { ...MOMENT, bg: '#101214', surface: '#161a1d', text: '#dee4ea', muted: '#738496', border: '#22272b',
+      barre: '#161a1d', entete: '#101214', accent: '#1d7afc', accentPlein: '#1a6fe8',
+      traits: ['rgba(222,228,234,.13)', '#22272b', '#22272b'],
+      fonds: ['rgba(222,228,234,.09)', 'rgba(222,228,234,.065)', 'rgba(222,228,234,.045)', 'rgba(222,228,234,.03)'] },
+    light: { ...MOMENT, bg: '#f7f8f9', surface: '#ffffff', text: '#091e42', muted: '#626f86', border: '#e6e8ec',
+      barre: '#ffffff', entete: '#f7f8f9', accent: '#1d7afc', accentPlein: '#1a6fe8',
+      traits: ['rgba(9,30,66,.14)', '#e6e8ec', '#eef0f3'],
+      fonds: ['rgba(9,30,66,.07)', 'rgba(9,30,66,.05)', 'rgba(9,30,66,.035)', 'rgba(9,30,66,.025)'] },
+  },
+  soiraube: {
+    dark: { ...MOMENT, bg: '#151c19', surface: '#2f3834', text: '#ecd2c5', muted: '#c0ab92', border: '#424f4a',
+      barre: '#1b2320', entete: '#151c19', accent: '#c0ab92', accentPlein: '#c0ab92', surAccent: '#151c19',
+      traits: ['rgba(236,210,197,.18)', '#424f4a', '#424f4a'],
+      fonds: ['rgba(236,210,197,.1)', 'rgba(236,210,197,.07)', 'rgba(236,210,197,.05)', 'rgba(236,210,197,.035)'],
+      etats: { ok: '#93dca6', warn: '#ffd07a', warn2: '#ffb27a', bad: '#ff9a85', gold: '#ffd892', lampe: '#ffc861', purple: '#d8b4ee', cyan: '#7fd9dc', cold: '#9ccbf4' } },
+    light: { ...MOMENT, bg: '#ecd2c5', surface: '#f3e8e5', text: '#4f2733', muted: '#685844', border: '#d7c9c6',
+      barre: '#f3e8e5', entete: '#ecd2c5', accent: '#a04d66', accentPlein: '#a04d66',
+      traits: ['rgba(79,39,51,.18)', '#d7c9c6', '#e0d3d0'],
+      fonds: ['rgba(79,39,51,.09)', 'rgba(79,39,51,.065)', 'rgba(79,39,51,.045)', 'rgba(79,39,51,.03)'],
+      etats: { ok: '#46704a', warn: '#8a5a12', warn2: '#a04f1c', bad: '#a8302b', gold: '#8a5a12', lampe: '#9a6212', purple: '#7a4a78', cyan: '#2f6b6a', cold: '#3d6480' } },
+  },
   /* ── Neumorphix, refait sur sa source (audit des thèmes du 13/11, F6) : le thème « NeuMorphix » de yakidd
    *    (`themes/neumorphix.yaml`, variantes light et dark), relu le 14/11. Le néomorphisme tient à UNE règle : la carte a la
    *    couleur du fond, et seules deux ombres — une sombre en bas à droite, une claire en haut à gauche — la soulèvent.
@@ -506,7 +541,8 @@ function applyVars(root, v) {
    *   fenetre, flouFenetre   le fond et le flou de ce qui FLOTTE (une fiche, un menu de l'en-tête) quand la carte du thème est
    *                     trop transparente pour porter une fenêtre : sans eux, la surface des cartes, comme avant ;
    *   relief            `true` quand la carte a la couleur du fond PAR PRINCIPE et que ses ombres la portent (Neumorphix) :
-   *                     la garde de contraste ne l'écarte alors pas du fond (`--o-relief`, contraste.js). */
+   *                     la garde de contraste ne l'écarte alors pas du fond (`--o-relief`, contraste.js) ;
+   *   accentPlein, surAccent   le fond d'accent qui porte un texte, et ce texte quand il n'est pas blanc (ADR 0440). */
   const traits = Array.isArray(v.traits) ? v.traits : [], rempl = Array.isArray(v.fonds) ? v.fonds : [];
   const fondN = (i) => rempl[i] || rempl[rempl.length - 1] || v.border;
   set('--o-bg', v.bg); set('--o-bg2', v.bg); set('--o-side2', v.bg); set('--o-well2', v.bg);
@@ -517,6 +553,7 @@ function applyVars(root, v) {
   if (v.etats) ETATS.forEach((nom) => { const c = v.etats[nom]; if (!c) return; set('--o-' + nom, c); const rgb = cssToRgb(c); if (rgb) set('--o-' + nom + '-rgb', rgb); });
   if (v.flux) FLUX.forEach((nom) => set('--o-flux-' + nom, v.flux[nom]));
   if (v.accent) { set('--o-accent', v.accent); const rgb = cssToRgb(v.accent); if (rgb) set('--o-accent-rgb', rgb); const at = v.accentText || v.accent; set('--o-accent-soft', at); const rgbS = cssToRgb(at); if (rgbS) set('--o-accent-soft-rgb', rgbS); }
+  set('--o-accent-plein', v.accentPlein); set('--o-sur-accent', v.surAccent);
   set('--o-radius', v.radius); set('--o-shadow', v.shadow); set('--o-bw', v.borderWidth); set('--o-font', v.font); set('--o-flou', v.flou); set('--o-fenetre', v.fenetre); set('--o-flou-fenetre', v.flouFenetre); set('--o-relief', v.relief ? '1' : '');
   /* Les titres suivent le theme : un preset qui ne declare pas de serif a
    * lui prend SA police courante, sinon ses titres resteraient en
@@ -699,6 +736,10 @@ function applyLook(root, L, variante, light) {
    * application : `--o-accent` vient d'etre purge (THEME_KEYS) puis repose par
    * le theme. */
   root.style.setProperty('--o-accent-theme', getComputedStyle(root).getPropertyValue('--o-accent').trim());
+  /* L'encre de l'accent et son fond plein sont ceux de l'accent DU THÈME : une couleur choisie dans l'Apparence reprend le blanc,
+   * et la garde lui refait son fond. */
+  if (L.accent) { root.style.removeProperty('--o-sur-accent'); root.style.removeProperty('--o-accent-plein'); }
+  root.classList.toggle('loggia-encre-accent', !L.accent && !!(variante && variante.surAccent));
   if (L.accent) {
     /* Une teinte de l'Apparence peut être un jeton du thème, `var(--o-cyan)` (audit du 08/12, T14) : elle
      * est lue dans le thème posé, et c'est sa valeur qui devient l'accent — `cssToRgb` ne lit que hex et rgb. */
@@ -729,6 +770,21 @@ const BLEUS = ['saphir', 'acier'];
  * Brume je suis pas fan, enlève-le ») : sa fenêtre presque pleine reste, donnée à tous les thèmes (ADR 0400). */
 export const THEMES_RETIRES = ['givre', 'plum', 'lavande', 'projekt', 'brume'];
 export const themeConnu = (t) => (typeof t === 'string' && THEMES_RETIRES.indexOf(t) < 0 ? t : '');
+
+/* Le thème d'une maison neuve (ADR 0440) : Nuit et Jour. Une maison déjà installée garde Loggia (`''`). */
+export const THEME_NEUF = 'nuitjour';
+/** Le thème enregistré sur cet écran ; `null` quand il n'en a aucun — la maison décide alors (`themeDeLaMaison`). */
+export function themeEnregistre() {
+  if (SAFE_NOLOOK) return '';
+  try { const t = localStorage.getItem('loggia-theme'); return t != null ? themeConnu(t) : null; } catch { return null; }
+}
+/** Le thème d'un écran qui n'en a jamais choisi. Une maison le note à la fin de son premier lancement (`loggia_theme_maison`) ;
+ *  une maison installée avant ne l'a pas noté, et ses nouveaux écrans restent comme les anciens. */
+export function themeDeLaMaison(cfg) {
+  const c = cfg || {};
+  if (typeof c.loggia_theme_maison === 'string') return themeConnu(c.loggia_theme_maison);
+  return c.loggia_onboarded != null ? '' : THEME_NEUF;
+}
 let bleus = null, enRoute = null, dernierTheme = null;
 function chargerBleus() {
   if (enRoute) return;

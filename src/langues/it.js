@@ -4021,7 +4021,6 @@ export default {
   'Un filet d’un pixel autour des cartes': 'Un filo di un pixel attorno alle schede',
   'Le relief des cartes': 'Il rilievo delle schede',
   'Les nuages de l’Accueil bougent lentement': 'Le nuvole della Home si muovono lentamente',
-  'Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.': 'Nove temi nativi e nove della comunità, ognuno chiaro e scuro.',
   'Thèmes natifs': 'Temi nativi',
   'Thèmes de la communauté': 'Temi della comunità',
   'Accès rapide en bas de l’écran, sur tablette et téléphone.': 'Accesso rapido in fondo allo schermo, su tablet e telefono.',
@@ -5283,4 +5282,14 @@ export default {
   'Palette de couleurs': 'Tavolozza dei colori',
   'Continuer la saisie': 'Continua a modificare',
   // Scénarios : la fiche et le mode édition (27/12, ADR 0430) — fin
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440)
+  'Aube': 'Alba',
+  'Soir · thème': 'Sera',
+  'Nuit et Jour': 'Notte e Giorno',
+  'Soir et Aube': 'Sera e Alba',
+  'Bleu nuit, le premier thème': 'Blu notte, il primo tema',
+  'Vert sombre, puis rose clair': 'Verde scuro, poi rosa chiaro',
+  'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Quattro momenti della giornata, poi gli altri temi, ognuno chiaro e scuro.',
+  'Autres thèmes': 'Altri temi',
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
 };

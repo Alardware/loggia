@@ -61,5 +61,6 @@ test('les flèches de l’agenda ne suivent plus la largeur du titre', () => {
 test('le bouton clair / sombre montre le mode où l’on est', () => {
   const c = MONOLITHE;
   assert.ok(!c.includes('<Ico name="brightness" size={18} /></button>'), 'plus de soleil figé');
-  assert.ok(c.includes("<Ico name={ctx.light ? 'sun' : 'moon'} size={18} />"), 'soleil en clair, lune en sombre');
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : l'icône glisse de la lune au soleil, et montre aussi le soir et l'aube (tests/theme_moments_2912.test.mjs).
+  assert.ok(c.includes('<RouleauMoments moment={ctx.moment ?? -1} clair={!!ctx.light} />'), 'soleil en clair, lune en sombre');
 });

@@ -243,7 +243,8 @@ pas sur une rangée, la barre passe sur deux.
 ### 17. Une puce choisie est en bleu plein
 
 **La règle.** Toute puce choisie (navigation, filtre, onglet, mode, zone, option de menu) prend `--o-accent-fond`, avec un
-texte blanc. Une couleur qui porte un sens devient un petit repère, jamais la teinte de la puce.
+texte blanc, ou l'encre que le thème donne à son accent (`--o-sur-accent` : foncée sous Soir, dont l'accent est un sable).
+Une couleur qui porte un sens devient un petit repère, jamais la teinte de la puce.
 
 **Pourquoi.** On reconnaît « choisi » d'un coup d'œil, sous tous les thèmes et dans toutes les vues.
 
@@ -259,9 +260,10 @@ texte blanc. Une couleur qui porte un sens devient un petit repère, jamais la t
 ### 18. Jamais de couleur en dur dans un composant
 
 **La règle.** Un composant ne prend ses couleurs que dans les jetons `--o-…` du thème. Aucun `#fff`, aucun `rgb(…)` posé
-pour « faire joli ». Seule exception : le blanc sur l'accent, que la garde calcule pour qu'il se lise.
+pour « faire joli ». Seule exception : le blanc sur l'accent, que la garde calcule pour qu'il se lise. Quand ce texte est posé
+à côté du fond d'accent et pas dedans, il s'écrit `var(--o-sur-accent, #fff)`.
 
-**Pourquoi.** Une couleur en dur est juste dans un thème et fausse dans les quatorze autres.
+**Pourquoi.** Une couleur en dur est juste dans un thème et fausse dans tous les autres.
 
 **Oui.** `color: 'var(--o-text2)'`.
 **Non.** `color: '#8a8f98'`.
@@ -464,8 +466,8 @@ rangée quand trois tiennent.
 
 **Pourquoi.** Une colonne de grandes vignettes oblige à faire défiler pour comparer.
 
-**Oui.** Les thèmes de Paramètres › Apparence par trois au téléphone.
-**Non.** Quinze thèmes l'un sous l'autre.
+**Oui.** Les thèmes de Paramètres › Apparence par trois dans une fenêtre étroite ; les quatre premiers par deux au téléphone, les autres en boutons.
+**Non.** Tous les thèmes l'un sous l'autre.
 
 **Tenu par.** ADR 0051
 
@@ -1067,3 +1069,17 @@ commande, elle, ne part qu'au lâcher. Avec « Animations réduites », tout se 
 
 **Tenu par.** `src/ui.jsx` › `BottomSheet` · `src/glisser.js` › `glisserAuxPlaces` · `src/fichelumiere.jsx` › `CurseurPeint` · ADR 0431 ·
 `tests/audit_motion_2712.test.mjs`
+
+### 76. Un thème se choisit sur ses vraies couleurs
+
+**La règle.** La tuile d'un thème porte son fond, son filet, son écriture et ses pastilles, lus dans sa palette, dans la moitié claire ou foncée
+qu'on a sous les yeux. Choisie, elle prend un anneau et une coche ronde, à l'accent du thème appliqué. Cela ne vaut que pour ces tuiles : une
+puce choisie reste pleine (règle 17). Le focus du clavier garde son propre contour.
+
+**Pourquoi.** Trois points de couleur sur une carte grise ne disent pas à quoi ressemblera la maison. Et une tuile remplie de bleu pour dire
+« choisie » cacherait les couleurs qu'on vient regarder.
+
+**Oui.** « Aube » écrite en brun sur son rose, cerclée quand elle est choisie.
+**Non.** Une couleur de thème recopiée dans les réglages ; deux pastilles pareilles côte à côte.
+
+**Tenu par.** `src/views/themestuiles.jsx` › `TuilesMoments` · `src/moments.jsx` · ADR 0440 · `tests/theme_moments_2912.test.mjs`

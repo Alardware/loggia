@@ -10,6 +10,7 @@ import { Fi, REDUCE_MOTION, FlipText, FicheEntite, useCoucheRetour } from '../ui
 import { LISERE } from '../styles.js';
 import { AvatarProfil, fondProfil, initialeProfil } from './avatar.jsx';
 import { Ico } from '../icones.jsx';
+import { RouleauMoments } from '../moments.jsx';
 import { tr, locale, trN, nomProfil } from '../i18n.js';
 import { FichePrise } from '../appareils/fiches.jsx';
 import { SapinNoel } from '../sapin.jsx';
@@ -247,8 +248,8 @@ function Header() {
         {peutEditer && <button onClick={onToggleEdit} title={editMode ? tr('Quitter le mode édition') : tr('Mode édition')} style={editBtn}><Ico name="edit" size={17} /></button>}
         {/* Le mode OÙ L'ON EST (18/10) : le soleil restait dans les deux — « le bouton
           * mode sombre / clair ne change pas d'icône ». `light` est le rendu réel,
-          * thème de HA suivi compris. */}
-        <button onClick={onToggleTheme} title={tr('Changer de thème')} style={hbtn}><Ico name={ctx.light ? 'sun' : 'moon'} size={18} /></button>
+          * thème de HA suivi compris. L'icône glisse d'un moment à l'autre, de la lune au soleil (ADR 0440). */}
+        <button onClick={onToggleTheme} title={tr('Changer de thème')} style={hbtn}><RouleauMoments moment={ctx.moment ?? -1} clair={!!ctx.light} /></button>
         {/* La cloche annonce ce qu'elle porte (plan M7) : le point rouge des
           * non-lues ne se voit pas d'un lecteur d'écran, et « Notifications »
           * seul ne disait pas s'il y avait quelque chose à lire.
