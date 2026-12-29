@@ -1,6 +1,6 @@
 # 0436 — Le registre des appareils se lit à un seul endroit
 
-*28 décembre 2026 — accepté ; il complète l'ADR 0435.*
+*28 décembre 2026 — appliqué (v3.105.0) ; il complète l'ADR 0435.*
 
 ## Le problème
 

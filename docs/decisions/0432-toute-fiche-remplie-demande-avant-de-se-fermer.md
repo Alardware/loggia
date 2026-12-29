@@ -1,6 +1,6 @@
 # 0432 — Toute fiche remplie demande avant de se fermer
 
-*27 décembre 2026 — à l'essai (rien de publié) ; suite des points U25 et U38*
+*27 décembre 2026 — appliqué (v3.105.0) ; suite des points U25 et U38*
 
 *Complète l'ADR [0430](0430-en-edition-rien-ne-part-et-une-saisie-ne-se-perd-pas.md) (la fiche d'un scénario demande) et l'ADR
 [0431](0431-un-appui-ne-refait-que-ce-qui-change.md), dont elle remplace la `garde` et le `data-saisie`.*

@@ -1,6 +1,6 @@
 # 0434 — Un seul dessin à l'ouverture
 
-*28 décembre 2026 — accepté ; il complète les ADR 0276, 0396 et 0433.*
+*28 décembre 2026 — appliqué (v3.105.0) ; il complète les ADR 0276, 0396 et 0433.*
 
 ## Le problème
 

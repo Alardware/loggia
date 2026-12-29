@@ -1,6 +1,6 @@
 # 0419 — L'ambre qui remplit et l'ambre qui écrit
 
-*25 décembre 2026 — à l'essai (rien de publié) ; audit des utilisateurs du 24/12, idée C5, choisie sur images par le propriétaire*
+*25 décembre 2026 — appliqué (v3.105.0) ; audit des utilisateurs du 24/12, idée C5, choisie sur images par le propriétaire*
 
 ## Le problème
 

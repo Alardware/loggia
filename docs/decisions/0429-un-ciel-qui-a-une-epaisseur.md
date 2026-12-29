@@ -1,6 +1,6 @@
 # 0429 — Un ciel qui a une épaisseur
 
-*26 décembre 2026 — à l'essai (rien de publié)*
+*26 décembre 2026 — appliqué (v3.105.0)*
 
 *Complète les ADR 0180 (le ciel s'arrête quand personne ne regarde), 0397 (la rapidité sur les appareils lents) et
 [0428](0428-un-ciel-paisible-se-dessine-moins-souvent.md). Le ciel précédent reste : c'est le ciel « Léger », et celui des appareils qui ne

@@ -1,6 +1,6 @@
 # 0430 — En édition, rien ne part ; et une saisie ne se perd pas
 
-*27 décembre 2026 — à l'essai (rien de publié)*
+*27 décembre 2026 — appliqué (v3.105.0)*
 
 *Complète les ADR 0125 (ranger ses cartes n'est pas réservé à l'administrateur), 0417 et 0418 (l'audit du 24 décembre) et
 [0429](0429-un-ciel-qui-a-une-epaisseur.md). Aucun réglage enregistré ne change de forme.*

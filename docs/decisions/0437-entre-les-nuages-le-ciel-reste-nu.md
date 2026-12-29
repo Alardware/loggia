@@ -1,6 +1,6 @@
 # 0437 — Entre les nuages, le ciel reste nu
 
-*29 décembre 2026 — à l'essai (rien de publié)*
+*29 décembre 2026 — appliqué (v3.105.0)*
 
 *Retire une partie de l'ADR [0429](0429-un-ciel-qui-a-une-epaisseur.md) : le voile de nuages hauts.*
 

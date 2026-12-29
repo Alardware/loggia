@@ -1,6 +1,6 @@
 # 0427 — Ce qui bouge sans fin est joué par la carte graphique
 
-*26 décembre 2026 — à l'essai (rien de publié) ; trouvé en mesurant ce qui occupe une tablette lente quand personne ne la touche*
+*26 décembre 2026 — appliqué (v3.105.0) ; trouvé en mesurant ce qui occupe une tablette lente quand personne ne la touche*
 
 *Complète les ADR 0397 (la rapidité sur les appareils lents), 0398 (hors de l'écran, rien ne tourne) et
 [0425](0425-un-acces-se-voit-avant-de-se-lire.md) (ne bouge que ce qui travaille). Garde le signal de l'ADR 0048 et les icônes de

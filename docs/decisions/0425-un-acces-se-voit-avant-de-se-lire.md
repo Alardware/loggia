@@ -1,6 +1,6 @@
 # 0425 — Un accès se voit avant de se lire
 
-*26 décembre 2026 — à l'essai (rien de publié) ; points C9 et C11 de l'audit par des utilisateurs simulés du 24/12, et le choix du
+*26 décembre 2026 — appliqué (v3.105.0) ; points C9 et C11 de l'audit par des utilisateurs simulés du 24/12, et le choix du
 propriétaire du 26/12 (« Je garde la 3D »)*
 
 *Complète l'ADR [0421](0421-le-bas-des-cartes-larges.md) (les objets en 3D). Remplace les dessins au trait de l'ADR

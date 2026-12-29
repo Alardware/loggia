@@ -1,6 +1,6 @@
 # 0422 — Un collier GPS n'est pas une voiture
 
-*25 décembre 2026 — à l'essai (rien de publié) ; signalé par le propriétaire, sur une capture*
+*25 décembre 2026 — appliqué (v3.105.0) ; signalé par le propriétaire, sur une capture*
 
 *Amende l'ADR [0386](0386-la-serrure-la-voiture-la-litiere-et-la-fontaine.md), A11 : ce qui fait reconnaître une voiture.*
 

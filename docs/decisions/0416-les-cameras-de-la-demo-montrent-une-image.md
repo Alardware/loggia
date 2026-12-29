@@ -1,6 +1,6 @@
 # 0416 — Les caméras de la démo en ligne montrent une image
 
-*23 décembre 2026 — à l'essai (rien de publié) ; demande du propriétaire*
+*23 décembre 2026 — appliqué (v3.105.0) ; demande du propriétaire*
 
 *Complète l'ADR [0049](0049-la-demo-en-ligne.md).*
 

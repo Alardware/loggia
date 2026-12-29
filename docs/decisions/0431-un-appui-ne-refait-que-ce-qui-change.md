@@ -1,6 +1,6 @@
 # 0431 — Un appui ne refait que ce qui change
 
-*27 décembre 2026 — à l'essai (rien de publié) ; audit du mouvement, points U36 à U40*
+*27 décembre 2026 — appliqué (v3.105.0) ; audit du mouvement, points U36 à U40*
 
 *Complète l'ADR [0426](0426-aucune-regle-ne-surveille-le-style-de-toute-la-page.md) (aucune règle ne surveille toute la page) et l'ADR
 [0430](0430-en-edition-rien-ne-part-et-une-saisie-ne-se-perd-pas.md) (une saisie ne se perd pas).*

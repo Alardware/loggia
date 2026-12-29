@@ -1,6 +1,6 @@
 # 0426 — Aucune règle ne surveille le style de toute la page
 
-*26 décembre 2026 — à l'essai (rien de publié) ; trouvé en mesurant le mouvement de l'ADR
+*26 décembre 2026 — appliqué (v3.105.0) ; trouvé en mesurant le mouvement de l'ADR
 [0425](0425-un-acces-se-voit-avant-de-se-lire.md)*
 
 *Complète l'ADR 0397 (la rapidité sur les appareils lents). Garde le voile de nuit de l'ADR

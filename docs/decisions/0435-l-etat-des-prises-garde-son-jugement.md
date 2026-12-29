@@ -1,6 +1,6 @@
 # 0435 — L'état des prises garde son jugement
 
-*28 décembre 2026 — accepté ; il complète les ADR 0118 et 0434.*
+*28 décembre 2026 — appliqué (v3.105.0) ; il complète les ADR 0118 et 0434.*
 
 ## Le problème
 

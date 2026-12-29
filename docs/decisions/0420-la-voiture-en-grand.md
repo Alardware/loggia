@@ -1,6 +1,6 @@
 # 0420 — La voiture en grand
 
-*25 décembre 2026 — à l'essai (rien de publié) ; audit des utilisateurs du 24/12, idée C3, choisie sur images par le propriétaire*
+*25 décembre 2026 — appliqué (v3.105.0) ; audit des utilisateurs du 24/12, idée C3, choisie sur images par le propriétaire*
 
 *Revient sur deux points de l'ADR [0392](0392-la-voiture-a-sa-fiche-a-onglets.md) : le filigrane de 112 px, et le chiffre au milieu à droite.*
 

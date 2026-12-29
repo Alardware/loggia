@@ -1,6 +1,6 @@
 # 0428 — Un ciel paisible se dessine moins souvent
 
-*26 décembre 2026 — à l'essai (rien de publié) ; suite de la mesure de l'ADR 0427, qui laissait le ciel tel quel*
+*26 décembre 2026 — appliqué (v3.105.0) ; suite de la mesure de l'ADR 0427, qui laissait le ciel tel quel*
 
 *Complète les ADR 0180 (le ciel s'arrête quand personne ne regarde), 0397 (la rapidité sur les appareils lents) et
 [0427](0427-ce-qui-bouge-sans-fin-est-joue-par-la-carte-graphique.md). Ne touche ni au dessin du ciel, ni à la table des météos.*

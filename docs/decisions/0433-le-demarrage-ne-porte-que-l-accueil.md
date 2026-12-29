@@ -1,6 +1,6 @@
 # 0433 — Le démarrage ne porte que ce que l'Accueil montre
 
-*27 décembre 2026 — accepté ; il complète les ADR 0274, 0283 et 0378.*
+*27 décembre 2026 — appliqué (v3.105.0) ; il complète les ADR 0274, 0283 et 0378.*
 
 ## Le problème
 

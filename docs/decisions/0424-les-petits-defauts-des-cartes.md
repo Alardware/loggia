@@ -1,6 +1,6 @@
 # 0424 — Les petits défauts des cartes
 
-*26 décembre 2026 — à l'essai (rien de publié) ; points C6, C7, C8 et C10 de l'audit par des utilisateurs simulés du 24/12*
+*26 décembre 2026 — appliqué (v3.105.0) ; points C6, C7, C8 et C10 de l'audit par des utilisateurs simulés du 24/12*
 
 *Amende l'ADR [0202](0202-la-carte-etroite-une-grille-commune.md) (les tailles de la carte étroite) et l'audit du 10/12, H3 (le plancher
 de 11 px, qui laissait des exceptions).*

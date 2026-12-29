@@ -1,6 +1,6 @@
 # 0438 — Ce qui change sous les yeux, l'écran le suit
 
-*29 décembre 2026 — à l'essai (rien de publié) ; relecture de tout ce qui attend d'être publié*
+*29 décembre 2026 — appliqué (v3.105.0) ; relecture de tout ce qui attend d'être publié*
 
 *Complète les ADR [0417](0417-la-confiance-d-abord-panne-dite-annuler-honnete-retour.md) (« Annuler » et l'alarme),
 [0418](0418-chercher-agir-editer-lire-son-energie.md) (la fiche d'une carte),

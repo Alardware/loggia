@@ -1,6 +1,6 @@
 # 0418 — Chercher, agir, éditer, lire son énergie
 
-*24 décembre 2026 — à l'essai (rien de publié) ; audit des utilisateurs du 24/12, points U10 à U23, demandés par le propriétaire*
+*24 décembre 2026 — appliqué (v3.105.0) ; audit des utilisateurs du 24/12, points U10 à U23, demandés par le propriétaire*
 
 *Suite de l'ADR [0417](0417-la-confiance-d-abord-panne-dite-annuler-honnete-retour.md).*
 

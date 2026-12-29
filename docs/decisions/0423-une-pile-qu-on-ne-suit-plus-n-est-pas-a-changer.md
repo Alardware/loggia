@@ -1,6 +1,6 @@
 # 0423 — Une pile qu'on ne suit plus n'est pas à changer
 
-*26 décembre 2026 — à l'essai (rien de publié) ; trouvé en vérifiant l'ADR 0422, corrigé à la demande du propriétaire*
+*26 décembre 2026 — appliqué (v3.105.0) ; trouvé en vérifiant l'ADR 0422, corrigé à la demande du propriétaire*
 
 *Amende l'ADR [0250](0250-l-audit-des-capteurs-cote-serveur.md) (ce qui sort des alertes signalées) et l'ADR
 [0318](0318-un-traceur-d-objet-a-sa-carte-et-sa-popup-et-n-est-pas-une-personne.md) (l'état du traceur).*
