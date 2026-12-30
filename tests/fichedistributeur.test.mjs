@@ -112,7 +112,8 @@ test('le motif ARIA des onglets : un seul arrêt de Tab, l’actif désigne son 
     assert.ok(p, 'le panneau existe sous l’id désigné');
     assert.equal(p[1], attr(actifs[0].attrs, 'id'), 'le panneau est nommé par son onglet');
     // L'onglet choisi : bleu plein, texte blanc (règle des puces).
-    assert.match(actifs[0].attrs, /background:var\(--o-accent-fond\);color:#fff/);
+    // ASSERTION MODIFIÉE (29/12, ADR 0440) : l'encre de l'accent, blanche partout sauf sous Soir.
+    assert.match(actifs[0].attrs, /background:var\(--o-accent-fond\);color:var\(--o-sur-accent, #fff\)/);
   }
   // useId avant tout retour, la page des réglages hors du panneau.
   assert.ok(SOURCE.indexOf('const idOnglets = useId();') > 0);

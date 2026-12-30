@@ -243,7 +243,8 @@ pas sur une rangée, la barre passe sur deux.
 ### 17. Une puce choisie est en bleu plein
 
 **La règle.** Toute puce choisie (navigation, filtre, onglet, mode, zone, option de menu) prend `--o-accent-fond`, avec un
-texte blanc. Une couleur qui porte un sens devient un petit repère, jamais la teinte de la puce.
+texte blanc, ou l'encre que le thème donne à son accent (`--o-sur-accent` : foncée sous Soir, dont l'accent est un sable).
+Une couleur qui porte un sens devient un petit repère, jamais la teinte de la puce.
 
 **Pourquoi.** On reconnaît « choisi » d'un coup d'œil, sous tous les thèmes et dans toutes les vues.
 
@@ -259,9 +260,10 @@ texte blanc. Une couleur qui porte un sens devient un petit repère, jamais la t
 ### 18. Jamais de couleur en dur dans un composant
 
 **La règle.** Un composant ne prend ses couleurs que dans les jetons `--o-…` du thème. Aucun `#fff`, aucun `rgb(…)` posé
-pour « faire joli ». Seule exception : le blanc sur l'accent, que la garde calcule pour qu'il se lise.
+pour « faire joli ». Seule exception : le blanc sur l'accent, que la garde calcule pour qu'il se lise. Quand ce texte est posé
+à côté du fond d'accent et pas dedans, il s'écrit `var(--o-sur-accent, #fff)`.
 
-**Pourquoi.** Une couleur en dur est juste dans un thème et fausse dans les quatorze autres.
+**Pourquoi.** Une couleur en dur est juste dans un thème et fausse dans tous les autres.
 
 **Oui.** `color: 'var(--o-text2)'`.
 **Non.** `color: '#8a8f98'`.
@@ -464,8 +466,8 @@ rangée quand trois tiennent.
 
 **Pourquoi.** Une colonne de grandes vignettes oblige à faire défiler pour comparer.
 
-**Oui.** Les thèmes de Paramètres › Apparence par trois au téléphone.
-**Non.** Quinze thèmes l'un sous l'autre.
+**Oui.** Les thèmes de Paramètres › Apparence par trois dans une fenêtre étroite ; les quatre premiers par deux au téléphone, les autres en boutons.
+**Non.** Tous les thèmes l'un sous l'autre.
 
 **Tenu par.** ADR 0051
 
@@ -845,34 +847,36 @@ s'il le faut.
 **Pourquoi.** Une lampe restée allumée après « Lumières éteintes », une alarme restée armée après « Annulé » : on cesse de croire l'écran,
 et l'on va vérifier à la main.
 
-**Oui.** « Lumières éteintes, sauf 1 veilleuse » ; « Annulé · l'alarme reste armée », avec « Désarmer » ; « Fenêtre ouverte : il reprendra à la fermeture ».
+**Oui.** « Lumières éteintes, sauf 1 veilleuse » ; « Annulé · l'alarme reste armée · la serrure reste verrouillée », avec « Désarmer » ;
+« Fenêtre ouverte : il reprendra à la fermeture ».
 **Non.** Un « + » qui ne fait rien sans rien dire, ou « Lumières éteintes, sauf 1 veilleu… ».
 
-**Tenu par.** `src/chrome/bandeauannuler.jsx` › `BandeauAnnuler` · `src/lumieres.js` › `phraseEteintes` · ADR 0417 · `tests/confiance_2412.test.mjs`
+**Tenu par.** `src/chrome/bandeauannuler.jsx` › `BandeauAnnuler` · `src/lumieres.js` › `phraseEteintes` · `src/resteannuler.js` ›
+`restesDe` · ADR 0417, 0441 · `tests/confiance_2412.test.mjs`
 
 ### 59. Ce qui réveille tout le monde se confirme
 
 **La règle.** Déclencher une sirène demande un second appui dans les six secondes, partout où elle se commande : la carte pose la question à
-la place de son état. L'arrêter est immédiat.
+la place de son état. Un essai aussi : le bouton « Test sonore » garde son libellé et pose la question. L'arrêter est immédiat.
 
 **Pourquoi.** Un doigt posé par erreur sur une tablette murale ne doit pas réveiller la maison. Quand elle sonne, chaque appui de trop compte.
 
 **Oui.** « Déclencher la sirène ? » sous le nom, puis le second appui.
 **Non.** Une fenêtre de confirmation au milieu de l'écran, ou une confirmation pour l'éteindre.
 
-**Tenu par.** `src/confirmersirene.js` › `useQuestionSirene` · ADR 0417 · `tests/confiance_2412.test.mjs`
+**Tenu par.** `src/confirmersirene.js` › `useQuestionSirene` · ADR 0417, 0441 · `tests/confiance_2412.test.mjs`
 
 ### 60. Retour défait une chose à la fois
 
 **La règle.** Le bouton Retour du téléphone ferme ce qui est ouvert, puis revient à la page précédente, puis seulement sort. Ce qui
-s'ouvre par-dessus la page s'y déclare. Une page ouverte depuis le menu commence en haut ; par Retour, elle reprend la hauteur où on l'a laissée.
+s'ouvre par-dessus la page s'y déclare, et aussi ce qui change son mode : l'édition, une section des Paramètres. Une page ouverte depuis le menu commence en haut ; par Retour, elle reprend la hauteur où on l'a laissée.
 
 **Pourquoi.** C'est le geste le plus appris d'un téléphone. S'il quitte l'application, on perd sa place et l'on n'ose plus s'en servir.
 
 **Oui.** Une nouvelle feuille passe par `BottomSheet`, ou appelle `useCoucheRetour`.
 **Non.** Un panneau qui couvre l'écran et que Retour ignore.
 
-**Tenu par.** `src/ui.jsx` › `useCoucheRetour` · `src/retour.js` › `creerRetour` · ADR 0417 · `tests/retour_2412.test.mjs`
+**Tenu par.** `src/ui.jsx` › `useCoucheRetour` · `src/retour.js` › `creerRetour` · ADR 0417, 0441 · `tests/retour_2412.test.mjs`
 
 ### 61. Une panne se dit, et n'offre que le bouton qui marche
 
@@ -952,14 +956,15 @@ Ce que d'autres appareils publient aussi, une position, une pile, une distance, 
 ### 67. Un texte se resserre avant de rapetisser
 
 **La règle.** Aucun texte ne descend sous 11 px. Une phrase trop longue rétrécit de 12 à 11 px, puis se resserre d'au plus 0,3 px par lettre,
-puis finit en « … ». Un bouton ne cède jamais sa taille à un mot. Une exception s'écrit dans le test, avec sa raison.
+puis finit en « … ». Un bouton ne cède jamais sa taille à un mot. Un mot trop long dans une langue y reçoit une forme courte (`trCourt`).
+Une exception s'écrit dans le test, avec sa raison.
 
 **Pourquoi.** Un téléphone se lit à bout de bras. À 8 px, « Aujourd'hui » n'était plus qu'un trait gris.
 
 **Oui.** « Consigne » en 11 px entre deux boutons de 44 px, en prenant les écarts vides.
 **Non.** `clamp(8px, …)` pour faire tenir un mot français, ou un bouton réduit pour lui faire de la place.
 
-**Tenu par.** `src/index.css` › `o-gab-phrase` · ADR 0424 · `tests/petits_defauts_2612.test.mjs`
+**Tenu par.** `src/index.css` › `o-gab-phrase` · ADR 0424, 0441 · `tests/petits_defauts_2612.test.mjs`
 
 ### 68. Un appareil, un dessin
 
@@ -1067,3 +1072,17 @@ commande, elle, ne part qu'au lâcher. Avec « Animations réduites », tout se 
 
 **Tenu par.** `src/ui.jsx` › `BottomSheet` · `src/glisser.js` › `glisserAuxPlaces` · `src/fichelumiere.jsx` › `CurseurPeint` · ADR 0431 ·
 `tests/audit_motion_2712.test.mjs`
+
+### 76. Un thème se choisit sur ses vraies couleurs
+
+**La règle.** La tuile d'un thème porte son fond, son filet, son écriture et ses pastilles, lus dans sa palette, dans la moitié claire ou foncée
+qu'on a sous les yeux. Choisie, elle prend un anneau et une coche ronde, à l'accent du thème appliqué. Cela ne vaut que pour ces tuiles : une
+puce choisie reste pleine (règle 17). Le focus du clavier garde son propre contour.
+
+**Pourquoi.** Trois points de couleur sur une carte grise ne disent pas à quoi ressemblera la maison. Et une tuile remplie de bleu pour dire
+« choisie » cacherait les couleurs qu'on vient regarder.
+
+**Oui.** « Aube » écrite en brun sur son rose, cerclée quand elle est choisie.
+**Non.** Une couleur de thème recopiée dans les réglages ; deux pastilles pareilles côte à côte.
+
+**Tenu par.** `src/views/themestuiles.jsx` › `TuilesMoments` · `src/moments.jsx` · ADR 0440 · `tests/theme_moments_2912.test.mjs`

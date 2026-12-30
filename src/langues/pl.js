@@ -4097,7 +4097,6 @@ export default {
   'Un filet d’un pixel autour des cartes': 'Linia jednego piksela wokół kart',
   'Le relief des cartes': 'Wypukłość kart',
   'Les nuages de l’Accueil bougent lentement': 'Chmury na stronie głównej powoli się przesuwają',
-  'Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.': 'Dziewięć motywów wbudowanych i dziewięć od społeczności, każdy jasny i ciemny.',
   'Thèmes natifs': 'Motywy wbudowane',
   'Thèmes de la communauté': 'Motywy społeczności',
   'Accès rapide en bas de l’écran, sur tablette et téléphone.': 'Szybki dostęp na dole ekranu, na tablecie i telefonie.',
@@ -5359,4 +5358,23 @@ export default {
   'Palette de couleurs': 'Paleta kolorów',
   'Continuer la saisie': 'Kontynuuj edycję',
   // Scénarios : la fiche et le mode édition (27/12, ADR 0430) — fin
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440)
+  'Aube': 'Świt',
+  'Soir · thème': 'Wieczór',
+  'Nuit et Jour': 'Noc i Dzień',
+  'Soir et Aube': 'Wieczór i Świt',
+  'Bleu nuit, le premier thème': 'Granatowy, pierwszy motyw',
+  'Vert sombre, puis rose clair': 'Ciemna zieleń, potem jasny róż',
+  'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Cztery pory dnia, a potem pozostałe motywy, każdy jasny i ciemny.',
+  'Autres thèmes': 'Inne motywy',
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'Planning · court': 'Plan',
+  'la serrure reste verrouillée': 'zamek pozostaje zamknięty',
+  'les serrures restent verrouillées': 'zamki pozostają zamknięte',
+  'la serrure reste déverrouillée': 'zamek pozostaje otwarty',
+  'les serrures restent déverrouillées': 'zamki pozostają otwarte',
+  'la lecture ne reprend pas': 'odtwarzanie nie zostanie wznowione',
+  'la lecture continue': 'odtwarzanie trwa nadal',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };

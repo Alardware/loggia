@@ -342,7 +342,8 @@ test('en clair et en sombre : lavis du robot, onglets, lettres des barres, horlo
   // Le lavis `--rb-` prend les gris « sur lavis » (ADR 0063) : « CETTE SEMAINE » était à 3,41:1 en clair.
   assert.ok(CSS.includes('[style*="background: rgba(var(--rb-"], [style*="72%), linear-gradient(180deg,var(--o-surfA)"]'), 'le lavis du robot et du distributeur n’est pas reconnu');
   // Les onglets non choisis : le gris de texte le plus soutenu (4,24:1 en clair avec --o-text2).
-  assert.ok(COMMUNE.includes("color: actuel === id ? '#fff' : 'var(--o-text1)'"), 'onglet inactif en --o-text2');
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : l'onglet choisi prend l'encre de l'accent, blanche partout sauf sous Soir.
+  assert.ok(COMMUNE.includes("color: actuel === id ? 'var(--o-sur-accent, #fff)' : 'var(--o-text1)'"), 'onglet inactif en --o-text2');
   // Le nom sous « Réglages » : --o-text2 (4,16:1 en --o-text3).
   // ASSERTION MODIFIÉE (étape 2 IoT, 19/10 ; I25) : les barres de la semaine sont parties avec l'Historique de sa maquette — et leurs
   // lettres avec elles ; elles ne reviennent pas.

@@ -100,6 +100,7 @@ test('F7 — ce que ces thèmes posent est purgé au thème suivant ; leurs fich
   const cles = theme.slice(theme.indexOf('const THEME_KEYS = ['), theme.indexOf('const LOGGIA_PRESETS'));
   for (const k of ['--o-lampe', '--o-lampe-rgb', '--o-lampe-b', '--o-bascule-lampe', '--o-bascule-on']) assert.ok(cles.includes("'" + k + "'"), k + ' resterait posé au thème suivant');
   const p = lire('src', 'views', 'parametres.jsx');
-  assert.ok(p.includes("{ id: 'google', name: 'Google', desc: tr('Material épuré'), cols: ['#1a73e8', '#171717', '#8ab4f8'], opaque: true },"));
-  assert.ok(p.includes("{ id: 'ios', name: 'iOS', desc: 'Apple, arrondi', cols: ['#ff9409', '#2c2c2e', '#ff9f09'], opaque: true },"));
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : la fiche ne recopie plus de couleurs, la tuile les lit dans la palette.
+  assert.ok(p.includes("{ id: 'google', name: 'Google', desc: tr('Material épuré'), opaque: true },"));
+  assert.ok(p.includes("{ id: 'ios', name: 'iOS', desc: 'Apple, arrondi', opaque: true },"));
 });

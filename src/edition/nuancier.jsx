@@ -7,11 +7,13 @@
  * Rien n'est dessiné à part : chaque élément est le VRAI (styles.js, parcommun.jsx, ui.jsx). Une valeur affichée est
  * lue sur la page (getComputedStyle), après que le thème l'a posée — jamais recopiée d'une table. Rien ne pilote la
  * maison ici. */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import { Fi, Bascule, ListeChoix, Gauge, MetricTile, BottomSheet, TitreFeuille } from '../ui.jsx';
 import { puce, puceHaute, petitesCapitales, NOM_CARTE, SOUS_CARTE, ICONE_CARTE, LISERE, sectionTitle } from '../styles.js';
 import { btnPrimaire, btnSecondaire, btnDiscret, btnDanger } from '../views/parcommun.jsx';
 import { PRESET_META } from '../views/parametres.jsx';
+import { varianteDe } from '../views/themestuiles.jsx';
+import { HeaderCtx } from '../chrome/entete.jsx';
 import { lireCouleur, contraste, composer, SEUILS } from '../contraste.js';
 import { tr } from '../i18n.js';
 import { dec } from '../app/noyau.jsx';
@@ -119,6 +121,8 @@ function NuancierView({ loggiaTheme = '', themeMode = 'dark', onPickTheme = null
   const [puceOn, setPuceOn] = useState('jour');
   const [popup, setPopup] = useState(false);
   const themes = PRESET_META();
+  // La moitié affichée, clair ou foncé : la pastille d'un thème en montre l'accent.
+  const clair = !!(useContext(HeaderCtx) || {}).light;
   const courant = themes.find(p => p.id === (loggiaTheme || '')) || themes[0];
   const modes = [['dark', tr('Sombre')], ['light', tr('Clair')], ['auto', tr('Auto')]];
 
@@ -137,7 +141,7 @@ function NuancierView({ loggiaTheme = '', themeMode = 'dark', onPickTheme = null
             return (
               <button key={p.id || 'loggia'} type="button" aria-pressed={on} disabled={!onPickTheme}
                 onClick={() => onPickTheme && onPickTheme(p.id)} style={{ ...puce(on), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: p.cols[0], boxShadow: '0 0 0 1px rgba(255,255,255,.35)' }} />
+                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: '50%', background: varianteDe(p.id, clair).accent, boxShadow: '0 0 0 1px rgba(255,255,255,.35)' }} />
                 {p.name}
               </button>
             );

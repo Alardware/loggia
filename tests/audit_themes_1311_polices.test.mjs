@@ -37,9 +37,13 @@ const POLICES = {
   'Mona Sans': { graisses: '200 900', fichiers: {
     'mona-sans-latin-wght-normal.woff2': [39788, 'a59061e38c5e7e6a00aaa6b6645a220c7d9c530991167f058cc0f8575f5d5844'],
     'mona-sans-latin-ext-wght-normal.woff2': [15524, '5adec652263260d219807b036bca9fe94ab6dc2ba6d30c0d45dc6a955dac270e'] } },
+  // AJOUT (29/12, ADR 0440) : la police de Nuit et Jour, Soir et Aube, prise au même endroit, dans la même version.
+  Figtree: { graisses: '300 900', fichiers: {
+    'figtree-latin-wght-normal.woff2': [20156, '4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd'],
+    'figtree-latin-ext-wght-normal.woff2': [10280, 'bf7828e2c258cffcfa50a048ee388a36b95bc16b452e8d36fa797635dbe15965'] } },
 };
 
-test('E5 — Roboto et Mona Sans sont déclarées : latin et latin étendu, toutes les graisses, sans bloquer le texte', () => {
+test('E5 — Roboto, Mona Sans et Figtree sont déclarées : latin et latin étendu, toutes les graisses, sans bloquer le texte', () => {
   for (const [nom, p] of Object.entries(POLICES)) {
     const blocs = BLOCS.filter((b) => famille(b) === nom);
     assert.equal(blocs.length, 2, nom + ' : deux blocs attendus (latin, latin étendu)');
@@ -57,7 +61,7 @@ test('E5 — Roboto et Mona Sans sont déclarées : latin et latin étendu, tout
   }
 });
 
-test('E5 — les quatre fichiers sont là, tels que publiés', () => {
+test('E5 — les six fichiers sont là, tels que publiés', () => {
   for (const p of Object.values(POLICES)) for (const [f, [poids, empreinte]] of Object.entries(p.fichiers)) {
     const chemin = join(RACINE, 'public', 'fonts', f);
     assert.ok(existsSync(chemin), f + ' absent de public/fonts');
@@ -71,7 +75,7 @@ test('E5 — les quatre fichiers sont là, tels que publiés', () => {
 test('E5 — rien ne sort de la maison, et rien ne part avec la page', () => {
   for (const b of BLOCS) assert.match(b, /src:\s*url\(\.\/[^)/]+\.woff2\)/, 'une police doit venir du dossier de la feuille : ' + famille(b));
   assert.ok(!/url\(\s*['"]?(?:https?:)?\/\//.test(feuille), 'aucune adresse distante dans la feuille des polices');
-  /* Pas de préchargement : ces polices ne servent qu'à trois thèmes. La page n'en précharge que deux (lot14_chargement). */
+  /* Pas de préchargement : ces polices ne servent qu'aux thèmes qui les nomment, et une maison déjà installée garde le sien. La page n'en précharge que deux (lot14_chargement). */
   const page = lire('index.html');
   for (const p of Object.values(POLICES)) for (const f of Object.keys(p.fichiers)) assert.ok(!page.includes(f), f + ' ne doit pas être préchargé');
 });
@@ -81,6 +85,7 @@ test('E5 — chaque thème reçoit la police qu’il nomme en premier', () => {
     const piles = [...bloc.matchAll(/\bfont: "([^"]+)"/g)].map((m) => m[1]); assert.equal(piles.length, 2, cle + ' : une pile en sombre, une en clair'); return piles; };
   for (const p of pile('google')) assert.ok(p.startsWith("'Roboto',"), 'Google : Roboto en tête');
   for (const p of pile('material')) assert.ok(p.startsWith("'Roboto',"), 'Material : Roboto en tête');
+  assert.match(theme, /const MOMENT = \{[^}]*font: "'Figtree',/, 'Nuit et Jour, Soir et Aube : Figtree en tête'); // AJOUT (29/12, ADR 0440)
   for (const p of pile('github')) assert.ok(p.startsWith("'Mona Sans',"), 'GitHub : Mona Sans en tête');
   /* iOS : « SF Pro » n'est pas libre — la police du système, jamais une des deux embarquées. */
   for (const p of pile('ios')) assert.ok(!/Roboto|Mona Sans/.test(p), 'iOS garde la police du système');

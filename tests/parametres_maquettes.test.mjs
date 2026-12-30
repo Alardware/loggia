@@ -291,8 +291,9 @@ test('les puces de navigation choisies sont en bleu plein, texte blanc', () => {
     /* ASSERTION MODIFIÉE (chantier IoT, tâche 8, 18/10 ; I15) : les onglets d'un robot sont ceux du socle commun (`FicheOnglets`,
      * fichecommune.jsx) — les autres en --o-text1 depuis le 05/10 (4,24:1 en --o-text2, en clair).
      * ASSERTION MODIFIÉE (pastille qui coule, 26/10) : le bleu plein est porté par la pastille commune (`.rb-pastille`,
-     * fond `--o-accent-fond`, tests/pastille_onglets.test.mjs) ; le bouton ne le reprend que tant qu'elle n'est pas posée. */
-    [lire('src', 'fichecommune.jsx'), "style={{ background: actuel === id && !pastille ? 'var(--o-accent-fond)' : 'transparent', color: actuel === id ? '#fff' : 'var(--o-text1)' }}>", 'onglets d’un robot'],
+     * fond `--o-accent-fond`, tests/pastille_onglets.test.mjs) ; le bouton ne le reprend que tant qu'elle n'est pas posée.
+     * ASSERTION MODIFIÉE (29/12, ADR 0440) : le texte est l'encre de l'accent, blanche partout sauf sous Soir. */
+    [lire('src', 'fichecommune.jsx'), "style={{ background: actuel === id && !pastille ? 'var(--o-accent-fond)' : 'transparent', color: actuel === id ? 'var(--o-sur-accent, #fff)' : 'var(--o-text1)' }}>", 'onglets d’un robot'],
     [lire('src', 'views', 'systeme.jsx'), "background: x.cle === s.cle ? 'var(--o-accent-fond)' : 'transparent', color: x.cle === s.cle ? '#fff' : 'var(--o-text2)' }}>{x.nom}</button>", 'séries du Système'],
   ];
   // Puis « mets aussi les zones et modes en bleu » : plus d'exception.

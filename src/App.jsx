@@ -9,7 +9,8 @@ import { profilAppareil, retenirProfilAppareil, ficheAppareil, appareilsConnus, 
 // import direct, ce cout etait paye a CHAQUE ouverture, meme par quelqu'un qui
 // a coupe les effets. En differe, il n'est paye que si le fond s'affiche.
 // La table des conditions, elle, est de la donnee pure et reste immediate.
-import { SAFE_NOLOOK, applyTheme, readLook, signatureHaTheme, themeConnu } from './theme.js';
+import { SAFE_NOLOOK, applyTheme, readLook, signatureHaTheme, themeConnu, themeDeLaMaison, themeEnregistre } from './theme.js';
+import { momentDe } from './moments.jsx';
 // « Cet écran est-il l'un de ceux-ci ? » (ADR 0222) : rare, chargée à la demande.
 const QuestionAppareil = lazyRecharge(() => import('./views/appareils.jsx').then(m => ({ default: m.QuestionAppareil })));
 const ViewEntSheet = lazyRecharge(() => import('./views/parametres.jsx').then(m => ({ default: m.ViewEntSheet })));
@@ -34,6 +35,7 @@ import {
 
   cvId,
   onPaintReady,
+  useCoucheRetour,
   Barriere,
   Fi
 } from './ui.jsx';
@@ -767,7 +769,10 @@ export default function App() {
    * dans un effet arrivait APRÈS la première écriture (le défaut écrasait le
    * réglage au double-montage de dev, et par pure chance d'ordre en prod). */
   const [themeMode, setThemeMode] = useState(() => { try { const m = localStorage.getItem('loggia-mode'); return (m === 'light' || m === 'dark' || m === 'auto') ? m : 'dark'; } catch { return 'dark'; } }); // base Loggia : clair/foncé/auto
-  const [loggiaTheme, setLoggiaTheme] = useState(() => { if (SAFE_NOLOOK) return ''; try { const t = localStorage.getItem('loggia-theme'); return t != null ? themeConnu(t) : ''; } catch { return ''; } });     // '' = défaut Loggia ; sinon preset natif (neumorphix/google/ios)
+  /* '' = le thème Loggia ; sinon un preset (theme.js). `null` : cet écran n'a jamais eu de thème — celui de la maison, dès que sa
+   * configuration est lue (ADR 0440). D'ici là rien ne s'enregistre : l'écran garderait sinon une réponse qu'il n'a pas eue. */
+  const [themeEcran, setLoggiaTheme] = useState(themeEnregistre);
+  const loggiaTheme = themeEcran != null ? themeEcran : serverOk ? themeDeLaMaison(serverCfg) : '';
   const [haTheme, setHaTheme] = useState(() => { if (SAFE_NOLOOK) return ''; try { const h = localStorage.getItem('loggia-ha'); return h != null ? h : ''; } catch { return ''; } });           // '' = base Loggia ; 'FOLLOW' = suit HA ; sinon nom de thème HA
   const [lightMode, setLightMode] = useState(false);
   /* La vue courante survit au rechargement.
@@ -1198,7 +1203,7 @@ export default function App() {
     const run = () => setLightMode(!applyTheme({ mode: modeEff(), loggiaTheme, haTheme, look }, getHass()));
     run();
     // En safe mode, ne RIEN réécrire : les défauts affichés écraseraient le thème enregistré.
-    if (!SAFE_NOLOOK) { try { localStorage.setItem('loggia-mode', themeMode); localStorage.setItem('loggia-theme', loggiaTheme); localStorage.setItem('loggia-ha', haTheme); } catch {} }
+    if (!SAFE_NOLOOK) { try { localStorage.setItem('loggia-mode', themeMode); if (themeEcran != null || serverOk) localStorage.setItem('loggia-theme', loggiaTheme); localStorage.setItem('loggia-ha', haTheme); } catch {} }
     let mq = null;
     if (themeMode === 'auto') { try { mq = window.matchMedia('(prefers-color-scheme: light)'); mq.addEventListener('change', run); } catch { mq = null; } }
     /* Suivre HA : `hass.themes` peut charger après coup, et le thème actif
@@ -1218,7 +1223,7 @@ export default function App() {
       return () => { clearInterval(iv); if (mq) mq.removeEventListener('change', run); };
     }
     return () => { if (mq) mq.removeEventListener('change', run); };
-  }, [themeMode, loggiaTheme, haTheme, look]);
+  }, [themeMode, loggiaTheme, haTheme, look, themeEcran, serverOk]);
   // Bascule Nabu Casa automatique. Garde-fous, tous obligatoires :
   //   1. l'interrupteur est armé et une URL distante est renseignée ;
   //   2. on tourne DANS l'iframe Home Assistant (hors HA, hass est nul par construction —
@@ -1410,6 +1415,9 @@ export default function App() {
   }, [view, vuesSig, setView]);
   // Un droit retiré ferme le mode édition, comme le fait un changement de profil.
   useEffect(() => { if (!peutEditer) setEditMode(false); }, [peutEditer]);
+  /* Le bouton Retour du téléphone termine l'édition (29/12, ADR 0441), comme « Terminer » : tout est déjà enregistré, geste par geste. Il
+   * quittait la vue, et l'on retrouvait ses cartes encore en rangement. */
+  useCoucheRetour(editMode && peutEditer, () => setEditMode(false));
   const { entSheet, setEntSheet, assistantNs, assistantAttendu, assistantOuvert, setAssistantOuvert, questionVocale, setQuestionVocale, poserQuestion } = useAssistantApp({ editMode, hass, view });
   const { addUser, updateUser, deleteUser } = useComptesApp({ applyUser, haAdmin, hass, persistUsers, retirerUnProfil, userIdx, users });
 
@@ -1432,10 +1440,12 @@ export default function App() {
   useEffect(() => { if (dessin) appMontee(); }, [dessin]);
   if (!dessin) return <div style={{ minHeight: '100vh' }} />;
 
+  // Le moment affiché (Nuit, Soir, Aube, Jour) : l'icône de l'en-tête le montre ; -1 sous un autre thème.
+  const moment = haTheme === 'FOLLOW' ? -1 : momentDe(loggiaTheme, lightMode);
   return (
     <LoggiaContext.Provider value={loggiaRuntime}>
     {showOnboarding && <Suspense fallback={null}><Onboarding runtime={loggiaRuntime} veille={ambient} onVeille={onAmbient} onDone={closeOnboarding} onSkip={() => closeOnboarding(null)} /></Suspense>}
-    <HeaderCtx.Provider value={{ light: lightMode, onToggleTheme: toggle, onToggleNav: () => setNavOpen(o => !o), onNav: setView, editMode, onToggleEdit: () => setEditMode(e => !e), users, userIdx, onSwitchUser: switchUser, peutEditer, droits, notifs, onLireNotifs: lireNotifs, customViews, rooms: (cfg.rooms || []).map(r => r.room).filter(r => !estDehors(r)), lightsOn, onAssistant: assistantNs ? () => setAssistantOuvert(true) : null, onDictee: assistantNs ? poserQuestion : null, assistantAttendu, hass }}>
+    <HeaderCtx.Provider value={{ light: lightMode, moment, onToggleTheme: () => toggle(moment), onToggleNav: () => setNavOpen(o => !o), onNav: setView, editMode, onToggleEdit: () => setEditMode(e => !e), users, userIdx, onSwitchUser: switchUser, peutEditer, droits, notifs, onLireNotifs: lireNotifs, customViews, rooms: (cfg.rooms || []).map(r => r.room).filter(r => !estDehors(r)), lightsOn, onAssistant: assistantNs ? () => setAssistantOuvert(true) : null, onDictee: assistantNs ? poserQuestion : null, assistantAttendu, hass }}>
     <div key={(servi ? 'srv' : 'local') + ':' + userIdx} className={navbar ? 'o-navbar-on' : undefined} style={{ display: 'flex', minHeight: '100vh', background: fondPhotoActif ? 'transparent' : 'var(--o-bggrad, var(--o-bg))', fontFamily: 'var(--o-font)', color: 'var(--o-text)',
       // isolate : notre propre contexte d'empilement. Sans lui, le z-index
       // négatif du calque photo l'envoie sous le fond OPAQUE de tout wrapper

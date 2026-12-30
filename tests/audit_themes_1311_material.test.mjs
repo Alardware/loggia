@@ -43,7 +43,8 @@ test('F4 — la forme de Material 3 : 12 px, une bordure d’un pixel, l’ombre
     assert.ok(seg.includes(`font: "'Roboto',`), 'Roboto vient en tête');
   }
   assert.ok(!/20px|0 12px 30px|linear-gradient/.test(bloc), 'la forme d’avant est revenue');
-  assert.ok(lire('src', 'views', 'parametres.jsx').includes("{ id: 'material', name: 'Material Theme', desc: tr('Océan Material'), cols: ['#009688', '#263238', '#80cbc4'], opaque: true },"));
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : la fiche ne recopie plus de couleurs, la tuile les lit dans la palette.
+  assert.ok(lire('src', 'views', 'parametres.jsx').includes("{ id: 'material', name: 'Material Theme', desc: tr('Océan Material'), opaque: true },"));
 });
 
 test('F4 et D1a — la garde remonte les textes DANS LEUR TEINTE, et laisse l’accent, les liens et le vert de la palette en sombre', () => {

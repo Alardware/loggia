@@ -4021,7 +4021,6 @@ export default {
   'Un filet d’un pixel autour des cartes': 'Eine Linie von einem Pixel um die Karten',
   'Le relief des cartes': 'Die Plastizität der Karten',
   'Les nuages de l’Accueil bougent lentement': 'Die Wolken der Startseite ziehen langsam',
-  'Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.': 'Neun eingebaute Themes und neun aus der Community, jedes hell und dunkel.',
   'Thèmes natifs': 'Eingebaute Themes',
   'Thèmes de la communauté': 'Community-Themes',
   'Accès rapide en bas de l’écran, sur tablette et téléphone.': 'Schnellzugriff unten am Bildschirm, auf Tablet und Handy.',
@@ -5283,4 +5282,22 @@ export default {
   'Palette de couleurs': 'Farbpalette',
   'Continuer la saisie': 'Weiter bearbeiten',
   // Scénarios : la fiche et le mode édition (27/12, ADR 0430) — fin
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440)
+  'Aube': 'Morgenröte',
+  'Soir · thème': 'Abend',
+  'Nuit et Jour': 'Nacht und Tag',
+  'Soir et Aube': 'Abend und Morgenröte',
+  'Bleu nuit, le premier thème': 'Nachtblau, das erste Theme',
+  'Vert sombre, puis rose clair': 'Dunkelgrün, dann hellrosa',
+  'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Vier Tageszeiten, dann die anderen Themes, jedes hell und dunkel.',
+  'Autres thèmes': 'Weitere Themes',
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'la serrure reste verrouillée': 'das Schloss bleibt verriegelt',
+  'les serrures restent verrouillées': 'die Schlösser bleiben verriegelt',
+  'la serrure reste déverrouillée': 'das Schloss bleibt entriegelt',
+  'les serrures restent déverrouillées': 'die Schlösser bleiben entriegelt',
+  'la lecture ne reprend pas': 'die Wiedergabe geht nicht weiter',
+  'la lecture continue': 'die Wiedergabe läuft weiter',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };

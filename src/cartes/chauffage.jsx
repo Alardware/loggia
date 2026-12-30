@@ -12,7 +12,7 @@ import { LISERE } from '../styles.js';
 import { nombre } from '../format.js';
 import { commanderChauffage, useEtatChauffage, chauffageDe, refroidit } from '../chauffageetat.js';
 import { plaqueMode, estMuet, consigneVoisine, decalageEn, modeVoisin, enChauffe, phrasePlanning, consigneAtteinte, motMode, etiquetteCarte, mesureLisible, moduleMuet, modeDuModule, etatModule, couleurMode, motPreset } from '../chauffageecran.js';
-import { tr, trHA } from '../i18n.js';
+import { tr, trHA, trCourt } from '../i18n.js';
 import { LOGGIA_INDEX } from '../state.js';
 import { vanneDeLAppareil } from '../chauffageseuils.js';
 import { quandLumiere } from '../lumieres.js';
@@ -76,9 +76,9 @@ const RM_POINT = (c) => ({ width: 8, height: 8, borderRadius: '50%', flexShrink:
  * (`o-gab-etiquette`, index.css, que pose `ValeurEtiquette`) : 11 px, le
  * plancher des textes (ADR 0424). Sur une carte étroite, elle ne passe en
  * dessous que pour un mot trop large pour la place qui reste (`--o-larg`, sa
- * largeur estimée : « Harmonogram », « Programación »), et passe sur deux
- * lignes, ENTRE deux mots, si elle ne tient toujours pas, jamais sous les
- * boutons. Un mot ne se coupe jamais (revue du 14/10,
+ * largeur estimée) : `motEtiquetteCourt` l'évite dès 360 px d'écran, dans les
+ * sept langues (ADR 0441). Elle passe sur deux lignes, ENTRE deux mots, si elle
+ * ne tient toujours pas, jamais sous les boutons. Un mot ne se coupe jamais (revue du 14/10,
  * R8 : « CONSIG / NE » à 320 px) : un seul mot trop long finit en « … ». */
 // En casse de phrase (audit du 08/12, A6) : plus de capitales espacées, la graisse d'un nom.
 const RM_ETIQUETTE = (mot) => ({ fontWeight: 700, color: 'var(--o-text3)',
@@ -106,6 +106,9 @@ const phraseMuette = (st) => { const q = st ? quandLumiere(st.last_changed) : nu
 const plaqueChauffage = (o) => { const [fond, encre] = plaqueMode(o); return RM_ICO(fond, encre); };
 /* Le mot de l'étiquette sous la valeur (`etiquetteCarte`, chauffageecran.js). */
 const motEtiquette = (cle) => (cle === 'planning' ? tr('Planning') : cle === 'manuel' ? tr('Manuel') : cle === 'mode' ? tr('Mode') : tr('Consigne'));
+/* Le même, pour les 52 px d'une carte étroite (29/12, ADR 0441) : « Programación » ou « Harmonogram » n'y tenaient qu'à 8 px, et coupés.
+ * La langue qui en a besoin donne sa forme courte (« Horario », « Plan ») ; les autres, et le français, gardent le mot entier. */
+const motEtiquetteCourt = (cle) => (cle === 'planning' ? trCourt('Planning · court') : cle === 'manuel' ? trCourt('Manuel · court') : cle === 'mode' ? tr('Mode') : trCourt('Consigne · court'));
 /* La température de la pièce, en grand à droite du nom — 25 px / 800, et un
  * « ° » de 15 px un peu plus bas —, au format de la langue (« 20,9 ») ; au gris
  * doux quand le chauffage est éteint. Sans mesure lisible, rien : jamais un
@@ -145,6 +148,52 @@ function repondreFenetre(ch, auPlanning) {
   if (!auPlanning || !ch || ch.source !== 'fenetre') return false;
   dire(tr('Fenêtre ouverte : il reprendra à la fermeture'));
   return true;
+}
+/* Un cran de consigne au planning, pour la carte d'un thermostat et pour sa compacte (ADR 0439) : fenêtre ouverte, la réponse ; un
+ * VTherm, un cran de mode ; sinon la consigne visée, en reprise en main. `poser` montre l'avance, et la retire (null) au refus. */
+function reprendreConsigne(hass, id, ch, a, uT, base, d, poser) {
+  if (repondreFenetre(ch, true)) return;
+  if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d); if (m) reprendreLaMain(hass, ch, { mode: m }, () => {}); return; }
+  const vise = consigneVoisine(base, d, a, uT);
+  const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));
+  if (!p) return;
+  if (!p.ok) { commander(hass, id, 'set_temperature', vise, 'temperature'); return; } // refusée d'avance : rien ne part, et l'écran le dit
+  if (p.data.temperature === base) return;
+  poser(p.data.temperature);
+  reprendreLaMain(hass, ch, { temperature: Math.round((versCelsius(p.data.temperature, uT) - decalageEn(ch, 'C')) * 10) / 10 }, () => poser(null));
+}
+/* Le planning tient-il ce thermostat ? LA règle de sa carte : pas en « Observer sans agir », ni quand il refroidit. */
+const climatAuPlanning = (ch, etat) => !!(ch && ch.planning && !(etat && etat.simulation) && !refroidit(ch));
+/** Le − et le + d'un thermostat hors de sa carte (la compacte, ADR 0439). Rend vrai si le planning le tient : le geste est passé par
+ * le moteur, ou a eu sa réponse. Faux, l'appelant commande l'appareil, comme avant. */
+export function consigneAuPlanning(hass, id, etat, base, sens, poser) {
+  const ch = chauffageDe(etat, id);
+  if (!climatAuPlanning(ch, etat)) return false;
+  const st = hass && hass.states ? hass.states[id] : null;
+  const a = (st && st.attributes) || {};
+  if (typeof base === 'number' && Number.isFinite(base)) reprendreConsigne(hass, id, ch, a, uniteTemp(a, hass), base, sens, poser);
+  else repondreFenetre(ch, true);
+  return true;
+}
+/** La bascule d'un THERMOSTAT hors de sa carte : la mini de sa pièce, à l'Accueil (ADR 0439). La règle de `basculer`
+ * (RoomClimateCard), sans son optimiste : au planning, une reprise en main — Confort pour allumer, Arrêt pour éteindre —, et
+ * fenêtre ouverte, la réponse. Elle commandait l'appareil dans le dos du moteur : le radiateur repartait fenêtre ouverte, le moteur
+ * le recoupait, et une reprise en main restait posée sans un mot. null pour un thermostat muet, comme sur sa carte. */
+export function basculeClimat(hass, id, etat) {
+  const st = hass && hass.states ? hass.states[id] : null;
+  if (!st || estMuet(st.state)) return null;
+  const a = st.attributes || {};
+  const ch = chauffageDe(etat, id);
+  const auPlanning = climatAuPlanning(ch, etat);
+  const on = st.state !== 'off';
+  return { on, froid: st.state === 'cool' || a.hvac_action === 'cooling', onToggle: () => {
+    if (repondreFenetre(ch, auPlanning)) return;
+    if (auPlanning) { reprendreLaMain(hass, ch, { mode: on ? 'arret' : 'confort' }, () => {}); return; }
+    // Rallumer : le premier mode que l'entité connaît, le chauffage d'abord.
+    const modes = modesClimat(a, []);
+    const cible = on ? 'off' : (['heat', 'auto', 'heat_cool', 'cool'].find(mo => modes.indexOf(mo) >= 0) || 'heat');
+    commanderService(hass, id, 'climate', 'set_hvac_mode', { entity_id: id, hvac_mode: cible });
+  } };
 }
 /** La bascule d'un MODULE fil pilote hors de sa carte : la mini de sa pièce, à
  * l'Accueil (03/11 — « les radiateurs des chambres n'apparaissent pas sur les
@@ -210,7 +259,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
   const { etat } = useEtatChauffage();
   const ch = chauffageDe(etat, id);
   // Une pompe à chaleur qui refroidit : le moteur attend, la carte commande l'appareil (audit du 19/10).
-  const auPlanning = !!(ch && ch.planning && !etat.simulation && !refroidit(ch));
+  const auPlanning = climatAuPlanning(ch, etat);
   // Le décalage de son capteur (30/10) : au planning, la carte dit et règle la consigne de la PIÈCE.
   const dec = auPlanning ? decalageEn(ch, uT) : 0;
   // Bascule optimiste, comme la lampe : arrêt ↔ le mode de marche de l'entité.
@@ -236,15 +285,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
    * préréglage passerait à « none », spec § 3.1 ; le serveur la refuse) :
    * − / + y passent d'un cran de mode — à partir de celui qu'il REÇOIT
    * (`applique`, relecture de la partie B, point c). */
-  const reprendreT = (d) => {
-    if (!reglable || repondreFenetre(ch, auPlanning)) return;
-    if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d); if (m) reprendreLaMain(hass, ch, { mode: m }, () => {}); return; }
-    const vise = consigneVoisine(target, d, a, uT);
-    const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));
-    if (!p || !p.ok || p.data.temperature === target) return;
-    setOv(p.data.temperature);
-    reprendreLaMain(hass, ch, { temperature: Math.round((versCelsius(p.data.temperature, uT) - decalageEn(ch, 'C')) * 10) / 10 }, () => setOv(null));
-  };
+  const reprendreT = (d) => { if (reglable) reprendreConsigne(hass, id, ch, a, uT, target, d, setOv); };
   /* La carte « 1a » (maquette « Cartes chauffage », tâche 10 bis A). L'état,
    * une phrase qui ne redit pas le bas de la carte (son choix du 12/10, « Ne
    * pas répéter le bas ») : au planning, jusqu'à quand (`phrasePlanning`) —
@@ -282,6 +323,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
   const motDuMode = !parMode ? null : mort ? '—' : fenetre ? (motMode(ch.applique || ch.mode) || '—') : motMode('arret');
   const cleEtiquette = etiquetteCarte({ consigne: true, auPlanning, source: auPlanning ? ch.source : null, eteint });
   const etiquette = motEtiquette(cleEtiquette);
+  const court = motEtiquetteCourt(cleEtiquette);
   const etiquetteDite = cleEtiquette === 'planning' || cleEtiquette === 'manuel';
   /* Plus de `role="button"` autour de l'interrupteur et des − / + (lot 13 de
    * l'audit du 03/10, ADR 0074) : la fiche s'ouvre par la surface, nommée de
@@ -327,7 +369,7 @@ function RoomClimateCard({ id, hass, onOpen, label = null }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--o-pas-ecart, 8px)', marginTop: 'auto', paddingTop: 'var(--o-pied-haut, 14px)', '--o-mot': motLePlusLong(parMode ? motDuMode : consigne) }}>
         <button aria-label={tr('Baisser la consigne de {nom}', { nom })} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(-0.5); else setT(-0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="minus-small" size={16} /></button>
         {/* Le mot d'un mode s'écrit plein, comme celui d'un module ; la consigne d'un thermostat éteint, effacée. */}
-        <ValeurEtiquette valeur={parMode ? motDuMode : consigne} dit={parMode ? tr('Mode') : tr('Consigne')} etiquette={etiquette} lue={etiquetteDite}
+        <ValeurEtiquette valeur={parMode ? motDuMode : consigne} dit={parMode ? tr('Mode') : tr('Consigne')} etiquette={etiquette} court={court} lue={etiquetteDite}
           long={parMode && motLong(motDuMode)} couleur={parMode || !eteint ? 'var(--o-text)' : 'var(--o-text3)'} />
         <button aria-label={tr('Monter la consigne de {nom}', { nom })} disabled={!reglable} onClick={(e) => { e.stopPropagation(); if (auPlanning) reprendreT(0.5); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(reglable ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>
       </div>
@@ -424,16 +466,17 @@ const motLePlusLong = (mot) => String(mot).split(/\s+/).reduce((n, m) => Math.ma
  * décide (`lue` : Planning, Manuel). Leurs tailles vivent dans la feuille (`o-gab-valeur`, `o-gab-etiquette`) : celles de la maquette
  * sur une carte large ; sur une carte étroite, elles rétrécissent d'après la place qui reste et leur longueur, et l'étiquette passe en
  * minuscules. Un mot ne se coupe jamais : il passe à la ligne entre deux mots, sinon il finit en « … ». `long` : un mot de mode trop
- * long, qui efface l'étiquette d'une carte étroite (`data-long`). `point` : ce qui précède la valeur (le point d'un mode). Jamais
+ * long, qui efface l'étiquette d'une carte étroite (`data-long`). `court` : l'étiquette d'une carte étroite, quand la langue en a une plus courte. `point` : ce qui précède la valeur (le point d'un mode). Jamais
  * positionnée : un appui sur elle ouvre la fiche. */
-function ValeurEtiquette({ valeur, dit = null, etiquette, lue = false, long = false, point = null, couleur = 'var(--o-text)', kwh = false }) {
+function ValeurEtiquette({ valeur, dit = null, etiquette, court = etiquette, lue = false, long = false, point = null, couleur = 'var(--o-text)', kwh = false }) {
   return (
     <div style={kwh ? { ...RM_VALEUR, textAlign: 'right' } : RM_VALEUR_PAS}>
       <div style={{ ...RM_VALEUR_LIGNE, ...(kwh ? { justifyContent: 'flex-end' } : null), color: couleur }}>
         {point}
         <span className="o-gab-valeur" data-kwh={kwh ? '' : undefined} style={MOT_MODE(valeur)}>{dit != null && <span className="o-vh">{dit + ' '}</span>}{valeur}</span>
       </div>
-      <div aria-hidden={lue ? undefined : 'true'} className="o-gab-etiquette" data-long={long ? '' : undefined} style={RM_ETIQUETTE(etiquette)}>{etiquette}</div>
+      <div aria-hidden={lue ? undefined : 'true'} className="o-gab-etiquette" data-long={long ? '' : undefined} style={RM_ETIQUETTE(court)}>
+        {court === etiquette ? etiquette : <><span className="o-seul-large">{etiquette}</span><span className="o-seul-etroit">{court}</span></>}</div>
     </div>
   );
 }
@@ -603,6 +646,7 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
    * d'écran devant la valeur (`o-vh`) : l'étiquette ne les répète pas. */
   const cleEtiquette = etiquetteCarte({ consigne: !estModule, auPlanning, source: auPlanning ? ch.source : null, eteint });
   const etiquette = motEtiquette(cleEtiquette);
+  const court = motEtiquetteCourt(cleEtiquette);
   const etiquetteDite = cleEtiquette === 'planning' || cleEtiquette === 'manuel';
   const piece = mesureLisible(z.current);
   return (
@@ -641,7 +685,7 @@ function RoomPilotCard({ zone, hass, onOpen, titre = null }) {
         {/* Le point du mode ne s'écrit que pour la carte large : la plaque de l'icône porte déjà sa couleur. Un mot de plus de 13 lettres
           * (« Frost protection », « Ochrona przed zamarzaniem ») tient sur deux lignes ou plus d'une carte étroite : son étiquette s'y efface
           * (`motLong`, `data-long`), la rangée garde ses 44 px. */}
-        <ValeurEtiquette valeur={estModule ? motDuMode : consigne} dit={estModule ? tr('Mode') : tr('Consigne')} etiquette={etiquette} lue={etiquetteDite}
+        <ValeurEtiquette valeur={estModule ? motDuMode : consigne} dit={estModule ? tr('Mode') : tr('Consigne')} etiquette={etiquette} court={court} lue={etiquetteDite}
           long={estModule && motLong(motDuMode)} couleur={estModule || !eteint ? 'var(--o-text)' : 'var(--o-text3)'}
           point={estModule && !mort && motMode(mode) ? <span aria-hidden="true" className="o-chauffage-point o-seul-large" style={RM_POINT(couleurMode(mode))} /> : null} />
         <button aria-label={estModule ? tr('Mode plus chaud pour {nom}', { nom }) : tr('Monter la consigne de {nom}', { nom })} disabled={!monte} onClick={(e) => { e.stopPropagation(); if (estModule) ordonner(plus); else setT(0.5); }} className="o-rmbtn" style={{ ...RM_BTN, ...RM_PAS, ...(monte ? null : RM_INERTE) }}><Fi i="plus-small" size={16} /></button>

@@ -39,8 +39,9 @@ const TOUS = REGLES.map(r => tenuPar(r.texte)).join('\n');
 // ASSERTION MODIFIÉE (26/12, ADR 0429) : 70 -> 71, ce qui est posé sur le ciel se lit à toute heure.
 // ASSERTION MODIFIÉE (27/12, ADR 0430) : 71 -> 73, « en édition, rien ne part » et « ce qu'on a saisi ne se perd pas d'un geste à côté ».
 // ASSERTION MODIFIÉE (27/12, ADR 0431) : 73 -> 75, un appui répond tout de suite ; le geste se voit pendant qu'on le fait.
-test('le guide compte ses 75 règles, dans l’ordre, chacune complète', () => {
-  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 75 }, (_, i) => i + 1));
+// ASSERTION MODIFIÉE (29/12, ADR 0440) : 75 -> 76, un thème se choisit sur ses vraies couleurs.
+test('le guide compte ses 76 règles, dans l’ordre, chacune complète', () => {
+  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 76 }, (_, i) => i + 1));
   for (const { n, texte } of REGLES) {
     for (const partie of ['**La règle.**', '**Pourquoi.**', '**Oui.**', '**Non.**', '**Tenu par.**']) {
       assert.ok(texte.includes(partie), `règle ${n} : il manque ${partie}`);

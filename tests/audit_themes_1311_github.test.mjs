@@ -69,7 +69,8 @@ test('F3 — ces couleurs tiennent leurs seuils : la garde laisse le texte et l�
   }
 });
 
-test('F3 — la fiche des Paramètres dit que le thème est plein, et montre son accent', () => {
+test('F3 — la fiche des Paramètres dit que le thème est plein', () => {
   const p = lire('src', 'views', 'parametres.jsx');
-  assert.ok(p.includes("{ id: 'github', name: 'GitHub', desc: tr('Sobre, façon GitHub'), cols: ['#4493f8', '#0d1117', '#3fb950'], opaque: true },"));
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : la fiche ne recopie plus de couleurs, la tuile les lit dans la palette.
+  assert.ok(p.includes("{ id: 'github', name: 'GitHub', desc: tr('Sobre, façon GitHub'), opaque: true },"));
 });

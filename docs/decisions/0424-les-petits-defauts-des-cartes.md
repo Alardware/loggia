@@ -1,6 +1,6 @@
 # 0424 — Les petits défauts des cartes
 
-*26 décembre 2026 — appliqué (v3.105.0) ; points C6, C7, C8 et C10 de l'audit par des utilisateurs simulés du 24/12*
+*26 décembre 2026 — appliqué (v3.105.0) ; points C6, C7, C8 et C10 de l'audit d'usage de la démo du 24/12*
 
 *Amende l'ADR [0202](0202-la-carte-etroite-une-grille-commune.md) (les tailles de la carte étroite) et l'audit du 10/12, H3 (le plancher
 de 11 px, qui laissait des exceptions).*
@@ -41,7 +41,7 @@ Quatre défauts qui se mesurent, sans rien redessiner :
 ## Écarté
 
 - **Une échelle de CO₂ en deux pentes** : 538 et 612 ppm se seraient séparés davantage, mais une jauge dont le pas change ment sur les écarts.
-- **Réduire les boutons − et +** pour faire tenir « Consigne » : le propriétaire veut des boutons entiers (12/10).
+- **Réduire les boutons − et +** pour faire tenir « Consigne » : les boutons restent entiers (décidé le 12/10).
 - **Passer la phrase sur deux lignes** : la hauteur de la carte n'en a pas la place.
 - **Le portail et la porte de garage** gardent la même icône : leur dessin est le point C9, montré en images avant d'être écrit.
 

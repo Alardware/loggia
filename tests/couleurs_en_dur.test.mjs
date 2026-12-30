@@ -36,7 +36,7 @@ const PLAFONDS = {
   // et la pastille Ko-fi, qui garde son dessin (sa règle).
   // 64 depuis Prisme : sa pastille d'aperçu apporte ses trois couleurs, comme celle de chaque thème.
   // 52 depuis le 19/11 : quatre thèmes retirés (Givre, Plum Wine, Lavande, The Projekt), trois couleurs chacun.
-  'views/parametres.jsx': 49, // ASSERTION MODIFIÉE (audit du 09/12) : trois couleurs résorbées par le lot A.
+  'views/parametres.jsx': 4, // ASSERTION MODIFIÉE (29/12, ADR 0440) : les fiches des thèmes ne recopient plus leurs couleurs (49 avant).
   // Les dégradés de décor de l'Accueil et les teintes de la galerie, sortis d'App.jsx avec eux (ADR 0283).
   'accueil/briques.jsx': 10,
   // (`cartescustom/galerie.jsx` : le fond de la carte caméra lit `--o-well2` depuis l'audit du 08/12, C18 — plus de plafond.)

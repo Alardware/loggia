@@ -155,7 +155,11 @@ export function QuiConsomme({ hass, EN = {}, prixHa = [], tour = 0, etroit = fal
   const devise = (hass && hass.config && hass.config.currency) || 'EUR';
   let classe = null;
   if (lu.cur) {
-    const prixFixe = prixParHeure(connexionsHeures(tarifs, lu.cur));
+    /* Les compteurs de la période d'AVANT aussi (29/12, ADR 0441) : sur un seul jour, une heure entièrement au soleil n'a que la veille pour
+     * dire son tarif (`prixParHeure`). Ils sont déjà lus. */
+    const compteurs = { ...lu.cur };
+    for (const { compteur: c } of tarifs) if (c && lu.prev && lu.prev[c]) compteurs[c] = [...lu.prev[c], ...(lu.cur[c] || [])];
+    const prixFixe = prixParHeure(connexionsHeures(tarifs, compteurs));
     const moyennes = dynamique ? new Map((lu.cur[dynamique] || []).filter(x => typeof x.mean === 'number').map(x => [typeof x.start === 'number' ? x.start : Date.parse(x.start), x.mean])) : null;
     const prixDe = moyennes && moyennes.size ? (t) => (moyennes.has(t) ? moyennes.get(t) : num(dynamique)) : prixFixe;
     const coutDe = (m) => { if (!prixDe || !m || !m.size) return null; let c = 0; for (const [t, v] of m) c += Math.max(0, v) * prixDe(t); return c; };

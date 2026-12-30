@@ -5,14 +5,18 @@
  * que volontairement. Le module ne remonte jamais vers App.jsx — un cycle
  * ramenerait le monolithe entier dans ce morceau et annulerait le decoupage.
  */
-import { useState, useEffect, useRef, useMemo, useId, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useId, useCallback, useContext } from 'react';
 import { puce, etiquette, ICONE_VUE_PERSO } from '../styles.js';
 import { AvatarProfil, fondProfil, initialeProfil } from '../chrome/avatar.jsx';
+import { HeaderCtx } from '../chrome/entete.jsx';
+import { TuilesMoments, TuilesThemes } from './themestuiles.jsx';
+import { MOMENTS, momentDe } from '../moments.jsx';
 import { AppareilsReglages } from './appareils.jsx';
 import { appareilsConnus, ficheAppareil } from '../state.js';
 import { evenementsPorte, sonnetteEnGrand, CLE_SONNETTE_GRAND } from '../evenement.js';
 import {
-  Fi, LOOK_DEF, HIDDEN_VIEWS, readViewsCfg, writeViewsCfg, cl_hexRgb, RondBascule, ListeChoix, ChampSuggere, CroixFeuille, NomFeuille, alerter
+  Fi, LOOK_DEF, HIDDEN_VIEWS, readViewsCfg, writeViewsCfg, RondBascule, ListeChoix, ChampSuggere, CroixFeuille, NomFeuille, alerter,
+  useCoucheRetour
 } from '../ui.jsx';
 import {
   cfgVal, cfgSet, getHass, loggiaEnt, LOGGIA_CFG, LOGGIA_RESOLVED, LOGGIA_INDEX, enHaids, plateformeDe, voisinsDe, medCompanion,
@@ -242,28 +246,30 @@ function installationReelle() {
   };
 }
 
-// Cartes du sélecteur de thème Loggia ('' = défaut). cols = [accent, fond, accent2] pour l'aperçu.
+// Les thèmes proposés ('' = Loggia). Leurs couleurs ne se recopient pas ici : la tuile les lit dans les palettes (themestuiles.jsx).
 /* Une FONCTION, pas une table.
  *
  * Evaluee a l'import, cette liste figeait ses libelles dans la langue du
  * demarrage. C'est ce qui obligeait a recharger la page apres un changement de
  * langue. Appelee au rendu, elle se dit dans la langue du moment. */
 export const PRESET_META = () => [
-  { id: '', name: 'Loggia', desc: tr('Thème par défaut'), cols: ['#4f8cff', '#0b101b', '#6ea8ff'] },
-  { id: 'neumorphix', name: 'Neumorphix', desc: 'Doux, en relief', cols: ['#6c7ae0', '#1e2128', '#5de0d8'], opaque: true },
-  { id: 'google', name: 'Google', desc: tr('Material épuré'), cols: ['#1a73e8', '#171717', '#8ab4f8'], opaque: true },
-  { id: 'ios', name: 'iOS', desc: 'Apple, arrondi', cols: ['#ff9409', '#2c2c2e', '#ff9f09'], opaque: true },
-  { id: 'frosted', name: 'Frosted Glass', desc: tr('Verre dépoli, flou'), cols: ['#6a74d3', '#1a2540', '#bcc8f0'] },
-  { id: 'onedark', name: 'One Dark Pro', desc: "L'esprit Atom", cols: ['#61afef', '#282c34', '#98c379'], opaque: true },
-  { id: 'dracula', name: 'Dracula', desc: 'Violet vampirique', cols: ['#bd93f9', '#282a36', '#ff79c6'], opaque: true },
-  { id: 'github', name: 'GitHub', desc: tr('Sobre, façon GitHub'), cols: ['#4493f8', '#0d1117', '#3fb950'], opaque: true },
-  { id: 'tokyo', name: 'Tokyo Night', desc: tr('Néon nocturne'), cols: ['#7aa2f7', '#1a1b26', '#bb9af7'], opaque: true },
-  { id: 'material', name: 'Material Theme', desc: tr('Océan Material'), cols: ['#009688', '#263238', '#80cbc4'], opaque: true },
-  { id: 'nightowl', name: 'Night Owl', desc: 'Nuit profonde', cols: ['#82aaff', '#011627', '#c792ea'], opaque: true },
-  { id: 'atrium', name: 'Atrium', desc: tr('A plat, sans ombre'), cols: ['#5b8cff', '#050609', '#2dd4bf'] },
-  { id: 'prisme', name: 'Prisme', desc: tr('Verre, halo, tonal'), cols: ['#94bdff', '#05070d', '#3ddc97'] },
-  { id: 'saphir', name: 'Saphir', desc: tr('Bleu roi sur nuit profonde'), cols: ['#24428f', '#02060a', '#63a7d4'] },
-  { id: 'acier', name: 'Acier', desc: tr('Gris bleutés, sobre'), cols: ['#4e6a83', '#10161c', '#b7c6d3'] },
+  { id: '', name: 'Loggia', desc: tr('Bleu nuit, le premier thème') },
+  { id: 'nuitjour', name: tr('Nuit et Jour'), desc: tr('Thème par défaut'), opaque: true },
+  { id: 'soiraube', name: tr('Soir et Aube'), desc: tr('Vert sombre, puis rose clair'), opaque: true },
+  { id: 'neumorphix', name: 'Neumorphix', desc: 'Doux, en relief', opaque: true },
+  { id: 'google', name: 'Google', desc: tr('Material épuré'), opaque: true },
+  { id: 'ios', name: 'iOS', desc: 'Apple, arrondi', opaque: true },
+  { id: 'frosted', name: 'Frosted Glass', desc: tr('Verre dépoli, flou') },
+  { id: 'onedark', name: 'One Dark Pro', desc: "L'esprit Atom", opaque: true },
+  { id: 'dracula', name: 'Dracula', desc: 'Violet vampirique', opaque: true },
+  { id: 'github', name: 'GitHub', desc: tr('Sobre, façon GitHub'), opaque: true },
+  { id: 'tokyo', name: 'Tokyo Night', desc: tr('Néon nocturne'), opaque: true },
+  { id: 'material', name: 'Material Theme', desc: tr('Océan Material'), opaque: true },
+  { id: 'nightowl', name: 'Night Owl', desc: 'Nuit profonde', opaque: true },
+  { id: 'atrium', name: 'Atrium', desc: tr('A plat, sans ombre') },
+  { id: 'prisme', name: 'Prisme', desc: tr('Verre, halo, tonal') },
+  { id: 'saphir', name: 'Saphir', desc: tr('Bleu roi sur nuit profonde') },
+  { id: 'acier', name: 'Acier', desc: tr('Gris bleutés, sobre') },
 ];
 // Luminance 0..1 d'une couleur (hex/rgb) → choix sombre/clair
 
@@ -937,7 +943,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
  * est repris par `readLook`. L'ambre n'a pas de jeton à lui. */
 const ACCENTS = [['', 'Du thème'], ['var(--o-cyan)', 'Cyan'], ['var(--o-purple)', 'Violet'], ['#f5a524', 'Ambre'], ['var(--o-bad)', 'Rouge']];
 /* Givre, Plum Wine, Lavande et The Projekt sont retirés depuis le 19/11 (sa demande) : voir `THEMES_RETIRES` (theme.js). */
-const NATIFS = ['', 'prisme', 'saphir', 'acier', 'atrium', 'ios', 'google', 'neumorphix'];
+const NATIFS = ['nuitjour', 'soiraube', '', 'prisme', 'saphir', 'acier', 'atrium', 'ios', 'google', 'neumorphix'];
 const COMMU = ['frosted', 'onedark', 'dracula', 'github', 'tokyo', 'nightowl', 'material'];
 
 function ParPreview({ themeMode, loggiaTheme = '', hass, userName = '', look = LOOK_DEF, collante = false, cartesSeules = false }) {
@@ -2207,6 +2213,23 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   /* Au téléphone, pas de sommaire ni de bouton retour (maquette v4) : des
    * onglets en puces, et la page s'ouvre sur Apparence. */
   const tab = !avecRail && tabEtat === 'hub' ? 'apparence' : tabEtat;
+  /* Le bouton Retour du téléphone sort de la section (29/12, ADR 0441), puis des Paramètres : il revient à la page d'ouverture, le sommaire
+   * ou, au téléphone, Apparence — d'un coup, quel que soit le nombre de sections visitées. Une section où l'on est arrivé d'ailleurs
+   * (Ctrl+K, le pont Zigbee, une page rechargée) EST la page d'ouverture : Retour y ramène là d'où l'on vient. */
+  const racineTab = avecRail ? 'hub' : 'apparence';
+  const arrivee = useRef(tab);
+  const parRetour = useRef(false);
+  useEffect(() => {
+    if (tab === racineTab) arrivee.current = 'hub';
+    if (!parRetour.current) return;
+    parRetour.current = false;
+    try {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      const puce = racineRef.current && racineRef.current.querySelector('nav [aria-current="page"]');
+      if (puce) puce.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } catch { /* un vieux moteur */ }
+  }, [tab, racineTab]);
+  useCoucheRetour(tab !== racineTab && tab !== arrivee.current, () => { parRetour.current = true; setTab(arrivee.current); });
   /* Le focus suit la section (audit du 03/10). La tuile du sommaire et le
    * retour « ‹ Paramètres » disparaissent avec l'écran qu'ils quittent : le
    * focus tombait sur <body>, et la tabulation repartait du haut de la page.
@@ -2298,6 +2321,8 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
   /* L'onglet de départ (audit du 12/11, B18) : la liste écrite ici avait oublié Projekt, Saphir, Acier et Givre, arrivés
    * après elle — Apparence s'ouvrait sur « Communauté », sans aucune carte cochée. On lit `COMMU` ; tout le reste, thème
    * inconnu compris, ouvre sur Natifs. */
+  // Clair ou foncé tel qu'on le voit (mode Auto, thème de Home Assistant) : les tuiles des thèmes montrent la même moitié.
+  const clairVu = !!(useContext(HeaderCtx) || {}).light;
   const [themeTab, setThemeTab] = useState(() => (COMMU.indexOf(loggiaTheme || '') >= 0 ? 'commu' : 'natifs'));
   const writeHaCfg = (c) => { try { localStorage.setItem('loggia_haCfg', JSON.stringify(c)); } catch {} };
   const toggleFallback = () => setHaDraft(d => { const n = { ...d, fallback: !d.fallback }; writeHaCfg(n); return n; });
@@ -2996,7 +3021,9 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
          * et sa phrase changent. */
         const notFollow = haTheme !== 'FOLLOW';
         const ids = themeTab === 'natifs' ? NATIFS : COMMU;
-        const themeList = ids.map(id => PRESET_META().find(x => x.id === id)).filter(Boolean);
+        // Nuit et Jour, Soir et Aube ont leurs quatre tuiles à eux, en tête (`TuilesMoments`).
+        const themeList = ids.filter(id => !MOMENTS.some(([t]) => t === id)).map(id => PRESET_META().find(x => x.id === id)).filter(Boolean);
+        const tuiles = { theme: loggiaTheme || '', clair: clairVu, suivi: !notFollow, onPick: onPickTheme };
         const veille = !!ambient;
         const nuitOn = nuit === 'soleil';
         const discret = { fontSize: 12, fontWeight: 700, color: 'var(--o-text3)', whiteSpace: 'nowrap' };
@@ -3007,33 +3034,11 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
           <Panneau titre={tr('Thème')}
             desc={themeTab === 'natifs' ? tr('Les thèmes de Loggia, chacun en clair et en foncé.') : tr('Des thèmes partagés par la communauté.')}
             droite={<Seg label={tr('Collection de thèmes')} value={themeTab} opts={[['natifs', tr('Natifs')], ['commu', tr('Communauté')]]} onPick={setThemeTab} />}>
-            {/* Chaque thème se montre en petit écran : son fond, sa barre
-              * latérale, deux cartes et son accent. Choisi, la carte passe en
-              * bleu plein, texte blanc, comme toute puce choisie. */}
-            <div className="grid-par-pal" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10, opacity: notFollow ? 1 : .55, transition: 'opacity var(--o-dur) var(--o-courbe)', padding: '0 22px 20px' }}>
-              {themeList.map(p => {
-                const on = notFollow && (loggiaTheme || '') === p.id;
-                const fond = cl_hexRgb(p.cols[1]).split(',').map(Number);
-                const vers = (t) => 'rgb(' + fond.map(v => Math.round(v + (255 - v) * t)).join(',') + ')';
-                return (
-                  <button key={p.id || 'loggia'} className="o-theme" onClick={() => onPickTheme(p.id)} aria-pressed={on}
-                    style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '7px 7px 11px', borderRadius: 15, border: 'none', cursor: 'pointer', textAlign: 'left', minWidth: 0, fontFamily: 'inherit', transition: 'background var(--o-dur) var(--o-courbe), color var(--o-dur) var(--o-courbe)', background: on ? 'var(--o-accent-fond)' : 'var(--o-s1)', color: on ? '#fff' : 'var(--o-text)' }}>
-                    <span className="o-theme-pts" aria-hidden="true" style={{ position: 'relative', display: 'block', height: 64, borderRadius: 10, background: p.cols[1], overflow: 'hidden', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.07)' }}>
-                      <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '20%', background: vers(.05) }} />
-                      <span style={{ position: 'absolute', left: '5%', top: 12, width: '10%', height: 4, borderRadius: 2, background: p.cols[0] }} />
-                      <span style={{ position: 'absolute', left: '27%', top: 10, width: '31%', height: 22, borderRadius: 6, background: vers(.11) }} />
-                      <span style={{ position: 'absolute', left: '62%', top: 10, width: '31%', height: 22, borderRadius: 6, background: vers(.11) }} />
-                      <span className="o-theme-pt" style={{ position: 'absolute', left: '30%', top: 16, width: 8, height: 8, borderRadius: '50%', background: p.cols[2] }} />
-                      <span style={{ position: 'absolute', left: '27%', top: 39, width: '24%', height: 14, borderRadius: 5, background: p.cols[0] }} />
-                    </span>
-                    <span className="o-theme-tete" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 4px', minWidth: 0 }}>
-                      <span className="o-theme-nom" style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-                      {on && <span className="o-theme-ok" style={{ flexShrink: 0, display: 'inline-flex' }}><Fi i="check" size={11} color="#fff" /></span>}
-                    </span>
-                    <span className="o-theme-desc" style={{ display: 'block', padding: '0 4px', fontSize: 12, fontWeight: 500, color: on ? '#fff' : 'var(--o-text2)', lineHeight: 1.3, textWrap: 'balance' }}>{tr(p.desc)}</span>
-                  </button>
-                );
-              })}
+            {/* Chaque tuile porte les vraies couleurs de son thème. Choisie, elle prend un anneau et une coche (ADR 0440) ; les
+              * petits boutons, eux, restent en bleu plein. */}
+            <div className="grid-par-pal" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(165px,1fr))', gap: 16, opacity: notFollow ? 1 : .55, transition: 'opacity var(--o-dur) var(--o-courbe)', padding: '14px 26px 24px 22px' }}>
+              {themeTab === 'natifs' && <TuilesMoments {...tuiles} />}
+              <TuilesThemes themes={themeList} {...tuiles} />
             </div>
             {/* « Auto » suit le clair ou le foncé de l'APPAREIL (App.jsx) : la
               * maquette disait « de 07:00 à 19:00 », ce que Loggia ne fait pas. */}
@@ -3240,12 +3245,14 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             </LignesTel>
           </CarteTel>
 
-          <CarteTel titre={tr('Thème')} desc={tr('Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.')} gap={20}>
+          <CarteTel titre={tr('Thème')} desc={tr('Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.')} gap={20}>
             <ChoixTel titre={tr('Collection')} label={tr('Collection de thèmes')} value={themeTab} opts={[['natifs', tr('Natifs')], ['commu', tr('Communauté')]]} onPick={setThemeTab} />
+            {themeTab === 'natifs' && <div className="o-moments"><TuilesMoments {...tuiles} /></div>}
             {(() => {
-              const courant = PRESET_META().find(x => x.id === (loggiaTheme || '')) || PRESET_META()[0];
+              // Le thème choisi se décrit ici, sauf un des quatre moments : sa tuile, au-dessus, dit tout.
+              const courant = momentDe(loggiaTheme, clairVu) < 0 ? PRESET_META().find(x => x.id === (loggiaTheme || '')) || PRESET_META()[0] : null;
               return (
-                <ChoixTel titre={themeTab === 'natifs' ? tr('Thèmes natifs') : tr('Thèmes de la communauté')} desc={courant.name + ' · ' + tr(courant.desc)}
+                <ChoixTel titre={themeTab === 'natifs' ? tr('Autres thèmes') : tr('Thèmes de la communauté')} desc={courant ? courant.name + ' · ' + tr(courant.desc) : undefined}
                   value={notFollow ? (loggiaTheme || '') : null} opts={themeList.map(p => [p.id, p.name])} onPick={onPickTheme} />
               );
             })()}

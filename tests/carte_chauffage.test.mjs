@@ -488,7 +488,8 @@ test('en « Observer sans agir », la carte reste celle du planning éteint : le
   assert.equal(html.replaceAll('Observer sans agir', 'Sans planning').replace('--o-n:18', '--o-n:13'), eteint, 'le module : la carte du planning éteint, l’état mis à part');
   assert.deepEqual(entreDeux(html), ['Mode ', 'Éco'], 'le mode que dit son option, pas celui que le moteur aurait mis');
   // ASSERTION MODIFIÉE (audit du 19/10) : le thermostat attend aussi quand il refroidit (une pompe à chaleur en froid).
-  assert.ok(corps('RoomClimateCard').includes('const auPlanning = !!(ch && ch.planning && !etat.simulation && !refroidit(ch));'), 'RoomClimateCard : en observation, la carte passerait par le moteur');
+  // ASSERTION MODIFIÉE (29/12, ADR 0439) : la règle vit dans `climatAuPlanning`, commune à la carte, à la mini de la pièce et à la compacte.
+  assert.ok(corps('RoomClimateCard').includes('const auPlanning = climatAuPlanning(ch, etat);') && APP.includes("const climatAuPlanning = (ch, etat) => !!(ch && ch.planning && !(etat && etat.simulation) && !refroidit(ch));"), 'RoomClimateCard : en observation, la carte passerait par le moteur');
   assert.ok(corps('RoomPilotCard').includes('const auPlanning = !!(ch && ch.planning && !etat.simulation);'), 'RoomPilotCard : en observation, la carte passerait par le moteur');
   vider();
 });
@@ -1043,26 +1044,30 @@ test('« − » sur un thermostat au degré : un vrai cran, hors planning aussi 
 test('les gestes au planning : une reprise en main, jusqu’au prochain changement', () => {
   const t = corps('RoomClimateCard');
   // ASSERTION MODIFIÉE (audit du 19/10) : pas au planning quand il refroidit.
-  assert.ok(t.includes('const { etat } = useEtatChauffage();') && t.includes('const auPlanning = !!(ch && ch.planning && !etat.simulation && !refroidit(ch));'));
+  // ASSERTION MODIFIÉE (29/12, ADR 0439) : la règle a son nom, `climatAuPlanning`.
+  assert.ok(t.includes('const { etat } = useEtatChauffage();') && t.includes('const auPlanning = climatAuPlanning(ch, etat);'));
   assert.ok(t.includes("if (auPlanning) reprendreLaMain(hass, ch, { mode: nv ? 'confort' : 'arret' }, () => setOvOn(null)); else commander(hass, id, 'set_hvac_mode', nv ? modeMarche : 'off');"),
     'la bascule du thermostat : Confort ou Arrêt au planning, l’appareil sinon');
   for (const d of ['-0.5', '0.5']) {
     assert.ok(t.includes(`if (auPlanning) reprendreT(${d}); else setT(${d});`), '« ' + d + ' » ne passe plus par le moteur au planning');
   }
   // La consigne visée : un cran du pas que le serveur appliquera, aux bornes de l'appareil, en °C (ADR 0128).
-  assert.ok(t.includes('const vise = consigneVoisine(target, d, a, uT);'), '± 0,5 se perdait au pas d’un appareil au degré, ou en °F');
-  assert.ok(t.includes("const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));"));
-  assert.ok(t.includes('if (!p || !p.ok || p.data.temperature === target) return;'), 'une consigne qui ne bouge pas (une borne) poserait une reprise en main pour rien');
+  // ASSERTION MODIFIÉE (29/12, ADR 0439) : le cran vit dans `reprendreConsigne`, commun à la carte et à la compacte ; la carte lui passe SA consigne.
+  assert.ok(t.includes('const reprendreT = (d) => { if (reglable) reprendreConsigne(hass, id, ch, a, uT, target, d, setOv); };'));
+  const r = corps('reprendreConsigne');
+  assert.ok(r.includes('const vise = consigneVoisine(base, d, a, uT);'), '± 0,5 se perdait au pas d’un appareil au degré, ou en °F');
+  assert.ok(r.includes("const p = vise != null && actionsPlan(id, 'set_temperature', vise, actionCtx(hass));"));
+  assert.ok(r.includes('if (p.data.temperature === base) return;') && r.includes("if (!p.ok) { commander(hass, id, 'set_temperature', vise, 'temperature'); return; }"), 'une consigne qui ne bouge pas (une borne) poserait une reprise en main pour rien');
   /* ASSERTION MODIFIÉE (30/10) : la consigne de la PIÈCE part, celle de l'appareil moins le décalage de son
    * capteur (`decalageEn(ch, 'C')`, 0 sans décalage), au dixième. */
-  assert.ok(t.includes("reprendreLaMain(hass, ch, { temperature: Math.round((versCelsius(p.data.temperature, uT) - decalageEn(ch, 'C')) * 10) / 10 }, () => setOv(null));"),
+  assert.ok(r.includes("reprendreLaMain(hass, ch, { temperature: Math.round((versCelsius(p.data.temperature, uT) - decalageEn(ch, 'C')) * 10) / 10 }, () => poser(null));"),
     'la consigne partirait dans l’unité de la maison, ou l’avance resterait au refus');
   /* ASSERTION MODIFIÉE (relecture de la partie B, point c, prise à la tâche
    * 10 bis D) : − / + d'un VTherm partent du mode APPLIQUÉ — celui que la
    * carte montre —, plus du mode voulu : un Confort −1 voulu, que le VTherm
    * reçoit en Confort (il n'a pas de Confort −1), faisait poser par « + » une
    * reprise en Confort… qu'il avait déjà. */
-  assert.ok(t.includes("if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d);"), 'un VTherm ne reçoit jamais de consigne');
+  assert.ok(r.includes("if (ch.famille === 'vtherm') { const m = modeVoisin(ch.modes, ch.applique || ch.mode, d);"), 'un VTherm ne reçoit jamais de consigne');
   const p = corps('RoomPilotCard');
   assert.ok(p.includes('const { etat } = useEtatChauffage(estModule);'), 'une zone décrite à la main ferait interroger le moteur');
   // Le mode d'un module a sa place à lui ; la consigne d'une zone décrite à la main garde la sienne.

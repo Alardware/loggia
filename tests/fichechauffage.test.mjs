@@ -210,7 +210,8 @@ test('le motif ARIA des onglets : un seul arrêt de Tab, l’actif désigne son 
     assert.ok(p, 'le panneau existe sous l’id désigné');
     assert.equal(p[1], attr(actifs[0].attrs, 'id'), 'le panneau est nommé par son onglet');
     // L'onglet choisi : bleu plein, texte blanc (règle des puces).
-    assert.match(actifs[0].attrs, /background:var\(--o-accent-fond\);color:#fff/);
+    // ASSERTION MODIFIÉE (29/12, ADR 0440) : l'encre de l'accent, blanche partout sauf sous Soir.
+    assert.match(actifs[0].attrs, /background:var\(--o-accent-fond\);color:var\(--o-sur-accent, #fff\)/);
   }
   // useId avant tout retour : un crochet ne se saute jamais.
   const h = SOURCE.indexOf('const idOnglets = useId();');
@@ -542,7 +543,8 @@ test('une pompe à chaleur qui refroidit : le planning attend, la fiche le dit (
   // Elle commande alors l'appareil, comme planning éteint : la carte comme la fiche.
   assert.ok(SOURCE.includes('const auPlanning = ch.planning === true && !simulation && !refroidit(ch);'));
   const app = MONOLITHE;
-  assert.ok(app.includes('const auPlanning = !!(ch && ch.planning && !etat.simulation && !refroidit(ch));'), 'la carte du thermostat');
+  // ASSERTION MODIFIÉE (29/12, ADR 0439) : la carte lit la règle commune, `climatAuPlanning`.
+  assert.ok(app.includes('const auPlanning = climatAuPlanning(ch, etat);') && app.includes("&& !(etat && etat.simulation) && !refroidit(ch));"), 'la carte du thermostat');
 });
 
 test('le programme de l’appareil allumé se dit, par le nom que Home Assistant lui donne (audit du 19/10)', () => {

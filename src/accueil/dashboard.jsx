@@ -45,7 +45,7 @@ import { plageSemaine } from '../agenda.js';
 import { tr, trN, nomProfil, locale } from '../i18n.js';
 import { useAgenda, masqueDe, rmNorm, cvEstLumiere, priseDe, indexLu, climateZones, estClimate, dec, Segment } from '../app/noyau.jsx';
 import { envoyerGeste, bougerVolets } from '../cartes/volet.jsx';
-import { modesClimat, basculeModule } from '../cartes/chauffage.jsx';
+import { basculeClimat, basculeModule } from '../cartes/chauffage.jsx';
 import { useDomainCards, FicheChauffage } from '../appareils/fiches.jsx';
 import { tuileCamera, CAMERAS, CameraTile, ouvrantsDe } from '../cartescustom/cartes.jsx';
 import { useWide, useCoarse } from '../app/ecran.jsx';
@@ -1088,22 +1088,13 @@ function useLumieresAccueil({ a, dashHass, lightsSig, noms }) {
   // refroidissent avant les autres). Aucun → la section n'existe pas du tout.
   // Plusieurs → glissière à la page, points sous la carte (HeroSlider).
   const dc = useDomainCards(dashHass);
-  // L'état du moteur de chauffage, pour les seuls modules (déjà lu par « En ce moment » : pas d'abonnement de plus).
-  const { etat: etatChauffage } = useEtatChauffage(!!(roomExtras && Object.keys(roomExtras).some(k => roomExtras[k].module)));
+  // L'état du moteur de chauffage, pour les modules et les thermostats (déjà lu par « En ce moment » : pas d'abonnement de plus).
+  const { etat: etatChauffage } = useEtatChauffage(!!(roomExtras && Object.keys(roomExtras).some(k => roomExtras[k].module || roomExtras[k].clim)));
   const roomClimInfo = (name) => {
     const ex = roomExtras && roomExtras[rmNorm(name)];
     if (ex && !ex.clim && ex.module) return basculeModule(dashHass, ex.module, etatChauffage);
-    if (!ex || !ex.clim) return null;
-    const st = dashHass.states[ex.clim];
-    if (!st || st.state === 'unavailable') return null;
-    const on = st.state !== 'off';
-    const froid = st.state === 'cool' || ((st.attributes || {}).hvac_action === 'cooling');
-    return { on, froid, onToggle: () => {
-      // Rallumer : le premier mode que l'entité connaît, le chauffage d'abord.
-      const modes = modesClimat(st.attributes, []);
-      const cible = on ? 'off' : (['heat', 'auto', 'heat_cool', 'cool'].find(mo => modes.indexOf(mo) >= 0) || 'heat');
-      commanderService(dashHass, ex.clim, 'climate', 'set_hvac_mode', { entity_id: ex.clim, hvac_mode: cible });
-    } };
+    // Un thermostat suit la règle de sa carte : le planning, et une fenêtre ouverte, passent avant (ADR 0439).
+    return ex && ex.clim ? basculeClimat(dashHass, ex.clim, etatChauffage) : null;
   };
   return { veilleuses, roomLightsOf, roomMainsOf, toggleRoomLights, lampesAEteindre, eteindrePieces, roomCoversInfo, dc, roomClimInfo };
 }

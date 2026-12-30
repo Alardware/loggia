@@ -139,7 +139,9 @@ test('le démarrage pose la nuit à l’import du thème, avant tout rendu, et s
   const delais = [];
   const vrai = globalThis.setTimeout;
   globalThis.setTimeout = (f, ms) => { delais.push(ms); const t = vrai(f, ms); t.unref(); return t; };
-  try { await composant('theme.js'); } finally { globalThis.setTimeout = vrai; ha.hass = null; }
+  // LIGNE MODIFIÉE (29/12, ADR 0440) : un module tout frais (`?neuf`). Paramètres, chargé plus haut, lit les palettes de theme.js, qui est
+  // donc déjà là ; dans l'application, le démarrage le charge toujours en premier.
+  try { await composant('theme.js?neuf'); } finally { globalThis.setTimeout = vrai; ha.hass = null; }
   assert.equal(classes.has('loggia-nuit'), true, 'theme.js n’a pas posé la nuit en se chargeant');
   assert.equal(attributs.get('data-nuit'), 'peu');
   assert.deepEqual(delais.filter(d => d === 6e4), [6e4], 'une relecture dans la minute');

@@ -42,7 +42,8 @@ test('une seule pastille, commune, derrière les onglets', () => {
   // rendu, rendu serveur des tests) : jamais d'onglet choisi sans bleu.
   assert.ok(c.includes("background: actuel === id && !pastille ? 'var(--o-accent-fond)' : 'transparent'"),
     'le bouton choisi garde son fond bleu sous la pastille, ou le perd avant qu’elle soit posée');
-  assert.ok(c.includes("color: actuel === id ? '#fff' : 'var(--o-text1)'"), 'l’onglet choisi n’est plus écrit en blanc');
+  // ASSERTION MODIFIÉE (29/12, ADR 0440) : l'encre de l'accent, blanche partout sauf sous Soir.
+  assert.ok(c.includes("color: actuel === id ? 'var(--o-sur-accent, #fff)' : 'var(--o-text1)'"), 'l’onglet choisi n’est plus écrit en blanc');
 });
 
 test('la pastille est peinte par le thème, et s’efface derrière les mots', () => {

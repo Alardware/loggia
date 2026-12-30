@@ -148,7 +148,7 @@ test('les planchers des cartes : 11 px pour la phrase, la valeur et les kWh ; l�
   assert.ok(!CSS.includes('o-gab-pastille-mot'), 'le mot « Protégée » ne se réduit plus : le cadenas le dit');
   // Les clamp aussi (la garde de l'audit du 10/12 ne lisait que les tailles fixes) : un plancher sous 11 px s'écrit ici.
   const EXCEPTIONS = [
-    '.o-gab-etiquette { font-size: clamp(8px,', // un mot long d'une autre langue (« Harmonogram ») entre − et +
+    '.o-gab-etiquette { font-size: clamp(8px,', // à 320 px seulement : dès 360, chaque langue a sa forme courte (29/12, ADR 0441)
   ];
   const fautes = sansCommentaires(CSS).split('\n').filter(l => [...l.matchAll(/font-size: *(?:clamp|max)\(([\d.]+)px/g)].some(m => Number(m[1]) < 11) && !EXCEPTIONS.some(x => l.includes(x)));
   assert.deepEqual(fautes, []);

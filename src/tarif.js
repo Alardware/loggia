@@ -173,6 +173,26 @@ export function prochainTarif(plages, maintenant, enHc = null) {
   return suivante ? { versHc: true, instant: suivante.debut } : null;
 }
 
+/** Où chercher un autre jour, jusqu'à un mois avant ou après : le même jour de la semaine d'abord (bien des contrats changent le week-end), puis le plus proche. */
+const JOURS_SEMBLABLES = [7, 14, 21, 28, ...Array.from({ length: 31 }, (_, i) => i + 1).filter(n => n % 7)].flatMap(n => [-n, n]);
+/** Le même instant `n` jours plus tard, à l'heure de la maison (un changement d'heure compris). */
+const jourPlus = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+/**
+ * Le prix d'une heure sans compteur qui bouge, lu un autre jour (29/12, ADR 0441) : de 10 h à 17 h au soleil, les creuses de 13 h
+ * à 16 h se payaient au prix plein de 9 h. `repere` : l'heure connue la plus proche avant elle. Un jour ressemble à celui-ci quand
+ * cette heure-là y avait le MÊME tarif : un samedi tout en creuses ne se lit pas sur un vendredi, ni un jour Tempo sur un autre d'une
+ * autre couleur. Aucun jour ne le dit : `null`. Des tranches d'un jour entier n'ont pas d'heure à comparer : `null` aussi.
+ */
+function commeUnAutreJour(heures, debut, repere) {
+  if (new Date(debut).getHours() === new Date(repere).getHours()) return null;
+  const tarif = heures.get(repere).tarif;
+  for (const n of JOURS_SEMBLABLES) {
+    const la = heures.get(jourPlus(debut, n)), avant = heures.get(jourPlus(repere, n));
+    if (la && avant && avant.tarif === tarif) return la.prix;
+  }
+  return null;
+}
+
 /* ── Le prix de chaque heure (chantier Prises, P7) ────────────────────────────
  *
  * « Les euros se comptent heure par heure » (son choix du 13/10) : les kWh
@@ -185,9 +205,11 @@ export function prochainTarif(plages, maintenant, enHc = null) {
  *  - aucun prix : `null` — on n'affiche pas d'euros ;
  *  - un seul prix (ou des prix égaux) : ce prix, à toute heure ;
  *  - plusieurs : à chaque heure, celui des compteurs qui ont avancé, au
- *    prorata de ce qu'ils ont compté ; une heure où aucun n'a bougé garde le
- *    prix de la précédente — avant la première, celui de la suivante. Aucun
- *    compteur n'a bougé de toute la période : `null`, on ne devine pas.
+ *    prorata de ce qu'ils ont compté ; une heure où aucun n'a bougé — le
+ *    soleil ou la batterie a tout couvert — prend le prix de la même heure un
+ *    autre jour qui ressemble à celui-ci (`commeUnAutreJour`), sinon celui de
+ *    l'heure d'avant (avant la première, de la suivante). Aucun compteur n'a
+ *    bougé de toute la période : `null`, on ne devine pas.
  * Rend `prix(debutDeLHeure)`, ou `null`. */
 export function prixParHeure(connexions) {
   const tarifs = (Array.isArray(connexions) ? connexions : []).filter(c => c && typeof c.prix === 'number' && isFinite(c.prix));
@@ -198,18 +220,27 @@ export function prixParHeure(connexions) {
     for (const [h, k] of Object.entries(c.heures || {})) {
       const kwh = Number(k);
       if (!(kwh > 0)) continue;
-      const e = parHeure.get(Number(h)) || { kwh: 0, euros: 0 };
+      const e = parHeure.get(Number(h)) || { kwh: 0, euros: 0, plus: 0, tarif: null };
       e.kwh += kwh;
       e.euros += kwh * c.prix;
+      e.prix = e.euros / e.kwh;
+      // Le tarif de l'heure : celui qui a le plus compté — une heure de bascule en a deux.
+      if (kwh > e.plus) { e.plus = kwh; e.tarif = c.prix; }
       parHeure.set(Number(h), e);
     }
   }
-  const connues = [...parHeure].sort((a, b) => a[0] - b[0]).map(([h, e]) => [h, e.euros / e.kwh]);
+  const connues = [...parHeure.keys()].sort((a, b) => a - b);
   if (!connues.length) return null;
+  const trouves = new Map();
   return (debut) => {
-    let p = connues[0][1];
-    for (const [h, q] of connues) { if (h > debut) break; p = q; }
-    return p;
+    if (parHeure.has(debut)) return parHeure.get(debut).prix;
+    if (!trouves.has(debut)) {
+      let repere = connues[0];
+      for (const h of connues) { if (h > debut) break; repere = h; }
+      const ailleurs = commeUnAutreJour(parHeure, debut, repere);
+      trouves.set(debut, ailleurs != null ? ailleurs : parHeure.get(repere).prix);
+    }
+    return trouves.get(debut);
   };
 }
 

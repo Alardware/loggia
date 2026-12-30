@@ -68,7 +68,8 @@ test('la carte Sirene : gabarit maison, bascule, tuiles d’apres les attributs 
   assert.ok(!c.includes("call('turn_off')") && !c.includes("{ duration: 3 }") && !src.includes('SIRENE_DUREE'), 'plus d’extinction ni de duree comptees dans l’onglet');
   assert.ok(c.includes("e && e.code === 'unauthorized' ? tr('Ce compte ne pilote pas cet appareil.') : tr('Le test n’a pas pu partir.')"), 'un refus se dit sur la carte');
   assert.ok(demo.includes("msg.type === 'loggia/sirene/tester'"), 'la demo simule le composant');
-  assert.ok(c.includes("{test ? tr('Test en cours…') : tr('Test sonore (3 s)')}"), 'le bouton');
+  // ASSERTION MODIFIÉE (29/12, ADR 0441) : le test demande un second appui ; armé, le bouton garde son libellé et pose la question.
+  assert.ok(c.includes("{test ? tr('Test en cours…') : testArme ? tr('{action} ?', { action: tr('Test sonore (3 s)') }) : tr('Test sonore (3 s)')}"), 'le bouton');
 });
 
 test('la vue : la rangee des trois cartes remplace le bandeau, la presence y descend', () => {

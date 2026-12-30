@@ -1277,21 +1277,52 @@ html.loggia-calme .o-squelette { animation: o-squelette-voir 0s .2s both; }
 .o-avatarin { animation: none; }
 @media (prefers-reduced-motion: reduce) { .o-bellring, .o-avatarin { animation: none; } }
 
-/* grille des thèmes (Apparence) : 3 colonnes PC, 2 tablette — et 3 au
- * téléphone aussi (retour du 19/09 : « sur mobile, il y a moyen d'afficher les
- * thèmes par 3 ») : une par rangée, six thèmes descendaient sur 650 px. La
- * carte s'adapte : le nom sur deux lignes au plus, pastilles et description
- * plus petites ; la coche s'efface — le liseré dit déjà le thème choisi, et
- * `aria-pressed` le lecteur d'écran. */
+/* Les tuiles des thèmes (Paramètres › Apparence, 29/12, ADR 0440). Chacune porte les couleurs de SON thème, posées en ligne
+ * (`--t-fond`, `--t-filet`, `--t-encre`) ; choisie, elle prend un anneau et une coche ronde à l'accent du thème appliqué.
+ * L'anneau est une ombre, pas un `outline` : celui-ci reste au focus du clavier. La coche dépasse du coin : la grille lui laisse
+ * la place. */
+.o-theme { position: relative; display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 14px 14px 13px; border: 1px solid var(--t-filet); border-radius: 12px; background: var(--t-fond); color: var(--t-encre); font-family: inherit; text-align: left; cursor: pointer; box-shadow: 0 0 0 0 var(--o-accent); transition: box-shadow var(--o-dur-vif) var(--o-courbe), transform var(--o-dur-vif) var(--o-courbe); }
+.o-theme[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--o-accent); }
+.o-theme-nom { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.o-theme-nom > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.o-theme-pts { display: flex; }
+.o-theme-pt { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--t-filet); box-sizing: border-box; box-shadow: 0 1px 1px rgba(0, 0, 0, .12); }
+.o-theme-pt + .o-theme-pt { margin-left: -8px; }
+.o-theme-ok { position: absolute; top: -12px; right: -12px; width: 24px; height: 24px; border-radius: 50%; background: var(--o-accent-fond); display: flex; align-items: center; justify-content: center; transform: scale(0); transition: transform var(--o-dur-rapide) var(--o-rebond); }
+.o-theme[aria-pressed="true"] .o-theme-ok { transform: scale(1); }
+@media (hover: hover) { .o-theme:hover { transform: scale(1.03); } }
+/* Au téléphone, les quatre moments par deux, sur une tablette par quatre ; les autres thèmes sont des boutons, dessous. */
+.o-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 8px 8px 4px 4px; }
+@media (min-width: 621px) { .o-moments { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* L'icône de l'en-tête : une colonne d'icônes derrière une fenêtre de 22 px, aux bords fondus. */
+.o-rouleau { display: block; width: 22px; height: 22px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 22%, #000 78%, transparent); mask: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+.o-rouleau > span { display: block; transition: transform var(--o-dur-rapide) var(--o-courbe); }
+.o-rouleau > span > span { display: flex; width: 22px; height: 22px; align-items: center; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .o-theme, .o-theme-ok, .o-rouleau > span { transition: none; } .o-theme:hover { transform: none; } }
+html.loggia-calme :is(.o-theme, .o-theme-ok, .o-rouleau > span) { transition: none; }
+/* L'ENCRE SUR L'ACCENT (ADR 0440). Tout ce qui est choisi écrit en blanc sur `--o-accent-fond` ; l'accent de Soir est un sable, le
+ * blanc n'y tient que 2,2 pour 1. Ce thème-là, et lui seul, pose cette classe (theme.js) : ce qui a l'accent plein en FOND, et le
+ * blanc posé dedans — une icône, un point, le rond d'un interrupteur —, prend son encre foncée. En fond seulement : une carte
+ * bordée de cette couleur garde son texte. */
+html.loggia-encre-accent [style*="background: var(--o-accent-fond)"],
+html.loggia-encre-accent [style*="background: var(--o-accent-fond)"] [style*="color: rgb(255, 255, 255)"] { color: var(--o-sur-accent) !important; }
+html.loggia-encre-accent [style*="background: var(--o-accent-fond)"] [style*="background: rgb(255, 255, 255)"] { background: var(--o-sur-accent) !important; }
+
+/* La grille des thèmes sur une fenêtre étroite : trois par rangée (retour du 19/09 : « sur mobile, il y a moyen d'afficher les
+ * thèmes par 3 »), le nom sur deux lignes au plus. */
 @media (max-width: 620px) {
-  .grid-par-pal { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
-  .o-theme { padding: 6px 6px 9px !important; gap: 6px !important; }
-  .o-theme-tete { margin-bottom: 0 !important; }
-  .o-theme-nom { white-space: normal !important; font-size: 12px !important; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .o-theme-ok { display: none !important; }
-  .o-theme-pts { height: 46px !important; }
-  .o-theme-pt { width: 6px !important; height: 6px !important; top: 12px !important; }
-  .o-theme-desc { white-space: normal !important; font-size: 12px !important; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .grid-par-pal { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 12px !important; }
+  .o-theme { padding: 10px 9px; gap: 7px; }
+  .o-theme-nom { font-size: 12px; gap: 5px; line-height: 1.2; }
+  .o-theme-nom > span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .o-theme-pt { width: 15px; height: 15px; }
+  .o-theme-pt + .o-theme-pt { margin-left: -7px; }
+  .o-theme-ok { top: -9px; right: -8px; width: 20px; height: 20px; }
+  .o-theme[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--o-accent); }
+  .o-moments .o-theme { padding: 13px 12px; }
+  .o-moments .o-theme-nom { font-size: 14px; gap: 7px; }
+  .o-moments .o-theme-pt { width: 19px; height: 19px; }
+  .o-moments .o-theme-pt + .o-theme-pt { margin-left: -8px; }
 }
 /* sous 350 px, deux par rangée : à trois, « Neumorphix » ne tiendrait plus entier */
 @media (max-width: 350px) { .grid-par-pal { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
@@ -1934,8 +1965,8 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
  *    prennent les boutons et leurs écarts) et sa longueur (`--o-n` ; 0,62 em par lettre
  *    majore Manrope en 800) ; un mot seul qui ne tient pas même à 11 px finit en « … » ;
  *  - l'étiquette garde 11 px, le plancher des textes ; un mot trop large d'après sa largeur
- *    estimée (`--o-larg`, en em, `emPhrase`) descend, jusqu'à 8 px : « Harmonogram »,
- *    « Programación », « Handmatig », jamais un mot français dès 360 px d'écran. Elle passe sur deux lignes entre deux mots s'il le faut, et s'efface
+ *    estimée (`--o-larg`, en em, `emPhrase`) descend, jusqu'à 8 px : jamais dès 360 px
+ *    d'écran, dans aucune langue (`motEtiquetteCourt`, ADR 0441). Elle passe sur deux lignes entre deux mots s'il le faut, et s'efface
  *    sous un mot de mode de plus de 13 lettres (`data-long`), que la rangée de 44 px ne loge
  *    pas en plus ;
  *  - le point du mode ne s'écrit que pour la carte large : la plaque porte sa couleur.

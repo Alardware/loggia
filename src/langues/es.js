@@ -4021,7 +4021,6 @@ export default {
   'Un filet d’un pixel autour des cartes': 'Un filo de un píxel alrededor de las tarjetas',
   'Le relief des cartes': 'El relieve de las tarjetas',
   'Les nuages de l’Accueil bougent lentement': 'Las nubes de Inicio se mueven despacio',
-  'Neuf thèmes natifs et neuf de la communauté, chacun en clair et en foncé.': 'Nueve temas propios y nueve de la comunidad, cada uno en claro y oscuro.',
   'Thèmes natifs': 'Temas propios',
   'Thèmes de la communauté': 'Temas de la comunidad',
   'Accès rapide en bas de l’écran, sur tablette et téléphone.': 'Acceso rápido en la parte inferior de la pantalla, en tableta y teléfono.',
@@ -5283,4 +5282,23 @@ export default {
   'Palette de couleurs': 'Paleta de colores',
   'Continuer la saisie': 'Seguir editando',
   // Scénarios : la fiche et le mode édition (27/12, ADR 0430) — fin
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440)
+  'Aube': 'Amanecer',
+  'Soir · thème': 'Atardecer',
+  'Nuit et Jour': 'Noche y Día',
+  'Soir et Aube': 'Atardecer y Amanecer',
+  'Bleu nuit, le premier thème': 'Azul noche, el primer tema',
+  'Vert sombre, puis rose clair': 'Verde oscuro, luego rosa claro',
+  'Quatre moments de la journée, puis les autres thèmes, chacun en clair et en foncé.': 'Cuatro momentos del día y luego los demás temas, cada uno en claro y oscuro.',
+  'Autres thèmes': 'Otros temas',
+  // Nuit et Jour, Soir et Aube (29/12, ADR 0440) — fin
+  // Les petits restes de l’audit (29/12, ADR 0441)
+  'Planning · court': 'Horario',
+  'la serrure reste verrouillée': 'la cerradura sigue bloqueada',
+  'les serrures restent verrouillées': 'las cerraduras siguen bloqueadas',
+  'la serrure reste déverrouillée': 'la cerradura sigue desbloqueada',
+  'les serrures restent déverrouillées': 'las cerraduras siguen desbloqueadas',
+  'la lecture ne reprend pas': 'la reproducción no se reanuda',
+  'la lecture continue': 'la reproducción continúa',
+  // Les petits restes de l’audit (29/12, ADR 0441) — fin
 };

@@ -598,7 +598,7 @@ function LigneEntite({ id, hass, nom = null, surEpingle = null, epingle = false 
     );
   } else if (dom === 'button' || dom === 'input_button' || dom === 'scene' || dom === 'script') {
     const svc = dom === 'scene' || dom === 'script' ? [dom, 'turn_on'] : [dom, 'press'];
-    controle = <button onClick={() => (dom === 'scene' || dom === 'script' ? annulable(tr('{nom} lancé', { nom: label }), () => call(svc[0], svc[1])) : call(svc[0], svc[1]))} style={{ padding: '7px 13px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}>{tr('Exécuter')}</button>;
+    controle = <button onClick={() => (dom === 'scene' || dom === 'script' ? annulable(tr('{nom} lancé', { nom: label }), () => call(svc[0], svc[1]), null, true) : call(svc[0], svc[1]))} style={{ padding: '7px 13px', borderRadius: 10, background: 'rgba(var(--o-accent-rgb),.14)', border: 'none', color: 'var(--o-accent-soft)', fontWeight: 700, fontSize: 12, cursor: 'pointer', flexShrink: 0 }}>{tr('Exécuter')}</button>;
   } else if (dom === 'binary_sensor') {
     const on = !!st && st.state === 'on';
     const grave = ['smoke', 'gas', 'moisture', 'problem', 'safety', 'carbon_monoxide'].indexOf(a.device_class) >= 0;

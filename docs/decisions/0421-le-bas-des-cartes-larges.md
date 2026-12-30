@@ -1,6 +1,6 @@
 # 0421 — Le bas des cartes larges : l'objet, la barre, la journée, ou rien
 
-*25 décembre 2026 — appliqué (v3.105.0) ; audit des utilisateurs du 24/12, idée C1, choisie sur images par le propriétaire*
+*25 décembre 2026 — appliqué (v3.105.0) ; audit d'usage de la démo du 24/12, idée C1, choisie sur images*
 
 ## Le problème
 

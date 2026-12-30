@@ -17,7 +17,8 @@ import { tr } from '../i18n.js';
 import { lazyRecharge } from '../recharge.js';
 import { DUREE_ANNULER_MS, EVENEMENT_ANNULABLE, defaireAnnulable } from '../annuler.js';
 
-/* « Annulé · l'alarme reste armée » (24/12, U2) : il ne sert qu'après un geste qui a pu armer l'alarme. */
+/* « Annulé · l'alarme reste armée » (24/12, U2), « … la serrure reste verrouillée » (29/12, ADR 0441) : il ne sert qu'après un geste qui a
+ * pu toucher ce qu'« Annuler » ne remet pas. */
 const SuiteAlarme = lazyRecharge(() => import('./suitealarme.jsx'));
 
 /* L'écart entre deux bandeaux de la pile. */
@@ -58,9 +59,10 @@ export function BandeauAnnuler() {
    * bouton. `data-annonce` : au premier niveau, une feuille ouverte ne la
    * rend pas inerte (`inerterAutour`, ui.jsx). */
   const [annonce, setAnnonce] = useState('');
-  // Les panneaux désarmés avant le geste annulé : l'un d'eux est peut-être armé maintenant (alarmeannuler.js).
-  const [alarmes, setAlarmes] = useState(null);
-  const finAlarme = useCallback(() => setAlarmes(null), []);
+  /* Ce qu'il y avait avant le geste annulé et qu'« Annuler » ne remet pas : `{ ids }`, les panneaux désarmés, dont l'un est peut-être
+   * armé maintenant (alarmeannuler.js) ; `{ avant }`, les serrures et les lecteurs (resteannuler.js). */
+  const [suite, setSuite] = useState(null);
+  const finSuite = useCallback(() => setSuite(null), []);
   useEffect(() => {
     let t = 0;
     const sur = (e) => {
@@ -68,7 +70,7 @@ export function BandeauAnnuler() {
       const g = (e && e.detail) || null;
       setGeste(g); setAnnonce(g && g.texte ? g.texte : '');
       // Un autre geste clôt la suite du précédent : « Annulé · l'alarme reste armée » revenait après lui (29/12, ADR 0438). Une simple réponse, non.
-      if (g && !g.info) setAlarmes(null);
+      if (g && !g.info) setSuite(null);
       t = setTimeout(() => { setGeste(null); setAnnonce(''); }, DUREE_ANNULER_MS);
     };
     window.addEventListener(EVENEMENT_ANNULABLE, sur);
@@ -76,7 +78,7 @@ export function BandeauAnnuler() {
   }, []);
   usePlaceDansLaPile(boite, '--o-pile-annuler', !!geste, geste && geste.texte);
   const region = <div className="o-vh" role="status" data-annonce="">{annonce}</div>;
-  if (!geste) return alarmes ? <>{region}<Suspense fallback={null}><SuiteAlarme ids={alarmes} onDire={setAnnonce} onFin={finAlarme} /></Suspense></> : region;
+  if (!geste) return suite ? <>{region}<Suspense fallback={null}><SuiteAlarme ids={suite.ids} avant={suite.avant} onDire={setAnnonce} onFin={finSuite} /></Suspense></> : region;
   return (<>
     {region}
     <div ref={boite} data-annonce="" className="o-annuler"
@@ -95,7 +97,11 @@ export function BandeauAnnuler() {
       {/* La phrase se lit en entier, sur deux lignes s'il le faut (24/12, U5) : coupée à « sauf 1 veilleu… », elle taisait ce
         * qu'elle devait dire. Une réponse (`dire`) n'a pas de bouton. */}
       <span style={{ minWidth: 0, lineHeight: 1.35, overflowWrap: 'anywhere' }}>{geste.texte}</span>
-      {!geste.info && <button type="button" onClick={() => { defaireAnnulable(geste); setGeste(null); setAnnonce(tr('Annulé')); if (geste.alarmes && geste.alarmes.length) setAlarmes(geste.alarmes); }}
+      {!geste.info && <button type="button" onClick={() => {
+        defaireAnnulable(geste); setGeste(null); setAnnonce(tr('Annulé'));
+        const ids = geste.alarmes || [], avant = geste.autres || {};
+        if (ids.length || Object.keys(avant).length) setSuite({ ids, avant });
+      }}
         style={{ flex: 'none', minHeight: 36, padding: '0 16px', borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, background: 'var(--o-accent-fond)', color: '#fff' }}>
         {tr('Annuler')}
       </button>}

@@ -144,6 +144,7 @@ test('une seule règle pour lire hvac_modes', () => {
   assert.ok(/function modesClimat\(/.test(APP));
   // Les quatre lecteurs, chacun à sa place ; un cinquième reste permis.
   assert.equal(APP.split("const all = modesClimat(a, ['off', 'heat']);").length - 1, 2, 'la carte et la fiche, repli [off, heat]');
-  assert.ok(APP.includes('const modes = modesClimat(st.attributes, []);'), 'l’Accueil (roomClimInfo), repli []');
+  // ASSERTION MODIFIÉE (29/12, ADR 0439) : la mini de l'Accueil lit ses modes dans `basculeClimat`.
+  assert.ok(APP.includes('const modes = modesClimat(a, []);'), 'l’Accueil (basculeClimat), repli []');
   assert.ok(APP.includes('return modesClimat(st && st.attributes, []);'), 'zoneModes, repli []');
 });

@@ -354,7 +354,7 @@ export function FicheOnglets({ idBase, nom, onglets, actuel, onChoisir }) {
         <button key={id} id={idBase + '-t-' + id} type="button" role="tab" aria-selected={actuel === id}
           aria-controls={actuel === id ? idBase + '-p-' + id : undefined} tabIndex={actuel === id ? 0 : -1}
           onClick={() => onChoisir(id)} onKeyDown={(e) => aller(e, i)} className="rb-onglet"
-          style={{ background: actuel === id && !pastille ? 'var(--o-accent-fond)' : 'transparent', color: actuel === id ? '#fff' : 'var(--o-text1)' }}>
+          style={{ background: actuel === id && !pastille ? 'var(--o-accent-fond)' : 'transparent', color: actuel === id ? 'var(--o-sur-accent, #fff)' : 'var(--o-text1)' }}>
           <Fi i={icone} size={15} /><span>{libelle}</span>
         </button>
       ))}

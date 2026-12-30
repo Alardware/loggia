@@ -108,7 +108,9 @@ test('le choix est retenu par l’APPAREIL, et la classe suit sur-le-champ', asy
 test('la classe est posée au DÉMARRAGE : à l’import du thème, avant tout rendu', async () => {
   poser({ 'loggia-verre': 'leger' });
   classes.clear();
-  await composant('theme.js');
+  // LIGNE MODIFIÉE (29/12, ADR 0440) : un module tout frais (`?neuf`). Paramètres, chargé plus haut, lit les palettes de theme.js, qui est
+  // donc déjà là ; dans l'application, le démarrage le charge toujours en premier.
+  await composant('theme.js?neuf');
   assert.equal(classes.has('loggia-verre-leger'), true, 'theme.js n’a pas posé la classe en se chargeant');
   /* Et pas plus tard : un appel dans un effet viendrait après le premier
    * rendu, et chaque carte sauterait de Plein à Léger. */
