@@ -1,6 +1,6 @@
 # 0439 — Un chauffage au planning se règle de partout pareil
 
-*29 décembre 2026 — corrigé, pas encore publié*
+*29 décembre 2026 — appliqué (v3.106.0)*
 
 *Complète les ADR [0176](0176-un-seul-chef-par-chauffage.md) (un seul chef par chauffage) et
 [0417](0417-la-confiance-d-abord-panne-dite-annuler-honnete-retour.md) (fenêtre ouverte, l'écran répond).*

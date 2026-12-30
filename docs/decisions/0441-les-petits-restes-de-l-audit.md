@@ -1,6 +1,6 @@
 # 0441 — Les cinq petits restes de l'audit d'usage
 
-*29 décembre 2026 — fait, pas encore publié*
+*29 décembre 2026 — appliqué (v3.106.0)*
 
 *Complète les ADR [0417](0417-la-confiance-d-abord-panne-dite-annuler-honnete-retour.md) (la confiance d'abord), [0424](0424-les-petits-defauts-des-cartes.md) (les petits défauts) et la règle
 du prix heure par heure.*

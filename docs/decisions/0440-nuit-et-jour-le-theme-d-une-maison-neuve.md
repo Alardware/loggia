@@ -1,6 +1,6 @@
 # 0440 — Nuit et Jour, le thème d'une maison neuve
 
-*29 décembre 2026 — fait, pas encore publié*
+*29 décembre 2026 — appliqué (v3.106.0)*
 
 *Complète les ADR [0060](0060-chaque-theme-adapte.md) (chaque thème adapté) et
 [0434](0434-un-seul-dessin-a-l-ouverture.md) (un seul dessin à l'ouverture).*
