@@ -22,7 +22,7 @@ import { motPresence } from '../presence.js';
 import { useOptimiste } from '../optimiste.js';
 import { useConfirmerOuverture } from '../confirmerouvrant.js';
 import { useQuestionSirene } from '../confirmersirene.js';
-import { CamLive } from '../camera.jsx';
+import { CamFlux, gesteCamera } from '../camflux.jsx';
 import { CamSousImage } from '../camdiffere.jsx';
 import { ICONES_ARMEMENT, couleurPile, CLASSES_OUVRANT } from '../attention.js';
 import { composes } from '../composesboot.js';
@@ -112,8 +112,8 @@ function tuileCamera(cam, i, hass) {
     ? { ...tuile, online: true, prive: true, tag: tr('Privé'), sub: <><Fi i="lock" size={11} />{tr('Privé')}</> } : tuile;
 }
 
-/* Fiche camera (maquettes du 14/09) : la tuile de l'Accueil en grand — meme
- * fond, meme badge, meme flux —, puis les modes de la camera (les interrupteurs
+/* Fiche camera (maquettes du 14/09) : la tuile de l'Accueil — meme
+ * fond, meme badge, meme flux, et le meme appui qui la montre en grand —, puis les modes de la camera (les interrupteurs
  * de son appareil, reconnus par `cameraModes`) et, depuis une piece, le chemin
  * vers la vue Securite, qui montre toutes les cameras cote a cote.
  *
@@ -142,8 +142,8 @@ function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) 
     <BottomSheet onClose={onClose}>
       {close => (<>
         <FicheEntete titre={nom} sous={[zoneDe(haid), etatTxt].filter(Boolean).join(' · ')} id={haid} />
-        {/* La tuile de l'Accueil, sans son bouton d'agrandissement : on y est deja. */}
-        <CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} agrandir={false} />
+        {/* La tuile de l'Accueil, qui s'agrandit d'ici aussi (ADR 0449). */}
+        <CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} enFiche />
         {/* Sa dernière heure et ses positions mémorisées (lot G, ADR 0409), chargées à la demande : rien sans détecteur ni position. */}
         <CamSousImage hass={hass} haid={haid} nom={nom} />
         {(modes.length > 0 || onNav) && (
@@ -168,7 +168,7 @@ function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) 
 const PointCamera = ({ direct, r = 3.5 }) => (direct
   ? <span className="o-livedot" style={{ width: 2 * r, height: 2 * r, '--o-point-r': r, borderRadius: '50%', background: 'var(--o-ok)' }} />
   : <span style={{ width: 2 * r, height: 2 * r, borderRadius: '50%', background: 'var(--o-text3)' }} />);
-function CameraTile({ c, agrandir = true }) {
+function CameraTile({ c, enFiche = false }) {
   const live = !!(c.haid && c.hass);
   const hhmm = live && c.online !== false ? heureImage(c.hass.states && c.hass.states[c.haid]) : null;
   // TOUTE la tuile agrandit (retour 20/09 : « un clic pourrait la zoomer,
@@ -176,14 +176,18 @@ function CameraTile({ c, agrandir = true }) {
   // caméra était une corvée. Le ⤢ du coin reste, en repère : il dit ce que le
   // clic fait, sans être la seule cible. Le flux est DÉJÀ en direct, il n'y a
   // rien d'autre à commander ici (retour 31/08).
-  const [grand, setGrand] = useState(false);
+  // Ce que l'appui ouvre : la caméra EN GRAND, et elle seule (01/01, ADR 0449 ; c'était la fiche, où elle avait la taille de la
+  // tuile). Sans image, hors ligne ou privée, la fiche.
+  const [ouvert, setOuvert] = useState(null);
+  const geste = live ? gesteCamera({ online: c.online, prive: c.prive, enFiche }) : null;
   const ctrl = { width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' };
   return (
     <div className={'o-sombre o-cam-tuile' + (c.online === false ? ' o-panne' : '')} style={{ position: 'relative', borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', aspectRatio: '16/9', background: c.grad, border: 'var(--o-bw,1px) solid var(--o-bd1)', boxShadow: 'var(--o-shadow,0 14px 36px rgba(0,0,0,.4))' }}>
-      {live && <CamLive hass={c.hass} haid={c.haid} online={c.online} nom={c.label} />}
+      {live && <CamFlux hass={c.hass} haid={c.haid} online={c.online} nom={c.label} grand={ouvert === 'grand'} onFermer={() => setOuvert(null)}
+        onFiche={enFiche ? null : () => setOuvert('fiche')} vue={{ tag: <><PointCamera direct={c.online !== false && !c.prive} />{c.tag}</>, sous: c.prive ? null : c.sub, fond: c.grad }} />}
       {!live && <div style={{ position: 'absolute', inset: 0, background: c.glow }} />}
-      {live && agrandir && (
-        <button type="button" aria-label={tr('Agrandir') + ' ' + (c.label || '')} onClick={() => setGrand(true)}
+      {geste && (
+        <button type="button" aria-label={tr('Agrandir') + ' ' + (c.label || '')} onClick={() => setOuvert(geste)}
           style={{ position: 'absolute', inset: 0, zIndex: 2, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }} />
       )}
       <div className="o-livebadge" style={{ position: 'absolute', top: 13, left: 13, display: 'flex', alignItems: 'center', gap: 8, padding: '5px 11px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 12, fontWeight: 700, color: '#fff' }}><PointCamera direct={c.online !== false && !c.prive} />{c.tag}</div>
@@ -191,11 +195,11 @@ function CameraTile({ c, agrandir = true }) {
       {/* Les classes portent les règles du téléphone (deux tuiles par ligne). */}
       <div className="o-campied" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '30px 16px 14px', background: 'linear-gradient(to top,rgba(0,0,0,.72),transparent)', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <div style={{ minWidth: 0 }}><div className="o-camnom" style={{ fontSize: 15, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.label}</div><div className="o-camsous" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,.82)' }}>{c.sub}</div></div>
-        {live && agrandir && (
+        {geste === 'grand' && (
           <span className="o-camzoom" style={ctrl}><Fi i="expand" size={16} /></span>
         )}
       </div>
-      {grand && <CamSheet haid={c.haid} nom={c.label} hass={c.hass} evenement={c.evenement} onClose={() => setGrand(false)} />}
+      {ouvert === 'fiche' && <CamSheet haid={c.haid} nom={c.label} hass={c.hass} evenement={c.evenement} onClose={() => setOuvert(null)} />}
     </div>
   );
 }
@@ -428,7 +432,7 @@ function CvCard({ id, hass, label = null, onOpen = null, dense = false }) {
   // ouverte d'une serrure `jammed` s'écrivait « jammed », brut et en anglais
   // dans toutes les langues (contre-relecture du lot 16, 05/10).
   else if (dom === 'lock') stateTxt = ({ locked: tr('Verrouillée'), unlocked: tr('Déverrouillée'), locking: tr('Verrouillage…'), unlocking: tr('Déverrouillage…'), jammed: tr('Bloquée'), open: tr('Ouverte'), opening: tr('Ouverture…') })[s] || String(s);
-  else if (dom === 'alarm_control_panel') stateTxt = s === 'disarmed' ? tr('Désarmée') : s === 'triggered' ? tr('Alerte') : (s === 'arming' || s === 'pending') ? (cptAlarme ? tr('Activation dans {n} s', { n: cptAlarme.reste }) : tr('Activation en cours…')) : s === 'armed_home' ? tr('Maison') : s === 'armed_night' ? tr('Nuit') : tr('Armée');
+  else if (dom === 'alarm_control_panel') stateTxt = s === 'disarmed' ? tr('Désarmée') : s === 'triggered' ? tr('Alerte') : motEnChemin(s, cptAlarme) ? motEnChemin(s, cptAlarme) : s === 'armed_home' ? tr('Maison') : s === 'armed_night' ? tr('Nuit') : tr('Armée');
   else if (dom === 'binary_sensor') stateTxt = s === 'on' ? tr('Détecté') : tr('RAS');
   // Un chauffe-eau (G1-D7) : son mode traduit — tel quel s'il est du fabricant —, la température relevée et la consigne.
   else if (dom === 'water_heater') stateTxt = phraseChauffeEau(st);
@@ -719,6 +723,11 @@ function texteDate(st) {
   return /^\d\d?:\d\d(:\d\d)?$/.test(s) ? s : null;
 }
 
+/* Une alarme en chemin, en un mot, avec son décompte `cpt` quand elle en publie un ; null sinon. Un délai d'entrée finit par une alerte,
+ * pas par une activation : « Activation dans 20 s » disait le contraire de ce qui allait se passer (01/01, ADR 0448). */
+const motEnChemin = (s, cpt) => (s === 'arming' ? (cpt ? tr('Activation dans {n} s', { n: cpt.reste }) : tr('Activation en cours…'))
+  : s === 'pending' ? (cpt ? tr('Alerte dans {n} s', { n: cpt.reste }) : tr('Délai d’entrée')) : s === 'disarming' ? tr('Désactivation…') : null);
+
 /* Décompte d'un panneau qui s'arme (ou qui laisse le temps de désarmer).
  *
  * Home Assistant ne normalise pas ce délai : Alarmo publie `delay` (le total
@@ -937,7 +946,7 @@ function CvAlarm({ id, hass, sans = false, message = null, label = null }) {
   const mort = enPanne(id, st);
   const [txt, col] = mort ? [tr('Indisponible'), 'var(--o-text3)'] : s === 'disarmed' ? [tr('Désarmée'), 'var(--o-ok)']
     : s === 'triggered' ? [tr('Alerte'), 'var(--o-bad)']
-      : (s === 'arming' || s === 'pending') ? [cpt ? tr('Activation dans {n} s', { n: cpt.reste }) : tr('Activation en cours…'), 'var(--o-warn2)']
+      : motEnChemin(s, cpt) ? [motEnChemin(s, cpt), 'var(--o-warn2)']
         : s ? [tr('Armée'), 'var(--o-warn2)'] : ['—', 'var(--o-text3)'];
   // Les chips SUIVENT le panneau : `supported_features` dit quels armements
   // existent (Alarmo n'expose que les modes configurés). Proposer « Maison »

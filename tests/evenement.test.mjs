@@ -119,8 +119,9 @@ test('la tuile : hors ligne, en cours, dernier evenement, sinon Direct — le me
   assert.ok(s.includes("return <><Fi i={ev.icone} size={11} color=\"var(--o-lampe)\" />{ev.libelle + ' · ' + depuis(ev.quand)}</>;"), 'le dernier evenement, et depuis quand');
   const t = bloc('function tuileCamera(', NL + '}');
   assert.ok(t.includes('sub: sousCamera(cam.online, cam.evenement || null),') && t.includes('evenement: cam.evenement || null,'), 'la tuile de l’Accueil passe par la meme sous-ligne');
-  assert.ok(src.includes("{grand && <CamSheet haid={c.haid} nom={c.label} hass={c.hass} evenement={c.evenement} onClose={() => setGrand(false)} />}"), 'la fiche recoit l’evenement');
-  assert.ok(src.includes('function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) {') && src.includes('<CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} agrandir={false} />'), 'et le montre dans sa tuile');
+  // ASSERTIONS MODIFIÉES (01/01, ADR 0449) : l'appui montre la caméra en grand ; la fiche s'ouvre de là, avec le même événement.
+  assert.ok(src.includes("{ouvert === 'fiche' && <CamSheet haid={c.haid} nom={c.label} hass={c.hass} evenement={c.evenement} onClose={() => setOuvert(null)} />}"), 'la fiche recoit l’evenement');
+  assert.ok(src.includes('function CamSheet({ haid, nom, hass, onClose, onNav = null, evenement = null }) {') && src.includes('<CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} enFiche />'), 'et le montre dans sa tuile');
 });
 
 test('l’Accueil et la vue Securite lisent la resolution et le journal — jamais last_changed', () => {

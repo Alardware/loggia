@@ -494,7 +494,8 @@ test('11 bis, R7 : en thème clair, la plaque ET le lavis d’un blanc froid pre
   const bleuClair = await peinture(null, true, { color_mode: 'xy', rgb_color: [0, 0, 255] });
   assert.equal(bleuClair.barre, P.couleursLumiere(lireCouleur(bleuClair.glyphe).slice(0, 3)).degrade, 'thème clair : une couleur se peint toujours depuis son encre');
   assert.equal(sombre.barre, P.couleursLumiere([255, 249, 253]).degrade, 'thème sombre : la barre se peint de la teinte vraie, comme avant');
-  assert.ok(APP.includes('const teinte = on ? teinteDeCarte(a, dernier, estClair()) : null;'), 'la vue calcule la teinte de la carte par `teinteDeCarte`, selon le thème');
+  // ASSERTION MODIFIÉE (30/12, ADR 0444) : `vus`, la couleur demandée devant celle que la lampe dit.
+  assert.ok(APP.includes('const teinte = on ? teinteDeCarte(vus, dernier, estClair()) : null;'), 'la vue calcule la teinte de la carte par `teinteDeCarte`, selon le thème');
 });
 
 test('11 bis, R7 : une lampe froide allumée se distingue de la même lampe éteinte, en thème clair — plaque et lavis mesurés contre la carte neutre', async () => {

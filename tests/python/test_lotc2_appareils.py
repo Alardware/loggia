@@ -203,7 +203,7 @@ def _monter(cas):
 
 def _forme(aa, cas):
     entrees, etats, personnes = _monter(cas)
-    c = aa.causes(entrees, etats, personnes, cuves=cas["cuves"], nuit=cas["nuit"])
+    c = aa.causes(entrees, etats, personnes, cuves=cas["cuves"], nuit=cas["nuit"], pas_voitures=cas.get("pas_voitures"))
     return {
         "tablette": sorted([a, x["niveau"]] for a, x in c["tablette"].items()),
         "cuve": sorted([a, x["niveau"], x["basse"]] for a, x in c["cuve"].items()),
@@ -469,6 +469,42 @@ def test_la_voiture_ne_se_dit_que_le_soir_et_s_efface_au_jour(veille):
     v2 = veille("voiture a 14 %, pas branchee, le soir", nuit=False)
     lancer(v2._async_appareils())
     assert v2.hass.services.appels == []
+
+
+def test_un_appareil_sorti_des_voitures_ne_se_dit_plus_et_sa_notification_part(veille):
+    """ADR 0443 : la cle de l'ecran, relue a chaque passage ; l'enlever remet le rappel."""
+    v = veille("voiture a 14 %, pas branchee, le soir")
+    lancer(v._async_appareils())
+    assert "voiture:voiture" in v.signales
+    lancer(v.store.async_set_shared("loggia_pas_voitures", {"voiture": True}))
+    lancer(v._async_appareils())
+    assert "voiture:voiture" not in v.signales and v.hass.services.appels[-1][2]["message"] == "clear_notification"
+    lancer(v.store.async_set_shared("loggia_pas_voitures", {}))
+    lancer(v._async_appareils())
+    assert "voiture:voiture" in v.signales
+
+
+def test_la_notification_part_meme_si_la_batterie_est_muette_a_ce_moment_la(veille):
+    """ADR 0448 : quelqu'un l'a voulu - sorti des voitures, ou l'alerte coupee. Une valeur muette ne retient que l'episode que personne n'a ferme."""
+    for cle, valeur in (("loggia_pas_voitures", {"voiture": True}), ("loggia_alertes", {"service": "mobile_app_admin", "appareils": {"voiture": False}})):
+        v = veille("voiture a 14 %, pas branchee, le soir")
+        lancer(v._async_appareils())
+        v.hass.states.table["sensor.v_batterie"] = etat("unavailable", device_class="battery")
+        lancer(v._async_appareils())
+        assert "voiture:voiture" in v.signales, "muette : on ne retire rien de soi-meme"
+        lancer(v.store.async_set_shared(cle, valeur))
+        lancer(v._async_appareils())
+        assert "voiture:voiture" not in v.signales and v.hass.services.appels[-1][2]["message"] == "clear_notification", cle
+
+
+@pytest.mark.parametrize("cle", ["loggia_alertes", "loggia_cuves", "loggia_pas_voitures"])
+def test_ces_trois_cles_font_rejuger_tout_de_suite_et_pas_une_autre(veille, cle):
+    v = veille("voiture a 14 %, pas branchee, le soir")
+    v._appareils_config({"communes": [cle]})
+    assert len(v.hass.taches) == 1
+    v._appareils_config({"communes": ["loggia_rooms"]})
+    v._appareils_config(None)
+    assert len(v.hass.taches) == 1
 
 
 def test_un_interrupteur_coupe_ne_previent_pas_et_retire_la_notification_en_cours(veille):

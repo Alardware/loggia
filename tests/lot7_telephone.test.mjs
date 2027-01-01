@@ -90,10 +90,8 @@ test('V1, V2, V3, V6 : les règles du téléphone', () => {
   assert.ok(lire('chrome/entete.jsx').includes('className="o-nav-assist"'));
   assert.ok(LOT7.includes('.o-banniere { padding-bottom: 4px !important; }') && LOT7.includes('.o-pages-points { margin-top: -8px; }'));
   assert.ok(LOT7.includes('.o-avatarin { width: 30px !important; height: 30px !important; }'));
-  // Le voile : la couleur du fond du thème, jamais une couleur écrite, et pas sous un ciel sombre (texte blanc).
-  const voile = LOT7.slice(LOT7.indexOf('.o-banniere::before'), LOT7.indexOf('}', LOT7.indexOf('.o-banniere::before')));
-  assert.ok(voile.includes('color-mix(in srgb, var(--o-bg) 40%, transparent)') && !/#[0-9a-f]{3,6}\b|rgba?\(/i.test(voile), voile);
-  assert.ok(LOT7.includes('html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-banniere::before'));
+  // ASSERTION MODIFIÉE (01/01, ADR 0451) : le voile de V3 est parti, comme toute bande derrière les chiffres (tests/sans_bande_0101).
+  assert.ok(!LOT7.includes('.o-banniere::before'));
   assert.ok(LOT7.includes('.o-chip-etat { font-size: 11px !important; }') && lire('accueil/briques.jsx').includes('<div className="o-chip-etat"'));
   // La recherche : un seul libellé à la fois, et chacun est traduit.
   const e = lire('chrome/entete.jsx');

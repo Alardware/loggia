@@ -31,7 +31,8 @@ Une règle de cette page l'emporte sur une habitude du code. Si le code la contr
 
 **La règle.** Toute carte suit le même dessin :
 - l'icône, seule, en haut à gauche ;
-- le chiffre ou le verdict en haut à droite ;
+- le chiffre ou le verdict en haut à droite, ce qu'il mesure dessous ; si une bascule ou un dessin tient déjà ce coin (lampe, volet,
+  chauffage, prise), le chiffre d'une carte large reste à droite du nom ;
 - le titre sous l'icône, avec 10 à 14 px d'air ;
 - le contenu ensuite, sur toute la hauteur.
 
@@ -40,9 +41,10 @@ Pas de bordure propre à la carte : seul le liseré du réglage (règle 21).
 **Pourquoi.** On lit toutes les cartes de la même façon, d'un coup d'œil, quelle que soit la vue.
 
 **Oui.** Une carte de pièce : l'icône en haut à gauche, « 21,4° » en haut à droite, le nom dessous.
-**Non.** Le titre à côté de l'icône, sur la même ligne, parce qu'une maquette l'a dessiné ainsi.
+**Non.** Le titre à côté de l'icône, sur la même ligne, parce qu'une maquette l'a dessiné ainsi ; un capteur dont le chiffre est au milieu et
+le coin vide.
 
-**Tenu par.** `src/styles.js` › `ICONE_CARTE` · `src/styles.js` › `NOM_CARTE` · `tests/cartes_compactes_gabarit.test.mjs`
+**Tenu par.** `src/styles.js` › `ICONE_CARTE` · `src/styles.js` › `NOM_CARTE` · `src/cartes/briques.jsx` › `RM_COIN` · `tests/cartes_compactes_gabarit.test.mjs` · `tests/chiffre_coin_0101.test.mjs`
 
 ### 2. Deux tailles : 88 et 184 px
 
@@ -1007,15 +1009,19 @@ il ne change que la place et la transparence, et ne redessine pas la page. Le si
 ### 71. Ce qui est posé sur le ciel se lit à toute heure
 
 **La règle.** Un texte, une icône ou un bouton posé sur le ciel de l'Accueil prend l'encre du ciel qu'il a derrière lui, pas celle du thème :
-blanche avec une ombre sur un ciel sombre, l'encre du thème sur un ciel clair. Un bouton y garde un fond à lui. Tout nouvel élément du bandeau
+blanche avec une ombre sur un ciel sombre, l'encre du thème sur un ciel clair. Un bouton y garde un fond à lui, foncé sous des lettres
+blanches : un blanc transparent éclaircit l'horizon au lieu d'aider. Rien ne se pose derrière un texte pour l'aider, ni bande ni voile : sur un
+ciel de pluie, sa forme se voit ; l'ombre des lettres suffit, posée sur le bouton lui-même. Une ombre de lettres ne se coupe jamais. Tout nouvel élément du bandeau
 ou de l'en-tête se vérifie le matin (le soleil se lève derrière le nom), à midi, au coucher, la nuit et sous l'orage, en clair et en sombre.
 
 **Pourquoi.** Le thème ne change pas quand la nuit tombe, le ciel si. Une encre grise faite pour un fond noir disparaît sur un ciel bleu.
 
 **Oui.** L'heure de l'en-tête en blanc sur un ciel de jour, en thème sombre.
-**Non.** « Fermer les volets » en encre sombre sur un ciel de nuit, en thème clair.
+**Non.** « Fermer les volets » en encre sombre sur un ciel de nuit, en thème clair ; un rectangle gris autour du nom, là où son ombre s'arrête ;
+une barre sombre derrière les chiffres, sous la pluie.
 
-**Tenu par.** `src/index.css` › `o-ciel-sombre` · ADR 0429, 0430 et 0431 · `tests/ciel_volume.test.mjs`
+**Tenu par.** `src/index.css` › `o-ciel-sombre` · ADR 0429, 0430, 0431, 0447 et 0451 · `tests/ciel_volume.test.mjs` ·
+`tests/quatre_defauts_3112.test.mjs` · `tests/sans_bande_0101.test.mjs`
 
 ### 72. En édition, rien ne part
 
@@ -1086,3 +1092,73 @@ puce choisie reste pleine (règle 17). Le focus du clavier garde son propre cont
 **Non.** Une couleur de thème recopiée dans les réglages ; deux pastilles pareilles côte à côte.
 
 **Tenu par.** `src/views/themestuiles.jsx` › `TuilesMoments` · `src/moments.jsx` · ADR 0440 · `tests/theme_moments_2912.test.mjs`
+
+### 77. Un silence qui s'explique n'est pas une panne
+
+**La règle.** Avant de dire « ne répond plus », Loggia regarde l'appareil entier. Une image coupée à côté d'une autre qui marche, une détection
+arrêtée sur une caméra qui filme, une pile sans niveau sur un capteur qui mesure : cela se dit, en neutre, et ne compte pas parmi les pannes. Ce
+qui est désactivé ne compte pas non plus parmi ce qui veille. Dans le doute, c'est une panne.
+
+**Pourquoi.** Un avertissement qui se trompe tous les jours ne se lit plus. Et une carte qui dit « rien à signaler » en comptant un détecteur
+éteint promet une surveillance qui n'existe pas.
+
+**Oui.** « 4 détecteurs, rien à signaler » avec la puce « 1 détection désactivée ».
+**Non.** De l'ambre pour une option qu'on a soi-même coupée ; un détecteur de fumée muet rangé avec les options.
+
+**Tenu par.** `src/groupes.js` › `detectionCoupee` · `src/piles.js` › `sansNiveau` · `src/app/decouverte.jsx` › `ordreCandidats` · ADR 0442 ·
+`tests/fausses_pannes_3012.test.mjs`
+
+### 78. Ce que Loggia devine se corrige sur place
+
+**La règle.** Quand Loggia reconnaît un appareil toute seule, la popup de cet appareil permet de dire qu'elle s'est trompée. Un geste suffit, il
+s'annule, et le chemin du retour reste dans les Paramètres quand la carte n'est plus là. C'est un réglage de la maison : un administrateur le
+fait, tout le monde le voit.
+
+**Pourquoi.** Aucune règle ne reconnaît tout. Sans ce geste, une erreur de Loggia reste sur l'écran pour toujours, avec les alertes qui vont
+avec.
+
+**Oui.** « Ce n'est pas une voiture », en bas de la popup d'un vélo électrique ; « C'est une cuve », dans la fiche d'un capteur.
+**Non.** Un fichier à modifier dans Home Assistant ; un appareil sorti de sa famille et qu'on ne retrouve plus.
+
+**Tenu par.** `src/pasvoiture.jsx` › `ReglagePasVoiture` · `src/views/pasvoitures.jsx` › `PasVoitures` · `src/cuvefiche.jsx` · ADR 0414 et 0443 ·
+`tests/pas_voiture_3012.test.mjs`
+
+### 79. Ce qu'on choisit se touche, ce qu'on affine se déplie
+
+**La règle.** Quand un réglage a quelques bonnes réponses, elles sont devant, et un seul appui suffit : pas d'onglet à ouvrir, pas de curseur à
+viser. Le réglage continu reste, replié sous « Réglage fin ». Ce qu'on a touché se voit tout de suite, partout où la valeur s'affiche, et
+s'efface si l'appareil ne la prend pas. Une palette ne commande que sur un appui, jamais sur un doigt qui fait défiler la page.
+
+**Pourquoi.** On veut « bleu pâle », pas 212 degrés à 45 %. Un curseur demande de viser, surtout au téléphone.
+
+**Oui.** Le disque de couleurs d'une lampe : dix-huit couleurs et un blanc, les curseurs dessous, repliés.
+**Non.** Un onglet « Blancs » et un onglet « Couleurs » ; une roue continue où l'on ne retrouve jamais la même nuance.
+
+**Tenu par.** `src/disquecouleur.jsx` › `DisqueCouleur` · `src/fichelumiere.jsx` · `src/cartes/lumiere.jsx` › `colorer` · ADR 0444 ·
+`tests/disque_couleur_3012.test.mjs`
+
+### 80. Un réglage montre sa conséquence avant de partir
+
+**La règle.** Une valeur qu'on ajuste montre, pendant qu'on l'ajuste, ce qu'elle donnera : l'heure de fin d'une durée, à côté de la durée. Rien ne
+part avant un appui sur le bouton qui le dit. Sur une forme qu'on tire au doigt, seule la poignée retient le geste ; le reste laisse défiler la
+page et répond à un appui franc. On ne passe jamais d'un bout de l'échelle à l'autre par accident.
+
+**Pourquoi.** On ne veut pas « 95 minutes », on veut « avant minuit ». Et un doigt qui fait défiler la page ne doit rien régler.
+
+**Oui.** L'arc d'« Autre durée » : « 55 min », « S’éteint à 22:40 », puis « Démarrer ».
+**Non.** Un minuteur qui part pendant qu'on cherche sa durée ; 4 h qui redeviennent 5 min parce que le doigt est allé trop loin.
+
+**Tenu par.** `src/arcduree.jsx` › `ArcDuree` · `src/minuteurlibre.jsx` › `AutreDuree` · ADR 0445 · `tests/arc_duree_3112.test.mjs`
+
+### 81. Agrandir, c'est montrer plus grand
+
+**La règle.** Un bouton qui agrandit montre la chose elle-même, plus grande, et rien d'autre. Sur un ordinateur ou une tablette, elle prend la
+place de la fenêtre ; sur un téléphone, tout l'écran. Rien n'est rogné et rien ne recommence : l'image en cours continue. Les réglages sont à un
+appui de là, et seulement s'il y en a. Quand il n'y a rien à agrandir, le signe ⤢ disparaît.
+
+**Pourquoi.** On touche une caméra pour mieux voir qui est à la porte, pas pour lire ses options.
+
+**Oui.** Un appui sur une caméra la montre en grand ; au téléphone, l'image se couche pour remplir l'écran, comme une vidéo.
+**Non.** Un ⤢ qui ouvre une popup où l'image a la même taille ; quelques secondes de noir le temps d'une nouvelle connexion.
+
+**Tenu par.** `src/camflux.jsx` › `CamFlux` · `src/camgrand.jsx` › `CamGrand` · ADR 0449 · `tests/camera_en_grand_0101.test.mjs`

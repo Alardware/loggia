@@ -299,7 +299,7 @@ test('la carte Sécurité : le rouge et son lavis à 0,16 quand un détecteur so
   const calme = html({ v: { glyphe: 'shield-check', phrase: '2 détecteurs · rien à signaler', ton: null, puces: [{ t: 'Monoxyde de carbone · 2', glyphe: 'check', ton: null }] }, nom: 'Sécurité', groupe: 'securite' });
   assert.ok(!calme.includes('linear-gradient(180deg,rgba(') && !calme.includes('var(--o-bad') && calme.includes('Monoxyde de carbone · 2'));
   const r = APP.indexOf('\nfunction RoomGroupeCard(');
-  assert.ok(APP.slice(r, APP.indexOf('\n}\n', r)).includes("groupe === 'securite' ? vueSecurite(membres, S, noms)"), 'la carte lit la vue de Sécurité');
+  assert.ok(APP.slice(r, APP.indexOf('\n}\n', r)).includes("groupe === 'securite' ? vueSecurite(membres, S, noms, ctx)"), 'la carte lit la vue de Sécurité'); // ASSERTION MODIFIÉE (30/12, ADR 0442) : `ctx`, pour reconnaître une détection coupée.
 });
 
 test('§ 4.3 : la popup Sécurité — le mot, la phrase, une rangée par détecteur avec son signal et sa pile, son état ; la note C4, sans « une heure »', async () => {

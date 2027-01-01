@@ -52,7 +52,8 @@ test('la rangée lit le serveur, et ne tient plus rien dans l’onglet', () => {
   assert.ok(bloc.includes("type: 'loggia/minuteurs/poser', entity_id: id, minutes: n") && bloc.includes('DUREES_MINUTEUR.map(') && bloc.includes('AJOUTS_MINUTEUR.map('), 'les durées partent au serveur');
   assert.ok(bloc.includes("type: 'loggia/minuteurs/annuler', entity_id: id"), 'annuler aussi');
   assert.ok(bloc.includes('useSeconde(reste != null);'), 'le décompte bat à la seconde, seulement s’il y a un minuteur');
-  assert.ok(bloc.includes('<FicheValeur>{decompte(reste)}</FicheValeur>'), 'le décompte se voit, en chiffres tabulaires');
+  // ASSERTION MODIFIÉE (31/12, ADR 0445) : le décompte est au centre de l'arc qui se vide.
+  assert.ok(bloc.includes('{reste != null && <MinuteurEnMarche fin={reste * 1000} maintenant={0} dit={fin}'), 'le décompte se voit, sur l’arc');
   assert.ok(bloc.includes('if (!etat) return null;'), 'sans composant, pas de minuteur qui mourrait avec l’onglet');
   // L'ancien minuteur du navigateur a disparu, et sa mise en garde avec lui.
   assert.ok(!src.includes('const MINUTEURS = new Map()'), 'plus de table dans l’onglet');

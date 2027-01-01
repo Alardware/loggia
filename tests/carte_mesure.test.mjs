@@ -151,7 +151,8 @@ test('§ 3 : le chiffre en grand, son unité, sa famille en petites capitales �
   /* ASSERTION MODIFIÉE (correction bis, point 6) : c'est le CHIFFRE qui cède, jamais un mot du nom qui se coupe. Sa colonne rétrécit (`flex-shrink`), et sa
    * ligne — large de sa taille estimée, sans jamais dépasser la colonne — est le conteneur qui règle sa taille (index.css, `o-mesure-ligne`).
    * ASSERTION MODIFIÉE (correction bis 2, point 4) : sa colonne a un plancher, le chiffre en 14 px — « 21,4 °C » : 2,849 em × 14, 40 px. */
-  assert.deepEqual([m.arbre.props.style.flex, m.arbre.props.style.minWidth], ['0 1 auto', 40], 'la colonne du chiffre cède, jusqu’à son plancher');
+  // ASSERTION MODIFIÉE (01/01, ADR 0450) : la colonne est dans le coin du haut, haute comme la plaque.
+  assert.deepEqual([m.arbre.props.style.flexShrink, m.arbre.props.style.minWidth, m.arbre.props.style.height], [1, 40, 38], 'la colonne du chiffre cède, jusqu’à son plancher');
   const ligne = classe(m, 'o-mesure-ligne').props.style;
   assert.deepEqual([ligne.width, ligne.maxWidth, ligne['--o-em']], ['72px', '100%', 2.849], '« 21,4 °C » : 25 × 2,1 em, 3 px, et « °C » en 13 px — 71 px mesurés dans la démo');
   assert.ok(classe(m, 'o-mesure-famille') && classe(m, 'o-mesure-unite'), 'l’unité à côté du chiffre, la famille dessous');
@@ -286,7 +287,8 @@ test('C11 : la ligne « Libellé · VERDICT » et la jauge d’avant sont partie
 test('correction bis, point 6 : la carte large ne coupe aucun mot — la colonne du nom tient son mot le plus long, la phrase a sa forme de repli', () => dans(() => {
   const t = carte('sensor.sejour_temperature');
   // ASSERTION MODIFIÉE (12/11, audit) : la colonne du nom reste en haut de sa rangée (`alignSelf`) : un chiffre et sa famille plus hauts qu'elle la poussaient de 3 px (E13).
-  assert.deepEqual(classe(t, 'o-mesure-gauche').props.style, { flex: '1 1 0%', minWidth: 0, alignSelf: 'flex-start' });
+  // ASSERTION MODIFIÉE (01/01, ADR 0450) : le chiffre est dans le coin du haut ; la colonne du nom est seule, sur toute la largeur.
+  assert.deepEqual(classe(t, 'o-mesure-gauche').props.style, { minWidth: 0, marginTop: 'var(--o-milieu-haut, 14px)' });
   const cadre = classe(t, 'o-mesure-phrases');
   assert.ok(cadre.props.className.split(' ').includes('o-seul-large'), 'le cadre de la phrase large');
   const [longue, repli] = cadre.props.children.filter(Boolean).map(e => e.props);
@@ -303,8 +305,8 @@ test('correction bis, point 6 : la carte large ne coupe aucun mot — la colonne
   assert.ok(etroite.props.className.split(' ').includes('o-seul-etroit') && etroite.props.children === 'Idéal');
   // La feuille : la colonne tient son mot le plus long sur une carte large ; la ligne du chiffre et le cadre de la phrase sont des conteneurs.
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-  // ASSERTION MODIFIÉE (correction bis 2, point 4) : le `min-content` d'un élément flexible (`auto`), borné par ce que le plancher du chiffre lui laisse.
-  assert.ok(css.includes('@container (width >= 188px) { .o-mesure-gauche { min-width: auto !important; max-width: calc(100% - var(--o-plancher, 0px)); } }'));
+  // ASSERTION MODIFIÉE (01/01, ADR 0450) : la colonne du nom a toute la largeur ; plus de plancher à lui retirer.
+  assert.ok(!css.includes('.o-mesure-gauche {'));
   assert.ok(css.includes('.o-mesure-ligne > span { font-size: clamp(14px, calc(100cqi / var(--o-em, 4)), 25px); }'));
   assert.ok(css.includes('.o-mesure-phrases > [data-longue] { max-width: max(0px, calc((100cqi - 10.5px * var(--o-larg)) * 100000)); }'));
   assert.ok(css.includes('.o-mesure-phrases > [data-repli] { display: block; max-width: max(0px, calc((10.5px * var(--o-larg) - 100cqi) * 100000));'));
@@ -390,25 +392,22 @@ test('correction bis 2, point 1 : la famille se tait quand le nom affiché la di
 /* TEST AJOUTÉ (correction bis 2, point 4) : à 1 280 px, « Schlafzimmerluftqualität CO2 » menait la colonne du chiffre à 0, et « 1.659 ppm » sortait de la
  * carte. La colonne a un plancher — le chiffre en 14 px, sa plus petite taille — ; au-delà, c'est le nom qui cède : sa colonne ne prend jamais plus que ce
  * que le plancher et l'écart de 10 px lui laissent (`--o-plancher`), et son mot finit en « … ». La famille, plus large que la colonne, prend 8 px de l'écart
- * au plus, puis finit en « … » : elle passait sur la phrase. Vu dans la démo, à 1 440 et 1 280 px, le nom renommé par l'éditeur. */
-test('correction bis 2, point 4 : la colonne du chiffre a un plancher de 14 px ; au-delà, le nom cède', () => dans(() => {
+ * au plus, puis finit en « … » : elle passait sur la phrase. Vu dans la démo, à 1 440 et 1 280 px, le nom renommé par l'éditeur.
+ * ASSERTIONS MODIFIÉES (01/01, ADR 0450) : le chiffre est dans le coin du haut, face à la plaque ; le nom ne lui cède plus rien. Le plancher reste : un
+ * chiffre très long rétrécit dans la place que laisse la plaque, et la famille finit en « … » à la largeur de sa colonne. */
+test('correction bis 2, point 4 : la colonne du chiffre a un plancher de 14 px ; le nom ne lui cède plus rien', () => dans(() => {
   const w = poser();
   const m = monter(F.RoomMesureCard, { id: 'sensor.chambre_co2', hass: w.hass(), onOpen: () => {}, label: 'Schlafzimmerluftqualität CO2' });
   const colonne = monter(F.ChiffreMesure, de(m, 'ChiffreMesure').props);
   const em = classe(colonne, 'o-mesure-ligne').props.style['--o-em'];
   const plancher = colonne.arbre.props.style.minWidth;
   assert.equal(plancher, Math.ceil(em * 14), '« 1 659 ppm » en 14 px');
-  // La rangée dit au nom ce que le chiffre lui prend : son plancher et l'écart.
-  const rangees = m.trouver(e => e.props && e.props.style && e.props.style['--o-plancher']);
-  assert.deepEqual(rangees.map(e => [e.props.style.gap, e.props.style['--o-plancher']]), [[10, (plancher + 10) + 'px']]);
-  assert.ok(188 - plancher - 10 >= 100, 'sur la carte large la plus étroite, le nom garde ' + (188 - plancher - 10) + ' px');
-  // Muette, sans chiffre : rien à réserver.
-  assert.equal(carte('sensor.morte', w).trouver(e => e.props && e.props.style && e.props.style['--o-plancher']).length, 0);
-  // La famille ne prend que 8 px de l'écart ; au-delà, « … ».
+  assert.equal(m.trouver(e => e.props && e.props.style && e.props.style['--o-plancher']).length, 0, 'plus rien n’est réservé sur la rangée du nom');
+  assert.ok(188 - 38 - 10 >= plancher, 'sur la carte large la plus étroite, le chiffre tient à côté de la plaque');
+  // La famille finit en « … » à la largeur de sa colonne, et ne rétrécit jamais en hauteur : la colonne, haute de 38 px, la coupait à mi-lettre.
   const famille = classe(monter(F.ChiffreMesure, { chiffre: '68', unite: '%', famille: 'Luftfeuchte' }), 'o-mesure-famille').props.style;
-  assert.deepEqual([famille.maxWidth, famille.overflow, famille.textOverflow], ['calc(100% + 8px)', 'hidden', 'ellipsis']);
-  // La feuille : la colonne du nom, bornée par le plancher ; la ligne du chiffre ne descend pas sous 14 px.
+  assert.deepEqual([famille.maxWidth, famille.overflow, famille.textOverflow, famille.flexShrink], ['100%', 'hidden', 'ellipsis', 0]);
+  // La feuille : la ligne du chiffre ne descend pas sous 14 px.
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
-  assert.ok(css.includes('.o-mesure-gauche { min-width: auto !important; max-width: calc(100% - var(--o-plancher, 0px)); }'));
   assert.ok(css.includes('.o-mesure-ligne > span { font-size: clamp(14px, calc(100cqi / var(--o-em, 4)), 25px); }'));
 }));

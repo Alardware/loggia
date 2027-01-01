@@ -9,16 +9,17 @@
  * de là-bas (`briques`, comme `BRIQUES_CAPTEUR`). Ici arrivent le poêle, un
  * radiateur, un relais ; une prise ouvre sa fiche (`FichePrise`). */
 import { useState, useEffect, useRef } from 'react';
-import { tr, locale } from './i18n.js';
+import { tr } from './i18n.js';
+import { heureCourte } from './format.js';
 import { useEtatServeur } from './ui.jsx';
 import { commanderService } from './actions.js';
 import { enPanne } from './outils.js';
 import { useQuestionSirene } from './confirmersirene.js';
 import { useOptimiste } from './optimiste.js';
 import { texteRefus } from './refus.js';
-import { decalageServeur, resteMinuteur, decompte } from './minuteur.js';
-import { dureePrise } from './prises.js';
-import { AutreDuree } from './minuteurlibre.jsx';
+import { decalageServeur, resteMinuteur } from './minuteur.js';
+import { dureePrise, decompte, insecable } from './prises.js';
+import { AutreDuree, MinuteurEnMarche } from './minuteurlibre.jsx';
 import { DUREES_MINUTEUR, AJOUTS_MINUTEUR } from './prisesfiche.js';
 import { LISERE } from './styles.js';
 
@@ -48,10 +49,12 @@ import { LISERE } from './styles.js';
  * largeur : quatre ne tiennent pas à droite du titre sur un téléphone. */
 const PUCE_MINUTEUR = (peut) => ({ height: 40, padding: '0 8px', borderRadius: 10, border: LISERE, background: 'var(--o-s1)', color: 'var(--o-text1)', fontFamily: 'inherit',
   fontSize: 12.5, fontWeight: 700, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: peut ? 1 : 0.4, cursor: peut ? 'pointer' : 'default' });
+// L'heure de fin, avec les mots de cette fiche.
+const sEteint = (fin) => tr('Extinction à {h}', { h: heureCourte(fin) });
 // « +15 min », « +1 h » : la phrase entière au catalogue, comme les fins d'une reprise en main du chauffage.
 const plusDuree = (n) => (n % 60 ? tr('+{n} min', { n }) : tr('+{h} h', { h: n / 60 }));
 export function RangeeMinuteur({ hass, id, mort = false, briques }) {
-  const { FicheRangee, FicheValeur, useSeconde } = briques;
+  const { FicheRangee, useSeconde } = briques;
   const { etat, setEtat } = useEtatServeur(hass, 'loggia/minuteurs/etat', 15000, '');
   const [decalage, setDecalage] = useState(0);
   const [erreur, setErreur] = useState('');
@@ -81,7 +84,7 @@ export function RangeeMinuteur({ hass, id, mort = false, briques }) {
       .then(() => { enVol.current = false; setVolVu(false); });
   };
   const m = etat.minuteurs && etat.minuteurs[id];
-  const fin = reste != null && m ? new Date(Number(m.fin) * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : null;
+  const fin = reste != null && m ? sEteint(Number(m.fin) * 1000) : null;
   const libre = !volVu;
   // Poser ou prolonger : ni mort, ni éteint — le serveur refuse un minuteur sur un appareil éteint (`minuteur_deja_eteint`).
   const peutPoser = !mort && !eteint && libre;
@@ -89,10 +92,11 @@ export function RangeeMinuteur({ hass, id, mort = false, briques }) {
   const annuler = () => { if (libre) agir({ type: 'loggia/minuteurs/annuler', entity_id: id }); };
   return (
     <div style={{ borderTop: 'var(--o-bw,1px) solid var(--o-bd3)', paddingBottom: 13 }}>
-      {/* À droite du titre, le décompte, à la seconde, en chiffres qui ne dansent pas ; le filet est celui du bloc entier. */}
+      {/* Le filet est celui du bloc entier. */}
       <FicheRangee premiere titre={tr('Minuteur')}
-        desc={erreur || (fin ? tr('Extinction à {h}', { h: fin }) : eteint ? tr('Disponible une fois l’appareil allumé.') : tr('Aucun minuteur en cours'))}
-        droite={reste != null ? <span aria-live="off" aria-label={tr('Temps restant')}><FicheValeur>{decompte(reste)}</FicheValeur></span> : null} />
+        desc={erreur || (fin ? null : eteint ? tr('Disponible une fois l’appareil allumé.') : tr('Aucun minuteur en cours'))} />
+      {/* Il tourne : l'arc se vide, le décompte à la seconde et l'heure de fin au centre (31/12, ADR 0445). */}
+      {reste != null && <MinuteurEnMarche fin={reste * 1000} maintenant={0} dit={fin} phrase={fin + ' · ' + tr('dans {d}', { d: insecable(decompte(reste * 1000, 0)) })} />}
       {reste != null ? (
         <div style={{ display: 'flex', gap: 8 }}>
           {AJOUTS_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={peutPoser ? undefined : true} onClick={() => poser(n)} style={PUCE_MINUTEUR(peutPoser)}>{plusDuree(n)}</button>)}
@@ -102,7 +106,7 @@ export function RangeeMinuteur({ hass, id, mort = false, briques }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
           {DUREES_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={peutPoser ? undefined : true} onClick={() => poser(n)} style={PUCE_MINUTEUR(peutPoser)}>{dureePrise(n)}</button>)}
           {/* Une durée libre, comme la lampe et la télé (24/12, audit des utilisateurs, U15 ; ADR 0418). */}
-          <AutreDuree peut={!mort && !eteint} libre={libre} onDemarrer={poser} />
+          <AutreDuree peut={!mort && !eteint} libre={libre} finDe={sEteint} onDemarrer={poser} />
         </div>
       )}
     </div>

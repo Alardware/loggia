@@ -55,7 +55,8 @@ test('U36 — la langue de la page ne se réécrit que si elle change', () => {
 test('U36 — aucune règle ne cherche le ciel dans la page : `<main>` porte la réponse, et elle dit la même chose que le ciel', () => {
   for (const f of readdirSync(join(RACINE, 'src')).filter(n => n.endsWith('.css'))) assert.ok(!/:has\([^)]*\.o-wx3d/.test(sansCommentaires(lire('src/' + f))), f + ' : `:has(.o-wx3d…)` fait refaire la page à chaque appui');
   const d = lire('src/accueil/dashboard.jsx');
-  assert.ok(d.includes("<main className={'loggia-main' + (wxFx && fondPret ? ' o-ciel-la' : '') + (wxFx && fondPret && cielSombre && cielVu ? ' o-ciel-sombre' : '')}"));
+  // ASSERTION MODIFIÉE (31/12, ADR 0447) : le haut du ciel, où est la date, a sa classe ; il s'éclaire après l'horizon, le matin.
+  assert.ok(d.includes("<main className={'loggia-main' + (wxFx && fondPret ? ' o-ciel-la' : '') + (wxFx && fondPret && cielSombre && cielVu ? ' o-ciel-sombre' : '') + (wxFx && fondPret && cielBas && cielVu ? ' o-ciel-bas' : '')}"));
   // Les mêmes conditions que le ciel lui-même : l'une ne change pas sans l'autre.
   assert.ok(d.includes("{wxFx && fondPret && (\n        <div className={'o-wx3d' + (cielSombre && cielVu ? ' o-wx3d-sombre' : '')"));
   const css = lire('src/index.css') + lire('src/prisme.css');

@@ -18,8 +18,8 @@ const VanneContent = lazyRecharge(() => import('../vanne.jsx'));
 /* ── Le distributeur de croquettes (étape 2 du chantier IoT, 19/10 ; sa maquette « Cartes IoT », 1a ; I5, I6, I8, I10, I12, § 6) ──
  *
  * La carte au gabarit commun (`o-gabarit`, ADR 0202), ses deux écritures, celles du robot :
- *  - large (184 × 225) : la plaque seule en haut ; 10 px plus bas, la rangée `RM_MILIEU` — le nom et la phrase à gauche, le
- *    réservoir NOMMÉ à droite (« 38 % » · « RÉSERVOIR ») ; au pied, UNE puce de 44 px, « Distribuer 12 g » ;
+ *  - large (184 × 225) : la plaque en haut, le réservoir NOMMÉ dans le coin (« 38 % » · « RÉSERVOIR », ADR 0450) ; dessous, la
+ *    rangée `RM_MILIEU` — le nom et la phrase ; au pied, UNE puce de 44 px, « Distribuer 12 g » ;
  *  - étroite (1c) : la plaque et le réservoir nommé en haut, le nom entier, la phrase, la même puce.
  * La couleur n'alerte que (I8) : la plaque ambre, sans lavis — l'orange d'avant part ; grise quand l'appareil ne répond plus, avec
  * le liseré qui respire ; la phrase (`phraseDistributeur`, § 6) passe à l'ambre sous 15 % de bac ou sur une anomalie. « Rempli »
@@ -68,12 +68,13 @@ function RoomFeederCard({ v, onOpen, chip = false }) {
      * réservoir — et la puce, positionnée, passe au-dessus d'elle. */
     <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} style={{ ...RM_CARD_HAUT, position: 'relative', cursor: onOpen ? 'pointer' : 'default', border: LISERE }}>
       {onOpen && <Surface onClick={() => onOpen()} label={label} />}
-      {/* La ligne du haut : la plaque, et le réservoir nommé de la carte étroite. */}
+      {/* La ligne du haut : la plaque, et le réservoir nommé — ses deux écritures, la large et l'étroite. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <span style={RM_ICO(fond, encre)}><Fi i="paw" size={17} /></span>
         {v.pct != null && <ChiffreNommeHaut v={v.pct} nom={tr('Réservoir')} />}
+        {v.pct != null && <ChiffreNomme v={v.pct} nom={tr('Réservoir')} />}
       </div>
-      {/* La rangée du milieu, sous la plaque : le nom et la phrase à gauche, le réservoir nommé de la carte large à droite. */}
+      {/* La rangée du milieu, sous la plaque : le nom et la phrase, sur toute la largeur. */}
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}
       <div style={RM_MILIEU}>
@@ -81,7 +82,6 @@ function RoomFeederCard({ v, onOpen, chip = false }) {
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {v.pct != null && <ChiffreNomme v={v.pct} nom={tr('Réservoir')} />}
       </div>
       {/* Le pied, collé en bas par la marge auto : UNE puce, son mot et ses grammes. L'appareil muet n'en a pas : rien d'inerte. */}
       {v.envoi && (

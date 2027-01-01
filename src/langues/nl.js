@@ -350,6 +350,14 @@ export default {
   'Profil par défaut': 'Standaardprofiel',
   'Communauté': 'Community',
   'Auto-hébergée, sans CDN': 'Zelf gehost, zonder CDN',
+  'Celle de l’appareil': 'Die van het apparaat',
+  'Rien à télécharger': 'Niets te downloaden',
+  // Une alarme en chemin (01/01, ADR 0448)
+  'Délai d’entrée': 'Inloopvertraging',
+  'Désactivation…': 'Uitschakelen…',
+  'Alerte dans {n} s': 'Waarschuwing over {n} s',
+  'Alarme · délai d’entrée': 'Alarm · inloopvertraging',
+  'Alarme · désactivation…': 'Alarm · uitschakelen…',
   'Interrupteurs traités comme lumières': 'Schakelaars behandeld als lampen',
   'Tout est à jour': 'Alles is actueel',
   'Thème': 'Thema',
@@ -676,6 +684,7 @@ export default {
   'Position': 'Stand',
   'Voir le flux': 'Stream bekijken',
   'En direct': 'Live',
+  'Enregistrement': 'Opname',
   'Déverrouillage…': 'Ontgrendelen…',
   'Bloquée': 'Geblokkeerd',
   'Vitesse {n} %': 'Snelheid {n}%',
@@ -1275,6 +1284,7 @@ export default {
   'Mode privé': 'Privacymodus',
   'Objectif occulté : plus aucune image ne sort.': 'Lens afgedekt: er komt geen beeld meer uit.',
   'Réglage de la caméra': 'Camera-instelling',
+  'Fiche de la caméra': 'Cameradetails',
   'Toutes les caméras': 'Alle camera\'s',
   'La vue Sécurité les montre côte à côte.': 'De weergave Beveiliging toont ze naast elkaar.',
   // Vue Objets, une seule vue filtree (maquette du 14/09)
@@ -5301,4 +5311,27 @@ export default {
   'la lecture ne reprend pas': 'het afspelen gaat niet verder',
   'la lecture continue': 'het afspelen gaat door',
   // Les petits restes de l’audit (29/12, ADR 0441) — fin
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443)
+  '{n} détection désactivée': '{n} detectie uitgeschakeld',
+  '{n} détections désactivées': '{n} detecties uitgeschakeld',
+  'désactivée': 'uitgeschakeld',
+  'Désactivée': 'Uitgeschakeld',
+  'La caméra répond, cette détection non': 'De camera reageert, deze detectie niet',
+  'La caméra répond, cette détection non : elle est sans doute coupée dans son application.': 'De camera reageert, deze detectie niet: waarschijnlijk staat ze uit in de app van de camera.',
+  'l’appareil répond, sans donner son niveau': 'het apparaat reageert, zonder zijn niveau te geven',
+  'Ce n’est pas une voiture': 'Dit is geen auto',
+  'C’est une voiture': 'Dit is een auto',
+  'Un vélo, une trottinette : Loggia en fait un appareil ordinaire, et ne rappelle plus de le brancher.': 'Een fiets, een step: Loggia behandelt hem als een gewoon apparaat, en herinnert er niet meer aan hem aan te sluiten.',
+  '{nom} n’est plus une voiture': '{nom} is geen auto meer',
+  '{nom} est de nouveau une voiture': '{nom} is weer een auto',
+  '{nom} : c’est une voiture': '{nom}: dit is een auto',
+  'Vous avez dit que ce n’est pas une voiture.': 'Je hebt gezegd dat dit geen auto is.',
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443) — fin
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444)
+  'Vert citron': 'Limoengroen',
+  'Vert menthe': 'Mintgroen',
+  'Azur': 'Azuurblauw',
+  '{couleur} pâle': 'licht{couleur}',
+  'Réglage fin': 'Fijnafstelling',
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444) — fin
 };

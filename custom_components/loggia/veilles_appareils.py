@@ -13,7 +13,7 @@ l'ecran dit deja, le telephone le dit aussi quand l'ecran est ferme.
 
 Un interrupteur par alerte, dans Parametres > Alertes (`loggia_alertes.appareils`), tous allumes tant qu'on ne les a pas coupes :
 couper une alerte retire aussi sa notification en cours. Un passage par heure, un au demarrage de Home Assistant, et un des que
-`loggia_alertes` ou `loggia_cuves` change - l'interrupteur et la cuve designee se voient tout de suite. Jamais une commande : on lit,
+`loggia_alertes`, `loggia_cuves` ou `loggia_pas_voitures` change - l'interrupteur, la cuve designee, le velo sorti des voitures se voient tout de suite. Jamais une commande : on lit,
 on previent. Une valeur muette ne ferme jamais un episode ; le mode « observer sans agir » (ADR 0004) simule le telephone ici
 comme ailleurs. Un melange pour `LoggiaVeilles` (veilles.py), qui tient `signales` et ses ecritures."""
 from __future__ import annotations
@@ -32,6 +32,8 @@ _LOGGER = logging.getLogger(__name__)
 
 CLE_ALERTES = "loggia_alertes"
 CLE_CUVES = aa.CLE_CUVES
+CLE_PAS_VOITURES = aa.CLE_PAS_VOITURES
+CLES_REJUGEES = frozenset({CLE_ALERTES, CLE_CUVES, CLE_PAS_VOITURES})
 
 # Les quatre messages du telephone. Le nom est celui de l'appareil ; le niveau, en pourcentage entier.
 MSG_TABLETTE = "{nom} : {n} %, pas sur secteur"
@@ -93,9 +95,9 @@ class VeillesAppareils:
 
     @callback
     def _appareils_config(self, info: Any) -> None:
-        """Un interrupteur coupe ou allume, une cuve designee : on rejuge tout de suite."""
+        """Un interrupteur coupe ou allume, une cuve designee, un appareil sorti des voitures : on rejuge tout de suite."""
         communes = info.get("communes") if isinstance(info, dict) else None
-        if isinstance(communes, (list, tuple, set)) and (CLE_ALERTES in communes or CLE_CUVES in communes) and not self._arrete:
+        if isinstance(communes, (list, tuple, set)) and CLES_REJUGEES.intersection(communes) and not self._arrete:
             self.hass.async_create_task(self._async_appareils())
 
     # ── Lire la maison ───────────────────────────────────────────────────────────
@@ -148,6 +150,7 @@ class VeillesAppareils:
         alertes = await self.store.async_get_shared(CLE_ALERTES, None)
         actifs = aa.interrupteurs(alertes)
         cuves = await self.store.async_get_shared(CLE_CUVES, None)
+        pas_voitures = await self.store.async_get_shared(CLE_PAS_VOITURES, None)
         entrees = self._entrees_registre()
         if entrees is None:
             return
@@ -155,21 +158,24 @@ class VeillesAppareils:
         personnes = [s for i, s in etats.items() if i.startswith("person.")]
         maintenant = self._maintenant()
         nuit = aa.fait_nuit(etats.get("sun.sun"), maintenant.hour + maintenant.minute / 60)
-        vrai = aa.causes(entrees, etats, personnes, cuves=cuves, nuit=nuit, actifs=actifs)
+        vrai = aa.causes(entrees, etats, personnes, cuves=cuves, nuit=nuit, actifs=actifs, pas_voitures=pas_voitures)
         if self._suivi_appareils is None:
             self._suivi_appareils = {}
         avant = set(self.signales)
+        sortis = pas_voitures if isinstance(pas_voitures, dict) else {}
 
-        await self._episodes("tablette:", "tablette", vrai["tablette"], self._dire_tablette, etats)
+        await self._episodes("tablette:", "tablette", vrai["tablette"], self._dire_tablette, etats, renonce=lambda a: not actifs["tablette"])
         # La cuve : « presque vide » (10 %), puis « commandez maintenant » - pas les deux a la fois : une cuve vide se commande deja.
         basses = {a: x for a, x in vrai["cuve"].items() if x["basse"]}
-        await self._episodes("cuve:", "cuve", basses, self._dire_cuve_basse, etats,
+        await self._episodes("cuve:", "cuve", basses, self._dire_cuve_basse, etats, renonce=lambda a: not actifs["cuve"],
                              tient=lambda a: (vrai["cuve"].get(a) or {}).get("niveau") is not None
                              and vrai["cuve"][a]["niveau"] <= aa.CUVE_BASSE + HYSTERESE_CUVE)
         commandes, a_peine = await self._commandes(vrai["cuve"], cuves, actifs.get("cuve", True))
-        await self._episodes("commande:", "commande", commandes, self._dire_cuve_commande, etats, tient=lambda a: a in a_peine)
-        await self._episodes("voiture:", "voiture", vrai["voiture"], self._dire_voiture, etats)
-        await self._episodes("encre:", "encre", vrai["encre"], self._dire_encre, etats)
+        await self._episodes("commande:", "commande", commandes, self._dire_cuve_commande, etats, tient=lambda a: a in a_peine,
+                             renonce=lambda a: not actifs["cuve"])
+        await self._episodes("voiture:", "voiture", vrai["voiture"], self._dire_voiture, etats,
+                             renonce=lambda a: not actifs["voiture"] or sortis.get(a) is True)
+        await self._episodes("encre:", "encre", vrai["encre"], self._dire_encre, etats, renonce=lambda a: not actifs["encre"])
         if self.signales != avant:
             await self._async_garder()
 
@@ -197,9 +203,10 @@ class VeillesAppareils:
         return await self.regles.prevenir("veilles", "encre", (MSG_ENCRE, {"nom": x["nom"]}), motif=x["nom"],
                                           simuler=self._simule(), pour="presents", etiquette=etiquette("veilles", "encre", appareil))
 
-    async def _episodes(self, prefixe: str, regle: str, causes: dict[str, dict], dire, etats: dict, *, tient=None) -> None:
+    async def _episodes(self, prefixe: str, regle: str, causes: dict[str, dict], dire, etats: dict, *, tient=None, renonce=None) -> None:
         """Un episode par appareil : la notification part une fois (une etiquette stable), puis se retire quand la cause est
-        reglee. `tient(appareil)` : la cause a lache, mais pas franchement - l'episode reste ouvert."""
+        reglee. `tient(appareil)` : la cause a lache, mais pas franchement - l'episode reste ouvert. `renonce(appareil)` : quelqu'un a
+        coupe l'alerte, ou sorti l'appareil des voitures - la notification part, meme si la valeur est muette (01/01, ADR 0448)."""
         for appareil, x in causes.items():
             cle = prefixe + appareil
             self._suivi_appareils[cle] = x.get("id")
@@ -214,7 +221,8 @@ class VeillesAppareils:
                 continue
             suivie = self._suivi_appareils.get(cle)
             muet = suivie is not None and aa.etat_lisible(etats.get(suivie)) is None
-            if muet or (tient is not None and tient(appareil)):
+            voulu = renonce is not None and renonce(appareil)
+            if not voulu and (muet or (tient is not None and tient(appareil))):
                 continue
             self.signales.discard(cle)
             self._suivi_appareils.pop(cle, None)

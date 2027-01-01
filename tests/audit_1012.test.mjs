@@ -416,7 +416,9 @@ describe('W', () => {
     assert.ok(css.includes('  .o-mesure-reperes { font-size: 11px !important; }\n  .o-mesure-reperes > [data-serre-moyen] { display: none; }'));
     assert.ok(!css.includes('.o-mesure-reperes { font-size: 9.5px'));
     const m = lire('src', 'cartes', 'mesure.jsx');
-    assert.ok(m.includes('const l = [...r.t].reduce((s, c) => s + (/\\d/.test(c) ? 6.6 : 2.2), 0), demi = r.t.length * DEMI_CHIFFRE;'));
+    // ASSERTION MODIFIÉE (01/01/2027, ADR 0452) : les largeurs mesurées en Figtree, 7 px et 2,8 (6,6 et 2,2 avant), et 5,5 px d'air autour d'un nombre à milliers.
+    assert.ok(m.includes('const l = [...r.t].reduce((s, c) => s + (/\\d/.test(c) ? 7 : 2.8), 0), demi = r.t.length * DEMI_CHIFFRE, grand = /\\D/.test(r.t);'));
+    assert.ok(m.includes('if (x - l / 2 < fin + (grand || milliers ? 5.5 : 2)) return true;'));
     const agenda = sansCommentaires(lire('src', 'feuilleagenda.jsx'));
     assert.ok(!agenda.includes("textTransform: 'uppercase'") && !/fontSize: (9|10)(\.5)?\b/.test(agenda), 'l’agenda en capitales espacées, ou sous 11 px');
     assert.ok(!/fontSize: 10\b/.test(lire('src', 'cartescustom', 'cartes.jsx')));

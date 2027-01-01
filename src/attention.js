@@ -313,7 +313,9 @@ export function tuileAlarme(st) {
   // `rgb` : la teinte du verre de la tuile — vert désarmée, bleu maison, orange
   // absent et vacances, violet nuit, ambre en cours d'armement, rouge déclenchée.
   if (s === 'triggered') return { texte: tr('Déclenchée'), icone: 'bell-ring', couleur: 'var(--o-bad)', rgb: 'var(--o-bad-rgb)' };
-  if (s === 'arming' || s === 'pending') return { texte: tr('Activation…'), icone: 'shield', couleur: 'var(--o-warn)', rgb: 'var(--o-warn-rgb)' };
+  // `pending` n'est pas un armement : quelqu'un vient d'entrer, et il reste quelques secondes pour désarmer (01/01, ADR 0448).
+  const enChemin = { arming: tr('Activation…'), pending: tr('Délai d’entrée'), disarming: tr('Désactivation…') }[s];
+  if (enChemin) return { texte: enChemin, icone: 'shield', couleur: 'var(--o-warn)', rgb: 'var(--o-warn-rgb)' };
   if (s === 'disarmed') return { texte: tr('Désarmée'), icone: ICONES_ARMEMENT.alarm_disarm, couleur: 'var(--o-ok)', rgb: 'var(--o-ok-rgb)' };
   const modes = {
     armed_home: [tr('Armée · Maison'), ICONES_ARMEMENT.alarm_arm_home, 'var(--o-accent-soft)', 'var(--o-accent-rgb)'],

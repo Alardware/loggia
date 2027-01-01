@@ -158,10 +158,11 @@ test('le son : muet par défaut, un toucher le rend, une seule caméra, coupé e
   assert.ok(/<video [^>]*autoPlay muted playsInline/.test(lire('src/camera.jsx')), 'la balise reste muette tant que personne ne demande');
 });
 
-test('la croix : dans la fiche seulement, maintenir pour bouger avec arrêt au relâchement, un cran par appui sinon', () => {
+test('la croix : dans la fiche ou en grand, maintenir pour bouger avec arrêt au relâchement, un cran par appui sinon', () => {
   const s = lire('src/camcommandes.jsx');
   assert.ok(s.includes("r.closest('[role=\"dialog\"]')"), 'la fiche est reconnue à sa feuille');
-  assert.ok(s.includes('{fiche && ('), 'sur la tuile, rien : tout le cadre agrandit');
+  // ASSERTION MODIFIÉE (01/01, ADR 0449) : aussi sur la caméra montrée en grand.
+  assert.ok(s.includes('{(fiche || grand) && (') && s.includes('const grand = useContext(CamEnGrand);'), 'sur la tuile, rien : tout le cadre agrandit');
   assert.ok(s.includes('onPointerDown: (e) => demarrer(e, b.sens), onPointerUp: arreter, onPointerCancel: arreter, onLostPointerCapture: arreter'), 'le mouvement s’arrête au relâchement, quoi qu’il arrive au doigt');
   assert.ok(s.includes('if (ptz.stop) presser(ptz.stop);'), 'l’arrêt est le bouton d’arrêt de l’intégration');
   assert.ok(s.includes('{ onClick: (e) => { e.stopPropagation(); presser(ptz[b.sens]); } }'), 'un cran par appui pour les caméras à pas');

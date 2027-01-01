@@ -19,7 +19,7 @@ import { reduireDerniers } from '../evenement.js';
 import { tr } from '../i18n.js';
 import { ctxCapteurs, lavisCarte, SURF_CARTE, useHass, NOMS_GROUPES } from '../app/noyau.jsx';
 import { heureDe } from '../appareils/fiches.jsx';
-import { RM_NAME, RM_CARD, RM_ICO, ChiffreHaut, RM_SUB, emPhrase } from './briques.jsx';
+import { RM_NAME, RM_CARD, RM_COIN, RM_ICO, RM_SOUS_PLAQUE, ChiffreHaut, RM_SUB, emPhrase } from './briques.jsx';
 import { hassQuiConnait } from './mesure.jsx';
 
 /* ── La carte d'un GROUPE (chantier Capteurs, étape 2 ; § 3 ; C20 à C24) ─────────────────────────────
@@ -137,21 +137,19 @@ function CarteGroupe({ v, nom, groupe, onOpen = null, chip = false }) {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <span style={RM_ICO(plaque[0], plaque[1])}><Fi i={v.glyphe} size={17} /></span>
         {v.chiffre && <ChiffreHaut v={v.chiffre} couleur={encre} />}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, marginTop: 'var(--o-milieu-haut, 14px)', position: 'relative', pointerEvents: 'none' }}>
-        {/* La colonne du nom reste en haut (audit du 12/11, `RM_GAUCHE`) : le chiffre et sa légende dessous la poussaient vers le bas. */}
-        <div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start' }}>
-          <div className="o-gab-nom" style={NOM_GROUPE}>{nom}</div>
-          {/* La phrase ; sur une carte étroite, sa forme courte s'il y en a une (« Séjour · 3 min ») — la feuille n'en montre qu'une. */}
-          <div className={'o-gab-phrase' + (v.phraseCourte ? ' o-seul-large' : '')} style={{ ...RM_SUB, color: encre, '--o-n': Math.max(1, v.phrase.length) }}>{v.phrase}</div>
-          {v.phraseCourte && <div aria-hidden="true" className="o-gab-phrase o-seul-etroit" style={{ ...RM_SUB, color: encre, '--o-n': Math.max(1, v.phraseCourte.length) }}>{v.phraseCourte}</div>}
-        </div>
+        {/* Sur la carte large, le même coin (ADR 0450) : le chiffre en grand, sa légende dessous. */}
         {v.chiffre && (
-          <span aria-hidden="true" className="o-seul-large" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1, flexShrink: 0 }}>
+          <span aria-hidden="true" data-coin="" className="o-seul-large" style={RM_COIN}>
             <span style={{ fontSize: 25, fontWeight: 800, color: encre, fontVariantNumeric: 'tabular-nums' }}>{v.chiffre}</span>
             {v.legende && <span style={{ ...etiquette(10), marginTop: 5, whiteSpace: 'nowrap' }}>{v.legende}</span>}
           </span>
         )}
+      </div>
+      <div style={{ minWidth: 0, marginTop: RM_SOUS_PLAQUE, position: 'relative', pointerEvents: 'none' }}>
+        <div className="o-gab-nom" style={NOM_GROUPE}>{nom}</div>
+        {/* La phrase ; sur une carte étroite, sa forme courte s'il y en a une (« Séjour · 3 min ») — la feuille n'en montre qu'une. */}
+        <div className={'o-gab-phrase' + (v.phraseCourte ? ' o-seul-large' : '')} style={{ ...RM_SUB, color: encre, '--o-n': Math.max(1, v.phrase.length) }}>{v.phrase}</div>
+        {v.phraseCourte && <div aria-hidden="true" className="o-gab-phrase o-seul-etroit" style={{ ...RM_SUB, color: encre, '--o-n': Math.max(1, v.phraseCourte.length) }}>{v.phraseCourte}</div>}
       </div>
       {v.puces.length > 0 && (
         <div aria-hidden="true" className="o-seul-large" data-puces="" style={{ display: 'flex', gap: 6, marginTop: 'auto', paddingTop: 10, overflow: 'hidden', position: 'relative', pointerEvents: 'none' }}>
@@ -192,7 +190,7 @@ function RoomGroupeCard({ groupe, hass, onOpen = null, label = null, chip = fals
   const depuis = (id) => depuisQuand(lu ? lu.etats[id] || null : null, lu && lu.debut, S[id]);
   const ctx = ctxCapteurs();
   const noms = nomsMembres(membres, S, ctx);
-  const v = groupe === 'presence' ? vuePresence(membres, S, noms, derniers, Date.now(), ctx) : groupe === 'securite' ? vueSecurite(membres, S, noms) : vueOuvertures(membres, S, noms, heureDe, depuis);
+  const v = groupe === 'presence' ? vuePresence(membres, S, noms, derniers, Date.now(), ctx) : groupe === 'securite' ? vueSecurite(membres, S, noms, ctx) : vueOuvertures(membres, S, noms, heureDe, depuis);
   return <CarteGroupe v={v} nom={label || NOMS_GROUPES()[groupe]} groupe={groupe} onOpen={onOpen} chip={chip} />;
 }
 /* La carte PILES (chantier Capteurs, étape 3 ; C32, § 8, § 19.8) : les piles de la maison (piles.js) dans la carte des groupes — « {k} piles à

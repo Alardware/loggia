@@ -1506,7 +1506,9 @@ export default function App() {
         const al = ast == null ? { t: tr('Alarme · état inconnu'), c: 'var(--o-text3-rgb)' }
           : ast === 'disarmed' ? { t: tr('Alarme désarmée'), c: 'var(--o-ok-rgb)' }
             : ast === 'triggered' ? { t: tr('Alarme déclenchée'), c: 'var(--o-bad-rgb)' }
-              : (ast === 'arming' || ast === 'pending') ? { t: tr('Alarme · activation…'), c: 'var(--o-warn-rgb)' }
+              : ast === 'arming' ? { t: tr('Alarme · activation…'), c: 'var(--o-warn-rgb)' }
+                : ast === 'pending' ? { t: tr('Alarme · délai d’entrée'), c: 'var(--o-warn-rgb)' }
+                  : ast === 'disarming' ? { t: tr('Alarme · désactivation…'), c: 'var(--o-warn-rgb)' }
                 : { t: ast === 'armed_away' || ast === 'armed_vacation' ? tr('Alarme armée · Absent') : tr('Alarme armée · Présent'), c: 'var(--o-warn-rgb)' };
         return { online: ok, devCount, alarmTxt: al.t, alarmRgb: al.c };
       })()} />

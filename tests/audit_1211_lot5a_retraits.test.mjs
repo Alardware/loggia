@@ -71,7 +71,6 @@ const INTERNES = [
   ['src/config.js', 'report', /^function report\(/m],
   ['src/config.js', 'LOCAL_ONLY_KEYS', /^const LOCAL_ONLY_KEYS = /m],
   ['src/fichecommune.jsx', 'FOND', /^const FOND = /m],
-  ['src/minuteurmedia.js', 'finTexte', /^const finTexte = /m],
   ['src/plan3dmodele.js', 'ENTITE', /^const ENTITE = /m],
   ['src/plan3dmodele.js', 'norm', /^const norm = /m],
   ['src/sysconf.js', 'SYS_SLOTS', /^const SYS_SLOTS = /m],
@@ -79,7 +78,9 @@ const INTERNES = [
   ['src/demo.js', 'eauEtatDemo', /^function eauEtatDemo\(/m],
 ];
 
-test('neuf symboles ne sont plus exportés, et existent toujours', () => {
+// ASSERTION MODIFIÉE (31/12, ADR 0445) : `finTexte` a retrouvé un client, l'arc du minuteur dans la fiche d'un lecteur.
+test('huit symboles ne sont plus exportés, et existent toujours', () => {
+  assert.ok(lire('src/fichemedia.jsx').includes('finTexte(m.geste, '), 'le client de finTexte');
   for (const [f, nom, definition] of INTERNES) {
     const t = lire(f);
     assert.ok(!new RegExp('^export\\s+(?:async\\s+)?(?:function|const|let|class)\\s+' + nom + '\\b', 'm').test(t), nom + ' est de nouveau exporté (' + f + ')');

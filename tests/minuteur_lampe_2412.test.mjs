@@ -8,7 +8,9 @@ import { monter, texteDe } from './crochets.mjs';
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR', languages: ['fr-FR'] }, configurable: true });
 if (typeof globalThis.requestAnimationFrame !== 'function') { globalThis.requestAnimationFrame = (cb) => setTimeout(cb, 16); globalThis.cancelAnimationFrame = clearTimeout; }
 register('./jsx-hooks.mjs', import.meta.url);
-const { AutreDuree, dureeSuivante } = await import('../src/minuteurlibre.jsx');
+const { AutreDuree } = await import('../src/minuteurlibre.jsx');
+// ASSERTION MODIFIÉE (31/12, ADR 0445) : le réglage est un arc, ses calculs vivent avec lui (arcduree.jsx).
+const { ArcDuree, dureeSuivante } = await import('../src/arcduree.jsx');
 const { AUTRE_DUREE } = await import('../src/minuteurmedia.js');
 const lire = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const bouton = (m, nom) => m.trouver(e => e.type === 'button' && (e.props['aria-label'] === nom || texteDe(e) === nom))[0];
@@ -19,13 +21,17 @@ test('fermé : un seul bouton ; ouvert : −, la durée, +, « Démarrer » — 
   assert.equal(m.trouver(e => e.type === 'button').length, 1);
   assert.equal(bouton(m, 'Autre durée').props['aria-expanded'], false);
   m.appuyer(bouton(m, 'Autre durée'));
-  assert.ok(m.texte().includes('25 min') && bouton(m, 'Démarrer'), 'part de 25 min, comme la télé');
-  m.appuyer(bouton(m, '5 min de plus'));
-  m.appuyer(bouton(m, '5 min de plus'));
-  m.appuyer(bouton(m, '5 min de moins'));
-  assert.ok(m.texte().includes('30 min'));
+  // ASSERTION MODIFIÉE (31/12, ADR 0445) : la durée, − et + sont dans l'arc ; lui choisit, « Démarrer » envoie.
+  const arc = () => m.trouver(e => e.type === ArcDuree)[0].props;
+  assert.ok(arc().minutes === 25 && bouton(m, 'Démarrer'), 'part de 25 min, comme la télé');
+  const a = monter(ArcDuree, { minutes: 25, fin: 'S’éteint à 22:40', onChoisir: arc().onChoisir });
+  a.appuyer(bouton(a, '5 min de plus'));
+  m.rendre();
+  assert.equal(arc().minutes, 30);
+  assert.deepEqual(parties, [], 'choisir n’envoie rien');
   m.appuyer(bouton(m, 'Démarrer'));
   assert.deepEqual(parties, [30]);
+  a.demonter(); m.demonter();
 });
 
 test('les bornes de la télé, que le serveur accepte', () => {
@@ -52,16 +58,18 @@ test('éteinte ou un appel en vol : rien ne part', () => {
   // Une lampe qui s'éteint referme le réglage.
   m.proprietes({ peut: false, libre: true, onDemarrer: () => {} });
   assert.equal(m.trouver(e => e.props && 'data-autre-duree' in e.props).length, 0);
+  eteinte.demonter(); m.demonter();
 });
 
 test('la prise et l’interrupteur l’ont aussi, sous les mêmes conditions que leurs quatre durées', () => {
-  assert.ok(lire('src/ficheprise.jsx').includes("<AutreDuree peut={on} libre={libre} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />"));
-  assert.ok(lire('src/ficheswitch.jsx').includes('<AutreDuree peut={!mort && !eteint} libre={libre} onDemarrer={poser} />'));
+  // ASSERTION MODIFIÉE (31/12, ADR 0445) : chacune dit l'heure de fin avec ses mots (`finDe`).
+  assert.ok(lire('src/ficheprise.jsx').includes("<AutreDuree peut={on} libre={libre} finDe={seCoupe} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />"));
+  assert.ok(lire('src/ficheswitch.jsx').includes('<AutreDuree peut={!mort && !eteint} libre={libre} finDe={sEteint} onDemarrer={poser} />'));
 });
 
 test('la fiche d’une lampe le pose dans sa grille de durées ; des cibles de 44 px', () => {
   const fiche = lire('src/fichelumiere.jsx');
   assert.ok(fiche.includes("<AutreDuree peut={v.on} libre={libre} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />"));
-  const src = lire('src/minuteurlibre.jsx');
-  assert.ok(src.includes('height: 44') && src.includes('width: 44'));
+  // ASSERTION MODIFIÉE (31/12, ADR 0445) : − et + sont ceux de l'arc, dans la feuille de styles.
+  assert.ok(lire('src/minuteurlibre.jsx').includes('height: 44') && /\.o-arcduree-pas \{[^}]*width: 44px; height: 44px;/.test(lire('src/index.css')));
 });

@@ -188,7 +188,8 @@ test('la garde est branchée, purgée, et les thèmes sans ombre gardent un file
    * (1) la garde se calcule contre le fond VRAI de la glyphe — la plaque (0,22) posée sur le lavis de la carte, au plus 0,22 en haut, fois le réglage « Teinte »
    * (`lav`) — et non à 0,22 seul, qui laissait un rouge ou un bleu saturé à 3,4 – 3,8:1 ; (2) un blanc froid se tire du blanc de 4 000 K, car le sien, rosé à
    * 100 % de saturation, virait au rouge ou au magenta une fois assombri en thème clair ; (3) en thème clair, la barre se peint de l'encre gardée. */
-  assert.ok(src.includes('const { encre, degrade } = encreLumiere(on ? a : null, on ? dernier : null, { clair: estClair(), lavis: lav(lavisLumiere(100).haut) });'), 'la carte lumière d’une pièce');
+  // ASSERTION MODIFIÉE (30/12, ADR 0444) : `vus`, la couleur demandée devant celle que la lampe dit.
+  assert.ok(src.includes('const { encre, degrade } = encreLumiere(on ? vus : null, on ? dernier : null, { clair: estClair(), lavis: lav(lavisLumiere(100).haut) });'), 'la carte lumière d’une pièce');
   const lumieres = readFileSync(join(RACINE, 'src', 'lumieres.js'), 'utf8');
   assert.ok(lumieres.includes("const encre = lisibleSurLavis('rgb(' + teinteLumiere(a, dernier, ENCRE_BLANC_MAX).join(',') + ')', clair, 1 - (1 - lavis) * (1 - PLAQUE), c.col);"), 'l’encre d’une lumière : le blanc plafonné, contre le fond vrai');
   assert.ok(lumieres.includes('const ENCRE_BLANC_MAX = 4000;') && lumieres.includes('const PLAQUE = 0.22;'), 'le plafond des blancs et la plaque');

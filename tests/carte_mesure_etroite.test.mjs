@@ -132,10 +132,27 @@ test('les chiffres sous la barre : 11 px sur une carte étroite ; ceux qui se to
   const dehors = (cle, v, u, largeur) => { const b = barreMesure(cle, v, u, true); const s = F.reperesSerres(b.reperes, largeur); return b.reperes.map((r, k) => (s[k] ? '(' + r.t + ')' : r.t)); };
   assert.deepEqual([dehors('temp', 5, 'C', 120), dehors('temp', 5, 'F', 120), dehors('hum', 81, '%', 120)], [['0', '10', '17', '25', '32'], ['32', '50', '63', '77', '90'], ['30', '70', '85']]);
   assert.deepEqual([dehors('temp', 5, 'C'), dehors('temp', 5, 'F')], [['0', '10', '(17)', '25', '(32)'], ['32', '50', '(63)', '77', '(90)']], 'sur 104 px, en 11 px');
-  /* TEST AJOUTÉ (26/12, ADR 0424) : la carte large aussi. Dans 188 px, « 1 400 » et « 1 600 » se toucheraient ; dès 220, les quatre paliers tiennent. */
-  assert.deepEqual([gardes('co2', 1659, undefined, 188), gardes('co2', 1659, undefined, 220)], [['900', repere(1150), repere(1400), '(' + repere(1600) + ')'], ['900', repere(1150), repere(1400), repere(1600)]]);
-  for (const [cle, v, u] of [['temp', 21.4, 'C'], ['temp', 21.4, 'F'], ['hum', 52], ['bruit', 34], ['lux', 120], ['pm25', 8], ['cov', 182], ['vent', 9, 'km/h']]) assert.ok(!gardes(cle, v, u, 188).some(t => t[0] === '('), cle + ' : la carte large garde tous ses chiffres');
-  assert.ok(CSS.includes('@container (width >= 188px) and (width < 220px) { .o-mesure-reperes > [data-serre-large] { display: none; } }'), 'la feuille lit `data-serre-large`');
+  /* TEST AJOUTÉ (26/12, ADR 0424) : la carte large aussi.
+   * ASSERTION MODIFIÉE (01/01/2027, ADR 0452) : tenir ne suffit pas. Sur 188 px, « 1 400 » se tait, et non « 1 600 » : les trois qui restent
+   * sont bien séparés ; les quatre paliers reviennent dès 260 px (220 avant, où l'on lisait « 1 4001 600 »). */
+  assert.deepEqual([gardes('co2', 1659, undefined, 188), gardes('co2', 1659, undefined, 260)], [['900', repere(1150), '(' + repere(1400) + ')', repere(1600)], ['900', repere(1150), repere(1400), repere(1600)]]);
+  for (const [cle, v, u] of [['temp', 21.4, 'C'], ['temp', 21.4, 'F'], ['hum', 52], ['bruit', 34], ['lux', 120], ['pm25', 8], ['cov', 182], ['vent', 9, 'km/h'], ['co', 3], ['co', 3, 'µg/m³']]) assert.ok(!gardes(cle, v, u, 188).some(t => t[0] === '('), cle + ' : la carte large garde tous ses chiffres');
+  assert.ok(CSS.includes('@container (width >= 188px) and (width < 260px) { .o-mesure-reperes > [data-serre-large] { display: none; } }'), 'la feuille lit `data-serre-large`');
+  /* TEST AJOUTÉ (01/01/2027, ADR 0452) : à TOUTE largeur, deux chiffres voisins laissent 2 px, et 5,5 quand l'un des deux a des
+   * milliers : leur espace en fait déjà 2,8, et « 1 4001 600 » se lisait d'un bloc. Les seuils sont ceux que la feuille écrit. */
+  const seuil = (nom) => Number(new RegExp('width < (\\d+)px\\) \\{[^@]*?\\[data-serre' + nom + '\\] \\{ display: none').exec(CSS)[1]);
+  const [sousPetit, sousEtroit, sousLarge] = ['', '-moyen', '-large'].map(seuil);
+  const larg = (t) => [...t].reduce((n, c) => n + (/\d/.test(c) ? 7 : 2.8), 0);
+  const serres = [];
+  for (const [cle, v, u, dehors_] of [['co2', 1659], ['temp', 21.4, 'C'], ['temp', 21.4, 'F'], ['temp', 5, 'C', true], ['temp', 5, 'F', true], ['hum', 52], ['hum', 81, '%', true], ['bruit', 34], ['lux', 120], ['pm25', 8], ['pm10', 8], ['cov', 182], ['vent', 9, 'km/h'], ['co', 3], ['co', 3, 'µg/m³'], ['no2', 12], ['o3', 60]]) {
+    const { reperes } = barreMesure(cle, v, u, !!dehors_);
+    for (let w = 104; w <= 420; w++) {
+      const tus = w < sousPetit ? F.reperesSerres(reperes) : w < sousEtroit ? F.reperesSerres(reperes, 120) : w < sousLarge ? F.reperesSerres(reperes, 188) : [];
+      const vus = reperes.filter((_, k) => !tus[k]).map(r => { const d = r.t.length * 3.7; return { t: r.t, x: Math.max(d, Math.min(w - d, r.pos / 100 * w)) }; });
+      vus.slice(1).forEach((r, k) => { const air = r.x - larg(r.t) / 2 - vus[k].x - larg(vus[k].t) / 2; if (air < (/\D/.test(r.t + vus[k].t) ? 5.5 : 2)) serres.push(cle + ' à ' + w + ' px : « ' + vus[k].t + ' » et « ' + r.t + ' », ' + air.toFixed(1)); });
+    }
+  }
+  assert.deepEqual(serres, [], 'aucun chiffre ne se colle à son voisin');
   const b = monter(F.BarreMesure, { barre: barreMesure('co2', 1659) });
   assert.deepEqual(b.trouver(e => e.props && e.props.style && e.props.style.transform === 'translateX(-50%)').map(e => [e.props.children, e.props['data-serre-moyen'], e.props['data-serre']]),
     // ASSERTION MODIFIÉE (planche du 11/12, repères) : sous la barre, l'insécable ordinaire remplace l'espace fine des milliers (1 px en Manrope 11 px).

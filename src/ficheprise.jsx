@@ -34,7 +34,7 @@ import { wattsDe, kwhDe } from './unites.js';
 import { minuitLocal } from './jourstat.js';
 import { coutHoraire } from './tarif.js';
 import { TYPES_PRISE, NOMS_PRISE, ELECTROMENAGER, DEMANDE_PRISE_MS, typeDePrise, ligneDePrise, phrasePrise, puissancePrise, typeEcrit, kwhPrise, dureePrise } from './prises.js';
-import { AutreDuree } from './minuteurlibre.jsx';
+import { AutreDuree, MinuteurEnMarche } from './minuteurlibre.jsx';
 import { useEtatPrises, useMesuresPrise, prisesDe, gardeDePrise, finMinuteur, lireEtatPrises, poserEtatPrises, poserMinuteurs, rafraichirPrises, useHorloge } from './prisesetat.js';
 import {
   courbeJournee, bandesCycles, ligneCycle, etiquetteW, texteConfirmation, estZigbee, patchProtegee, patchType, patchPrevenir, fusionPrises, optionsType,
@@ -56,6 +56,8 @@ import { vif } from './ambrevif.js';
 const VanneDansPrise = lazyRecharge(() => import('./vanne.jsx').then((m) => ({ default: m.ContenuVanne })));
 
 // Une puce de sa maquette (`ChipButton`) : 40 px de haut, le gris doux, sans bordure ; inerte à .4.
+// L'heure de fin d'un minuteur, avec les mots de la prise : « Se coupe à 22:40 ».
+const seCoupe = (fin) => phrasePrise({ ligne: 3, fin });
 const PUCE = (peut = true) => ({ height: 40, padding: '0 8px', borderRadius: 10, border: 'none', background: 'var(--o-s1)', color: 'var(--o-text1)', fontFamily: 'inherit',
   fontSize: 12, fontWeight: 700, minWidth: 0, whiteSpace: 'nowrap', opacity: peut ? 1 : 0.4, cursor: peut ? 'pointer' : 'default' });
 const SOUS_RANGEE = { padding: '0 14px 12px 18px' };
@@ -540,7 +542,9 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
           return (
             <div style={{ ...RANGEE, borderTop: filet(1), flexDirection: 'column', alignItems: 'stretch' }}>
               <span><span style={TITRE}>{tr('Minuteur')}</span>
-                <span style={SOUS}>{enMarche ? phrasePrise({ ligne: 3, fin }, { longue: true, maintenant: t }) : on ? tr('Coupe la prise au bout du temps choisi.') : tr('Disponible une fois la prise allumée.')}</span></span>
+                <span style={SOUS}>{on ? tr('Coupe la prise au bout du temps choisi.') : tr('Disponible une fois la prise allumée.')}</span></span>
+              {/* Il tourne : l'arc se vide, l'heure de fin au centre (31/12, ADR 0445) — le sous-titre ne la redit pas. */}
+              {enMarche && <MinuteurEnMarche fin={fin} maintenant={t} dit={seCoupe(fin)} phrase={phrasePrise({ ligne: 3, fin }, { longue: true, maintenant: t })} />}
               {enMarche ? (
                 <div style={{ display: 'flex', gap: 8 }}>
                   {AJOUTS_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={inerte(libre)} onClick={() => { if (libre) minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n }); }} style={PUCE(libre)}>{'+' + dureePrise(n)}</button>)}
@@ -550,7 +554,7 @@ export default function FichePriseContent({ hass, id, prise = null, piece = null
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
                   {DUREES_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={inerte(on && libre)} onClick={() => { if (on && libre) minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n }); }} style={PUCE(on && libre)}>{dureePrise(n)}</button>)}
                   {/* Une durée libre, comme la lampe et la télé (24/12, audit des utilisateurs, U15 ; ADR 0418). */}
-                  <AutreDuree peut={on} libre={libre} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />
+                  <AutreDuree peut={on} libre={libre} finDe={seCoupe} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />
                 </div>
               )}
               {errMinuteur && <div role="alert" style={ALERTE}>{errMinuteur}</div>}

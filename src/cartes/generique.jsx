@@ -210,10 +210,9 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
         </span>
         {(togglable || dom === 'lock') && !mort
           ? <RmBascule on={actif} nom={nom} onToggle={basculer} />
-          /* La mesure (audit du 12/11) : en haut à droite sur la carte étroite seulement (1c, `ChiffreHaut`) ; la carte large
-            * l'écrit sur la ligne du nom, à droite, comme toutes les mesures — « Qualité de l'air » l'écrivait seule en haut. */
+          // La mesure, en haut à droite, ses deux écritures : l'étroite (1c, `ChiffreHaut`) et la large (ADR 0450).
           : (dom === 'sensor' && mesure && !mort)
-            ? <ChiffreHaut v={mesure.v} u={mesure.u || null} />
+            ? <><ChiffreHaut v={mesure.v} u={mesure.u || null} /><ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} /></>
           : dom === 'camera'
             ? <span aria-hidden="true" style={{ color: direct ? icoTexte : 'var(--o-text3)', display: 'flex', alignItems: 'center', height: 26 }}><Fi i="video-camera" size={15} /></span>
             : pile != null ? <PileRepere n={pile} onOuvrir={ouvrable ? () => onOpen(id) : null} /> : null}
@@ -228,7 +227,6 @@ function RoomGenericCard({ id, hass, onOpen, label = null }) {
           <div data-phrase="" style={{ ...RM_SUB, color: couleur }}>{sub}</div>
           <span className="o-vh" aria-live="polite">{qs.posee ? tr('Déclencher la sirène ?') : ''}</span>
         </div>
-        {dom === 'sensor' && mesure && !mort && <ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} />}
       </div>
       {barres && !mort && <div style={{ marginTop: 'auto', position: 'relative', pointerEvents: 'none' }}><JaugePile barres={barres} /></div>}
       {!barres && !mort && !voirFlux && <PiedCarte objet={objet} entite={id} hass={hass} />}

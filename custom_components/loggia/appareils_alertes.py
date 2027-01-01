@@ -32,6 +32,8 @@ VOITURE_BASSE = 20
 # Les quatre interrupteurs de Parametres > Alertes (`loggia_alertes.appareils`) : allumes tant qu'on ne les a pas coupes.
 INTERRUPTEURS = ("tablette", "cuve", "voiture", "encre")
 CLE_CUVES = "loggia_cuves"
+# Les appareils qu'un administrateur a sortis des voitures (30/12, ADR 0443) : {appareil: true}, la cle de l'ecran (src/state.js).
+CLE_PAS_VOITURES = "loggia_pas_voitures"
 DELAI_MAX = 60
 UNITES_DISTANCE = {"mm": 1, "cm": 10}
 
@@ -458,12 +460,14 @@ def lecture_charge(haid: str, st: Any, classe: str | None) -> bool | None:
     return False if v in _HORS_CHARGE_MOTS else None
 
 
-def appareils_composes(entrees: dict[str, dict], etats: dict, cuves: Any = None) -> list[dict]:
+def appareils_composes(entrees: dict[str, dict], etats: dict, cuves: Any = None, pas_voitures: Any = None) -> list[dict]:
     """La liste que l'ecran tire de `composesDe`, restreinte a ce que les alertes lisent : [{appareil, nom, genre, ...roles}].
-    L'ordre de reconnaissance est le sien : voiture, litiere ou fontaine, electromenager, imprimante, cuve."""
+    L'ordre de reconnaissance est le sien : voiture, litiere ou fontaine, electromenager, imprimante, cuve. `pas_voitures` : les
+    appareils sortis des voitures a la main (un velo electrique) ; une valeur abimee ne sort personne."""
+    sortis = pas_voitures if isinstance(pas_voitures, dict) else {}
     liste = []
     for appareil, ids in appareils_de(entrees).items():
-        c = voiture_de(ids, etats, entrees)
+        c = None if sortis.get(appareil) is True else voiture_de(ids, etats, entrees)
         if c is None and (_animal(ids, entrees) or _electromenager(ids, etats, entrees)):
             continue
         if c is None:
@@ -475,7 +479,7 @@ def appareils_composes(entrees: dict[str, dict], etats: dict, cuves: Any = None)
 
 
 def causes(entrees: dict[str, dict], etats: dict, personnes: list[Any], *, cuves: Any = None, nuit: bool = False,
-           actifs: dict[str, bool] | None = None) -> dict[str, dict[str, dict]]:
+           actifs: dict[str, bool] | None = None, pas_voitures: Any = None) -> dict[str, dict[str, dict]]:
     """Ce qui est vrai MAINTENANT, par alerte : {"tablette": {appareil: {...}}, "cuve": ..., "voiture": ..., "encre": ...}. Une alerte
     coupee dans Parametres > Alertes ne rend rien. La cuve : {nom, niveau, basse}, `basse` etant « presque vide » ; la date de
     commande, elle, se juge a part (`veilles.py`, qui lit l'historique)."""
@@ -486,7 +490,7 @@ def causes(entrees: dict[str, dict], etats: dict, personnes: list[Any], *, cuves
             out["tablette"][t["appareil"]] = {"nom": t["nom"], "niveau": t["niveau"], "id": t["id"]}
     if not (actifs.get("cuve") or actifs.get("voiture") or actifs.get("encre")):
         return out
-    for c in appareils_composes(entrees, etats, cuves):
+    for c in appareils_composes(entrees, etats, cuves, pas_voitures):
         nom = c.get("nom")
         if c["genre"] == "voiture" and actifs.get("voiture") and nuit:
             n = voiture_a_brancher(c, etats)

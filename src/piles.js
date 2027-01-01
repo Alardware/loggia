@@ -77,8 +77,15 @@ const rechargeable = (S, soeurs, plateforme) => ONDULEURS.indexOf(plateforme) >=
   || (e.indexOf('binary_sensor.') === 0 && ['battery_charging', 'plug'].indexOf(classe(S, e)) >= 0)
   || (e.indexOf('sensor.') === 0 && classe(S, e) === 'power' && /charg/.test(e)));
 
+/** Une pile SANS NIVEAU (30/12, ADR 0442) : `unknown`, alors que son appareil répond — une autre de ses mesures, hors diagnostic et
+ *  réglage, a une valeur. « Dernier signal » n'en est pas une : un appareil mort garde la sienne (01/01, ADR 0448). L'appareil marche et n'a pas de niveau à donner (certains n'en donnent jamais) : ce n'est pas une pile sans
+ *  nouvelles. `unavailable`, ou un appareil qui se tait en entier, reste muet : une pile à plat fait cela. */
+const DISENT = ['sensor.', 'binary_sensor.', 'light.', 'switch.', 'climate.', 'cover.', 'lock.', 'camera.', 'fan.', 'valve.'];
+const sansNiveau = (S, id, ctx) => String((S[id] || {}).state) === 'unknown' && ctx.soeurs(id).some(e => e !== id && DISENT.some(d => e.indexOf(d) === 0)
+  && ['battery', 'timestamp', 'date'].indexOf(classe(S, e)) < 0 && !!S[e] && MUETS.indexOf(String(S[e].state)) < 0 && !(ctx.meta(e) || {}).category);
+
 /** Les piles de la carte : `[{ id, niveau, muette, binaire, allume, nom, piece }]` — la plus basse d'abord, les muettes à la fin, les
- *  binaires après les chiffrées. Le nom est celui de l'appareil, sinon celui de Home Assistant. */
+ *  binaires après les chiffrées ; `sansNiveau: true` sur celles qui n'ont pas de niveau à donner. Le nom est celui de l'appareil, sinon celui de Home Assistant. */
 export function pilesDeLaMaison(S, ctx, { exclure = [] } = {}) {
   const etats = S && typeof S === 'object' ? S : {};
   const horsJeu = new Set(exclure.filter(Boolean));
@@ -90,7 +97,8 @@ export function pilesDeLaMaison(S, ctx, { exclure = [] } = {}) {
     const d = m.deviceId;
     if (horsJeu.has(id) || !d || !ctx.physique(d) || rechargeable(etats, ctx.soeurs(id), m.platform)) return;
     chiffrees.add(d);
-    out.push({ id, niveau, muette: niveau == null, binaire: false, allume: false, nom: nomDe(id), piece: ctx.piece(id) || null });
+    const sans = sansNiveau(etats, id, ctx);
+    out.push({ id, niveau, muette: niveau == null && !sans, ...(sans ? { sansNiveau: true } : null), binaire: false, allume: false, nom: nomDe(id), piece: ctx.piece(id) || null });
   });
   Object.keys(etats).sort().forEach(id => {
     if (id.indexOf('binary_sensor.') !== 0 || horsJeu.has(id)) return;
@@ -98,8 +106,8 @@ export function pilesDeLaMaison(S, ctx, { exclure = [] } = {}) {
     if (a.device_class !== 'battery') return;
     const m = ctx.meta(id) || {};
     if (m.hidden || m.disabled || !m.deviceId || chiffrees.has(m.deviceId) || !ctx.physique(m.deviceId) || rechargeable(etats, ctx.soeurs(id), m.platform)) return;
-    const brut = String(etats[id].state);
-    out.push({ id, niveau: null, muette: MUETS.indexOf(brut) >= 0, binaire: true, allume: brut === 'on', nom: nomDe(id), piece: ctx.piece(id) || null });
+    const brut = String(etats[id].state), sans = sansNiveau(etats, id, ctx);
+    out.push({ id, niveau: null, muette: MUETS.indexOf(brut) >= 0 && !sans, ...(sans ? { sansNiveau: true } : null), binaire: true, allume: brut === 'on', nom: nomDe(id), piece: ctx.piece(id) || null });
   });
   return out;
 }
@@ -111,14 +119,15 @@ export function pilesDeLaMaison(S, ctx, { exclure = [] } = {}) {
  *  2. sinon, des muettes : « {k} piles sans nouvelles », en ambre ;
  *  3. sinon : « {n} piles · la plus basse à {p} % », en neutre — un fait qui change, jamais « Tout va bien ».
  * Les puces : celles à changer (« {nom} · 14 % », « {nom} · faible »), puis les muettes (« {nom} · muette ») ; au calme, la plus basse.
- * `ordre` : la popup — à changer, puis celles qui tiennent (la plus basse d'abord), puis les muettes.
+ * `ordre` : la popup — à changer, puis celles qui tiennent (la plus basse d'abord), puis celles sans niveau, puis les muettes. Une pile
+ * sans niveau (ADR 0442) n'est ni à changer, ni muette : elle ne met rien « à regarder ».
  */
 export function vuePiles(piles, seuils = seuilsPile()) {
   const liste = Array.isArray(piles) ? piles : [];
   const { alerte: seuil, danger } = seuils;
   const aChanger = liste.filter(p => !p.muette && (p.binaire ? p.allume : p.niveau != null && p.niveau <= seuil));
   const muettes = liste.filter(p => p.muette);
-  const tiennent = liste.filter(p => !p.muette && aChanger.indexOf(p) < 0);
+  const tiennent = liste.filter(p => !p.muette && !p.sansNiveau && aChanger.indexOf(p) < 0);
   const critique = aChanger.some(p => p.niveau != null && p.niveau <= danger);
   const basse = tiennent.find(p => p.niveau != null) || null;
   const k = aChanger.length, m = muettes.length, n = liste.length;
@@ -131,5 +140,5 @@ export function vuePiles(piles, seuils = seuilsPile()) {
       ...muettes.map(p => ({ t: p.nom + ' · ' + tr('muette'), glyphe: 'battery-empty', ton: 'warn' }))]
     : basse ? [{ t: basse.nom + ' · ' + pct(basse), glyphe: glyphePile(basse.niveau), ton: null }] : [];
   return { glyphe: 'battery-quarter', phrase, ton: k ? (critique ? 'bad' : 'warn') : m ? 'warn' : null, regarder: k > 0 || m > 0, puces,
-    chiffre: k ? String(k) : null, legende: k ? '\u2264\u00a0' + seuil + '\u00a0%' : null, aChanger, muettes, basse, ordre: [...aChanger, ...tiennent, ...muettes] };
+    chiffre: k ? String(k) : null, legende: k ? '\u2264\u00a0' + seuil + '\u00a0%' : null, aChanger, muettes, basse, ordre: [...aChanger, ...tiennent, ...liste.filter(p => p.sansNiveau), ...muettes] };
 }

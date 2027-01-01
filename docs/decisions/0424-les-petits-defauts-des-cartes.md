@@ -5,6 +5,8 @@
 *Amende l'ADR [0202](0202-la-carte-etroite-une-grille-commune.md) (les tailles de la carte étroite) et l'audit du 10/12, H3 (le plancher
 de 11 px, qui laissait des exceptions).*
 
+*Complétée par l'ADR [0452](0452-deux-chiffres-ne-se-collent-plus.md) (01/01) : sur une carte large, c'est « 1 400 » qui se tait, sous 260 px de contenu.*
+
 ## Le problème
 
 Quatre défauts qui se mesurent, sans rien redessiner :

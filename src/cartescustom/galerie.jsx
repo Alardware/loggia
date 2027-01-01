@@ -20,7 +20,7 @@ import { verdictMesure, zoneMesure, arrondiMesure } from '../confort.js';
 import { motPresence } from '../presence.js';
 import { phraseChauffeEau } from '../objets.js';
 import { grouperJournal, useRoomLogbook, etatJournal } from '../historique.jsx';
-import { CamLive } from '../camera.jsx';
+import { CamFlux, gesteCamera } from '../camflux.jsx';
 import { CAM_AUTO, camDisposDe, camDispoDe } from '../camdispo.js';
 import { niveauPile, couleurNiveau, CLASSES_MOUVEMENT, CLASSES_SURETE } from '../attention.js';
 import { LISERE } from '../styles.js';
@@ -76,7 +76,7 @@ import { vif as peint } from '../ambrevif.js';
 
 /* Carte caméra STANDARD (1×1) du catalogue : le flux dans une case de
  * grille, badge « Direct » (traduit, audit du 08/12 C9 : il était écrit
- * « LIVE » en clair), nom en pied, l'agrandissement en popup. Le fond d'avant
+ * « LIVE » en clair), nom en pied, et l'appui qui la montre en grand (ADR 0449). Le fond d'avant
  * l'image est un jeton (C18) : le bleu nuit écrit en dur restait sombre sous
  * les thèmes clairs. */
 function CvCamera({ id, hass, label = null }) {
@@ -86,21 +86,23 @@ function CvCamera({ id, hass, label = null }) {
   // L'objectif fermé (A8, ADR 0385) : « Privé », comme les tuiles de l'Accueil et de Sécurité — pas « Direct ».
   const prive = camPrivee(LOGGIA_INDEX, (hass && hass.states) || {}, id);
   const vivant = !!(hass && hass.connection);
-  const [grand, setGrand] = useState(false);
+  const [ouvert, setOuvert] = useState(null);
+  const geste = vivant ? gesteCamera({ online, prive }) : 'fiche';
+  const mot = <><PointCamera direct={online && !prive} r={3} />{prive ? tr('Privé') : online ? tr('Direct') : tr('Hors ligne')}</>;
   return (
     <div className={'o-piece' + (!online && !prive ? ' o-panne' : '')} style={{ position: 'relative', height: '100%', minHeight: 172, borderRadius: 'var(--o-radius,18px)', overflow: 'hidden', background: 'var(--o-well2)', border: LISERE, boxShadow: 'var(--o-shadow,0 10px 26px rgba(0,0,0,.3))' }}>
       {vivant
-        ? <CamLive hass={hass} haid={id} online={online} nom={nom} />
+        ? <CamFlux hass={hass} haid={id} online={online} nom={nom} grand={ouvert === 'grand'} onFermer={() => setOuvert(null)} onFiche={() => setOuvert('fiche')} vue={{ tag: mot }} />
         : <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--o-text3)' }}><Fi i="video-camera" size={30} /></div>}
       {/* Toute la carte agrandit, comme la tuile de l'Accueil (20/09). */}
-      <button type="button" aria-label={tr('Agrandir') + ' ' + nom} onClick={() => setGrand(true)}
+      <button type="button" aria-label={tr('Agrandir') + ' ' + nom} onClick={() => setOuvert(geste)}
         style={{ position: 'absolute', inset: 0, zIndex: 2, border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }} />
-      <div className="o-livebadge o-sombre" style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 9px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 11, fontWeight: 700, color: '#fff' }}><PointCamera direct={online && !prive} r={3} />{prive ? tr('Privé') : online ? tr('Direct') : tr('Hors ligne')}</div>
+      <div className="o-livebadge o-sombre" style={{ position: 'absolute', top: 10, left: 10, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 9px', borderRadius: 999, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(var(--o-flou-puce))', fontSize: 11, fontWeight: 700, color: '#fff' }}>{mot}</div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '24px 12px 10px', background: 'linear-gradient(to top,rgba(0,0,0,.72),transparent)', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nom}</span>
-        <span style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0 }}><Fi i="expand" size={14} /></span>
+        {geste === 'grand' && <span style={{ width: 30, height: 30, borderRadius: 10, background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', flexShrink: 0 }}><Fi i="expand" size={14} /></span>}
       </div>
-      {grand && <CamSheet haid={id} nom={nom} hass={hass} onClose={() => setGrand(false)} />}
+      {ouvert === 'fiche' && <CamSheet haid={id} nom={nom} hass={hass} onClose={() => setOuvert(null)} />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useParTranches, useTenirJusquaPlein } from '../partranches.js';
 import { useRangerLibre } from '../glisser.js';
 import { lazyRecharge } from '../recharge.js';
-import { LOGGIA_INDEX, LOGGIA_RESOLVED, LOGGIA_CFG, nomZoneDe, medPlayers, loggiaEnt, enBornes, estTraceur, normRooms, cfgVal } from '../state.js';
+import { LOGGIA_INDEX, LOGGIA_RESOLVED, LOGGIA_CFG, nomZoneDe, medPlayers, loggiaEnt, enBornes, estTraceur, pasUneVoiture, normRooms, cfgVal } from '../state.js';
 import { borneEnCharge, cleBorne, borneDeCle } from '../borne.js';
 import { CarteBorne, FicheBorne } from '../cartes/eauborne.jsx';
 import { composes, composesAttendus, quandComposes, CLE_COMPOSE } from '../composesboot.js';
@@ -15,7 +15,7 @@ import { cvId, cvDomain, Fi, Barriere } from '../ui.jsx';
 import { clesDesPrises } from '../prises.js';
 import { cleMesure } from '../confort.js';
 import { vuePiles } from '../piles.js';
-import { GROUPES, groupeDeClasse, sonne as sonneMembre, estMuet as muetDeGroupe, nomsMembres, vueSecurite, vueOuvertures } from '../groupes.js';
+import { GROUPES, groupeDeClasse, sonne as sonneMembre, estMuet as muetDeGroupe, detectionCoupee, nomsMembres, vueSecurite, vueOuvertures } from '../groupes.js';
 import { estVigilance, vueVigilance } from '../vigilance.js';
 import { vuePlante } from '../plantes.js';
 import { filtresObjet, objetActif, trierObjets, pucesObjets, statsObjets, compteObjets } from '../objets.js';
@@ -32,7 +32,7 @@ import { membresDeLaMaison, pilesDeLaMaisonCarte } from '../cartes/groupe.jsx';
 import { chauffentParmi } from '../cartes/chauffage.jsx';
 import { heureDe, lirePlante, useDomainCards } from '../appareils/fiches.jsx';
 import { PlugIcon } from '../cartescustom/cartes.jsx';
-import { discoverLights, voletCovers, ROOM_BIN_CLASSES, ROOM_SENSOR_CLASSES, rangClasse } from '../app/decouverte.jsx';
+import { discoverLights, voletCovers, ROOM_BIN_CLASSES, ROOM_SENSOR_CLASSES, ordreCandidats } from '../app/decouverte.jsx';
 import { layoutOf, OBJ_LAYOUT_KEY, useLayoutEditor } from '../edition/disposition.jsx';
 import { Header, OUVRIR_RECHERCHE } from '../chrome/entete.jsx';
 import { FILTRE_DEMANDE } from '../versobjets.js';
@@ -280,10 +280,13 @@ function objetsDeLaMaison(hass, ajoutes = [], epinglesDehors = null) {
     if ((d === 'sensor' || d === 'binary_sensor') && (!physique(id) || (!cuve && pieceLoggiaDe(id) == null))) return;
     candidats.push({ id, rang, appareil: m.deviceId || null });
   });
-  /* Une carte par appareil : la première de ses classes (`rangClasse`, M9), jamais l'ordre alphabétique. La vigilance météo ne cède
-   * jamais sa place, et ne prend celle de personne (M12) : une sœur de son appareil Météo-France ne la fait plus disparaître. */
-  candidats.sort((x, y) => x.rang - y.rang || rangClasse(x.id, S) - rangClasse(y.id, S) || comparerTextes(x.id, y.id)).forEach(c => {
-    if (c.appareil && !c.vigilance) { if (parAppareil.has(c.appareil)) return; parAppareil.add(c.appareil); }
+  /* Une carte par appareil : la première de ses classes, puis celle qui répond (`ordreCandidats`, M9 et ADR 0442), jamais l'ordre
+   * alphabétique. La vigilance météo ne cède jamais sa place, et ne prend celle de personne (M12) : une sœur de son appareil
+   * Météo-France ne la fait plus disparaître. */
+  // La position d'un appareil sorti des voitures (ADR 0443) garde sa carte, même à côté de celle de son phare.
+  const position = (c) => estTraceur(c.id) && pasUneVoiture(c.appareil);
+  candidats.sort(ordreCandidats(S)).forEach(c => {
+    if (c.appareil && !c.vigilance) { if (parAppareil.has(c.appareil) && !position(c)) return; parAppareil.add(c.appareil); }
     entree(c.id, { id: c.id, estLumiere: c.id.indexOf('switch.') === 0 && cvEstLumiere(c.id), vigilance: !!c.vigilance });
   });
   /* Le nom d'une mesure dans Objets (C13) : celui de sa pièce de Loggia (C17) — sa famille, écrite sous le chiffre, dit le
@@ -309,7 +312,7 @@ function objetsDeLaMaison(hass, ajoutes = [], epinglesDehors = null) {
     capteurs: Object.values(capteursPlante(S, p)).filter(Boolean) }));
   // Les groupes (C20) : Ouvertures, Sécurité, Présence, chacun présent s'il a un membre ; un groupe compte ses membres dans les chiffres d'Objets.
   GROUPES.forEach(g => { if (membres[g].length) entree('groupe:' + g, { type: 'groupe', domaine: 'groupe', nom: NOMS_GROUPES()[g], membres: membres[g],
-    actifsMembres: membres[g].filter(id => sonneMembre(S, id)).length, muetsMembres: membres[g].filter(id => muetDeGroupe(S[id])).length }); });
+    actifsMembres: membres[g].filter(id => sonneMembre(S, id)).length, muetsMembres: membres[g].filter(id => muetDeGroupe(S[id]) && !detectionCoupee(id, S, soeursDe(id))).length }); });
   // Les piles (C32) : une carte pour toutes, dans Plantes et piles ; une pile n'est jamais « active », une muette compte parmi les absentes.
   const piles = pilesDeLaMaisonCarte(S);
   if (piles.length) entree('groupe:piles', { type: 'groupe', domaine: 'groupe', nom: NOMS_GROUPES().piles, membres: piles.map(p => p.id), actifsMembres: 0, muetsMembres: piles.filter(p => p.muette).length });
@@ -387,8 +390,8 @@ function jugerObjet(hass, o) {
     const g = String(o.cle).slice(7);
     if (g === 'presence') return 'neutre';
     const ids = o.membres || [];
-    const noms = nomsMembres(ids, S, ctxCapteurs());
-    const v = g === 'securite' ? vueSecurite(ids, S, noms) : vueOuvertures(ids, S, noms, heureDe);
+    const ctx = ctxCapteurs(), noms = nomsMembres(ids, S, ctx);
+    const v = g === 'securite' ? vueSecurite(ids, S, noms, ctx) : vueOuvertures(ids, S, noms, heureDe);
     return v.regarder ? 'regarder' : 'bonne';
   }
   /* Une plante (C33) : à regarder si elle presse ou si elle se tait ; jugée bonne sinon ; sans mesure du sol, la section ne sait pas. */

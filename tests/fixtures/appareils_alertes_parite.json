@@ -1440,6 +1440,281 @@
    }
   },
   {
+   "nom": "sortie des voitures a la main (ADR 0443) : plus de rappel, le soir non plus",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "pas_voitures": {
+    "voiture": true
+   },
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [],
+    "encre": []
+   }
+  },
+  {
+   "nom": "un autre appareil sorti des voitures : celle-ci garde son rappel",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "pas_voitures": {
+    "velo": true,
+    "voiture": false
+   },
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "voiture",
+      14
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
+   "nom": "une valeur abimee ne sort personne des voitures",
+   "entrees": [
+    {
+     "id": "sensor.v_autonomie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "distance",
+     "cle": "charge_state_battery_range",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "sensor.v_batterie",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "battery",
+     "cle": "charge_state_battery_level",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "binary_sensor.v_cable",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "plug",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    },
+    {
+     "id": "device_tracker.v_pos",
+     "device": "voiture",
+     "platform": "tesla_fleet",
+     "classe": "",
+     "cle": "",
+     "categorie": null,
+     "cachee": false,
+     "desactivee": false,
+     "appareil": "Voiture"
+    }
+   ],
+   "etats": {
+    "sensor.v_autonomie": {
+     "state": "220",
+     "attributes": {
+      "device_class": "distance",
+      "unit_of_measurement": "km",
+      "state_class": "measurement"
+     }
+    },
+    "sensor.v_batterie": {
+     "state": "14",
+     "attributes": {
+      "device_class": "battery",
+      "unit_of_measurement": "%"
+     }
+    },
+    "binary_sensor.v_cable": {
+     "state": "off",
+     "attributes": {
+      "device_class": "plug"
+     }
+    },
+    "device_tracker.v_pos": {
+     "state": "home",
+     "attributes": {}
+    }
+   },
+   "personnes": [],
+   "cuves": null,
+   "nuit": true,
+   "pas_voitures": [
+    "voiture"
+   ],
+   "attendu": {
+    "tablette": [],
+    "cuve": [],
+    "voiture": [
+     [
+      "voiture",
+      14
+     ]
+    ],
+    "encre": []
+   }
+  },
+  {
    "nom": "voiture a 14 %, le jour : rien",
    "entrees": [
     {

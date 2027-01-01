@@ -31,6 +31,7 @@ import { PANNEAU, RANGEE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
 import DessinVoiture from './dessinvoiture.jsx';
 import { vueVoiture, idPrincipal, pointsDe, kmParJour, sessionsCharge } from './voiturevue.js';
 import { vif } from './ambrevif.js';
+import ReglagePasVoiture from './pasvoiture.jsx';
 
 // « Voir sur la carte » : la carte de HA, centrée sur la voiture, chargée à la demande, Leaflet compris (ADR 0321).
 const FeuilleCarte = lazyRecharge(() => import('./feuillecarte.jsx'));
@@ -110,8 +111,7 @@ export function CarteVoiture({ c, hass, nom = null, chip = false, onOpen = null,
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {ch && <ChiffreNommeHaut v={ch.v} u={ch.u} nom={ch.nom} couleur={couleurChiffre(ch)} />}
-        {/* La photo prend le bas à droite : le pourcentage monte dans le coin du haut, sur la carte large aussi (ADR 0420). */}
-        {ch && <span data-coin="" className="o-seul-large" style={{ display: 'flex', alignItems: 'flex-start', height: 38, flexShrink: 0 }}><ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={couleurChiffre(ch)} /></span>}
+        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={couleurChiffre(ch)} />}
       </div>
       {/* Le nom sous la plaque, comme sur toutes les cartes (`RM_MILIEU`) ; sa colonne reste en haut (`RM_GAUCHE`). */}
       <div style={RM_MILIEU}>
@@ -259,6 +259,8 @@ function OngletVoiture({ hass, c, v, onCarte, onFiche }) {
             <Fi i="angle-small-right" size={16} color="var(--o-text3)" />
           </button>
         )}
+        {/* La correction, en dernier : un réglage rare, sous les faits. */}
+        <ReglagePasVoiture hass={hass} appareil={c.appareil} nom={v.nom} rangee={RANGEE} />
       </div>
     </div>
   );

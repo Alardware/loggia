@@ -11,7 +11,7 @@ import { useRangerLibre } from '../glisser.js';
 import { formatEcran } from '../disposition.js';
 import { useLoggia, useEntities } from '../runtime.js';
 import { Fi, Anim, editBtn, nomCarte } from '../ui.jsx';
-import { RoomActivityCard, useDerniersEvenements } from '../historique.jsx';
+import { RoomActivityCard, nomDeCamera, useDerniersEvenements } from '../historique.jsx';
 import { colonnesCam, poserCamDispo, camSerre } from '../camdispo.js';
 import { comptesSecurite, tuilesSecurite, resumeSecurite, messageAlarme, estSirene, pointsAttention, cameraEnLigne, camerasDeLaMaison, etatSecurite } from '../attention.js';
 import { seuleSurSaRangee } from '../placement.js';
@@ -315,6 +315,7 @@ function SecuriteContent({ hass, edit = false, onEnt, onNav = null }) {
         * la sonnette et le colis compris (ADR 0312). */}
       <div id="sec-journal">
         <RoomActivityCard hass={hass} max={12} titre={tr('Journal de la sécurité')} sous={tr('Ouvrants, mouvements et alarme · 24 h, en direct')}
+          noms={Object.fromEntries(camList.filter(c => c.haid && c.label).map(c => [c.haid, nomDeCamera(c.label)]))}
           ids={[...ouvrantsDe(S).map(o => o.id), ...(alarmId ? [alarmId] : []), ...camList.map(c => c.haid).filter(Boolean), ...camList.flatMap(c => detecteursDe(c).map(d => d.id)), ...evenementsPorte(LOGGIA_INDEX).map(e => e.id), ...people.map(p => p.haid).filter(Boolean)]} />
       </div>
       {/* Les fiches des ouvrants : sans elles, une carte cliquee resterait muette. */}

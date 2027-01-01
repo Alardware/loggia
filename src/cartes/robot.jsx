@@ -14,7 +14,7 @@ import { etiquette, LISERE } from '../styles.js';
 import { Ico } from '../icones.jsx';
 import { tr } from '../i18n.js';
 import { useHass, HASS_POLL_MS, lavisCarte } from '../app/noyau.jsx';
-import { RM_BTN, ChiffreHaut, RM_CARD_HAUT, RM_GAUCHE, RM_ICO, GlypheCarte, RM_MILIEU, RM_NAME, RM_SUB } from './briques.jsx';
+import { RM_BTN, ChiffreHaut, RM_CARD_HAUT, RM_COIN, RM_GAUCHE, RM_ICO, GlypheCarte, RM_MILIEU, RM_NAME, RM_SUB } from './briques.jsx';
 import { hassQuiConnait } from './mesure.jsx';
 
 /* ── Les robots : l'aspirateur et la tondeuse (chantier IoT, étape 1 ; sa maquette « Cartes IoT », 1a ; I5 à I9, I12, I33) ──
@@ -159,14 +159,14 @@ function useVueRobot(hass, id, label = null, actif = true, { rapide = false } = 
 }
 
 /* Le chiffre NOMMÉ d'une carte large (I6) : la batterie en grand — 25 px / 800, « % » en 15 — et son nom dessous, en petites
- * capitales (10 px / 800, `--o-text3`) : 25 + 5 + 10 = 40 px, la hauteur de la rangée. À la première rangée, deuxième colonne de
- * `RM_MILIEU`, aligné sur le bas du nom et de la phrase. Sa couleur : la règle des piles (`couleurPile`) — neutre, sauf sous le
+ * lettres (`etiquette`). Dans le coin du haut à droite (`RM_COIN`, ADR 0450) : la carte le pose dans la ligne de sa
+ * plaque, et le nom a toute la largeur. Sa couleur : la règle des piles (`couleurPile`) — neutre, sauf sous le
  * seuil. Caché au lecteur d'écran : la surface le dit. */
 function ChiffreNomme({ v, u = '%', nom, couleur = 'var(--o-text)' }) {
   return (
-    <span aria-hidden="true" className="o-seul-large" style={{ gridColumn: 2, gridRow: 1, marginLeft: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+    <span aria-hidden="true" data-coin="" className="o-seul-large" style={RM_COIN}>
       <span style={{ display: 'flex', alignItems: 'baseline', gap: 3, fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: couleur }}>
-        <span style={{ fontSize: 25, letterSpacing: '-.02em' }}>{v}</span><span style={{ fontSize: 15 }}>{u}</span>
+        <span style={{ fontSize: 25, letterSpacing: '-.02em' }}>{v}</span>{u && <span style={{ fontSize: 15 }}>{u}</span>}
       </span>
       <span style={{ ...etiquette(10), marginTop: 5, whiteSpace: 'nowrap' }}>{nom}</span>
     </span>
@@ -203,13 +203,14 @@ function RoomRobotCard({ id, hass, onOpen, label = null }) {
     <div className={'o-rmcard o-gabarit' + (v.panne ? ' o-panne' : '')} data-robot="" style={{ ...RM_CARD_HAUT, position: 'relative', cursor: onOpen ? 'pointer' : 'default',
       ...(v.travail && LAVIS ? { background: lavisCarte(v.teinte[0], .14, .03) } : null), border: LISERE }}>
       {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, v.phrase.texte, pile == null ? null : tr('batterie {p}\u00A0%', { p: pile }))} />}
-      {/* La ligne du haut : la plaque, et la batterie nommée de la carte étroite. */}
+      {/* La ligne du haut : la plaque, et la batterie nommée — ses deux écritures, la large et l'étroite. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <span style={RM_ICO(fond, encrePlaque)}><GlypheCarte id={id} size={17}><Ico name={dom === 'vacuum' ? 'vacuum' : 'mower'} size={17} /></GlypheCarte></span>
         {pile != null && <ChiffreNommeHaut v={pile} nom={tr('Batterie')} couleur={couleur} />}
+        {pile != null && <ChiffreNomme v={pile} nom={tr('Batterie')} couleur={couleur} />}
       </div>
-      {/* La rangée du milieu, sous la plaque : le nom et la phrase à gauche — sur une carte étroite, toute la largeur, la phrase
-        * de 12 à 11 px selon sa longueur (`--o-n`) —, la batterie nommée de la carte large à droite. */}
+      {/* La rangée du milieu, sous la plaque : le nom et la phrase, sur toute la largeur — sur une carte étroite, la phrase de 12 à
+        * 11 px selon sa longueur (`--o-n`). */}
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}
       <div style={RM_MILIEU}>
@@ -217,7 +218,6 @@ function RoomRobotCard({ id, hass, onOpen, label = null }) {
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {pile != null && <ChiffreNomme v={pile} nom={tr('Batterie')} couleur={couleur} />}
       </div>
       {/* Le pied (I9), collé en bas par la marge auto : une ou deux puces qui se partagent la largeur. Deux n'ont que leur glyphe
         * sous 200 px de contenu (index.css) ; le mot reste dans leur nom, qui nomme aussi l'appareil — « Pause Tondeuse ». */}

@@ -6,7 +6,7 @@ import { lav, LAVIS } from '../theme.js';
 import { commanderService, commander } from '../actions.js';
 import { cvName, Surface, nomCarte, Fi } from '../ui.jsx';
 import { finMinuteur } from '../prisesetat.js';
-import { luminosite, capacitesLumiere, teinteDeCarte, couleursLumiere, encreLumiere, lavisLumiere, phraseLumiere } from '../lumieres.js';
+import { luminosite, capacitesLumiere, teinteDeCarte, couleursLumiere, encreLumiere, lavisLumiere, phraseLumiere, couleurVoulue, couleurPrise } from '../lumieres.js';
 import { useEtatLumieres, useAvancesLumieres, useRelireMinuteurs, avanceDe, dernierDe } from '../lumieresetat.js';
 import { useOptimistePartage, brutPartage, oublierPartage, poserPartage } from '../optimiste.js';
 import { coupeePar } from '../alimentation.js';
@@ -51,7 +51,7 @@ import { hassQuiConnait } from './mesure.jsx';
  * répond qu'en ATTEIGNANT ce qu'on a demandé, `cible` (B3) : l'écho d'un ordre
  * plus ancien, les paliers d'un fondu ne la lèvent pas) ; l'avance de « Tout
  * éteindre ». `actif` faux : rien ne s'abonne, et rien ne se rend. */
-const CLE_LUMIERE = (id) => 'lumiere:' + id, CLE_LUMINOSITE = (id) => 'lumiere:bri:' + id, CLE_DOIGT = (id) => 'lumiere:doigt:' + id;
+const CLE_LUMIERE = (id) => 'lumiere:' + id, CLE_LUMINOSITE = (id) => 'lumiere:bri:' + id, CLE_DOIGT = (id) => 'lumiere:doigt:' + id, CLE_COULEUR = (id) => 'lumiere:couleur:' + id;
 function useVueLumiere(hass, id, label = null, actif = true) {
   const vivant = useHass(actif ? [id] : []);
   // Le relevé vivant s'il connaît la lampe ; sinon la maison qu'on lui passe — celle, fictive, de la Bibliothèque (correction bis du chantier Capteurs, point 7).
@@ -66,6 +66,10 @@ function useVueLumiere(hass, id, label = null, actif = true) {
   const lue = luminosite(a);
   const ov = useOptimistePartage(actif ? CLE_LUMIERE(id) : null, { reel: st ? st.state : undefined, change: st ? st.last_changed : null });
   const ovBri = useOptimistePartage(actif ? CLE_LUMINOSITE(id) : null, { reel: lue, change: st ? st.last_updated : null });
+  /* La couleur demandée depuis la fiche (30/12, ADR 0444), en attendant que la lampe la dise : la plaque, le lavis et la barre de la
+   * carte la prennent avec le disque, ensemble. Elle part quand la lampe l'a prise (`couleurPrise`) ; jamais prise, au filet. */
+  const couleurPosee = actif ? brutPartage(CLE_COULEUR(id)) : null;
+  const ovCouleur = useOptimistePartage(actif ? CLE_COULEUR(id) : null, { reel: couleurPosee && couleurPrise(couleurPosee.v, a) ? couleurPosee.v : null, change: st ? st.last_updated : null });
   /* La luminosité SOUS LE DOIGT (passe bis 3 du 17/10, point 3 : sa demande pour le volume — « quand je règle le volume, le pourcentage
    * ne suit pas comme sur la maquette » — vaut pour la luminosité) : tant que la barre est tenue (`RmJauge`, `onGlisse`), le chiffre de
    * la carte large, celui de la carte étroite et le grand pourcentage de la fiche suivent le doigt — le doigt posé sur la barre de la
@@ -97,10 +101,18 @@ function useVueLumiere(hass, id, label = null, actif = true) {
   const enAvance = !muette && voulu != null && voulu !== (st.state === 'on');
   const vu = enAvance ? { ...st, state: voulu ? 'on' : 'off', last_changed: new Date(maintenant).toISOString() } : st;
   const on = !muette && vu.state === 'on';
+  // Ce que la lampe dit d'elle, la couleur demandée devant : `hass` et `attributs` restent, eux, ce qu'elle a vraiment dit.
+  const vus = on && ovCouleur ? { ...a, ...ovCouleur } : a;
+  const colorer = (x) => {
+    if (x == null) { const e = brutPartage(CLE_COULEUR(id)); if (e) oublierPartage(CLE_COULEUR(id), e.id); return; }
+    const voulue = couleurVoulue(x);
+    // `reel` posé sur la cible : une lampe déjà proche ne répond qu'en PARLANT (son `last_updated`), pas en étant restée là.
+    poserPartage(CLE_COULEUR(id), voulue, { reel: voulue, change: st ? st.last_updated : null, cible: voulue });
+  };
   const cap = capacitesLumiere(id, a);
   const dernier = dernierDe(etat, id);
   // La teinte qui peint la plaque et le lavis : la vraie ; en thème clair, un blanc plafonné à 4 000 K — le blanc froid d'une carte claire ne s'y voyait pas (R7).
-  const teinte = on ? teinteDeCarte(a, dernier, estClair()) : null;
+  const teinte = on ? teinteDeCarte(vus, dernier, estClair()) : null;
   const couleurs = couleursLumiere(teinte);
   /* Sous le doigt, la valeur du geste — éteinte comprise ; sinon le geste d'abord, puis ce que dit la lampe ; allumée sans
    * `brightness`, le dernier niveau que le carnet garde — celui de son dernier allumage avec un niveau, le serveur le tient à
@@ -113,10 +125,9 @@ function useVueLumiere(hass, id, label = null, actif = true) {
   /* L'encre de la plaque et du repère, et le dégradé de la barre (lumieres.js) : la teinte vraie rendue lisible sur le
    * fond VRAI de la glyphe — la plaque (0,22) posée sur le lavis de la carte, au plus 0,22 en haut, fois le réglage « Teinte »
    * du thème (`lav`) —, tirée du blanc de 4 000 K au plus froid ; en thème clair, la barre se peint de cette encre. */
-  const { encre, degrade } = encreLumiere(on ? a : null, on ? dernier : null, { clair: estClair(), lavis: lav(lavisLumiere(100).haut) });
+  const { encre, degrade } = encreLumiere(on ? vus : null, on ? dernier : null, { clair: estClair(), lavis: lav(lavisLumiere(100).haut) });
   return {
-    // `dernierMode` : le mode que le carnet garde (`color_temp`, `xy`…) — la fiche d'une lampe éteinte s'ouvre dessus (B13).
-    nom, muette, coupee, on, variable: cap.variable, bri, dernier: dernier ? dernier.bri : null, dernierMode: dernier ? dernier.mode : null, couleurs, encre, degrade,
+    nom, muette, coupee, on, variable: cap.variable, bri, dernier: dernier ? dernier.bri : null, couleurs, encre, degrade,
     // Sans courant : « Hors tension : coupée par Plafonnier Salon » (deux idées : un deux-points, plus un point médian ; audit du 10/12, H4). `court` : la carte étroite n'a pas la place du nom — elle
     // écrirait « coupée par … » —, elle dit « Hors tension » ; la fiche, elle, dit qui.
     phrase: coupee ? { texte: tr('Hors tension : coupée par {nom}', { nom: coupee.nom }), court: tr('Hors tension'), panne: false, on: false }
@@ -127,7 +138,7 @@ function useVueLumiere(hass, id, label = null, actif = true) {
     // La luminosité sous le doigt (`RmJauge`, `onGlisse`) : la valeur du geste, `null` quand le doigt s'en va ; `glisse` la dit (null hors geste).
     glisse: doigt, suivre,
     // Pour la fiche (§ 3.6, 3.7) : le `hass` vivant, les attributs, l'heure de l'état montré, et le geste d'abord d'un blanc ou d'une couleur.
-    hass: H, attributs: a, depuis: vu ? vu.last_changed : null, avancer: poser,
+    hass: H, attributs: a, vus, depuis: vu ? vu.last_changed : null, avancer: poser, colorer,
   };
 }
 

@@ -824,6 +824,34 @@ html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-na
 .o-cam-tuile.o-panne[data-o-signal] { overflow: visible !important; }
 .o-cam-tuile.o-panne > .o-signal > .o-signal-tour { inset: 0; }
 .o-cam-tuile.o-panne > .o-campied { border-radius: 0 0 calc(var(--o-radius, 18px) - 1px) calc(var(--o-radius, 18px) - 1px); }
+/* ── Une caméra en grand (01/01, ADR 0449 ; camgrand.jsx) ─────────────────────
+   Ordinateur et tablette : l'image prend la fenêtre, moins 24 px autour. Téléphone : tout l'écran, bord à bord ; debout, une image
+   large se couche d'un quart de tour. `--forme` : largeur sur hauteur de l'image reçue, le cadre la suit et ne rogne rien. La croix
+   est à droite ; au téléphone elle passe à gauche du cadre couché, donc en haut à droite de l'écran tenu debout. */
+.o-camgrand { position: fixed; inset: 0; z-index: 200; overscroll-behavior: contain; }
+.o-camgrand-fond { position: absolute; inset: 0; background: rgba(0,0,0,.86); animation: o-fadeIn var(--o-dur) var(--o-courbe); }
+.o-camgrand-cadre { --bord: 48px; position: absolute; left: 50%; top: 50%; width: min(100vw - var(--bord), (100vh - var(--bord)) * var(--forme)); width: min(100vw - var(--bord), (100dvh - var(--bord)) * var(--forme)); aspect-ratio: var(--forme); transform: translate(-50%, -50%); overflow: hidden; border-radius: var(--o-radius, 18px); background: #000 center / cover; outline: none; }
+.o-camgrand-scene { position: absolute; inset: 0; }
+.o-camgrand-haut, .o-camgrand-pied { position: absolute; left: 0; right: 0; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 12px; color: #fff; pointer-events: none; animation: o-fadeIn var(--o-dur-lente) var(--o-courbe); }
+.o-camgrand-haut { top: 0; }
+.o-camgrand-haut button { width: 40px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: none; border-radius: 10px; color: #fff; background: rgba(0,0,0,.5); backdrop-filter: blur(var(--o-flou-puce)); cursor: pointer; pointer-events: auto; }
+.o-camgrand-mot { display: flex; align-items: center; gap: 8px; margin-right: auto; padding: 5px 11px; border-radius: 999px; background: rgba(0,0,0,.5); backdrop-filter: blur(var(--o-flou-puce)); font-size: 12px; font-weight: 700; }
+.o-camgrand-pied { bottom: 0; z-index: 2; flex-wrap: wrap; gap: 2px 12px; padding: 34px 64px 14px 16px; background: linear-gradient(to top, rgba(0,0,0,.6), transparent); font-size: 12px; font-weight: 500; }
+.o-camgrand-pied b { font-size: 15px; font-weight: 700; }
+.o-camgrand-pied span { display: flex; align-items: center; gap: 6px; }
+.o-camgrand .o-camson { top: auto !important; bottom: 12px; width: 40px !important; height: 40px !important; }
+.o-camgrand .o-camptz { grid-template-columns: repeat(3, 44px) !important; grid-template-rows: repeat(3, 44px) !important; }
+.o-camgrand.part .o-camgrand-fond { animation: o-fadeOut var(--o-dur) var(--o-courbe) forwards; }
+.o-camgrand.part :is(.o-camgrand-haut, .o-camgrand-pied, .o-camson, .o-camptz) { visibility: hidden; }
+html.loggia-tactile :is(.o-camgrand-haut button, .o-camgrand .o-camson) { width: 44px !important; height: 44px !important; }
+@media (max-width: 760px), (max-height: 500px) {
+  html.loggia-tactile .o-camgrand-fond { background: #000; }
+  html.loggia-tactile .o-camgrand-cadre { --bord: 0px; border-radius: 0; }
+  html.loggia-tactile .o-camgrand-cadre.large [data-croix] { order: -1; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  html.loggia-tactile .o-camgrand-cadre.large { width: min(100vh, 100vw * var(--forme)); width: min(100dvh, 100vw * var(--forme)); transform: translate(-50%, -50%) rotate(90deg); }
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes bdrift { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
 @keyframes bsun { 0%,100% { transform:scale(1); opacity:.85; } 50% { transform:scale(1.07); opacity:1; } }
@@ -1356,11 +1384,13 @@ html.loggia-light .o-wx3d-veil { background: none; }
 /* Le matin, le soleil se lève derrière le nom et les chiffres (27/12, U35, ADR 0430) : en thème sombre, un voile de la couleur du thème
  * passe entre lui et eux, à leur place — en pixels, le bandeau est toujours à la même distance du haut. Très léger : plus fort, il
  * éteignait le soleil ; l'essentiel vient de l'ombre des lettres (`--o-ombre-ciel`). L'Accueil règle sa force (`levant`) d'après
- * l'heure. En clair, le texte est foncé : rien à faire. */
+ * l'heure. En clair, le texte est foncé : rien à faire — sauf au lever même, tant que le ciel est encore sombre et le texte blanc
+ * (31/12, ADR 0447) : le voile y prend la couleur de la nuit. */
 .o-wx3d-levant { position: absolute; inset: 0; display: none; }
 html.loggia-light .o-wx3d-levant { display: none; }
+html.loggia-light .o-wx3d-sombre > .o-wx3d-levant { display: block; background: radial-gradient(600px 40% at 200px 145px, rgba(var(--o-nuit-rgb), .30) 0%, rgba(var(--o-nuit-rgb), .25) 45%, rgba(var(--o-nuit-rgb), .10) 75%, transparent 100%); }
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
-  .o-wx3d-levant { display: block; background: radial-gradient(600px 40% at 200px 180px, color-mix(in srgb, var(--o-bg) 24%, transparent) 0%, color-mix(in srgb, var(--o-bg) 20%, transparent) 45%, color-mix(in srgb, var(--o-bg) 8%, transparent) 75%, transparent 100%); }
+  .o-wx3d-levant { display: block; background: radial-gradient(600px 40% at 200px 145px, color-mix(in srgb, var(--o-bg) 34%, transparent) 0%, color-mix(in srgb, var(--o-bg) 28%, transparent) 45%, color-mix(in srgb, var(--o-bg) 11%, transparent) 75%, transparent 100%); }
 }
 @media (max-width: 820px) { .o-wx3d { height: var(--o-wx-h-m, 36vh); } }
 /* La foudre éclaire le haut des cartes (26/12, ADR 0429 ; eclatcartes.js) : une lueur posée au-dessus d'elles, taillée à leur
@@ -1433,24 +1463,48 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
  * beau temps. Blanc et ombre portee, comme leurs voisins. */
 /* L'ombre des lettres posées sur le ciel en thème sombre : serrée autour d'elles, elle les détache d'un nuage blanc ou du soleil sans
  * rien assombrir autour (27/12, U35 ; règle 71 du guide). */
-:root { --o-ombre-ciel: 0 1px 2px rgba(8, 12, 20, .82), 0 0 4px rgba(8, 12, 20, .6), 0 0 16px rgba(8, 12, 20, .55); }
-main.o-ciel-la .o-banner-metrics { text-shadow: var(--o-ombre-ciel); }
+:root { --o-ombre-ciel: 0 1px 2px rgba(8, 12, 20, .84), 0 0 3px rgba(8, 12, 20, .72), 0 0 16px rgba(8, 12, 20, .55); --o-halo-ciel: 0 1px 2px rgba(255, 255, 255, .95), 0 0 2px rgba(255, 255, 255, .9), 0 0 5px rgba(255, 255, 255, .8), 0 0 14px rgba(255, 255, 255, .65); }
+/* LES CHIFFRES TIENNENT PAR L'OMBRE DE LEURS LETTRES (01/01, ADR 0451), sans rien derrière eux. Chaque tuile est un BOUTON, et le
+ * navigateur retire l'ombre du texte d'un bouton : celle de la rangée n'est jamais arrivée jusqu'à eux. Elle est donc posée sur la tuile.
+ * La rangée défile, donc coupe ce qui dépasse : 10 px de marge intérieure, pris sur ses marges, laissent sa place à l'ombre. */
+main.o-ciel-la .o-banner-metrics { --o-ombre-rangee: 0 1px 2px rgba(8, 12, 20, .9), 0 0 2px rgba(8, 12, 20, .9), 0 0 4px rgba(8, 12, 20, .85), 0 0 8px rgba(8, 12, 20, .6), 0 0 16px rgba(8, 12, 20, .5); --o-ombre-picto: var(--o-ombre-ciel); margin-top: 0 !important; padding-top: 10px; padding-bottom: 10px !important; margin-bottom: -8px; }
+main.o-ciel-la .o-banner-metrics > button { text-shadow: var(--o-ombre-rangee); }
+/* Une icône est faite de traits : l'ombre des chiffres, plus serrée, en remplissait le creux. */
+main.o-ciel-la .o-banner-metrics > button i { text-shadow: var(--o-ombre-picto); }
 main.o-ciel-la .o-banner-metrics div,
 main.o-ciel-la .o-banner-metrics span { color: #fff !important; }
-html.loggia-light main.o-ciel-la .o-banner-metrics { text-shadow: 0 1px 3px rgba(255, 255, 255, .8); }
+html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-banner-metrics { --o-ombre-rangee: var(--o-halo-ciel); --o-ombre-picto: var(--o-ombre-rangee); }
 html.loggia-light main.o-ciel-la .o-banner-metrics div,
-html.loggia-light main.o-ciel-la .o-banner-metrics span { color: var(--o-text1) !important; }
+html.loggia-light main.o-ciel-la .o-banner-metrics span { color: var(--o-text) !important; }
 /* Les ICÔNES de la rangée suivent leur chiffre (26/12, ADR 0429) : grises, elles se perdaient sur un nuage. Celle de l'alarme
  * garde la couleur de son état, sauf en thème clair sous un ciel sombre, où ses mots passent déjà au blanc. */
 main.o-ciel-la .o-tuile-hero:not(.o-tuile-alarme) i { color: #fff !important; }
-html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-tuile-hero:not(.o-tuile-alarme) i { color: var(--o-text1) !important; }
+html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-tuile-hero:not(.o-tuile-alarme) i { color: var(--o-text) !important; }
 html.loggia-light main.o-ciel-sombre .o-tuile-alarme i { color: #fff !important; }
 /* « Fermer les volets », « Bonne nuit » : posés sur le ciel eux aussi. En sombre, leur verre prend un peu du fond du thème, pour
  * que leurs mots tiennent sur un nuage blanc ; en clair sous un ciel sombre, des mots foncés disparaissaient. */
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
   html:not(.loggia-light) main.o-ciel-la .o-actions-moment > button { background: color-mix(in srgb, var(--o-bg) 34%, transparent) !important; color: #fff !important; text-shadow: var(--o-ombre-ciel); }
 }
-html.loggia-light main.o-ciel-sombre .o-actions-moment > button { color: #fff !important; background: rgba(255, 255, 255, .14) !important; border-color: rgba(255, 255, 255, .3) !important; }
+html.loggia-light main.o-ciel-sombre .o-actions-moment > button { color: #fff !important; background: rgba(var(--o-nuit-rgb), .46) !important; border-color: rgba(255, 255, 255, .3) !important; text-shadow: var(--o-ombre-ciel); }
+
+/* LA RANGÉE DE CHIFFRES TOMBE SUR L'HORIZON (31/12, ADR 0447), la partie la plus claire du ciel : au lever et au coucher, et à midi sur
+ * un nuage, ses mots blancs s'y perdaient, surtout en thème clair. Là où ils sont blancs, la tuile de l'alarme garde la teinte de son
+ * état, posée sur du foncé : posée sur le ciel, elle l'éclaircissait. Une brume passait aussi derrière la rangée ; sous la pluie, c'était
+ * une barre sombre d'un bord à l'autre (01/01, ADR 0451). L'ombre des lettres la remplace ; en clair, la tuile est foncée d'autant. */
+:root { --o-nuit-rgb: 20, 17, 40; }
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  html:not(.loggia-light) main.o-ciel-la { --o-fond-alarme: color-mix(in srgb, var(--o-bg) 40%, transparent); }
+}
+html.loggia-light main.o-ciel-sombre { --o-fond-alarme: rgba(var(--o-nuit-rgb), .60); --o-al-part: .3; }
+/* Sous le ciel, la bannière n'a pas de décor à rogner (`WeatherFx` ne vient que sans lui) ; rognée, elle couperait l'ombre du nom. */
+main.o-ciel-la .o-banniere { overflow: visible !important; }
+html:not(.loggia-light) main.o-ciel-la .o-tuile-alarme,
+html.loggia-light main.o-ciel-sombre .o-tuile-alarme { background: linear-gradient(rgba(var(--al-rgb), var(--o-al-part, .16)), rgba(var(--al-rgb), var(--o-al-part, .16))), var(--o-fond-alarme, transparent) !important; }
+@media (hover: hover) and (pointer: fine) {
+  html:not(.loggia-light) main.o-ciel-la .o-tuile-alarme:is(:hover, :focus-visible) { --o-al-part: .28; }
+  html.loggia-light main.o-ciel-sombre .o-tuile-alarme:is(:hover, :focus-visible) { --o-al-part: .44; }
+}
 
 /* Le ciel passe SOUS les textes de la banniere : un nuage clair effacait
  * « Bon apres-midi » et la ligne d'etat, tous deux ecrits en gris moyen
@@ -1463,12 +1517,18 @@ main.o-ciel-la .o-greet-facts { color: #fff !important; }
 main.o-ciel-la .o-greet-hi,
 main.o-ciel-la .o-greet-facts,
 main.o-ciel-la .o-greet-name { text-shadow: var(--o-ombre-ciel); }
+/* Le nom se coupe par « … » quand il est long, donc coupait aussi son ombre : un rectangle gris l'entourait sur le ciel (31/12, ADR 0447).
+ * La marge rend la place que prend l'espace : rien ne bouge. */
+main.o-ciel-la .o-greet-name { padding: 14px 18px; margin: -14px -18px; }
+/* L'heure d'une tablette porte la même classe : elle reste poussée à droite, près des avatars (01/01, ADR 0448). */
+main.o-ciel-la .o-greet-heure { margin-left: auto; }
 html.loggia-light main.o-ciel-la .o-greet-name { color: var(--o-text) !important; }
+/* L'encre pleine du thème, et le halo des chiffres (01/01, ADR 0451) : sur un ciel de pluie, l'encre adoucie tombait à 3,4. */
 html.loggia-light main.o-ciel-la .o-greet-hi,
-html.loggia-light main.o-ciel-la .o-greet-facts { color: var(--o-text1) !important; }
+html.loggia-light main.o-ciel-la .o-greet-facts { color: var(--o-text) !important; }
 html.loggia-light main.o-ciel-la .o-greet-hi,
 html.loggia-light main.o-ciel-la .o-greet-facts,
-html.loggia-light main.o-ciel-la .o-greet-name { text-shadow: 0 1px 3px rgba(255, 255, 255, .8), 0 0 16px rgba(255, 255, 255, .55); }
+html.loggia-light main.o-ciel-la .o-greet-name { text-shadow: var(--o-halo-ciel); }
 /* Thème clair sous un ciel SOMBRE (nuit, orage, averse, grêle) : le ciel du
  * handoff du 17/10 ne s'éclaircit plus d'un voile, et un texte foncé s'y
  * perdrait. Il passe au blanc, comme en sombre — la maquette « Loggia Vues
@@ -1481,8 +1541,7 @@ html.loggia-light main.o-ciel-sombre .o-banner-metrics div,
 html.loggia-light main.o-ciel-sombre .o-banner-metrics span { color: #fff !important; }
 html.loggia-light main.o-ciel-sombre .o-greet-hi,
 html.loggia-light main.o-ciel-sombre .o-greet-facts,
-html.loggia-light main.o-ciel-sombre .o-greet-name,
-html.loggia-light main.o-ciel-sombre .o-banner-metrics { text-shadow: 0 1px 3px rgba(8, 12, 20, .62), 0 0 18px rgba(8, 12, 20, .38); }
+html.loggia-light main.o-ciel-sombre .o-greet-name { text-shadow: var(--o-ombre-ciel); }
 html.loggia-light .o-sur-ciel > h2 { color: rgba(255, 255, 255, .92) !important; text-shadow: 0 1px 3px rgba(8, 12, 20, .55), 0 0 14px rgba(8, 12, 20, .35); }
 html.loggia-light .o-sur-ciel > span,
 html.loggia-light .o-sur-ciel > div:not(:has(button)) { color: rgba(255, 255, 255, .8) !important; text-shadow: 0 1px 3px rgba(8, 12, 20, .55), 0 0 14px rgba(8, 12, 20, .35); }
@@ -2020,23 +2079,20 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
  * leur voisin se taisent, d'après leur place sur la barre que la carte compte deux fois : sur toute carte étroite, comptés
  * sur 120 px (`data-serre-moyen` : le « 1 600 » du CO₂, le « 17 » d'une température, le « 80 » d'une humidité) — à 360 px,
  * « 1 400 » et « 1 600 » ne se touchent plus ; sous 120 px de contenu (le téléphone de 320 px), comptés sur 104 px
- * (`data-serre`). */
+ * (`data-serre`). Et sur une carte large de moins de 260 px de contenu, comptés sur 188 px (`data-serre-large`) : le « 1 400 » du
+ * CO₂, à 1 px de « 1 600 » sur un écran de 1920 px, se lisait « 1 4001 600 » (ADR 0452). */
 @container (width < 188px) {
   .o-mesure-nom { --o-nom-ligne: calc(16px * var(--o-texte, 1)); }
   .o-mesure-reperes { font-size: 11px !important; }
   .o-mesure-reperes > [data-serre-moyen] { display: none; }
 }
 @container (width < 120px) { .o-mesure-reperes > [data-serre] { display: none; } }
-@container (width >= 188px) and (width < 220px) { .o-mesure-reperes > [data-serre-large] { display: none; } }
+@container (width >= 188px) and (width < 260px) { .o-mesure-reperes > [data-serre-large] { display: none; } }
 /* La carte LARGE d'une mesure : aucun mot coupé au milieu (correction bis du chantier Capteurs, point 6 ; mesuré à 1280 px :
  * « Schlafzim… » en allemand, « przewietrz » en polonais, « Idéal · 47 % d'humid… »).
- *  - La colonne du nom ne descend pas sous son mot le plus long (`min-width: auto`, le `min-content` d'un élément flexible : le
- *    nom passe à la ligne entre deux mots, sa phrase n'y compte pas, son cadre étant un conteneur). C'est d'abord le CHIFFRE qui
- *    cède : sa colonne rétrécit (`flex-shrink`), et sa ligne (`o-mesure-ligne`), large de sa taille estimée (`--o-em`, en em de
- *    25 px) sans jamais dépasser la colonne, écrit le chiffre à la taille qui y tient, de 25 à 14 px. Sa colonne a un plancher
- *    (correction bis 2, point 4) : le chiffre en 14 px. Au-delà, en dernier recours, le nom cède : sa colonne ne prend jamais
- *    plus que ce que le plancher et l'écart lui laissent (`--o-plancher`, posé par la carte), et un mot plus large finit en
- *    « … ». Un plafond borne le `min-width: auto` d'un élément flexible : le plancher l'emporte toujours.
+ *  - Le chiffre est dans le coin du haut (ADR 0450) : le nom a toute la largeur. Un chiffre très long cède, de 25 à 14 px : sa ligne
+ *    (`o-mesure-ligne`), large de sa taille estimée (`--o-em`, en em de 25 px) sans jamais dépasser la place que laisse la plaque,
+ *    l'écrit à la taille qui y tient.
  *  - La phrase vit dans un cadre (`o-mesure-phrases`), large comme la colonne : elle rétrécit de 12 à 11 px d'après sa largeur
  *    estimée (`--o-larg`, en em, Manrope 600), puis se resserre, comme la phrase de la carte étroite ; si elle ne tient pas même
  *    resserrée (la place de 10,5 px, le seuil des deux règles d'après), sa forme
@@ -2046,7 +2102,6 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
 .o-mesure-phrases { display: flex; }
 .o-mesure-phrases > [data-repli] { display: none; }
 @supports (container-type: inline-size) {
-  @container (width >= 188px) { .o-mesure-gauche { min-width: auto !important; max-width: calc(100% - var(--o-plancher, 0px)); } }
   .o-mesure-ligne { container-type: inline-size; }
   .o-mesure-ligne > span { font-size: clamp(14px, calc(100cqi / var(--o-em, 4)), 25px); }
   .o-mesure-phrases { container-type: inline-size; }
@@ -2160,10 +2215,65 @@ html.loggia-tactile .o-assist { height: min(760px, calc(94vh - 2 * var(--o-navh,
  * moins —, l'écart se resserre et le mot passe à 11 px / 700 : « Neutralna »
  * (53 px) tient dans sa puce au lieu de se couper en « … » (mesuré à 320 px). */
 .o-lumiere-blancs { container-type: inline-size; }
+/* Un filet : en thème clair, « Froide » se perdait dans le panneau (30/12). */
+.o-lumiere-blanc { box-shadow: inset 0 0 0 1px var(--o-bd1); }
 @container (width < 300px) {
   .o-lumiere-blancs-grille { gap: 4px !important; }
   .o-lumiere-blanc { font-size: 11px !important; font-weight: 700 !important; padding: 0 !important; }
 }
+
+/* ── Le disque de couleurs d'une lampe (30/12, ADR 0444 ; disquecouleur.jsx) ──
+ * L'anneau est peint dessous, en entier ; le fond du disque le couvre et en découvre plus quand une couleur est choisie : tout bouge par
+ * `transform` et `opacity`. Le fond est OPAQUE dans tous les thèmes (`--o-bg`) : un panneau de verre laisserait voir l'arc-en-ciel. */
+.o-nuancier { position: relative; width: min(100%, 292px); aspect-ratio: 1; margin: 16px auto 18px; }
+.o-nuancier-anneau, .o-nuancier-anneau > i, .o-nuancier-fond { position: absolute; inset: 0; border-radius: 50%; }
+.o-nuancier-anneau > i { opacity: 0; transition: opacity .2s, background-color .2s; }
+.o-nuancier-fond { background: var(--o-bg); transform: scale(.968); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.o-nuancier-choisi .o-nuancier-anneau > i { opacity: 1; }
+.o-nuancier-choisi .o-nuancier-fond { transform: scale(.93); }
+.o-pastille { position: absolute; width: 15.1%; aspect-ratio: 1; margin: -7.55%; padding: 0; border: none; background: none; border-radius: 50%; cursor: pointer; touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent; transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
+.o-pastille > i { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--o-bd1); transition: transform .16s ease-out; }
+@media (hover: hover) { .o-pastille:hover > i { transform: scale(1.16); } }
+.o-pastille:active > i { transform: scale(1.12); }
+.o-pastille[aria-pressed="true"] > i { transform: scale(.8); }
+.o-pastille::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--o-text); opacity: 0; transform: scale(.7); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), opacity .12s; }
+.o-pastille[aria-pressed="true"]::after { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .o-nuancier-fond, .o-pastille, .o-pastille > i, .o-pastille::after { transition: none; } }
+html.loggia-calme :is(.o-nuancier-fond, .o-pastille, .o-pastille > i, .o-pastille::after) { transition: none; }
+
+/* ── L'arc d'une durée (31/12, ADR 0445 ; arcduree.jsx) ───────────────────────
+ * Au doigt, seule la poignée retient le geste (`touch-action: none`) : partie de la bande, la fiche défile. La tige tourne autour du
+ * centre et porte la poignée à son bout : un appui la fait glisser LE LONG de l'arc, au même pas que la bande qui se remplit. */
+.o-arcduree { position: relative; width: min(100%, 292px); aspect-ratio: 292 / 250; margin: 14px auto 10px; container-type: inline-size; user-select: none; -webkit-user-select: none; }
+.o-arcduree-curseur { position: absolute; inset: 0; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.o-arcduree svg[viewBox="0 0 292 250"] { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.o-arcduree-bande, .o-arcduree-plein { fill: none; stroke-width: 24; stroke-linecap: round; }
+.o-arcduree-bande { stroke: color-mix(in srgb, var(--o-text3) 26%, transparent); }
+.o-arcduree-plein { stroke: var(--o-accent-fond); transition: stroke-dasharray .24s cubic-bezier(.2, .8, .3, 1); }
+.o-arcduree circle { fill: var(--o-text3); opacity: .75; }
+.o-arcduree circle.o-arcduree-passe { fill: var(--o-sur-accent, #fff); opacity: .62; }
+.o-arcduree text { fill: var(--o-text2); font-size: 13px; font-weight: 700; dominant-baseline: central; }
+.o-arcduree text.o-arcduree-ici { fill: var(--o-text); }
+.o-arcduree-tige { position: absolute; left: 50%; top: 58.4%; width: 41.78%; height: 0; transform-origin: 0 0; pointer-events: none; transition: transform .24s cubic-bezier(.2, .8, .3, 1); }
+.o-arcduree-poignee { position: absolute; right: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; pointer-events: auto; touch-action: none; cursor: grab; }
+.o-arcduree-poignee::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(9, 30, 66, .18), 0 0 7px rgba(9, 30, 66, .32); transition: transform .16s ease-out; }
+@media (hover: hover) { .o-arcduree-poignee:hover::before { transform: scale(1.08); } }
+.o-arcduree-curseur:focus-visible .o-arcduree-poignee { outline: 2px solid var(--o-accent); outline-offset: -5px; }
+.o-arcduree-tenu :is(.o-arcduree-plein, .o-arcduree-tige) { transition: none; }
+.o-arcduree-tenu .o-arcduree-poignee { cursor: grabbing; }
+.o-arcduree-tenu .o-arcduree-poignee::before { transform: scale(1.16); }
+.o-arcduree-centre { position: absolute; left: 14%; right: 14%; top: 35%; text-align: center; pointer-events: none; color: var(--o-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.o-arcduree-centre > b { display: block; font-size: 13.7cqw; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; }
+/* « 3 godz. 45 » : sans toucher le « 30 » de l'échelle. */
+.o-arcduree-centre > .o-arcduree-long { font-size: 11cqw; line-height: 1.3; }
+.o-arcduree-centre > span { display: block; margin-top: 4px; font-size: max(12px, 4.8cqw); font-weight: 700; color: var(--o-text2); }
+.o-arcduree-marche .o-arcduree-centre { top: 50%; }
+.o-arcduree-marche .o-arcduree-centre > b { font-size: 9.4cqw; }
+.o-arcduree-pas { position: absolute; bottom: 0; width: 44px; height: 44px; margin-left: -22px; padding: 0; border: none; border-radius: 50%; background: var(--o-s1); color: var(--o-text1); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.o-arcduree-pas[aria-disabled="true"] { opacity: .4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .o-arcduree-plein, .o-arcduree-tige, .o-arcduree-poignee::before { transition: none; } }
+html.loggia-calme :is(.o-arcduree-plein, .o-arcduree-tige, .o-arcduree-poignee::before) { transition: none; }
 
 /* ── Le Journal du jour d'une prise (chantier Prises, § 3.9) ──────────────────
  * L'heure (52 px), quoi, qui. Sur une feuille étroite — le téléphone : moins de
@@ -2544,19 +2654,6 @@ html.loggia-light .grid-qscenes > button { box-shadow: var(--o-shadow-rangee, 0 
   .o-avatars { gap: 6px !important; }
   .o-avatarin { width: 30px !important; height: 30px !important; }
 }
-/* V3. Thème clair sur un ciel clair : le texte du héros ne tenait que par le
- * halo de son ombre. Un voile du FOND DU THÈME passe derrière lui, flou, sans
- * bord. La bannière ne le rogne pas : sous le ciel, elle n'a pas de décor à
- * rogner (`WeatherFx` ne vient que sans lui). Il déborde de 8 px sur les côtés,
- * moins que la marge de la page : rien ne défile. Pas sous un ciel sombre, où le
- * texte est blanc. */
-@supports (background: color-mix(in srgb, red 50%, transparent)) {
-  html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-banniere { isolation: isolate; overflow: visible !important; }
-  html.loggia-light main.o-ciel-la:not(.o-ciel-sombre) .o-banniere::before {
-    content: ''; position: absolute; inset: -6px -8px 6px; z-index: -1; pointer-events: none; border-radius: 28px;
-    background: color-mix(in srgb, var(--o-bg) 40%, transparent); filter: blur(14px);
-  }
-}
 /* V6. L'état d'une pièce compacte se coupait à 320 px (« 22,8° · Tout est ét… »,
  * 10 px de trop) : sous 340 px, la ligne passe à 11 px et la carte serre ses
  * bords de 3 px. */
@@ -2817,6 +2914,8 @@ html[style*="--o-relief"] :is(.loggia-hdr > button, .loggia-hdr .o-hdr-search, .
 /* En clair, sur le ciel : sans bande derrière, les commandes portent leur propre fond, et la date reprend l'encre des textes
  * posés sur un ciel sombre. */
 html.loggia-light main.o-ciel-la :is(.loggia-hdr > button, .loggia-hdr .o-hdr-search, .loggia-hdr .o-hdr-assist > button, .loggia-hdr > div:last-child > button:not(:last-of-type)):not([style*="--o-accent-rgb"]) { background: rgba(255, 255, 255, .78) !important; border-color: rgba(14, 22, 44, .10) !important; color: var(--o-text1); }
+/* Le ciel passe un peu à travers ce blanc, et l'invite de la recherche s'y éteignait : elle prend l'encre des textes (31/12, ADR 0447). */
+html.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-search > span { color: color-mix(in srgb, var(--o-text1) 50%, var(--o-text)) !important; }
 /* Sur un ciel CLAIR, la date, l'heure et le compte de Noël prennent l'encre du thème, foncée d'un cran : sans bande, une encre
  * douce (Material Lighter : 2,8:1 sur le bleu du ciel) ou un texte atténué s'y perdaient. Écrit AVANT la règle du ciel sombre, de même
  * poids : c'est elle qui gagne quand le ciel est sombre. */
@@ -2828,9 +2927,11 @@ html.loggia-light main.o-ciel-la .loggia-hdr .o-noel-entete { color: var(--o-tex
   html.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-date *,
   html.loggia-light main.o-ciel-la .loggia-hdr .o-noel-entete { color: color-mix(in srgb, var(--o-text) 60%, #000) !important; }
 }
-html.loggia-light main.o-ciel-sombre .loggia-hdr .o-hdr-date,
-html.loggia-light main.o-ciel-sombre .loggia-hdr .o-hdr-date *,
-html.loggia-light main.o-ciel-sombre .loggia-hdr .o-noel-entete { color: #fff !important; text-shadow: 0 1px 3px rgba(8, 12, 20, .62), 0 0 18px rgba(8, 12, 20, .38); }
+/* Le haut du ciel, à l'opposé du soleil, reste sombre une demi-heure de plus que l'horizon : la date y garde son blanc
+ * (`o-ciel-bas`, 31/12, ADR 0447). */
+html.loggia-light main.o-ciel-bas .loggia-hdr .o-hdr-date,
+html.loggia-light main.o-ciel-bas .loggia-hdr .o-hdr-date *,
+html.loggia-light main.o-ciel-bas .loggia-hdr .o-noel-entete { color: #fff !important; text-shadow: var(--o-ombre-ciel); }
 /* En sombre, l'heure sous la date et l'invite de la recherche gardaient l'encre atténuée du thème, faite pour un fond noir :
  * sur un ciel de jour, elles s'effaçaient (26/12, ADR 0429). */
 html:not(.loggia-light) main.o-ciel-la .loggia-hdr .o-hdr-date * { color: #fff !important; text-shadow: var(--o-ombre-ciel); }

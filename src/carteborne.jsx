@@ -68,8 +68,7 @@ export default function CarteBorneContenu({ borne, hass, nom = null, chip = fals
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {charge && <ChiffreNommeHaut v={c} u={u} nom={tr('Puissance')} />}
-        {/* Le chiffre d'une carte large est ici dans le COIN, comme sur la voiture (ADR 0420) : le bas est à la borne. */}
-        {charge && <span data-coin="" className="o-seul-large" style={{ display: 'flex', alignItems: 'flex-start', height: 38, flexShrink: 0 }}><ChiffreNomme v={c} u={u} nom={tr('Puissance')} /></span>}
+        {charge && <ChiffreNomme v={c} u={u} nom={tr('Puissance')} />}
       </div>
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}

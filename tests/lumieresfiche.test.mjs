@@ -8,20 +8,23 @@ import assert from 'node:assert/strict';
 process.env.TZ = 'Europe/Paris';
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR', languages: ['fr-FR'] }, configurable: true });
 const L = await import('../src/lumieresfiche.js');
+const LU = await import('../src/lumieres.js');
 const { contraste } = await import('../src/contraste.js');
 
 const T = Date.parse('2026-10-14T20:40:00+02:00');   // mercredi 14 octobre, 20:40 à la maison
 const NBSP = '\u00a0';
 
-test('L9 : quatre blancs et six couleurs nommés ; le plus proche', () => {
+// ASSERTION MODIFIÉE (30/12, ADR 0444) : douze couleurs, tous les 30°, les pastilles du disque — six avant.
+test('L9 : quatre blancs et douze couleurs nommés ; la plus proche', () => {
   assert.deepEqual(L.BLANCS_NOMMES(), [[2200, 'Chaude', 'blanc chaud'], [2700, 'Douce', 'blanc doux'], [4000, 'Neutre', 'blanc neutre'], [6500, 'Froide', 'blanc froid']]);
-  assert.deepEqual(L.COULEURS_NOMMEES(), [[0, 'Rouge'], [30, 'Orange'], [55, 'Jaune'], [130, 'Vert'], [215, 'Bleu'], [275, 'Violet']]);
+  assert.deepEqual(L.COULEURS_NOMMEES(), [[0, 'Rouge'], [30, 'Orange'], [60, 'Jaune'], [90, 'Vert citron'], [120, 'Vert'], [150, 'Vert menthe'],
+    [180, 'Turquoise'], [210, 'Azur'], [240, 'Bleu'], [270, 'Violet'], [300, 'Magenta'], [330, 'Rose']]);
   assert.equal(L.blancProche(2900)[2], 'blanc doux');
   assert.equal(L.blancProche(3500)[2], 'blanc neutre');
   assert.equal(L.blancProche(9000)[1], 'Froide');
   assert.equal(L.couleurProche(280)[1], 'Violet');
   assert.equal(L.couleurProche(350)[1], 'Rouge', 'le tour du cercle : 350° est près de 0°');
-  assert.equal(L.ecartTeintes(350, 10), 20);
+  assert.equal(LU.ecartTeintes(350, 10), 20);
 });
 
 test('§ 3.6, 3.7 : le réglage du moment — « Douce · 2 700 K », « Violet » ; « blanc doux », « violet »', () => {
@@ -82,7 +85,8 @@ test('B1 : sous 20 % de saturation, le réglage du moment dit « Blanc » — l�
   const pastel = L.reglageLumiere({ color_mode: 'hs', hs_color: [30, 12] });
   assert.deepEqual(pastel, { mode: 'couleurs', kelvin: null, teinte: 30, blanc: true, etiquette: 'Blanc', phrase: 'blanc' });
   const orange = L.reglageLumiere({ color_mode: 'hs', hs_color: [30, 20] });
-  assert.deepEqual([orange.etiquette, orange.blanc], ['Orange', false], 'à 20 %, une couleur');
+  // ASSERTION MODIFIÉE (30/12, ADR 0444) : entre 20 et 55 % de saturation, la couleur se dit pâle.
+  assert.deepEqual([orange.etiquette, orange.phrase, orange.blanc], ['Orange pâle', 'orange pâle', false], 'à 20 %, une couleur');
   // Le mode `white` d’un ruban : un blanc sans teinte, la palette des couleurs (c’est là que vit la puce « Blanc »).
   assert.deepEqual(L.reglageLumiere({ color_mode: 'white', brightness: 200 }), { mode: 'couleurs', kelvin: null, teinte: null, blanc: true, etiquette: 'Blanc', phrase: 'blanc' });
   assert.equal(L.reglageLumiere({ color_mode: 'xy', hs_color: [275, 100] }).blanc, false);

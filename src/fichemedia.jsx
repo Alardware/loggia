@@ -74,7 +74,8 @@ import { LISERE } from './styles.js';
 import { PANNEAU, RANGEE, TITRE, SOUS } from './fichekit.js';
 import { abonnerMinuteurs, poserMinuteurs, useHorloge } from './prisesetat.js';
 import { dureePrise } from './prises.js';
-import { DUREES_MEDIA, AJOUTS_MEDIA, AUTRE_DUREE, consigneMinuteur, phraseMinuteurMedia } from './minuteurmedia.js';
+import { DUREES_MEDIA, AJOUTS_MEDIA, consigneMinuteur, finTexte, phraseMinuteurMedia } from './minuteurmedia.js';
+import { AutreDuree, MinuteurEnMarche } from './minuteurlibre.jsx';
 import { PanneauSpotify } from './spotifymedias.jsx';
 
 /* La feuille « Réglages parent » du mode enfant (chantier Mode enfant, E19) : la seconde feuille de cette fiche, montée après son
@@ -891,8 +892,8 @@ function PanneauEnfant({ v, etat, profil, cfgProfil, admin, onReglages, onDemand
 /* ── Le minuteur (10/11, ADR 0341) ──────────────────────────────────────────────
  *
  * Sa demande : « un minuteur configurable et activable à la demande pour les médias ». Le serveur le tient (minuteurs.py, ADR 0064) :
- * il part même la fiche fermée, et chaque écran lit la même heure de fin. Six durées en un appui, « Autre durée » de 5 en 5 min (−, +,
- * « Démarrer ») ; en cours, « S’éteint à 22:40 · dans 29 min 41 s », +15 min, +1 h, Annuler — le serveur AJOUTE à ce qui reste. À la
+ * il part même la fiche fermée, et chaque écran lit la même heure de fin. Six durées en un appui, « Autre durée » sur un arc, de 5 min
+ * à 4 h (31/12, ADR 0445) ; en cours, l'arc se vide, « S’éteint à 22:40 » au centre, +15 min, +1 h, Annuler — le serveur AJOUTE à ce qui reste. À la
  * fin, la TV et la barre de son s'éteignent, une Echo s'arrête de jouer (`minuteurDe`, minuteurmedia.js). Éteinte — ou, pour ce qui
  * s'arrête, sans rien en lecture —, les puces sont inertes et la phrase dit quand elles servent. Toutes attendent la réponse d'un appel
  * en vol. La fiche ne le monte pas sur un écran bloqué par le mode enfant : la maison le tient déjà. */
@@ -904,8 +905,6 @@ function PanneauMinuteur({ v, maintenant }) {
   const vivant = useVivant();
   const [enVol, envoyer] = useEnVol();
   const [erreur, setErreur] = useState('');
-  const [autre, setAutre] = useState(false);
-  const [libre, setLibre] = useState(AUTRE_DUREE.depart);
   // Une fin passée, pas encore relue, n'est plus un minuteur — jamais « dans 0 s ».
   const fin = m.fin && m.fin > t ? m.fin : null;
   // Le décompte à la seconde tant qu'il tourne ; jamais quand l'heure est fixée (les tests).
@@ -915,7 +914,7 @@ function PanneauMinuteur({ v, maintenant }) {
   const appel = (msg) => {
     if (!H || typeof H.callWS !== 'function') return;
     setErreur('');
-    envoyer(() => new Promise((ok) => ok(H.callWS(msg))).then((r) => { if (r && r.minuteurs) poserMinuteurs(r); if (vivant.current) setAutre(false); },
+    envoyer(() => new Promise((ok) => ok(H.callWS(msg))).then((r) => { if (r && r.minuteurs) poserMinuteurs(r); },
       // Un refus nommé du serveur (`minuteur_deja_eteint`) se dit en clair ; le reste, la phrase générale.
       (x) => { if (vivant.current) setErreur(x && x.code === 'unauthorized' ? tr('Ce compte ne pilote pas cet appareil.') : texteRefus(x) || tr('Le minuteur n’a pas pu être enregistré.')); }));
   };
@@ -924,35 +923,23 @@ function PanneauMinuteur({ v, maintenant }) {
   const annuler = () => { if (!enVol) appel({ type: 'loggia/minuteurs/annuler', entity_id: m.porteur }); };
   const actif = peut && !enVol;
   const inerte = (ok) => (ok ? undefined : true);
-  const phrase = fin ? phraseMinuteurMedia(m.geste, fin, t) : consigneMinuteur(m.geste, { tv: !!v.l && v.l.classe === 'tv', peut });
+  // Il tourne : la consigne reste, l'heure de fin est au centre de l'arc.
+  const phrase = consigneMinuteur(m.geste, { tv: !!v.l && v.l.classe === 'tv', peut: peut || !!fin });
   return (
     <div data-panneau="minuteur" style={{ ...PANNEAU, padding: '14px 18px 16px' }}>
       <span style={TITRE}>{tr('Minuteur')}</span>
       <span style={SOUS}>{phrase}</span>
+      {fin && <MinuteurEnMarche fin={fin} maintenant={t} dit={finTexte(m.geste, fin)} phrase={phraseMinuteurMedia(m.geste, fin, t)} />}
       {fin ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           {AJOUTS_MEDIA.map(n => <button key={n} type="button" aria-disabled={inerte(!enVol)} onClick={() => poser(n)} style={LARGE(false, !enVol)}>{'+' + dureePrise(n)}</button>)}
           <button type="button" aria-disabled={inerte(!enVol)} onClick={annuler} style={{ ...LARGE(false, !enVol), marginLeft: 'auto' }}>{tr('Annuler')}</button>
         </div>
       ) : (
-        <>
-          <div style={{ ...QUATRE_COLONNES, marginTop: 12 }}>
-            {DUREES_MEDIA.map(n => <button key={n} type="button" aria-disabled={inerte(actif)} onClick={() => poser(n)} style={LARGE(false, actif)}>{dureePrise(n)}</button>)}
-            <button type="button" aria-expanded={autre && peut} aria-disabled={inerte(actif)} onClick={() => { if (actif) setAutre(!autre); }}
-              style={{ ...LARGE(autre && peut, actif), gridColumn: 'span 2' }}>{tr('Autre durée')}</button>
-          </div>
-          {/* La durée libre : −, la durée, +, « Démarrer ». À 320 px, « Démarrer » passe à la ligne plutôt que de déborder. */}
-          {autre && peut && (
-            <div data-autre-duree="" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-              <button type="button" aria-label={tr('{n} min de moins', { n: AUTRE_DUREE.pas })} aria-disabled={inerte(libre > AUTRE_DUREE.min)}
-                onClick={() => setLibre(Math.max(AUTRE_DUREE.min, libre - AUTRE_DUREE.pas))} style={RONDE(44, false, libre > AUTRE_DUREE.min)}><Fi i="minus-small" size={16} /></button>
-              <span aria-live="polite" style={{ minWidth: 64, textAlign: 'center', fontSize: 16, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{dureePrise(libre)}</span>
-              <button type="button" aria-label={tr('{n} min de plus', { n: AUTRE_DUREE.pas })} aria-disabled={inerte(libre < AUTRE_DUREE.max)}
-                onClick={() => setLibre(Math.min(AUTRE_DUREE.max, libre + AUTRE_DUREE.pas))} style={RONDE(44, false, libre < AUTRE_DUREE.max)}><Fi i="plus-small" size={16} /></button>
-              <button type="button" aria-disabled={inerte(!enVol)} onClick={() => poser(libre)} style={{ ...LARGE(true, !enVol), marginLeft: 'auto', padding: '0 18px' }}>{tr('Démarrer')}</button>
-            </div>
-          )}
-        </>
+        <div style={{ ...QUATRE_COLONNES, marginTop: 12 }}>
+          {DUREES_MEDIA.map(n => <button key={n} type="button" aria-disabled={inerte(actif)} onClick={() => poser(n)} style={LARGE(false, actif)}>{dureePrise(n)}</button>)}
+          <AutreDuree peut={peut} libre={!enVol} finDe={(f) => finTexte(m.geste, f)} style={LARGE} large="span 2" maintenant={maintenant == null ? null : t} onDemarrer={poser} />
+        </div>
       )}
       {erreur && <div role="alert" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-bad)', marginTop: 10 }}>{erreur}</div>}
     </div>

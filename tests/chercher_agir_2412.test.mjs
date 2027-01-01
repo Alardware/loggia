@@ -119,7 +119,9 @@ test('U21 : l’heure sur la tablette seulement, et la veille proposée à son p
 test('U23 : le contour du clavier sur les teintes d’une lampe et l’option visée d’un menu, blanc sur le bleu plein', () => {
   const lum = lire('src/fichelumiere.jsx');
   assert.ok(!/outline:/.test(lum), 'un `outline` en ligne bat le contour du clavier');
-  assert.equal(lum.split(' data-teinte ').length - 1, 2, 'les blancs et les couleurs');
+  // ASSERTION MODIFIÉE (30/12, ADR 0444) : les couleurs sont sur le disque ; leur anneau, celui de la pastille choisie, laisse passer le contour du clavier.
+  assert.equal(lum.split(' data-teinte ').length - 1, 1, 'les blancs');
+  assert.ok(!/outline:/.test(lire('src/disquecouleur.jsx')) && !/\.o-pastille[^{]*\{[^}]*outline/.test(lire('src/index.css')));
   assert.ok(lire('src/index.css').includes(':where([data-teinte][aria-pressed="true"]) { outline: 2px solid var(--o-text); outline-offset: 2px; }'), 'sans poids : le contour du clavier passe devant');
   assert.ok(lire('src/ui.jsx').includes("boxShadow: survol && auClavier ? 'inset 0 0 0 2px ' + (on ? '#fff' : 'var(--o-accent)') : 'none'"));
 });

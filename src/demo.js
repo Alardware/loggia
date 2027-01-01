@@ -3246,7 +3246,19 @@ function histoireLumieresAujourdhui() {
 
 /* Les attributs d'une lampe allumée à `bri` %, dans le réglage `r` ; éteinte, Home Assistant les efface. */
 const ETEINTE_DEMO = { brightness: null, color_mode: null, color_temp_kelvin: null, hs_color: null, rgb_color: null };
-const allumeeDemo = (bri, r) => ({ brightness: bri == null ? null : Math.round(bri * 255 / 100), color_temp_kelvin: null, hs_color: null, rgb_color: null, ...r });
+/* Un blanc a aussi sa couleur équivalente : Home Assistant la publie, teinte et force (sa formule, `color_temperature_to_hs`). Sans elle,
+ * la démo ne montrait pas ce qu'une vraie ampoule fait du curseur de teinte (01/01, ADR 0448). */
+const blancDemo = (r) => {
+  if (r.color_mode !== 'color_temp' || !r.color_temp_kelvin) return r;
+  const t = r.color_temp_kelvin / 100, borne = (x) => Math.max(0, Math.min(255, x));
+  const rgb = [t <= 66 ? 255 : borne(329.698727446 * (t - 60) ** -0.1332047592),
+    borne(t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492),
+    t >= 66 ? 255 : t <= 19 ? 0 : borne(138.5177312231 * Math.log(t - 10) - 305.0447927307)];
+  const max = Math.max(...rgb), d = max - Math.min(...rgb), [R, V, B] = rgb;
+  const h = !d ? 0 : max === R ? ((V - B) / d + 6) % 6 : max === V ? (B - R) / d + 2 : (R - V) / d + 4;
+  return { ...r, hs_color: [Math.round(h * 60000) / 1000, Math.round(d / max * 100000) / 1000], rgb_color: rgb.map(Math.round) };
+};
+const allumeeDemo = (bri, r) => ({ brightness: bri == null ? null : Math.round(bri * 255 / 100), color_temp_kelvin: null, hs_color: null, rgb_color: null, ...blancDemo(r) });
 const capacitesDemo = (id) => {
   const l = LAMPES_DEMO[id];
   return !l || !l.modes ? {} : { supported_color_modes: l.modes, ...(l.min ? { min_color_temp_kelvin: l.min, max_color_temp_kelvin: l.max } : {}),
@@ -3312,7 +3324,7 @@ export function appliquerLumiereDemo(cur, id, service, data = {}, memoire = null
     : couleurReprise(id, memoire);
   if (data.color_temp_kelvin != null && modes.includes('color_temp')) {
     const k = Math.round(Math.max(Number(a.min_color_temp_kelvin) || 2000, Math.min(Number(a.max_color_temp_kelvin) || 6535, Number(data.color_temp_kelvin))));
-    couleur = { color_mode: 'color_temp', color_temp_kelvin: k, hs_color: null, rgb_color: null };
+    couleur = { color_mode: 'color_temp', color_temp_kelvin: k };
   } else if (Array.isArray(data.hs_color) && modes.some(m => ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'].includes(m))) {
     const hs = [Number(data.hs_color[0]) || 0, Number(data.hs_color[1]) || 0];
     couleur = { color_mode: modes.includes('hs') ? 'hs' : modes.includes('xy') ? 'xy' : 'rgb', color_temp_kelvin: null, hs_color: hs, rgb_color: rgbDeHsDemo(hs) };
@@ -4610,7 +4622,7 @@ function indexDemo(states) {
     entree: ['light.entree', 'sensor.entree_temperature', 'binary_sensor.porte_entree', 'binary_sensor.detecteur_fumee_entree', 'binary_sensor.mouvement_entree', 'lock.porte_entree', 'siren.interieure',
              'camera.entree', 'switch.camera_entree_detection_mouvement', 'switch.camera_entree_suivi', 'switch.camera_entree_pleurs',
              'switch.camera_entree_prive', 'switch.camera_entree_voyant', 'binary_sensor.camera_entree_mouvement', 'binary_sensor.camera_entree_personne',
-             'binary_sensor.camera_entree_pleurs', 'select.camera_entree_position',
+             'binary_sensor.camera_entree_pleurs', 'select.camera_entree_position', SILENCES_DEMO.flux, SILENCES_DEMO.detection,
              'event.camera_entree_sonnette', 'event.camera_entree_colis',
              'cover.volet_entree', 'cover.porte_garage', 'cover.portail',
              // La borne de recharge (chantier G3, E3) : un appareil devant le garage.
@@ -4628,7 +4640,7 @@ function indexDemo(states) {
     // L'ampoule de la chambre et sa puissance : un appareil (lot D, ADR 0406, C19).
     : /^(light\.ampoule_chambre|sensor\.ampoule_chambre_puissance)$/.test(id) ? 'ampoule_chambre'
     : /^(media_player|remote)\.tv_salon$/.test(id) ? 'tv_salon'
-    : /^(camera\.entree$|switch\.camera_entree_|binary_sensor\.camera_entree_|select\.camera_entree_|event\.camera_entree_)/.test(id) ? 'cam_entree' : null);
+    : /^(camera\.entree$|switch\.camera_entree_|binary_sensor\.camera_entree_|select\.camera_entree_|camera\.camera_entree_|event\.camera_entree_)/.test(id) ? 'cam_entree' : null);
   // Les prises de la démo, leurs capteurs et la sirène de l'alarme : chacune dans sa pièce (chantier Prises, § 10).
   PRISES_DEMO.forEach(id => ZONE_DE[PIECES_PRISES_DEMO[id]].push(id, capteursPriseDemo(id).power, capteursPriseDemo(id).energy));
   // Les lampes de sa maquette qui n'avaient pas de pièce (chantier Lumières, § 9).
@@ -7809,6 +7821,18 @@ export function varianteVigilance(states, variante) {
  * (M10). Sans elle, la démo garde son ciel du jour et n'a pas de détecteur de foudre. */
 const VARIANTES_METEO = ['orage'];
 let VARIANTE_METEO = null;
+/* `silences=faux` (30/12, ADR 0442) : trois entités muettes qui ne sont pas des pannes — un flux que la caméra de l'entrée ne publie plus
+ * (Home Assistant le garde, `restored`), sa détection de fumée coupée dans son application, et la pile du thermomètre du salon, sans niveau
+ * alors qu'il donne sa température. Objets ne compte aucune d'elles parmi les absentes. */
+let VARIANTE_SILENCES = null;
+export const SILENCES_DEMO = { flux: 'camera.camera_entree_haute', detection: 'binary_sensor.camera_entree_fumee', pile: 'sensor.salon_thermometre_pile' };
+/** Pose les trois silences de la variante. */
+export function varianteSilences(states, variante) {
+  if (variante !== 'faux') return;
+  states[SILENCES_DEMO.flux] = s('unavailable', { friendly_name: etiquette('Caméra entrée'), restored: true });
+  states[SILENCES_DEMO.detection] = s('unavailable', { friendly_name: etiquette('Détecteur de fumée entrée'), device_class: 'smoke' });
+  states[SILENCES_DEMO.pile] = { ...states[SILENCES_DEMO.pile], state: 'unknown' };
+}
 /* `demain=ferie|vacances` (lot E, ADR 0407, C8) : un jour férié demain, ou des vacances en cours (leur calendrier choisi). */
 const VARIANTES_DEMAIN = ['ferie', 'vacances'];
 let VARIANTE_DEMAIN = null;
@@ -7974,6 +7998,8 @@ export function installerDemo(langue) {
     // `meteo=orage`, `demain=ferie|vacances` (lot E, ADR 0407).
     if (VARIANTES_METEO.indexOf(q.get('meteo')) >= 0) VARIANTE_METEO = q.get('meteo');
     if (VARIANTES_DEMAIN.indexOf(q.get('demain')) >= 0) VARIANTE_DEMAIN = q.get('demain');
+    // `silences=faux` (30/12, ADR 0442).
+    if (q.get('silences') === 'faux') VARIANTE_SILENCES = 'faux';
     ordinaire = q.get('compte') === 'ordinaire';
     /* `heure=HH:MM` (chantier Mode enfant, § 10) : l'horloge des médias figée à cette heure du jour — les trois situations du mode
      * enfant se regardent l'une après l'autre (`?demo&heure=18:20`, `?demo&heure=21:30`) sans attendre l'heure. */
@@ -8006,6 +8032,7 @@ export function installerDemo(langue) {
   if (VARIANTE_TARIF === 'dynamique') states['sensor.prix_spot'] = prixSpotDemo();
   varianteVigilance(states, VARIANTE_VIGILANCE);
   varianteMeteo(states, VARIANTE_METEO);
+  varianteSilences(states, VARIANTE_SILENCES);
   /* Le chauffe-eau de G1 sait aussi le mode absence et l'arrêt (chantier G3, E2) : l'option du mode absence pendant les Vacances
    * se montre dans sa popup. */
   if (states['water_heater.ballon']) states['water_heater.ballon'] = { ...states['water_heater.ballon'], attributes: { ...states['water_heater.ballon'].attributes, supported_features: 7, away_mode: 'off' } };
@@ -8730,6 +8757,11 @@ export function installerDemo(langue) {
             // La sonnette et le colis (ADR 0312) : l'état d'un `event` est l'instant de l'événement.
             { when: ilYA(4), entity_id: 'event.camera_entree_sonnette', state: new Date(ilYA(4) * 1000).toISOString(), name: etiquette('Caméra entrée Sonnette') },
             { when: ilYA(25), entity_id: 'event.camera_entree_colis', state: new Date(ilYA(25) * 1000).toISOString(), name: etiquette('Caméra entrée Colis') },
+            // La caméra elle-même et l'alarme (31/12, ADR 0447) : le journal de la sécurité écrivait « idle » et « disarmed ».
+            { when: ilYA(52), entity_id: 'camera.entree', state: 'recording', name: etiquette('Caméra entrée') },
+            { when: ilYA(50), entity_id: 'camera.entree', state: 'idle', name: etiquette('Caméra entrée') },
+            { when: ilYA(190), entity_id: 'alarm_control_panel.maison', state: 'armed_away', name: etiquette('Alarme') },
+            { when: ilYA(133), entity_id: 'alarm_control_panel.maison', state: 'disarmed', name: etiquette('Alarme') },
             // Les détecteurs de présence de sa maquette « Cartes capteurs » (chantier Capteurs, étapes 2 et 3, § 12) : ce que la carte Présence lit.
             ...journalCapteursDemo(Date.now()),
           ].filter(e => !ids || ids.indexOf(e.entity_id) >= 0);

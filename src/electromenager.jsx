@@ -98,8 +98,8 @@ export function CarteElectro({ c, hass, nom = null, chip = false, onOpen = null,
       </div>
     );
   }
-  /* Le bas (ADR 0421) : la barre du programme tant qu'il avance ; sinon le lave-linge et le sèche-linge montrent leur objet — le
-   * chiffre monte alors dans le coin —, les autres leur journée. */
+  /* Le bas (ADR 0421) : la barre du programme tant qu'il avance ; sinon le lave-linge et le sèche-linge montrent leur objet,
+   * les autres leur journée. */
   const linge = !v.mort && v.avancement == null && estLinge(c, (hass && hass.states) || {}, v.nom);
   return (
     <div className={'o-rmcard o-gabarit' + (v.mort ? ' o-panne' : '')} data-electromenager={v.etat || 'inconnu'} data-objet={linge ? 'linge' : undefined}
@@ -108,14 +108,13 @@ export function CarteElectro({ c, hass, nom = null, chip = false, onOpen = null,
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {ch && <ChiffreNommeHaut v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
-        {ch && linge && <span data-coin="" className="o-seul-large" style={{ display: 'flex', alignItems: 'flex-start', height: 38, flexShrink: 0 }}><ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} /></span>}
+        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
       </div>
       <div style={RM_MILIEU}>
         <div style={RM_GAUCHE}>
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {ch && !linge && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
       </div>
       {v.avancement != null && (
         <div data-barre="" style={{ marginTop: 'auto', paddingTop: 10, display: 'flex' }}>

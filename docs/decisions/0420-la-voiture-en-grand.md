@@ -20,7 +20,7 @@ La photo de la voiture était belle, et on ne la voyait pas : 112 px de large, �
 ## Écarté
 
 - **Le chiffre en bas, sous la photo.** Il aurait repoussé la barre de la batterie.
-- **Le chiffre dans le coin sur toutes les cartes.** Le choix du 15 octobre tient : ailleurs, il s'aligne sur la phrase. Seules les cartes
+- **Le chiffre dans le coin sur toutes les cartes.** (Repris le 01/01 pour celles dont le coin est libre, ADR [0450](0450-le-chiffre-en-haut-a-droite.md).) Le choix du 15 octobre tient : ailleurs, il s'aligne sur la phrase. Seules les cartes
   dont le bas porte une image font exception (voir l'ADR [0421](0421-le-bas-des-cartes-larges.md)).
 
 ## Tenu par
