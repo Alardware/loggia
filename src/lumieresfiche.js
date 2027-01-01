@@ -12,22 +12,39 @@ import { tr, locale, comparerTextes } from './i18n.js';
 import { nombre } from './format.js';
 import { insecable, dureePrise, decompte } from './prises.js';
 import { ajuster, versHex, SEUILS } from './contraste.js';
-import { MODES_COULEUR, rgbDuBlanc, rgbDeLaTeinte, quandLumiere, kelvinDe, estBlanche, capacitesLumiere } from './lumieres.js';
+import { MODES_COULEUR, SEUIL_BLANC, rgbDuBlanc, rgbDeLaTeinte, quandLumiere, kelvinBlanc, estBlanche, SEUIL_PALE, capacitesLumiere, ecartCouleur, PRES } from './lumieres.js';
 
 /* ── Les blancs et les couleurs nommés (L9) ────────────────────────────────── */
 
 /** Les quatre blancs : la température, le mot de la puce (« Douce ») et celui de la phrase (« blanc doux »). Une fonction : dits dans la langue du moment. */
 export const BLANCS_NOMMES = () => [[2200, tr('Chaude'), tr('blanc chaud')], [2700, tr('Douce'), tr('blanc doux')], [4000, tr('Neutre'), tr('blanc neutre')], [6500, tr('Froide'), tr('blanc froid')]];
-/** Les six couleurs : la teinte et son nom (« Violet » ; la phrase le dit en minuscules). */
-export const COULEURS_NOMMEES = () => [[0, tr('Rouge')], [30, tr('Orange')], [55, tr('Jaune')], [130, tr('Vert')], [215, tr('Bleu')], [275, tr('Violet')]];
-
-/** L'écart de deux teintes, le tour du cercle compris. */
-export const ecartTeintes = (a, b) => { const d = Math.abs((Number(a) || 0) - (Number(b) || 0)) % 360; return Math.min(d, 360 - d); };
+/** Les douze couleurs du disque, tous les 30° : la teinte et son nom (« Violet » ; la phrase le dit en minuscules). */
+export const COULEURS_NOMMEES = () => [[0, tr('Rouge')], [30, tr('Orange')], [60, tr('Jaune')], [90, tr('Vert citron')], [120, tr('Vert')], [150, tr('Vert menthe')],
+  [180, tr('Turquoise')], [210, tr('Azur')], [240, tr('Bleu')], [270, tr('Violet')], [300, tr('Magenta')], [330, tr('Rose')]];
+/* Un ton pâle (30/12, ADR 0444) : la moitié de la force, à peu près. Sous `SEUIL_PALE` de saturation, une couleur se DIT pâle ; sous
+ * `SEUIL_BLANC`, c'est un blanc (B1). */
+export const SATURATION_PALE = 45;
+const saturation = (hs) => (hs.length > 1 && isFinite(Number(hs[1])) ? Number(hs[1]) : 100);
+/** Une couleur pâle : assez teintée pour ne pas être un blanc, trop peu pour être vive. */
+export const estPale = (hs) => Array.isArray(hs) && saturation(hs) >= SEUIL_BLANC && saturation(hs) < SEUIL_PALE;
+/** La première lettre en capitale, dans la langue du moment. */
+export const majuscule = (t) => t.charAt(0).toLocaleUpperCase(locale()) + t.slice(1);
+/** Le nom d'une couleur : « Turquoise », « Turquoise pâle ». */
+export const nomCouleur = (hs) => { const nom = couleurProche(hs[0])[1]; return estPale(hs) ? majuscule(tr('{couleur} pâle', { couleur: nom.toLocaleLowerCase(locale()) })) : nom; };
+/** `[r, v, b]` d'une pastille : la teinte de sa maquette (`rgbDeLaTeinte`) ; pâle, la même mêlée de blanc. */
+export const rgbPastille = (h, s) => { const t = rgbDeLaTeinte(h); return s < SEUIL_PALE ? t.map((v) => Math.round(v * 0.42 + 255 * 0.58)) : t; };
+/** Les dix-huit couleurs du disque : `{ rang, h, s, nom, rgb }`, les pâles au milieu (`rang` 1), les vives autour (2). */
+export const pastillesCouleur = () => [[1, 60, SATURATION_PALE], [2, 30, 100]].flatMap(([rang, pas, s]) =>
+  Array.from({ length: 360 / pas }, (_, i) => ({ rang, h: i * pas, s, nom: nomCouleur([i * pas, s]), rgb: rgbPastille(i * pas, s) })));
+/** Cette pastille est-elle la couleur de la lampe ? La même force, la couleur nommée la plus proche, et de près : une ampoule ne rend pas
+ *  toutes les teintes. */
+export const estPastille = (p, a) => !!a && MODES_COULEUR.includes(a.color_mode) && Array.isArray(a.hs_color) && !estBlanche(a.hs_color)
+  && estPale(a.hs_color) === estPale([p.h, p.s]) && couleurProche(a.hs_color[0])[0] === p.h && ecartCouleur(a.hs_color[0], p.h) < PRES;
 
 /** Le blanc nommé le plus proche de `k` : `[kelvins, puce, phrase]`. */
 export const blancProche = (k) => BLANCS_NOMMES().reduce((m, w) => (Math.abs(w[0] - k) < Math.abs(m[0] - k) ? w : m));
 /** La couleur nommée la plus proche de la teinte `h` : `[teinte, nom]`. */
-export const couleurProche = (h) => COULEURS_NOMMEES().reduce((m, c) => (ecartTeintes(c[0], h) < ecartTeintes(m[0], h) ? c : m));
+export const couleurProche = (h) => COULEURS_NOMMEES().reduce((m, c) => (ecartCouleur(h, c[0]) < ecartCouleur(h, m[0]) ? c : m));
 
 /**
  * Le réglage du moment d'une lampe allumée, ou null : `{ mode, kelvin, teinte,
@@ -36,13 +53,14 @@ export const couleurProche = (h) => COULEURS_NOMMEES().reduce((m, c) => (ecartTe
  * (« blanc doux », « violet »). Le nombre et son unité ne se séparent pas.
  * `blanc` (audit du 19/10, B1, B6) : en mode couleur sous `SEUIL_BLANC` de
  * saturation — un pastel réglé ailleurs —, ou dans le mode `white` d'un ruban,
- * la lampe est « Blanc » : aucune couleur nommée ne la dit, aucune puce ne se
- * cercle ; la palette des couleurs reste la sienne (`mode`). Un blanc en mireds
- * d'un ancien Home Assistant se lit aussi (`kelvinDe`, B7).
+ * la lampe est « Blanc » : aucune couleur nommée ne la dit, aucune pastille ne se
+ * cercle (`mode` reste celui des couleurs). Au-dessus, sous `SEUIL_PALE` :
+ * « Violet pâle » (ADR 0444). Un blanc en mireds d'un ancien Home Assistant se
+ * lit aussi (B7), et celui d'un ruban `rgbww` (`kelvinBlanc`, ADR 0448).
  */
 export function reglageLumiere(a) {
   const x = a || {};
-  const k = x.color_mode === 'color_temp' ? kelvinDe(x) : null;
+  const k = kelvinBlanc(x);
   if (k) {
     const [, puce, phrase] = blancProche(k);
     return { mode: 'blancs', kelvin: k, teinte: null, blanc: false, etiquette: puce + ' · ' + insecable(nombre(k, 0) + ' K'), phrase };
@@ -52,7 +70,7 @@ export function reglageLumiere(a) {
   if (MODES_COULEUR.includes(x.color_mode) && Array.isArray(x.hs_color)) {
     const h = Number(x.hs_color[0]) || 0;
     if (estBlanche(x.hs_color)) return { ...blanc(), teinte: h };
-    const nom = couleurProche(h)[1];
+    const nom = nomCouleur(x.hs_color);
     return { mode: 'couleurs', kelvin: null, teinte: h, blanc: false, etiquette: nom, phrase: nom.toLocaleLowerCase(locale()) };
   }
   return null;
@@ -115,12 +133,21 @@ export function effetsLumiere(a) {
 
 /** Un blanc nommé borné à ceux de l'ampoule (L9) : ce qui part vraiment. */
 export const blancBorne = (k, b) => Math.max(b.min, Math.min(b.max, k));
+/**
+ * Les blancs nommés que cette ampoule sait vraiment faire (30/12, ADR 0444). Une ampoule qui s'arrête à 4 000 K donnait la même lumière à
+ * « Neutre » et à « Froide » : deux puces pareilles, cerclées ensemble. Reste celle qui dit vrai, la plus proche de son nom.
+ */
+export const blancsDe = (b) => BLANCS_NOMMES().filter(([k], _i, tous) => !tous.some(([j]) => j !== k && Math.abs(blancBorne(j, b) - blancBorne(k, b)) < 150
+  && Math.abs(blancBorne(j, b) - j) < Math.abs(blancBorne(k, b) - k)));
 
 /** La piste du curseur du blanc : la couleur de chaque température, de la borne basse à la borne haute (cinq arrêts). */
 export function degradeBlanc(b) {
   const arrets = [0, 0.25, 0.5, 0.75, 1].map(f => 'rgb(' + rgbDuBlanc(b.min + (b.max - b.min) * f).join(',') + ')');
   return 'linear-gradient(90deg,' + arrets.join(',') + ')';
 }
+
+/** L'anneau du disque quand aucune couleur n'est choisie : l'arc-en-ciel, le rouge en haut. */
+export const arcEnCiel = () => 'conic-gradient(' + Array.from({ length: 13 }, (_, i) => 'rgb(' + rgbDeLaTeinte(i * 30).join(',') + ')').join(',') + ')';
 
 /** La piste du curseur de teinte : l'arc-en-ciel de sa maquette, de 0 à 360°. */
 export function degradeTeinte() {

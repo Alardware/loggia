@@ -350,6 +350,14 @@ export default {
   'Profil par défaut': 'Standardprofil',
   'Communauté': 'Community',
   'Auto-hébergée, sans CDN': 'Selbst gehostet, ohne CDN',
+  'Celle de l’appareil': 'Die des Geräts',
+  'Rien à télécharger': 'Nichts herunterzuladen',
+  // Une alarme en chemin (01/01, ADR 0448)
+  'Délai d’entrée': 'Eingangsverzögerung',
+  'Désactivation…': 'Wird unscharf…',
+  'Alerte dans {n} s': 'Warnung in {n} s',
+  'Alarme · délai d’entrée': 'Alarm · Eingangsverzögerung',
+  'Alarme · désactivation…': 'Alarm · wird unscharf…',
   'Interrupteurs traités comme lumières': 'Schalter als Lichter behandelt',
   'Tout est à jour': 'Alles ist aktuell',
   'Thème': 'Design',
@@ -676,6 +684,7 @@ export default {
   'Position': 'Position',
   'Voir le flux': 'Stream ansehen',
   'En direct': 'Live',
+  'Enregistrement': 'Aufnahme',
   'Déverrouillage…': 'Wird entriegelt…',
   'Bloquée': 'Blockiert',
   'Vitesse {n} %': 'Geschwindigkeit {n} %',
@@ -1275,6 +1284,7 @@ export default {
   'Mode privé': 'Privatmodus',
   'Objectif occulté : plus aucune image ne sort.': 'Linse abgedeckt: Kein Bild verlässt mehr die Kamera.',
   'Réglage de la caméra': 'Kameraeinstellung',
+  'Fiche de la caméra': 'Kameradetails',
   'Toutes les caméras': 'Alle Kameras',
   'La vue Sécurité les montre côte à côte.': 'Die Ansicht Sicherheit zeigt sie nebeneinander.',
   // Vue Objets, une seule vue filtree (maquette du 14/09)
@@ -5300,4 +5310,27 @@ export default {
   'la lecture ne reprend pas': 'die Wiedergabe geht nicht weiter',
   'la lecture continue': 'die Wiedergabe läuft weiter',
   // Les petits restes de l’audit (29/12, ADR 0441) — fin
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443)
+  '{n} détection désactivée': '{n} Erkennung ausgeschaltet',
+  '{n} détections désactivées': '{n} Erkennungen ausgeschaltet',
+  'désactivée': 'ausgeschaltet',
+  'Désactivée': 'Ausgeschaltet',
+  'La caméra répond, cette détection non': 'Die Kamera antwortet, diese Erkennung nicht',
+  'La caméra répond, cette détection non : elle est sans doute coupée dans son application.': 'Die Kamera antwortet, diese Erkennung nicht: Sie ist wahrscheinlich in der App der Kamera ausgeschaltet.',
+  'l’appareil répond, sans donner son niveau': 'das Gerät antwortet, ohne seinen Ladestand zu nennen',
+  'Ce n’est pas une voiture': 'Das ist kein Auto',
+  'C’est une voiture': 'Das ist ein Auto',
+  'Un vélo, une trottinette : Loggia en fait un appareil ordinaire, et ne rappelle plus de le brancher.': 'Ein Fahrrad, ein Roller: Loggia behandelt es als gewöhnliches Gerät und erinnert nicht mehr ans Anstecken.',
+  '{nom} n’est plus une voiture': '{nom} ist kein Auto mehr',
+  '{nom} est de nouveau une voiture': '{nom} ist wieder ein Auto',
+  '{nom} : c’est une voiture': '{nom}: Das ist ein Auto',
+  'Vous avez dit que ce n’est pas une voiture.': 'Du hast gesagt, dass das kein Auto ist.',
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443) — fin
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444)
+  'Vert citron': 'Limettengrün',
+  'Vert menthe': 'Mintgrün',
+  'Azur': 'Azurblau',
+  '{couleur} pâle': 'blass{couleur}',
+  'Réglage fin': 'Feineinstellung',
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444) — fin
 };

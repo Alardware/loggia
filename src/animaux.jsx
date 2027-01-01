@@ -70,13 +70,13 @@ export function CarteAnimal({ c, hass, nom = null, chip = false, onOpen = null, 
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {ch && <ChiffreNommeHaut v={ch.v} u={ch.u} nom={ch.nom} />}
+        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} />}
       </div>
       <div style={RM_MILIEU}>
         <div style={RM_GAUCHE}>
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} />}
       </div>
       {/* Le bas (ADR 0421) : le pourcentage d'une fontaine en barre, les passages d'une litière sur sa journée. */}
       {!v.mort && (v.pct != null ? <PiedCarte pct={v.pct} couleur={v.etat === 'filtre' || v.etat === 'remplir' ? vif('var(--o-warn)') : undefined} />

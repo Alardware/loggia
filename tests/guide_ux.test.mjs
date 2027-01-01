@@ -40,8 +40,12 @@ const TOUS = REGLES.map(r => tenuPar(r.texte)).join('\n');
 // ASSERTION MODIFIÉE (27/12, ADR 0430) : 71 -> 73, « en édition, rien ne part » et « ce qu'on a saisi ne se perd pas d'un geste à côté ».
 // ASSERTION MODIFIÉE (27/12, ADR 0431) : 73 -> 75, un appui répond tout de suite ; le geste se voit pendant qu'on le fait.
 // ASSERTION MODIFIÉE (29/12, ADR 0440) : 75 -> 76, un thème se choisit sur ses vraies couleurs.
-test('le guide compte ses 76 règles, dans l’ordre, chacune complète', () => {
-  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 76 }, (_, i) => i + 1));
+// ASSERTION MODIFIÉE (30/12, ADR 0442 et 0443) : 76 -> 78, un silence qui s'explique n'est pas une panne ; ce que Loggia devine se corrige sur place.
+// ASSERTION MODIFIÉE (30/12, ADR 0444) : 78 -> 79, ce qu'on choisit se touche, ce qu'on affine se déplie.
+// ASSERTION MODIFIÉE (31/12, ADR 0445) : 79 -> 80, un réglage montre sa conséquence avant de partir.
+// ASSERTION MODIFIÉE (01/01, ADR 0449) : 80 -> 81, agrandir, c'est montrer plus grand.
+test('le guide compte ses 81 règles, dans l’ordre, chacune complète', () => {
+  assert.deepEqual(REGLES.map(r => r.n), Array.from({ length: 81 }, (_, i) => i + 1));
   for (const { n, texte } of REGLES) {
     for (const partie of ['**La règle.**', '**Pourquoi.**', '**Oui.**', '**Non.**', '**Tenu par.**']) {
       assert.ok(texte.includes(partie), `règle ${n} : il manque ${partie}`);

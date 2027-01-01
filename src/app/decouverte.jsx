@@ -60,7 +60,7 @@ function roomEntitiesBrutes(hass, roomName) {
       candidats.push({ id, rang, appareil: m.deviceId || null });
     });
     const parAppareil = new Set();
-    candidats.sort((x, y) => x.rang - y.rang || rangClasse(x.id, hass.states) - rangClasse(y.id, hass.states) || comparerTextes(x.id, y.id)).forEach(c => {
+    candidats.sort(ordreCandidats(hass.states)).forEach(c => {
       if (c.appareil) { if (parAppareil.has(c.appareil)) return; parAppareil.add(c.appareil); }
       out.push(c.id);
     });
@@ -78,6 +78,13 @@ const ROOM_BIN_CLASSES = [...CLASSES_SURETE, ...CLASSES_MOUVEMENT, ...CLASSES_OU
 const ROOM_SENSOR_CLASSES = ['carbon_dioxide', 'carbon_monoxide', 'pm25', 'volatile_organic_compounds', 'volatile_organic_compounds_parts', 'pm10', 'pm1', 'nitrogen_dioxide', 'ozone',
   'temperature', 'humidity', 'aqi', 'sound_pressure', 'illuminance', 'pressure', 'atmospheric_pressure'];
 const rangClasse = (id, S) => { const r = ROOM_SENSOR_CLASSES.indexOf(((S[id] && S[id].attributes) || {}).device_class); return r < 0 ? ROOM_SENSOR_CLASSES.length : r; };
+
+/* La carte unique d'un appareil : la commande avant le capteur, puis la première classe, puis celle qui RÉPOND, puis l'ordre des noms.
+ * « Qui répond » (30/12, ADR 0442) : une entité que plus aucune intégration ne publie (Home Assistant la garde `unavailable`, avec
+ * `restored`), ou le flux muet d'une caméra, cède la carte à sa sœur de même rang — sans quoi la caméra passait pour en panne quand un
+ * seul de ses flux n'existait plus. Une panne ordinaire garde sa place, et toutes muettes, l'ordre d'avant : elle reste signalée. */
+const cedeLaCarte = (id, S) => (S[id] && S[id].state === 'unavailable' && (id.indexOf('camera.') === 0 || (S[id].attributes || {}).restored === true) ? 1 : 0);
+const ordreCandidats = (S) => (x, y) => x.rang - y.rang || rangClasse(x.id, S) - rangClasse(y.id, S) || cedeLaCarte(x.id, S) - cedeLaCarte(y.id, S) || comparerTextes(x.id, y.id);
 
 // ── Acces des fonctions pures a la decouverte et a la configuration ──
 // App les alimente a chaque rendu ; avant la premiere reponse elles valent
@@ -168,4 +175,4 @@ function voletCovers(S) {
   return list.concat(decouverts);
 }
 
-export { roomEntitiesBrutes, ROOM_BIN_CLASSES, ROOM_SENSOR_CLASSES, rangClasse, discoverLights, voletCovers };
+export { roomEntitiesBrutes, ROOM_BIN_CLASSES, ROOM_SENSOR_CLASSES, ordreCandidats, discoverLights, voletCovers };

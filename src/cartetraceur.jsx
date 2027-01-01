@@ -62,6 +62,7 @@ export default function CarteTraceur({ id, hass, nom = null, chip = false, onOpe
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond[0], fond[1]), 17)}
         {v.pile != null && <ChiffreNommeHaut v={v.pile} nom={tr('Batterie')} couleur={teintePile} />}
+        {v.pile != null && <ChiffreNomme v={v.pile} nom={tr('Batterie')} couleur={teintePile} />}
       </div>
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}
@@ -71,7 +72,6 @@ export default function CarteTraceur({ id, hass, nom = null, chip = false, onOpe
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.encre, '--o-n': Math.max(1, v.zone.length) }}>{v.zone}</div>
           {v.quand && <div style={{ ...RM_SUB, color: 'var(--o-text3)' }}>{v.quand}</div>}
         </div>
-        {v.pile != null && <ChiffreNomme v={v.pile} nom={tr('Batterie')} couleur={teintePile} />}
       </div>
       {!v.mort && v.pile != null && <PiedCarte pct={v.pile} couleur={vif(couleurPile(v.pile, 'var(--o-accent)'))} />}
     </div>

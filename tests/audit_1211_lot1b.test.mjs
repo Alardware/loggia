@@ -68,18 +68,20 @@ test('la carte générique : le nom sous la plaque, la jauge et « Voir le flux 
     && lire('src/index.css').includes('.o-ouv-dessin { right: 5px; bottom: 0; --o-acces-h: 78px; }'), 'le dessin d’un ouvrant a disparu');
 });
 
+// ASSERTIONS MODIFIÉES (01/01, ADR 0450) : le chiffre est dans le coin du haut ; plus rien à droite du nom ne peut le pousser vers le bas.
 test('les mesures, plantes et groupes gardent la colonne du nom en haut ; la plante écrit son « % » en petit', () => {
-  assert.ok(lire('src/cartes/mesure.jsx').includes("<div className=\"o-mesure-gauche\" style={{ flex: '1 1 0%', minWidth: 0, alignSelf: 'flex-start' }}>"), 'le nom des particules et des COV retombe à 72 px');
+  assert.ok(lire('src/cartes/mesure.jsx').includes('<div className="o-mesure-gauche" style={{ minWidth: 0, marginTop: RM_SOUS_PLAQUE }}>'), 'le nom des particules et des COV retombe à 72 px');
   for (const f of ['src/cartes/plante.jsx', 'src/cartes/groupe.jsx']) {
-    assert.ok(lire(f).includes("<div style={{ flex: 1, minWidth: 0, alignSelf: 'flex-start' }}>"), f + ' : le chiffre et sa légende poussent le nom vers le bas');
+    assert.ok(/<div style=\{\{ [^}]*minWidth: 0, marginTop: RM_SOUS_PLAQUE[^}]*\}\}>\n\s*<div className="o-gab-nom"/.test(lire(f)), f + ' : le nom n’est plus seul sous la plaque');
   }
   assert.ok(lire('src/cartes/plante.jsx').includes("{v.sol == null ? v.chiffre : <>{nombre(v.sol, 0)}<span style={{ fontSize: 15 }}>%</span></>}"), 'la plante écrit son « % » à la taille du chiffre');
 });
 
-test('« Qualité de l’air » écrit son chiffre sur la ligne du nom, comme les autres mesures ; en haut sur le téléphone seulement', () => {
+// ASSERTIONS MODIFIÉES (01/01, ADR 0450) : toutes les mesures écrivent leur chiffre en haut à droite, celle-ci aussi.
+test('« Qualité de l’air » écrit son chiffre en haut à droite, comme les autres mesures, large ou étroite', () => {
   const g = lire('src/cartes/generique.jsx');
-  assert.ok(g.includes('? <ChiffreHaut v={mesure.v} u={mesure.u || null} />'), 'le chiffre d’une mesure générique n’est plus en haut sur la carte étroite (1c)');
-  assert.ok(g.includes('{dom === \'sensor\' && mesure && !mort && <ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} />}'), 'la carte large écrit encore son chiffre seul en haut à droite');
+  assert.ok(g.includes('? <><ChiffreHaut v={mesure.v} u={mesure.u || null} /><ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} /></>'), 'le chiffre d’une mesure générique n’est plus en haut, sur la carte étroite (1c) ou sur la large');
+  assert.equal(g.split('<ChiffreMesure ').length, 2, 'écrit une seule fois');
   assert.ok(!g.includes('fontSize: 22, fontWeight: 800'), 'le chiffre de 22 px en haut de la carte large est revenu');
 });
 
@@ -159,10 +161,11 @@ test('les trois phrases qui tutoyaient vouvoient, leur traduction gardée', () =
 
 // ── E23 : une mesure muette dit ce qu'elle mesure ; l'échelle, ses milliers ──
 
+// ASSERTION MODIFIÉE (01/01, ADR 0450) : la carte large l'écrit dans le coin du haut (`data-coin`).
 test('une mesure indisponible garde le libellé de sa mesure', () => {
   const m = lire('src/cartes/mesure.jsx');
   assert.ok(m.includes("libelle: (nomDitFamille(nom, famille) ? '' : famille) || (label && !famille ? cvName(st, id) : ''),"), 'la carte muette ne sait plus ce qu’elle mesure');
-  assert.ok(m.includes("{v.chiffre == null && v.libelle && <span aria-hidden=\"true\" className=\"o-seul-large\""), 'la carte large muette n’écrit que le nom de la pièce et « Indisponible »');
+  assert.ok(m.includes("{v.chiffre == null && v.libelle && <span aria-hidden=\"true\" data-coin=\"\" className=\"o-seul-large\""), 'la carte large muette n’écrit que le nom de la pièce et « Indisponible »');
   assert.ok(m.includes("{v.chiffre == null && v.libelle && <span aria-hidden=\"true\" className=\"o-gab-etiquette o-seul-etroit\""), 'la carte étroite muette ne dit pas ce qu’elle mesure');
   assert.ok(m.includes("label={nomCarte(v.nom, valeur ? (famille ? famille + ' ' + valeur : valeur) : v.libelle, v.phrase)} />}"), 'le lecteur d’écran n’entend pas ce que mesure la carte muette');
 });

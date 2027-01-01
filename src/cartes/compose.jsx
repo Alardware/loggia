@@ -8,11 +8,11 @@
  * Ce ne sont pas des entités : ce sont des APPAREILS que la découverte a reconnus (`composesDe`, composes.js). Leur carte se
  * pose sous la clé `obj:app:<appareil>`, dans Objets comme dans une pièce ou en favori.
  */
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { SqueletteFiche, Attente } from '../squelettes.jsx';
 import { lazyRecharge } from '../recharge.js';
 import { BottomSheet } from '../ui.jsx';
-import { LOGGIA_INDEX, getHass, estTraceur } from '../state.js';
+import { LOGGIA_INDEX, getHass, estTraceur, pasUneVoiture } from '../state.js';
 import { useHass } from '../app/noyau.jsx';
 import { hassQuiConnait } from './mesure.jsx';
 import { RM_CARD, GlypheCarte } from './briques.jsx';
@@ -41,8 +41,9 @@ function composeDeCle(cle, S = null) {
   const appareil = String(cle || '').slice(CLE_COMPOSE.length);
   return composesDe(LOGGIA_INDEX, S || (getHass() || {}).states || {}).find(c => c.appareil === appareil) || null;
 }
-/* Un collier GPS, un sac, un vélo passait pour une voiture jusqu'au 25/12 (ADR 0422). La carte qu'on avait posée dans une pièce ou en
- * favori garde sa place et son nom : elle devient celle du traceur, et ouvre sa popup. */
+/* Un collier GPS, un sac, un vélo passait pour une voiture jusqu'au 25/12 (ADR 0422) ; un administrateur en sort encore un d'un geste
+ * (« Ce n'est pas une voiture », ADR 0443). La carte qu'on avait posée dans une pièce ou en favori garde sa place et son nom : elle
+ * devient celle du traceur, et ouvre sa popup. */
 const CarteTraceur = lazyRecharge(() => import('../cartetraceur.jsx'));
 const FicheTraceur = lazyRecharge(() => import('../fichetraceur.jsx'));
 function traceurDeCle(cle) {
@@ -73,8 +74,11 @@ export function FicheCompose({ cle, hass, onClose }) {
   const cles = entitesCompose(c);
   const H = hassQuiConnait(useHass(cles), hass, cles[0]);
   const [fiche, setFiche] = useState(null);
+  const traceur = c ? null : traceurDeCle(cle);
+  // Sorti des voitures, sans position : plus rien à montrer, la popup se ferme au lieu de rester ouverte et vide.
+  const vide = !c && !traceur && pasUneVoiture(String(cle || '').slice(CLE_COMPOSE.length));
+  useEffect(() => { if (vide && onClose) onClose(); }, [vide]); // eslint-disable-line react-hooks/exhaustive-deps -- `onClose` est neuf à chaque rendu : seul le passage à « vide » ferme.
   if (!c) {
-    const traceur = traceurDeCle(cle);
     return traceur ? <Suspense fallback={null}><FicheTraceur id={traceur} hass={hass} onClose={onClose} /></Suspense> : null;
   }
   const FicheComposeContent = FICHES[c.genre];

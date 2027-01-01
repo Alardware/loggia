@@ -9,7 +9,8 @@
  * traduction, trois crochets React et les instants du journal
  * (`evenement.js`, sans React — la fenêtre de 24 h et l'heure d'une ligne s'y
  * testent à sec, audit du 03/10) — et, pour dire un volet, le seuil de
- * « fermé » de l'écran (`voletecran.js`, sans React lui non plus). */
+ * « fermé » de l'écran (`voletecran.js`, sans React lui non plus) ; pour dire une
+ * alarme, les mots de sa tuile (`attention.js`, sans React). */
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { tr, trHA } from './i18n.js';
 import { dansLaFenetre, heureJournal } from './evenement.js';
@@ -18,6 +19,7 @@ import { seriesRelues, GARDE_SERIE } from './releve.js';
 import { motPresence } from './presence.js';
 import { lireHistoriques } from './historiquegroupe.js';
 import { vif } from './ambrevif.js';
+import { tuileAlarme } from './attention.js';
 
 /* L'heure qui avance, à la minute ronde (audit du 03/10). Un rafraîchissement
  * d'AFFICHAGE, rien d'autre : aucune commande ne part d'ici. Sans lui, un
@@ -118,6 +120,14 @@ function motModeJournal(mode) {
   return Object.prototype.hasOwnProperty.call(loggia, mode) ? loggia[mode] : mode;
 }
 
+/* Un état que Loggia n'écrit pas elle-même : le mot de Home Assistant, pour le genre de l'appareil puis pour son domaine
+ * (31/12, ADR 0447). Sans lui, le journal montrait l'état brut, en anglais. */
+const motHA = (dom, classe, st) => (classe ? trHA('component.' + dom + '.entity_component.' + classe + '.state.' + st) : null)
+  || trHA('component.' + dom + '.entity_component._.state.' + st) || null;
+
+/* Une caméra (31/12, ADR 0447) : le mot de Home Assistant, sinon celui de Loggia. Le journal de la sécurité écrivait « idle ». */
+const MOTS_CAMERA = () => ({ idle: tr('En veille'), recording: tr('Enregistrement'), streaming: tr('En direct') });
+
 /** L'etat d'un evenement du journal, dit en un mot.
  *
  * `dernier` : cet evenement est le plus recent de l'entite — l'etat publie
@@ -129,6 +139,8 @@ function motModeJournal(mode) {
 export function etatJournal(id, st, S, dernier = false) {
   const dom = id.slice(0, id.indexOf('.'));
   const a = (S && S[id] && S[id].attributes) || {};
+  // Un état que rien ici ne nomme : le mot de Home Assistant, sinon tel que l'appareil l'écrit.
+  const autre = () => motHA(dom, a.device_class, st) || st;
   // Une personne, un traceur (G1-D8) : la zone telle quelle ; muet, « Inconnu » — jamais « Absent » pour tout ce qui n'est pas la maison.
   if (dom === 'person' || dom === 'device_tracker') return motPresence({ state: st });
   // Un état muet, dans la langue de l'écran — jamais `unavailable` en anglais (19/10).
@@ -137,9 +149,9 @@ export function etatJournal(id, st, S, dernier = false) {
   if (['light', 'switch', 'fan', 'input_boolean', 'humidifier'].indexOf(dom) >= 0) return st === 'on' ? tr('Allumé') : tr('Éteint');
   if (dom === 'cover') {
     if (st === 'open') return voletBute(id, st, S, dernier) ? tr('Fermé') : tr('Ouvert');
-    return st === 'closed' ? tr('Fermé') : st === 'opening' ? tr('Ouverture…') : st === 'closing' ? tr('Fermeture…') : st;
+    return st === 'closed' ? tr('Fermé') : st === 'opening' ? tr('Ouverture…') : st === 'closing' ? tr('Fermeture…') : autre();
   }
-  if (dom === 'lock') return st === 'locked' ? tr('Verrouillée') : st === 'unlocked' ? tr('Déverrouillée') : st;
+  if (dom === 'lock') return st === 'locked' ? tr('Verrouillée') : st === 'unlocked' ? tr('Déverrouillée') : autre();
   if (dom === 'media_player') return st === 'playing' ? tr('Lecture') : st === 'paused' ? tr('En pause') : st === 'off' ? tr('Éteint') : st === 'on' ? tr('Allumé') : tr('Inactif');
   if (dom === 'binary_sensor') {
     const porte = ['door', 'window', 'garage_door', 'opening'].indexOf(a.device_class) >= 0;
@@ -150,8 +162,11 @@ export function etatJournal(id, st, S, dernier = false) {
   // Un `event` (la sonnette, le colis ; ADR 0312) : son état est l'instant de l'événement, que l'heure de la ligne dit déjà.
   if (dom === 'event') return tr('Détecté');
   if (dom === 'climate') return st === 'off' ? tr('Éteint') : motModeJournal(st);
-  if (dom === 'vacuum') return st === 'cleaning' ? tr('Nettoyage') : st === 'docked' ? tr('À la base') : st === 'returning' ? tr('Retour base') : st === 'paused' ? tr('En pause') : st;
-  return st + (a.unit_of_measurement ? ' ' + a.unit_of_measurement : '');
+  if (dom === 'vacuum') return st === 'cleaning' ? tr('Nettoyage') : st === 'docked' ? tr('À la base') : st === 'returning' ? tr('Retour base') : st === 'paused' ? tr('En pause') : autre();
+  if (dom === 'camera') return motHA(dom, null, st) || MOTS_CAMERA()[st] || st;
+  // Les mots de sa tuile, sur l'Accueil : « Désarmée », « Armée · Absent ».
+  if (dom === 'alarm_control_panel') { const v = tuileAlarme({ state: st }); if (v) return v.texte; }
+  return motHA(dom, a.device_class, st) || st + (a.unit_of_measurement ? ' ' + a.unit_of_measurement : '');
 }
 
 /* Regroupe les répétitions CONSÉCUTIVES d'une même entité : un lecteur qui
@@ -167,7 +182,13 @@ export function grouperJournal(events, cle = (e) => e.entity_id) {
   return out;
 }
 
-export function RoomActivityCard({ hass, ids, titre = null, sous = null, max = 8 }) {
+/** Le nom d'une caméra dans le journal : « Caméra Garage ». Un nom qui le dit déjà reste tel quel, dans les sept langues : « Kamera
+ *  Einfahrt », « Cámara jardín », « Telecamera » — mais pas « Slaapkamer », une chambre, ni « Camille » (01/01, ADR 0448). */
+const DIT_CAMERA = /cam([ea]ra)?s?(?![a-z])|kamer[aky]/i;
+export const nomDeCamera = (nom) => (DIT_CAMERA.test(String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g, '')) ? nom : tr('Caméra {n}', { n: nom }));
+
+/** `noms` : { entité → nom } quand la page en a déjà un — « Caméra Garage », comme sa tuile, et non le nom d'un de ses flux. */
+export function RoomActivityCard({ hass, ids, titre = null, sous = null, max = 8, noms = null }) {
   const events = grouperJournal(useRoomLogbook(hass, ids));
   if (!events.length) return null;
   const S = (hass && hass.states) || {};
@@ -189,7 +210,7 @@ export function RoomActivityCard({ hass, ids, titre = null, sous = null, max = 8
         {events.slice(0, max).map((e, i) => (
           <div key={(e.when || 0) + '|' + e.entity_id + '|' + i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? 'var(--o-bw,1px) solid var(--o-bd3)' : 'none' }}>
             <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, background: actif(e) ? vif('var(--o-warn)') : 'var(--o-text3)' }} />
-            <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.name || (S[e.entity_id] && S[e.entity_id].attributes && S[e.entity_id].attributes.friendly_name) || e.entity_id}</span>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(noms && noms[e.entity_id]) || e.name || (S[e.entity_id] && S[e.entity_id].attributes && S[e.entity_id].attributes.friendly_name) || e.entity_id}</span>
             <span style={{ fontSize: 12, fontWeight: 500, color: actif(e) ? 'var(--o-warn)' : 'var(--o-text2)', whiteSpace: 'nowrap' }}>{e.state != null ? etatJournal(e.entity_id, e.state, S, dernieres.has(e)) : (e.message || '')}{e.n > 1 ? ' · ×' + e.n : '' /* « RAS · ×2 », plus « RAS ·×2 » (audit du 12/11) */}</span>
             <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--o-text3)', flexShrink: 0, minWidth: 38, textAlign: 'right', whiteSpace: 'nowrap' }}>{heureJournal(e.when)}</span>
           </div>

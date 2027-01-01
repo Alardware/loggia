@@ -6,10 +6,13 @@
  * (tag et sous-ligne), lui, part avec la page : il est petit.
  *
  * À part de `camera.jsx` : ses tests le lisent avec une doublure de React qui ne donne que trois crochets, et `Suspense` n'en est pas. */
-import { Suspense } from 'react';
+import { Suspense, createContext } from 'react';
 import { LOGGIA_INDEX } from './state.js';
 import { ptzDe } from './camcmd.js';
 import { lazyRecharge } from './recharge.js';
+
+/** Vrai pour le lecteur d'une caméra montrée en grand (`camflux.jsx`) : elle s'oriente aussi de là. */
+export const CamEnGrand = createContext(false);
 
 const PanneauPriveDiffere = lazyRecharge(() => import('./camprive.jsx').then(m => ({ default: m.PanneauPrive })));
 const BoutonSonDiffere = lazyRecharge(() => import('./camcommandes.jsx').then(m => ({ default: m.BoutonSon })));

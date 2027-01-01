@@ -93,6 +93,13 @@ export function nomsMembres(ids, S, ctx) {
 
 /** Muet : absent, `unavailable` ou `unknown` — il ne compte ni ouvert ni fermé. */
 export const estMuet = (st) => !st || st.state === 'unavailable' || st.state === 'unknown';
+/** Une détection COUPÉE (30/12, ADR 0442) : `unavailable`, alors que la caméra de son appareil répond. Une caméra publie ce qu'elle voit
+ *  et ce qu'elle entend ; une détection arrêtée dans son application se tait seule, et ce n'est pas une panne — le serveur ne la dit pas
+ *  non plus (`_entendue`, alertes.py). Caméra muette, détecteur sans caméra : muets, comme avant — et le contact d'une porte aussi : une
+ *  caméra ne l'entend pas, il manque (01/01, ADR 0448). `soeurs` : les entités de l'appareil. */
+export const detectionCoupee = (id, S, soeurs) => !!S[id] && S[id].state === 'unavailable' && groupeDeClasse(attrs(S, id).device_class) !== 'ouvertures'
+  && (soeurs || []).some(e => e.indexOf('camera.') === 0 && !estMuet(S[e]));
+const coupeeDe = (S, ctx) => (id) => !!(ctx && ctx.soeurs) && detectionCoupee(id, S, ctx.soeurs(id));
 /** Une SONNETTE (§ 19.3) : un binaire `occupancy` dont la clé de traduction est `doorbell` — celle qu'UniFi Protect donne au bouton
  *  de sa G6 Entry. La clé est la même dans toutes les langues ; jamais le nom. Sans elle, rien n'est deviné. */
 export const estSonnette = (id, S, ctx) => id.indexOf('binary_sensor.') === 0 && attrs(S, id).device_class === 'occupancy'
@@ -134,28 +141,33 @@ export function vueOuvertures(ids, S, noms, heure, depuis = null) {
  * signaler », en neutre. Jamais « Tout va bien ». Une pile faible n'y change rien : la carte Piles la dit. La glyphe :
  * `shield-check` au calme, celle de la famille qui sonne (`ICONES_ATTENTION`), `shield-exclamation` pour un muet. Les puces : au
  * calme, une par famille (« Monoxyde de carbone · 2 ») ; en alerte, celui qui sonne d'abord (rouge), puis les muets (ambre), puis
- * les familles au calme. À regarder : un qui sonne, ou un muet (C4).
+ * les familles au calme. À regarder : un qui sonne, ou un muet (C4). Une détection coupée (`detectionCoupee`) n'est ni muette ni au
+ * calme : elle ne compte pas parmi ceux qui veillent, et sa puce le dit, en neutre. `ctx` la reconnaît ; sans lui, elle est muette.
  */
-export function vueSecurite(ids, S, noms) {
+export function vueSecurite(ids, S, noms, ctx = null) {
   const nom = (id) => noms.get(id) || id;
   const classe = (id) => ((S[id] && S[id].attributes) || {}).device_class;
   const mots = (id) => motsSurete(classe(id)) || ['Sécurité', 'Alerte de sécurité'];
   const glyphe = (id) => ICONES_ATTENTION[classe(id)] || ICONES_ATTENTION.safety;
   const sonnent = ids.filter(id => sonne(S, id));
-  const muets = ids.filter(id => estMuet(S[id]));
+  const coupees = ids.filter(coupeeDe(S, ctx));
+  const muets = ids.filter(id => estMuet(S[id]) && coupees.indexOf(id) < 0);
+  const veillent = ids.length - coupees.length;
+  const enClair = trN(coupees.length, '{n} détection désactivée', '{n} détections désactivées');
   const familles = new Map();
-  ids.filter(id => sonnent.indexOf(id) < 0 && muets.indexOf(id) < 0).forEach(id => { const f = tr(mots(id)[0]); familles.set(f, (familles.get(f) || 0) + 1); });
+  ids.filter(id => sonnent.indexOf(id) < 0 && !estMuet(S[id])).forEach(id => { const f = tr(mots(id)[0]); familles.set(f, (familles.get(f) || 0) + 1); });
   const phrase = sonnent.length ? tr(mots(sonnent[0])[1]) + ' · ' + nom(sonnent[0])
     : muets.length === 1 ? tr('{nom} ne répond plus', { nom: nom(muets[0]) })
       : muets.length ? tr('{n} détecteurs ne répondent plus', { n: muets.length })
-        : trN(ids.length, '{n} détecteur, rien à signaler', '{n} détecteurs, rien à signaler');
+        : veillent ? trN(veillent, '{n} détecteur, rien à signaler', '{n} détecteurs, rien à signaler') : enClair;
   const puces = [
     ...sonnent.map(id => ({ t: tr(mots(id)[1]) + ' · ' + nom(id), glyphe: glyphe(id), ton: 'bad' })),
     ...muets.map(id => ({ t: nom(id) + ' · ' + tr('muet'), glyphe: 'shield-exclamation', ton: 'warn' })),
     ...[...familles].map(([f, n]) => ({ t: n > 1 ? f + ' · ' + n : f, glyphe: 'check', ton: null })),
+    ...(coupees.length && veillent ? [{ t: enClair, glyphe: 'ban', ton: null }] : []),
   ];
   return { glyphe: sonnent.length ? glyphe(sonnent[0]) : muets.length ? 'shield-exclamation' : 'shield-check', phrase, ton: sonnent.length ? 'bad' : muets.length ? 'warn' : null,
-    regarder: sonnent.length > 0 || muets.length > 0, puces, sonnent, muets };
+    regarder: sonnent.length > 0 || muets.length > 0, puces, sonnent, muets, coupees };
 }
 
 const PRESENCES = ['occupancy', 'presence'];
@@ -209,7 +221,8 @@ export function vuePresence(ids, S, noms, derniers, maintenant, ctx = null) {
     phrase = tr('{piece} · mouvement il y a {n} min', { piece: nom(dernier[0]), n });
     courte = nom(dernier[0]) + ' · ' + tr('{n} min', { n });
   } else phrase = courte = dernier && maintenant - dernier[1] < 86400000 ? tr('Rien depuis {d}', { d: delaiCourt(maintenant - dernier[1]) }) : tr('Rien depuis plus de 24 h');
-  const etat = (id) => (estMuet(S[id]) ? tr('muet') : S[id].state === 'on' ? (presence(id) ? tr('occupé') : tr('en ce moment')) : quand(id) != null ? delaiCourt(maintenant - quand(id)) : null);
+  const coupee = coupeeDe(S, ctx);
+  const etat = (id) => (coupee(id) ? tr('désactivée') : estMuet(S[id]) ? tr('muet') : S[id].state === 'on' ? (presence(id) ? tr('occupé') : tr('en ce moment')) : quand(id) != null ? delaiCourt(maintenant - quand(id)) : null);
   const puces = ids.map(id => ({ t: etat(id) ? nom(id) + ' · ' + etat(id) : nom(id), glyphe: presence(id) ? 'user' : 'signal-stream', ton: null }));
   return { glyphe: 'signal-stream', phrase, phraseCourte: courte !== phrase ? courte : null, ton: null, accent: actifs.length > 0, regarder: false, puces, actifs, dernier };
 }

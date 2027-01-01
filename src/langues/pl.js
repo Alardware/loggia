@@ -355,6 +355,14 @@ export default {
   'Profil par défaut': 'Profil domyślny',
   'Communauté': 'Społeczność',
   'Auto-hébergée, sans CDN': 'Hostowane u siebie, bez CDN',
+  'Celle de l’appareil': 'Czcionka urządzenia',
+  'Rien à télécharger': 'Nic do pobrania',
+  // Une alarme en chemin (01/01, ADR 0448)
+  'Délai d’entrée': 'Opóźnienie wejścia',
+  'Désactivation…': 'Rozbrajanie…',
+  'Alerte dans {n} s': 'Alert za {n} s',
+  'Alarme · délai d’entrée': 'Alarm · opóźnienie wejścia',
+  'Alarme · désactivation…': 'Alarm · rozbrajanie…',
   'Interrupteurs traités comme lumières': 'Przełączniki traktowane jak światła',
   'Tout est à jour': 'Wszystko aktualne',
   'Thème': 'Motyw',
@@ -682,6 +690,7 @@ export default {
   'Position': 'Pozycja',
   'Voir le flux': 'Zobacz obraz',
   'En direct': 'Na żywo',
+  'Enregistrement': 'Nagrywanie',
   'Déverrouillage…': 'Otwieranie…',
   'Bloquée': 'Zablokowany',
   'Vitesse {n} %': 'Prędkość {n} %',
@@ -1281,6 +1290,7 @@ export default {
   'Mode privé': 'Tryb prywatny',
   'Objectif occulté : plus aucune image ne sort.': 'Obiektyw zasłonięty: żaden obraz nie wychodzi.',
   'Réglage de la caméra': 'Ustawienia kamery',
+  'Fiche de la caméra': 'Szczegóły kamery',
   'Toutes les caméras': 'Wszystkie kamery',
   'La vue Sécurité les montre côte à côte.': 'Widok Bezpieczeństwo pokazuje je obok siebie.',
   // Vue Objets, une seule vue filtree (maquette du 14/09)
@@ -5377,4 +5387,27 @@ export default {
   'la lecture ne reprend pas': 'odtwarzanie nie zostanie wznowione',
   'la lecture continue': 'odtwarzanie trwa nadal',
   // Les petits restes de l’audit (29/12, ADR 0441) — fin
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443)
+  '{n} détection désactivée': '{n} wykrywanie wyłączone',
+  '{n} détections désactivées': { few: '{n} wykrywania wyłączone', many: '{n} wykrywań wyłączonych', other: '{n} wykrywań wyłączonych' },
+  'désactivée': 'wyłączone',
+  'Désactivée': 'Wyłączone',
+  'La caméra répond, cette détection non': 'Kamera odpowiada, to wykrywanie nie',
+  'La caméra répond, cette détection non : elle est sans doute coupée dans son application.': 'Kamera odpowiada, to wykrywanie nie: zapewne wyłączono je w aplikacji kamery.',
+  'l’appareil répond, sans donner son niveau': 'urządzenie odpowiada, ale nie podaje poziomu',
+  'Ce n’est pas une voiture': 'To nie jest samochód',
+  'C’est une voiture': 'To jest samochód',
+  'Un vélo, une trottinette : Loggia en fait un appareil ordinaire, et ne rappelle plus de le brancher.': 'Rower, hulajnoga: Loggia traktuje to jak zwykłe urządzenie i nie przypomina już o podłączeniu.',
+  '{nom} n’est plus une voiture': '{nom}: to już nie samochód',
+  '{nom} est de nouveau une voiture': '{nom}: to znowu samochód',
+  '{nom} : c’est une voiture': '{nom}: to jest samochód',
+  'Vous avez dit que ce n’est pas une voiture.': 'Wskazano, że to nie jest samochód.',
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443) — fin
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444)
+  'Vert citron': 'Limonkowy',
+  'Vert menthe': 'Miętowy',
+  'Azur': 'Lazurowy',
+  '{couleur} pâle': 'blado{couleur}',
+  'Réglage fin': 'Dokładna regulacja',
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444) — fin
 };

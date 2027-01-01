@@ -4,12 +4,13 @@
  * Elles vivent dans le cadre de la tuile — celui de `CamLive`, qui les monte —, au-dessus du bouton qui agrandit
  * (z-index 3 contre 2). Ce qui se lit (le son, les boutons de direction, le mode privé) est dans `camson.js` et
  * `camcmd.js`, purs et testés ; ici, seulement ce qu'il faut de React. */
-import { useState, useEffect, useRef, useId } from 'react';
+import { useState, useEffect, useRef, useId, useContext } from 'react';
 import { tr } from './i18n.js';
 import { commanderService } from './actions.js';
 import { LOGGIA_INDEX } from './state.js';
 import { ptzDe } from './camcmd.js';
 import { aDuSon, prendreLeSon, rendreLeSon } from './camson.js';
+import { CamEnGrand } from './camdiffere.jsx';
 
 // Les glyphes sont des tracés, comme le ⤢ de la tuile : ni police d'icônes, ni `ui.jsx` (la tuile se charge avant lui,
 // dans la feuille de l'aspirateur).
@@ -26,6 +27,8 @@ const Glyphe = ({ i, size }) => <svg aria-hidden="true" width={size} height={siz
 
 // La même verrerie que le ⤢ de la tuile (camera, `CameraTile`) : une commande de plus sur l'image, pas un autre dessin.
 const VERRE = { border: 'none', padding: 0, borderRadius: 10, color: '#fff', cursor: 'pointer', background: 'rgba(255,255,255,.16)', backdropFilter: 'blur(var(--o-flou-puce))', display: 'flex', alignItems: 'center', justifyContent: 'center' };
+// En grand (ADR 0449), le fond sombre de la croix et du badge : un verre clair ne se voit pas sur un ciel.
+const verre = (grand) => (grand ? { ...VERRE, background: 'rgba(0,0,0,.5)' } : VERRE);
 // Choisi = le bleu plein de la maison, texte blanc.
 const CHOISI = { background: 'var(--o-accent-fond)' };
 
@@ -34,6 +37,7 @@ export function BoutonSon({ vidRef, nom }) {
   const cle = useId();
   const [present, setPresent] = useState(false);
   const [ecoute, setEcoute] = useState(false);
+  const grand = useContext(CamEnGrand);
   /* La piste audio WebRTC arrive APRÈS la vidéo (deux pistes, deux événements) : on relit le flux jusqu'à ce qu'on
    * le sache, puis de temps en temps — une renégociation peut en changer. */
   useEffect(() => {
@@ -47,12 +51,22 @@ export function BoutonSon({ vidRef, nom }) {
     const v = vidRef.current;
     return () => { if (v) v.muted = true; rendreLeSon(cle); };
   }, [vidRef, cle]);
+  /* Allumé en grand, le son part avec la vue en grand ; allumé sur la tuile, il reste. */
+  const allumeEnGrand = useRef(false);
+  useEffect(() => {
+    if (grand || !allumeEnGrand.current) return;
+    allumeEnGrand.current = false;
+    const v = vidRef.current;
+    if (v) v.muted = true;
+    rendreLeSon(cle); setEcoute(false);
+  }, [grand, vidRef, cle]);
   if (!present) return null;
   const x = nom || tr('Caméra');
   const basculer = (e) => {
     e.stopPropagation();
     const v = vidRef.current;
     if (!v) return;
+    allumeEnGrand.current = grand && !ecoute;
     if (ecoute) { v.muted = true; rendreLeSon(cle); setEcoute(false); return; }
     v.muted = false;
     setEcoute(true);
@@ -64,7 +78,7 @@ export function BoutonSon({ vidRef, nom }) {
   const dit = ecoute ? tr('Couper le son de {x}', { x }) : tr('Écouter {x}', { x });
   return (
     <button type="button" className="o-camson" aria-pressed={ecoute} aria-label={dit} title={dit} onClick={basculer}
-      style={{ ...VERRE, ...(ecoute ? CHOISI : null), position: 'absolute', top: 30, right: 12, zIndex: 3, width: 30, height: 30 }}>
+      style={{ ...verre(grand), ...(ecoute ? CHOISI : null), position: 'absolute', top: 30, right: 12, zIndex: 3, width: 30, height: 30 }}>
       <Glyphe i={ecoute ? 'son' : 'muet'} size={15} />
     </button>
   );
@@ -79,9 +93,10 @@ const CROIX = [
 ];
 
 /** La croix d'orientation d'une caméra motorisée. Rien quand l'appareil n'expose pas de quoi bouger (`ptzDe`), et
- *  seulement dans la FICHE : sur la tuile, tout le cadre agrandit, et une croix y masquerait l'image. */
+ *  seulement dans la FICHE ou en GRAND (ADR 0449) : sur la tuile, tout le cadre agrandit, et une croix y masquerait l'image. */
 export function CamOrientation({ hass, haid, nom }) {
   const racine = useRef(null);
+  const grand = useContext(CamEnGrand);
   const [fiche, setFiche] = useState(false);
   const [enCours, setEnCours] = useState(null);
   const ptz = ptzDe(LOGGIA_INDEX, hass && hass.states, haid);
@@ -92,7 +107,7 @@ export function CamOrientation({ hass, haid, nom }) {
   useEffect(() => {
     const r = racine.current;
     setFiche(!!(r && r.closest && r.closest('[role="dialog"]')));
-  }, [aPtz]);
+  }, [aPtz, grand]);
   /* Une caméra qui part ne s'arrête pas toute seule : si la croix disparaît pendant un mouvement (fiche fermée,
    * autre vue), l'arrêt part avec elle. */
   useEffect(() => () => {
@@ -121,8 +136,8 @@ export function CamOrientation({ hass, haid, nom }) {
   const continu = ptz.mode === 'continu';
   return (
     <div ref={racine} style={{ display: 'contents' }}>
-      {fiche && (
-        <div role="group" aria-label={tr('Orientation de la caméra')}
+      {(fiche || grand) && (
+        <div role="group" className="o-camptz" aria-label={tr('Orientation de la caméra')}
           style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', zIndex: 3, display: 'grid', gridTemplateColumns: 'repeat(3,34px)', gridTemplateRows: 'repeat(3,34px)', gap: 4 }}>
           {CROIX.filter(b => ptz[b.sens]).map(b => {
             const st = hass && hass.states ? hass.states[ptz[b.sens]] : null;
@@ -135,7 +150,7 @@ export function CamOrientation({ hass, haid, nom }) {
             return (
               <button key={b.sens} type="button" disabled={mort} aria-label={b.dit(x)} title={b.dit(x)} {...gestes}
                 onContextMenu={(e) => e.preventDefault()}
-                style={{ ...VERRE, ...(enCours === b.sens ? CHOISI : null), gridRow: b.l, gridColumn: b.c, touchAction: 'none', opacity: mort ? .4 : 1, cursor: mort ? 'default' : 'pointer' }}>
+                style={{ ...verre(grand), ...(enCours === b.sens ? CHOISI : null), gridRow: b.l, gridColumn: b.c, touchAction: 'none', opacity: mort ? .4 : 1, cursor: mort ? 'default' : 'pointer' }}>
                 <Glyphe i={b.i} size={20} />
               </button>
             );

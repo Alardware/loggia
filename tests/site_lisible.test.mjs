@@ -234,7 +234,9 @@ test('aucune image sans texte alternatif, et celles qui disent quelque chose ont
   // ASSERTION MODIFIÉE (10/12, ADR 0398, P11b) : la vignette porte aussi `actif`, sa place à l'écran.
   assert.ok(cam.includes('<video ref={vidRef} aria-label={dit}') && cam.includes('<img ref={imgRef} alt={dit}') && cam.includes('kind="camera" alt={dit} actif={vueVignette} />'));
   const app = MONOLITHE;
-  assert.ok(app.includes('online={c.online} nom={c.label} />') && app.includes('online={online} nom={nom} />'), 'les tuiles ne donnent plus le nom de la caméra');
+  // ASSERTION MODIFIÉE (01/01, ADR 0449) : le lecteur se déplace vers la vue en grand ; les tuiles donnent le nom à `CamFlux`, qui le lui passe.
+  assert.ok(app.includes('online={c.online} nom={c.label} grand=') && app.includes('online={online} nom={nom} grand='), 'les tuiles ne donnent plus le nom de la caméra');
+  assert.ok(lire('src', 'camflux.jsx').includes('<CamLive hass={hass} haid={haid} online={online} nom={nom} />'), 'le nom arrive jusqu’au lecteur');
   // L'icône météo dit la condition — plus « météo », et jamais alt vide + étiquette.
   const wx = lire('src', 'wxutil.jsx');
   assert.ok(wx.includes('<img src={src} alt={nom}') && wx.includes('role="img" aria-label={nom}'));

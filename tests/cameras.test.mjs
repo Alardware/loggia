@@ -97,7 +97,8 @@ test('la fiche camera : le flux, comment on le voit, les modes, la Securite', ()
   const fiche = src.slice(debut, fin);
   assert.ok(fiche.includes('<FicheEntete '), 'le squelette commun des fiches');
   assert.ok(fiche.includes('cameraModes(LOGGIA_INDEX, S, haid)'), 'les modes viennent du registre, pas d’une liste');
-  assert.ok(fiche.includes('<CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} agrandir={false} />'), 'la tuile de l’Accueil, sans agrandissement (et son dernier evenement, ADR 0031)');
+  // ASSERTION MODIFIÉE (01/01, ADR 0449) : la tuile de la fiche s'agrandit aussi — elle y a la taille de celle de l'Accueil.
+  assert.ok(fiche.includes('<CameraTile c={tuileCamera({ name: nom, haid, online, evenement }, 0, hass)} enFiche />'), 'la tuile de l’Accueil (et son dernier evenement, ADR 0031)');
   assert.ok(!fiche.includes('<CamLive '), 'pas de second dessin du flux');
   assert.ok(fiche.includes("onNav('securite')"), 'le chemin vers la vue Securite');
   assert.ok(!fiche.includes('borderRadius: 999'), 'pas de pilule : arrondi 9');
@@ -142,8 +143,9 @@ test('l’Accueil et la fiche dessinent la meme tuile camera', () => {
   // ASSERTION MODIFIÉE (audit du 08/12, C9) : « Direct » est dit une fois, par le badge (`tag`) — la sous-ligne ne le
   // répète plus ; elle dit « Hors ligne », l'événement en cours ou le dernier, ou rien.
   assert.ok(dS >= 0 && !sous.includes("tr('Direct')") && sous.includes("tr('Hors ligne')") && sous.includes('if (!ev) return null;') && corps.includes('sub: sousCamera(cam.online, cam.evenement || null),') && corps.includes("tr('Direct')"), 'le point d’etat parle la langue du moment');
-  assert.ok(src.includes('function CameraTile({ c, agrandir = true })'), 'la tuile sait se passer de son bouton');
-  assert.ok(src.includes('{live && agrandir && ('), 'le bouton d’agrandissement ne s’affiche que si on le demande');
+  // ASSERTIONS MODIFIÉES (01/01, ADR 0449) : le bouton suit ce que l'appui ouvre, la caméra en grand ou sa fiche ; le ⤢, l'image seule.
+  assert.ok(src.includes('function CameraTile({ c, enFiche = false })'), 'la tuile sait qu’elle est dans la fiche');
+  assert.ok(src.includes('{geste && (') && src.includes("{geste === 'grand' && ("), 'pas de bouton sans rien à ouvrir, pas de ⤢ sans image à agrandir');
 });
 
 test('changer de camera pendant la negociation ne laisse pas d’abonnement derriere', () => {

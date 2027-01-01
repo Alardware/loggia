@@ -6,9 +6,8 @@
  * est garanti :
  *  - le panneau du haut : le grand pourcentage, ou le mot ; la phrase longue ; la
  *    barre de 1 à 100 %, le repère gris éteinte au dernier niveau du carnet ;
- *  - Couleur : les puces Blancs / Couleurs ouvertes sur le mode du moment, les
- *    curseurs et les blancs et couleurs nommés ; choisir allume la lampe, par
- *    `color_temp_kelvin` ou `hs_color` [teinte, 100] ;
+ *  - Couleur : le disque d'une lampe à couleurs (ADR 0444), les blancs et les
+ *    curseurs ; choisir allume la lampe, par `color_temp_kelvin` ou `hs_color` ;
  *  - le minuteur des prises, tel quel ; L'appareil ;
  *  - muette : rien n'y commande plus. */
 process.env.TZ = 'Europe/Paris';
@@ -43,6 +42,7 @@ const C = (await import(new URL('../src/fichelumiere.jsx', import.meta.url).href
 const C_CURSEUR = (() => { const w = { states: {} }; return null; })();
 const L = await import('../src/lumieresetat.js');
 const P = await import('../src/prisesetat.js');
+const { MinuteurEnMarche } = await import('../src/minuteurlibre.jsx');
 const LU = await import('../src/lumieres.js');
 const { lireCouleur } = await import('../src/contraste.js');
 const lire = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -91,6 +91,11 @@ async function dans(fn, { clair = false } = {}) {
   try { return await fn({ h, d }); } finally { h.restaurer(); d.restaurer(); }
 }
 const element = (m, nom) => m.trouver(e => e.type && e.type.name === nom);
+// Les pastilles du disque (ADR 0444) : ce que la fiche lui passe — il n'est pas rendu ici —, et appuyer sur l'une d'elles.
+const disque = (m) => element(m, 'DisqueCouleur')[0];
+const pastille = (m, nom) => disque(m).props.points.find(p => p.nom === nom);
+const choisies = (m) => disque(m).props.points.filter(p => p.choisi).map(p => p.nom);
+const toucher = (m, nom) => { pastille(m, nom).choisir(); m.rendre(); };
 const bouton = (m, texte) => m.trouver(e => e.type === 'button' && (texteDe(e) === texte || e.props['aria-label'] === texte))[0];
 
 test('§ 3.6 : allumée en blanc — « 45 % », la phrase longue et sa couleur, la barre de 1 à 100 %, la bascule', () => dans(() => {
@@ -144,23 +149,57 @@ test('§ 3.7 : les blancs — l’étiquette du moment, le curseur entre les bor
   assert.deepEqual(w.appels, ['light.turn_on light.ampoule_chambre color_temp_kelvin=6500', 'light.turn_on light.ampoule_chambre color_temp_kelvin=3500']);
 }));
 
-test('§ 3.7 : blancs ET couleurs — les puces ouvrent sur le mode du moment ; la couleur choisie part en `hs_color` [teinte, 100] et allume', () => dans(() => {
+// ASSERTION MODIFIÉE (30/12, ADR 0444) : le disque a pris la place des puces Blancs / Couleurs et des deux palettes.
+test('§ 3.7 : blancs ET couleurs — le disque, ses autres blancs dessous ; la couleur touchée part en `hs_color`, et se voit tout de suite', () => dans(() => {
   const w = poser();
   const m = monter(Fiche, { hass: w.hass, id: 'light.veilleuse' });
   assert.ok(m.texte().includes('Allumée depuis 20:30 · violet') && m.texte().includes('Violet'), 'la phrase et l’étiquette disent la couleur');
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m, n).props['aria-pressed']), [false, true], 'ouvertes sur les couleurs');
-  const [blancs, couleurs] = m.trouver(e => e.props && e.props.style && e.props.style.gridArea === '1 / 1');
-  assert.deepEqual([blancs.props['aria-hidden'], couleurs.props['aria-hidden']], [true, false], 'les deux palettes dans la même case, une seule visible');
-  const violet = bouton(m, 'Violet');
-  assert.equal(violet.props['aria-pressed'], true);
-  m.appuyer(bouton(m, 'Bleu'));
-  const teinte = element(m, 'CurseurPeint').find(c => c.props.label === 'Teinte');
-  assert.equal(teinte.props.valeur, 275);
-  teinte.props.onCommit(200);
-  assert.deepEqual(w.appels, ['light.turn_on light.veilleuse hs_color=215,100', 'light.turn_on light.veilleuse hs_color=200,100']);
-  m.appuyer(bouton(m, 'Blancs'));
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m, n).props['aria-pressed']), [true, false], 'les puces choisissent le mode montré');
+  assert.equal(m.trouver(e => e.type === 'button' && /^(Blancs|Couleurs)$/.test(texteDe(e))).length, 0, 'plus d’onglets : tout est là');
+  assert.deepEqual(choisies(m), ['Violet']);
+  assert.deepEqual(['Chaude', 'Douce', 'Neutre', 'Froide'].map(n => !!bouton(m, n)), [true, true, false, true], 'le blanc neutre est au centre du disque, pas deux fois à l’écran');
+  toucher(m, 'Azur');
+  assert.deepEqual(choisies(m), ['Azur'], 'tout de suite, sans attendre la lampe');
+  assert.ok(m.texte().includes('Allumée depuis 20:30 · azur'));
+  toucher(m, 'Turquoise pâle');
+  assert.deepEqual(choisies(m), ['Turquoise pâle']);
+  toucher(m, 'Blanc neutre');
+  assert.deepEqual(choisies(m), ['Blanc neutre']);
+  assert.deepEqual(w.appels, ['light.turn_on light.veilleuse hs_color=210,100', 'light.turn_on light.veilleuse hs_color=180,45', 'light.turn_on light.veilleuse color_temp_kelvin=4000']);
 }));
+
+test('§ 3.7 : « Réglage fin » — les deux curseurs, repliés, gardent la main ; la teinte garde la force d’un ton pâle', () => dans(() => {
+  const w = poser();
+  const m = monter(Fiche, { hass: w.hass, id: 'light.veilleuse' });
+  const replis = () => m.trouver(e => e.props && typeof e.props.id === 'string' && e.props.id.startsWith('fin-'))[0].props.hidden;
+  assert.equal(replis(), true);
+  m.appuyer(bouton(m, 'Réglage fin'));
+  assert.deepEqual([replis(), bouton(m, 'Réglage fin').props['aria-expanded']], [false, true]);
+  const teinte = () => element(m, 'CurseurPeint').find(c => c.props.label === 'Teinte');
+  assert.equal(teinte().props.valeur, 275);
+  teinte().props.onCommit(200); m.rendre();
+  toucher(m, 'Vert pâle');
+  teinte().props.onCommit(200);
+  assert.deepEqual(w.appels, ['light.turn_on light.veilleuse hs_color=200,100', 'light.turn_on light.veilleuse hs_color=120,45', 'light.turn_on light.veilleuse hs_color=200,45']);
+}));
+
+/* TEST AJOUTÉ (01/01, ADR 0448). Home Assistant publie aussi la couleur équivalente d'un blanc ; et un ruban `rgbww` reste en `rgbww`
+ * quand il éclaire en blanc. */
+test('depuis un blanc neutre, « Teinte » envoie une couleur vive ; un ruban `rgbww` en blanc se dit en blanc', () => dans(() => {
+  const w = poser();
+  w.hass.states['light.neutre'] = lampe('light.neutre', 'on', { friendly_name: 'Neutre', supported_color_modes: ['color_temp', 'xy'], color_mode: 'color_temp', color_temp_kelvin: 4000, hs_color: [26.8, 34.9], rgb_color: [255, 207, 166], brightness: 200 }, iso(20, 30));
+  const m = monter(Fiche, { hass: w.hass, id: 'light.neutre' });
+  assert.equal(curseur(m, 'Teinte').props.valeur, null);
+  curseur(m, 'Teinte').props.onCommit(240);
+  assert.deepEqual(w.appels, ['light.turn_on light.neutre hs_color=240,100']);
+  w.hass.states['light.bande'] = lampe('light.bande', 'on', { friendly_name: 'Bande', supported_color_modes: ['rgbww'], color_mode: 'rgbww', rgbww_color: [0, 0, 0, 184, 71], hs_color: [26.8, 34.9], rgb_color: [255, 207, 166],
+    min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6535, brightness: 255 }, iso(20, 30));
+  const b = monter(Fiche, { hass: w.hass, id: 'light.bande' });
+  assert.deepEqual(choisies(b), ['Blanc neutre']);
+  assert.ok(!/orange/i.test(b.texte()), b.texte());
+}));
+
+// Ce que dit l'arc du minuteur qui tourne (31/12, ADR 0445) ; vide s'il n'y en a pas.
+const phraseDuMinuteur = (m) => m.trouver(e => e.type === MinuteurEnMarche).map(e => e.props.phrase).join('');
 
 test('§ 3.8 : le minuteur des prises — éteinte, inerte ; allumée, quatre durées ; qui tourne, + 15 min, + 1 h, Annuler ; une demande à la fois', () => dans(async () => {
   let repondre = null;
@@ -180,7 +219,9 @@ test('§ 3.8 : le minuteur des prises — éteinte, inerte ; allumée, quatre du
   repondre({ minuteurs: { 'light.ampoule_chambre': { fin, duree: 30 } } });
   for (let i = 0; i < 5; i++) await Promise.resolve();
   allumee.rendre();
-  assert.ok(allumee.texte().includes('S’éteint à ' + hm(fin * 1000) + ' · dans') && allumee.texte().includes('Annuler'), 'le minuteur qui tourne');
+  // ASSERTION MODIFIÉE (31/12, ADR 0445) : l'arc se vide et porte la phrase ; le sous-titre garde la sienne, l'heure ne s'écrit pas deux fois.
+  assert.ok(phraseDuMinuteur(allumee).includes('S’éteint à ' + hm(fin * 1000) + ' · dans') && allumee.texte().includes('Annuler'), 'le minuteur qui tourne');
+  assert.ok(allumee.texte().includes('Éteint la lumière au bout du temps choisi.'));
   assert.equal(eteinte.trouver(e => e.type === 'button' && e.props['aria-disabled'] === true).length, 4, 'éteinte, les puces restent inertes');
 }));
 
@@ -188,7 +229,7 @@ test('audit du 19/10 : un minuteur échu, pas encore relu, ne dit pas « dans 0 
   const echu = Math.floor(Date.now() / 1000) - 5;
   const w = poser({ minuteurs: { 'light.ampoule_chambre': { fin: echu, duree: 30 } }, ws: () => Promise.reject({ code: 'minuteur_deja_eteint', message: 'appareil deja eteint : light.ampoule_chambre' }) });
   const m = monter(Fiche, { hass: w.hass, id: 'light.ampoule_chambre' });
-  assert.ok(!m.texte().includes('dans 0') && !m.texte().includes('S’éteint à'), 'échu : plus de minuteur qui tourne');
+  assert.ok(phraseDuMinuteur(m) === '', 'échu : plus de minuteur qui tourne');
   assert.ok(m.texte().includes('Éteint la lumière au bout du temps choisi.') && !m.texte().includes('Annuler'), 'les durées reviennent');
   m.appuyer(m.trouver(e => e.type === 'button' && texteDe(e) === '30 min')[0]);
   for (let i = 0; i < 5; i++) await Promise.resolve();
@@ -325,10 +366,10 @@ test('point 15 : choisir un blanc ou une couleur sur une lampe ÉTEINTE l’allu
   assert.deepEqual(w.appels, ['light.turn_on light.eteinte color_temp_kelvin=6500'], 'l’ordre d’un blanc allume la lampe');
   assert.match(m.texte(), /Allumée depuis \d\d:\d\d/, 'le geste d’abord : « Allumée », avant que la lampe ne réponde');
   assert.ok(!m.texte().startsWith('Éteinte'), 'plus « Éteinte »');
-  // Une couleur de même : la palette des couleurs est dans l'arbre, ouverte ou non.
+  // Une couleur de même. ASSERTION MODIFIÉE (30/12, ADR 0444) : une pastille du disque.
   const c = monter(Fiche, { hass: w.hass, id: 'light.eteinte' });
-  c.appuyer(bouton(c, 'Bleu'));
-  assert.deepEqual(w.appels.slice(1), ['light.turn_on light.eteinte hs_color=215,100'], 'une couleur allume aussi : `hs_color` [teinte, 100]');
+  toucher(c, 'Bleu');
+  assert.deepEqual(w.appels.slice(1), ['light.turn_on light.eteinte hs_color=240,100'], 'une couleur allume aussi : `hs_color` [teinte, 100]');
   assert.match(c.texte(), /Allumée depuis \d\d:\d\d/);
   // Le curseur au relâcher : allumée, de même.
   const k = monter(Fiche, { hass: w.hass, id: 'light.eteinte' });
@@ -536,17 +577,15 @@ test('B2 : la carte et la fiche tiennent la MÊME avance — la bascule de la fi
   assert.deepEqual(w2.appels, ['light.turn_on light.ampoule_chambre brightness_pct=70']);
 }));
 
-test('B13 : la fiche d’une lampe ÉTEINTE s’ouvre sur le mode que le carnet connaît — les couleurs si elle était en couleur', () => dans(() => {
+// ASSERTION MODIFIÉE (30/12, ADR 0444) : il n'y a plus de mode à ouvrir — le disque montre tout. Éteinte, l'anneau est l'arc-en-ciel et rien n'est cerclé.
+test('B13 : la fiche d’une lampe ÉTEINTE — le disque, sans couleur choisie, quoi que garde le carnet', () => dans(() => {
   const w = poser();
-  L.poserEtatLumieres({ lumieres: { 'light.eteinte': { dernier: { bri: 60, mode: 'xy', kelvin: null, hs: [275, 100] } } } });
-  const m = monter(Fiche, { hass: w.hass, id: 'light.eteinte' });
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m, n).props['aria-pressed']), [false, true], 'ouverte sur les couleurs');
-  L.poserEtatLumieres({ lumieres: { 'light.eteinte': { dernier: { bri: 60, mode: 'color_temp', kelvin: 2700, hs: null } } } });
-  const m2 = monter(Fiche, { hass: w.hass, id: 'light.eteinte' });
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m2, n).props['aria-pressed']), [true, false], 'un blanc : les blancs');
-  L.poserEtatLumieres({ lumieres: {} });
-  const m3 = monter(Fiche, { hass: w.hass, id: 'light.eteinte' });
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m3, n).props['aria-pressed']), [true, false], 'sans carnet : les blancs, comme avant');
+  for (const dernier of [{ bri: 60, mode: 'xy', kelvin: null, hs: [275, 100] }, { bri: 60, mode: 'color_temp', kelvin: 2700, hs: null }, null]) {
+    L.poserEtatLumieres({ lumieres: dernier ? { 'light.eteinte': { dernier } } : {} });
+    const m = monter(Fiche, { hass: w.hass, id: 'light.eteinte' });
+    assert.deepEqual([choisies(m), disque(m).props.anneau], [[], null]);
+    assert.ok(disque(m).props.arc.startsWith('conic-gradient(rgb('), 'l’arc-en-ciel');
+  }
 }));
 
 /* TEST AJOUTÉ (audit du 19/10, seconde tranche ; B9) : la fiche d'une veilleuse ouverte pendant ses cinq minutes de fondu relisait son
@@ -631,31 +670,27 @@ test('B1, B6 : un pastel est « Blanc », sans puce cerclée ; la puce « Blanc 
   const m = monter(Fiche, { hass: w.hass, id: 'light.veilleuse' });
   assert.ok(m.texte().includes('Allumée depuis 20:30 · blanc'), 'la phrase : « blanc », pas « orange » — ' + m.texte());
   assert.ok(!m.texte().includes('Orange'), 'l’étiquette ne dit pas Orange');
-  const puces = m.trouver(e => e.type === 'button' && e.props.title && e.props['aria-pressed'] !== undefined);
-  assert.equal(puces.length, 6);
-  assert.ok(puces.every(b => b.props['aria-pressed'] === false), 'aucune couleur cerclée');
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m, n).props['aria-pressed']), [false, true], 'la palette des couleurs reste la sienne');
+  // ASSERTION MODIFIÉE (30/12, ADR 0444) : dix-huit couleurs et un blanc sur le disque.
+  assert.equal(disque(m).props.points.length, 19);
+  assert.deepEqual(choisies(m), [], 'aucune couleur cerclée');
   // Le ruban `hs + white`, en couleur : la puce « Blanc » envoie `white` avec sa luminosité (0-255), par le moteur.
   const w2 = poser();
   w2.hass.states['light.ruban'] = lampe('light.ruban', 'on', { friendly_name: 'Ruban', supported_color_modes: ['hs', 'white'], color_mode: 'hs', hs_color: [275, 100], rgb_color: [149, 0, 255], brightness: 128 }, iso(20, 30));
   const m2 = monter(Fiche, { hass: w2.hass, id: 'light.ruban' });
-  const blanc = bouton(m2, 'Blanc');
-  assert.ok(blanc && blanc.props['aria-pressed'] === false, 'la puce « Blanc », pas pressée en couleur');
-  assert.equal(m2.trouver(e => e.type === 'button' && /Blancs|Couleurs/.test(texteDe(e))).length, 0, 'sans `color_temp` : pas de puces Blancs / Couleurs');
-  m2.appuyer(blanc);
+  assert.deepEqual(choisies(m2), ['Violet'], '« Blanc », au centre du disque, pas cerclé en couleur');
+  toucher(m2, 'Blanc');
   assert.deepEqual(w2.appels, ['light.turn_on light.ruban white=128'], '`white` porte la luminosité de la lampe');
   // En mode `white` : « Blanc » pressée, aucune couleur cerclée, l'étiquette dit Blanc.
   const w3 = poser();
   w3.hass.states['light.ruban'] = lampe('light.ruban', 'on', { friendly_name: 'Ruban', supported_color_modes: ['hs', 'white'], color_mode: 'white', brightness: 200 }, iso(20, 30));
   const m3 = monter(Fiche, { hass: w3.hass, id: 'light.ruban' });
-  assert.equal(bouton(m3, 'Blanc').props['aria-pressed'], true);
   assert.ok(m3.texte().includes('Allumée depuis 20:30 · blanc'));
-  assert.ok(m3.trouver(e => e.type === 'button' && e.props.title && e.props['aria-pressed']).length === 0, 'aucune couleur cerclée en mode `white`');
+  assert.deepEqual(choisies(m3), ['Blanc'], 'aucune couleur cerclée en mode `white`');
   // Éteinte, sans niveau connu : plein — jamais 0, qui éteindrait.
   const w4 = poser();
   w4.hass.states['light.ruban'] = lampe('light.ruban', 'off', { friendly_name: 'Ruban', supported_color_modes: ['hs', 'white'] }, iso(7, 50));
   const m4 = monter(Fiche, { hass: w4.hass, id: 'light.ruban' });
-  m4.appuyer(bouton(m4, 'Blanc'));
+  toucher(m4, 'Blanc');
   assert.deepEqual(w4.appels, ['light.turn_on light.ruban white=255']);
 }));
 
@@ -665,9 +700,9 @@ test('B6, B7 : une rgbww sans `color_temp` a ses blancs ; un blanc en mireds se 
   const w = poser();
   w.hass.states['light.rgbww'] = lampe('light.rgbww', 'on', { friendly_name: 'Ruban rgbww', supported_color_modes: ['rgbww'], color_mode: 'rgbww', hs_color: [30, 100], rgb_color: [255, 128, 0], brightness: 200 }, iso(20, 30));
   const m = monter(Fiche, { hass: w.hass, id: 'light.rgbww' });
-  assert.deepEqual(['Blancs', 'Couleurs'].map(n => bouton(m, n).props['aria-pressed']), [false, true]);
-  const curseurs = element(m, 'CurseurPeint');
-  assert.deepEqual([curseurs[0].props.min, curseurs[0].props.max], [2200, 6500], 'les bornes de sa maquette');
+  assert.deepEqual(choisies(m), ['Orange']);
+  const duBlanc = curseur(m, 'Température du blanc');
+  assert.deepEqual([duBlanc.props.min, duBlanc.props.max], [2200, 6500], 'les bornes de sa maquette');
   m.appuyer(bouton(m, 'Douce'));
   assert.deepEqual(w.appels, ['light.turn_on light.rgbww color_temp_kelvin=2700'], 'Home Assistant convertit `color_temp_kelvin` pour une rgbww');
   const w2 = poser();
@@ -773,12 +808,12 @@ test('le décompte du minuteur : la fiche bat la seconde tant qu’il tourne, et
   const fin = Math.floor(Date.now() / 1000) + 872;
   const w = poser({ minuteurs: { 'light.ampoule_chambre': { fin, duree: 15 } } });
   const m = monter(Fiche, { hass: w.hass, id: 'light.ampoule_chambre' });
-  assert.ok(m.texte().includes('S’éteint à ' + hm(fin * 1000) + ' · dans 14' + NBSP + 'min' + NBSP), 'à la seconde : « dans 14 min 32 s » (ou 31, le temps du test)');
+  assert.ok(phraseDuMinuteur(m).includes('S’éteint à ' + hm(fin * 1000) + ' · dans 14' + NBSP + 'min' + NBSP), 'à la seconde : « dans 14 min 32 s » (ou 31, le temps du test)');
   assert.equal(h.intervalles().filter(i => i.ms === 1000).length, 1, 'un battement par seconde, un seul');
   // Le minuteur annulé (le relevé l'apprend) : plus de battement.
   P.poserMinuteurs({ minuteurs: {}, maintenant: Date.now() / 1000 });
   m.rendre();
-  assert.ok(!m.texte().includes('S’éteint à'), 'plus de minuteur');
+  assert.ok(phraseDuMinuteur(m) === '', 'plus de minuteur');
   assert.equal(h.intervalles().filter(i => i.ms === 1000).length, 0, 'la seconde ne bat plus pour rien');
   // Une lampe sans minuteur n'a jamais battu.
   const sans = monter(Fiche, { hass: w.hass, id: 'light.veilleuse' });

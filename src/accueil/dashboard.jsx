@@ -735,13 +735,16 @@ function useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx }) {
     : cond3d === 'sunny' && !deJour ? lev + (14 - 8.1) / (19.35 - 8.1) * (cou - lev) : null;
   const arcCiel = ((heureForcee ?? heureCiel) - lev) / (cou - lev);
   const cielSombre = (arcCiel >= 0 && arcCiel <= 1 ? Math.sin(Math.PI * arcCiel) * 0.62 : -0.1) < 0.07 || CIEL_SOMBRES.includes(cond3d);
+  /* Le matin, le haut du ciel où est la date s'éclaire après l'horizon (31/12, ADR 0447) : sombre avec lui, et une demi-heure de plus.
+   * Le soir, le soleil se couche de son côté : elle suit l'horizon. */
+  const cielBas = cielSombre || (arcCiel < 0.5 && Math.sin(Math.PI * arcCiel) * 0.62 < 0.16);
   /* Le choix du ciel en édition : les icônes météo de Loggia (`WeatherIco`), plus huit emojis dont le dessin changeait
    * d'Android à Windows (audit du 08/12, A12). */
   const modes = [['sun', tr('Soleil')], ['partly', tr('Éclaircies')], ['clouds', tr('Nuageux')], ['wind', tr('Vent')], ['rain', tr('Pluie')], ['snow', tr('Neige')], ['storm', tr('Orage')], ['night', tr('Nuit')]];
   /* Le soleil se lève DERRIÈRE le nom et les chiffres (27/12, U35, ADR 0430) : en thème sombre, le blanc s'y perdait. Une ombre douce passe
    * derrière eux tant qu'il est de ce côté — entière jusqu'au tiers du jour, partie à la moitié —, et seulement s'il se voit. */
   const levant = cielDe(cond3d).cover > 0.7 || arcCiel < -0.04 ? 0 : Math.round(Math.max(0, Math.min(1, (0.55 - arcCiel) / 0.2)) * 100) / 100;
-  return { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, levant, modes };
+  return { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, cielBas, levant, modes };
 }
 
 /* Les caméras de l’Accueil et leur dernier événement (ADR 0031).
@@ -1855,7 +1858,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
     );
   };
   const [pieceSheet, setPieceSheet] = useState(null); // { nom: '' (ajout) | 'Nom', compacte } ou null
-  const { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, levant, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx });
+  const { wx, fondPret, cielVu, surCiel, cond3d, soleil, heureForcee, cielSombre, cielBas, levant, modes } = useCielAccueil({ editMode, override, weatherMode, weatherRaw, wxFx });
   const a = accueil; // données live (null → démo)
   // Les pièces affichées sont CELLES DE LA CONFIGURATION.
   //
@@ -2019,7 +2022,7 @@ function Dashboard({ planActif = true, editMode = false, onEnt, onToggleEdit, sa
 
   const { ficheCh, setFicheCh, momentRows, nEnCours } = useMomentAccueil({ a, cyclesPrises, dashHass, dc, mLv, onNav, ordinaire });
   return (
-    <main className={'loggia-main' + (wxFx && fondPret ? ' o-ciel-la' : '') + (wxFx && fondPret && cielSombre && cielVu ? ' o-ciel-sombre' : '')} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+    <main className={'loggia-main' + (wxFx && fondPret ? ' o-ciel-la' : '') + (wxFx && fondPret && cielSombre && cielVu ? ' o-ciel-sombre' : '') + (wxFx && fondPret && cielBas && cielVu ? ' o-ciel-bas' : '')} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <Header />
       {/* Deux régions vivantes, et elles sont TOUJOURS montées.
         *

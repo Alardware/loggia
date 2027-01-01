@@ -15,7 +15,7 @@ import { heureCourte } from './format.js';
 import { insecable, decompte } from './prises.js';
 import { BITS } from './lecteur.js';
 
-/** Les durées en un appui ; « Autre durée » va de 5 min à 4 h, de 5 en 5, et part de 25 min. */
+/** Les durées en un appui ; « Autre durée » va de 5 min à 4 h, et part de 25 min ; un appui sur − ou + fait 5 min. */
 export const DUREES_MEDIA = [15, 30, 45, 60, 90, 120];
 export const AUTRE_DUREE = { min: 5, max: 240, pas: 5, depart: 25 };
 /** En cours : ce qu'un appui ajoute à ce qui reste — ceux des lampes et des prises. */
@@ -63,7 +63,7 @@ export function minuteurEnCours(finDe, l) {
 
 const heure = heureCourte;
 /** « S’éteint à 22:40 », « S’arrête à 22:40 ». */
-const finTexte = (geste, fin) => (geste === 'arreter' ? tr('S’arrête à {h}', { h: heure(fin) }) : tr('S’éteint à {h}', { h: heure(fin) }));
+export const finTexte = (geste, fin) => (geste === 'arreter' ? tr('S’arrête à {h}', { h: heure(fin) }) : tr('S’éteint à {h}', { h: heure(fin) }));
 
 /** La phrase de la fiche pendant qu'il tourne : « S’éteint à 22:40 · dans 29 min 41 s » — le décompte des lampes et des prises. */
 export function phraseMinuteurMedia(geste, fin, maintenant = Date.now()) {

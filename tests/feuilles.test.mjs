@@ -162,7 +162,8 @@ test('aucune autre croix : la commune, la commande d’un volet, le formulaire d
   // ASSERTION MODIFIÉE (audit du 10/12, H7) : le bandeau d'un refus reste jusqu'à un appui ; sa croix ferme le BANDEAU, pas une feuille.
   // ASSERTION MODIFIÉE (13/12, ADR 0401) : le panneau d'un article de liste (`articletodo.jsx`) porte sa croix, comme le formulaire d'un
   // rappel : il ferme le PANNEAU posé dans la carte, pas une feuille.
-  assert.deepEqual(croix.sort(), ['src/articletodo.jsx × 1', 'src/chrome/bandeauannuler.jsx × 1', 'src/feuilleagenda.jsx × 1', 'src/formevenement.jsx × 1', 'src/nouveaurappel.jsx × 1']);
+  // ASSERTION MODIFIÉE (01/01, ADR 0449) : une caméra en grand n'est pas une feuille ; sa croix la ferme, elle (tests/camera_en_grand_0101).
+  assert.deepEqual(croix.sort(), ['src/articletodo.jsx × 1', 'src/camgrand.jsx × 1', 'src/chrome/bandeauannuler.jsx × 1', 'src/feuilleagenda.jsx × 1', 'src/formevenement.jsx × 1', 'src/nouveaurappel.jsx × 1']);
   assert.equal((lire('src', 'ui.jsx').match(/aria-label=\{tr\('Fermer la fiche'\)\}/g) || []).length, 1, 'la croix commune');
   const rap = readFileSync(join(RACINE, 'src', 'nouveaurappel.jsx'), 'utf8');
   // ASSERTION MODIFIÉE (27/12, ADR 0432) : commencé, le formulaire demande avant de se fermer.

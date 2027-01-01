@@ -245,7 +245,7 @@ function Sidebar({ view, onNav, open = true, customViews = [], ha = null, vuesAu
         </button>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 14, borderTop: 'var(--o-bw,1px) solid var(--o-bd3)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 16, background: `rgba(${ha ? ha.alarmRgb : 'var(--o-text3-rgb)'},.16)` }}><Fi i="shield-check" size={16} color={encreDe(ha ? ha.alarmRgb : 'var(--o-text3-rgb)')} /><span className="o-side-text" style={{ fontSize: 12, fontWeight: 700, color: encreDe(ha ? ha.alarmRgb : 'var(--o-text3-rgb)') }}><FlipText text={ha ? ha.alarmTxt : tr('Alarme') + ' · …'} /></span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 16, background: `rgba(${ha ? ha.alarmRgb : 'var(--o-text3-rgb)'},.16)` }}><Fi i="shield-check" size={16} color={encreDe(ha ? ha.alarmRgb : 'var(--o-text3-rgb)')} />{/* Le mot tire un peu vers l'encre du thème (31/12, ADR 0447) : sur son propre lavis, le vert passait sous 4,5 dans sept thèmes clairs. */}<span className="o-side-text" style={{ fontSize: 12, fontWeight: 700, color: `color-mix(in srgb, ${encreDe(ha ? ha.alarmRgb : 'var(--o-text3-rgb)')} 74%, var(--o-text))` }}><FlipText text={ha ? ha.alarmTxt : tr('Alarme') + ' · …'} /></span></div>
         {/* LA CARTE COMPTE (maquette 1a), au tactile seulement : l'identité et
           * la cloche dans un seul bloc, parce que les notifications
           * s'adressent à CELUI qui est connecté. Elles avaient une ligne à

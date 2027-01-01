@@ -16,7 +16,7 @@ import { quandLumiere } from '../lumieres.js';
 import { figeeDe, ecouterFigees, texteFigee } from '../fraicheur.js';
 import { soeursDe, estDehors, pieceLoggiaDe, useHass, lavisCarte } from '../app/noyau.jsx';
 import { cvIcoEntite } from '../cartescustom/cartes.jsx';
-import { RM_NAME, RM_CARD, RM_ICO, ChiffreHaut, RM_SUB, EM_CHIFFRE, EM_UNITE, emPhrase } from './briques.jsx';
+import { RM_NAME, RM_CARD, RM_COIN, RM_ICO, RM_SOUS_PLAQUE, ChiffreHaut, RM_SUB, EM_CHIFFRE, EM_UNITE, emPhrase } from './briques.jsx';
 
 /* ── La carte d'une MESURE (chantier Capteurs, § 3 ; C5, C6, C8, C11) ─────────
  *
@@ -184,8 +184,6 @@ function RoomMesureCard({ id, hass, onOpen, label = null }) {
    * La surface la dit avec le chiffre. Elle se tait quand le nom affiché la dit déjà — « Chambre CO2 », « Salle de bain
    * température » (`vueMesure`, correction bis 2, point 1) : sa maquette la taisait sous « CO₂ Chambre ». */
   const famille = v.famille;
-  // Le plancher de la colonne du chiffre, sur la carte large (correction bis 2, point 4) ; avec l'écart de 10 px, ce que le nom lui laisse.
-  const plancher = v.chiffre != null ? plancherChiffre(v.chiffre, v.unite) : 0;
   // L'encre de la phrase : le rouge d'une mesure muette, la couleur de la zone hors du bon, sinon le gris doux.
   const encre = v.muette ? 'var(--o-bad)' : teinte ? teinte.c : 'var(--o-text2)';
   return (
@@ -197,8 +195,8 @@ function RoomMesureCard({ id, hass, onOpen, label = null }) {
         ...(teinte && LAVIS ? { background: lavisCarte(teinte.rgb, derniere ? .16 : .1, .03) } : null),
         border: LISERE }}>
       {onOpen && <Surface onClick={() => onOpen(id)} label={nomCarte(v.nom, valeur ? (famille ? famille + ' ' + valeur : valeur) : v.libelle, v.phrase)} />}
-      {/* La ligne du haut : la plaque ; sur une carte étroite (la grille commune, passe téléphone), le chiffre à droite et
-        * sa famille dessous — la feuille n'en montre qu'une écriture. La famille y passe en 11 px, moins si son mot est long, dans
+      {/* La ligne du haut : la plaque, et le chiffre dans le coin, sa famille dessous (ADR 0450 pour la carte large). Il s'écrit deux
+        * fois, la feuille n'en montre qu'une. Sur la carte étroite (la grille commune, passe téléphone), la famille passe en 11 px, moins si son mot est long, dans
         * la place que laisse la plaque (`--o-reserve`, 38 + 8 px), comme l'étiquette d'un chauffage. */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <span style={RM_ICO(teinte ? 'rgba(' + teinte.rgb + ',.16)' : 'var(--o-s1)', teinte ? teinte.c : v.muette ? 'var(--o-text3)' : 'var(--o-text1)')}>
@@ -209,91 +207,78 @@ function RoomMesureCard({ id, hass, onOpen, label = null }) {
             {famille && <span aria-hidden="true" className="o-gab-etiquette" style={{ marginTop: 3, lineHeight: 1, whiteSpace: 'nowrap', color: 'var(--o-text3)', '--o-larg': emPhrase(famille), '--o-reserve': '46px' }}>{famille}</span>}
           </span>
         )}
-        {/* Sans chiffre — muette, illisible —, la carte étroite garde en haut ce qu'elle mesure (audit du 12/11). */}
+        {v.chiffre != null && <ChiffreMesure chiffre={v.chiffre} unite={v.unite} famille={famille} />}
+        {/* Sans chiffre — muette, illisible —, la carte garde dans ce coin ce qu'elle mesure (audit du 12/11), large puis étroite. */}
+        {v.chiffre == null && v.libelle && <span aria-hidden="true" data-coin="" className="o-seul-large" style={{ ...etiquette(10), marginTop: 3, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.libelle}</span>}
         {v.chiffre == null && v.libelle && <span aria-hidden="true" className="o-gab-etiquette o-seul-etroit" style={{ marginTop: 4, minWidth: 0, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--o-text3)', '--o-larg': emPhrase(v.libelle), '--o-reserve': '46px' }}>{v.libelle}</span>}
       </div>
-      {/* La rangée de la carte d'une prise : le nom et la phrase à gauche, le chiffre à droite, aligné sur leur bas. Sur une
-        * carte large (correction bis, point 6), la colonne du nom ne descend pas sous son mot le plus long (`o-mesure-gauche`,
-        * index.css) : c'est d'abord le CHIFFRE qui rétrécit, jusqu'à son plancher de 14 px (correction bis 2, point 4) ;
-        * au-delà, en dernier recours, le nom cède et finit en « … » (`--o-plancher`). Sur une carte étroite, le
-        * chiffre se tait — il est en haut — et le nom et la phrase prennent toute la largeur (`o-gab-nom`, `o-gab-phrase`) ;
-        * la longueur de la phrase (`--o-n`) règle sa taille, de 12 à 11 px. */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, marginTop: 'var(--o-milieu-haut, 14px)', '--o-plancher': plancher ? plancher + 10 + 'px' : undefined }}>
-        {/* La colonne du nom reste en haut (`RM_SOUS_PLAQUE`, audit du 12/11) : alignée en bas, un chiffre et sa famille plus hauts
-          * qu'elle la poussaient de 3 px — le nom des particules et des COV tombait à 72 px, celui des autres cartes à 69. */}
-        <div className="o-mesure-gauche" style={{ flex: '1 1 0%', minWidth: 0, alignSelf: 'flex-start' }}>
-          <div className="o-mesure-nom o-gab-nom" style={NOM_MESURE}>{v.nom}</div>
-          {/* La phrase de la carte LARGE, dans son cadre (`o-mesure-phrases`, index.css) : elle rétrécit de 12 à 11 px d'après sa
-            * largeur estimée (`--o-larg`), puis cède sa place à sa forme de repli — « Idéal · 47 % », « Confiné » —, écrite une
-            * seconde fois et tue au lecteur d'écran : la première, même effacée, reste lue en entier. */}
-          <div className="o-mesure-phrases o-seul-large">
-            <div className="o-mesure-phrase" data-longue={v.phraseRepli ? '' : undefined} style={{ ...RM_SUB, color: encre, '--o-larg': emPhrase(v.phrase) }}>{v.phrase}</div>
-            {v.phraseRepli && <div aria-hidden="true" className="o-mesure-phrase" data-repli="" style={{ ...RM_SUB, color: encre, '--o-larg': emPhrase(v.phrase), '--o-larg-repli': emPhrase(v.phraseRepli) }}>{v.phraseRepli}</div>}
-          </div>
-          {/* Sur une carte étroite, la phrase de la grille commune, sous sa forme courte s'il y en a une : « Idéal », sans l'humidité
-            * de l'appareil — elle a sa carte, et sa pastille dans la pièce. */}
-          <div className="o-mesure-phrase-courte o-gab-phrase o-seul-etroit" style={{ ...RM_SUB, color: encre, '--o-n': Math.max(1, (v.phraseCourte || v.phrase).length) }}>{v.phraseCourte || v.phrase}</div>
+      {/* Le nom et la phrase, sur toute la largeur : le chiffre est dans le coin (ADR 0450). Sur une carte étroite, les règles de la
+        * grille (`o-gab-nom`, `o-gab-phrase`) ; la longueur de la phrase (`--o-n`) y règle sa taille, de 12 à 11 px. */}
+      <div className="o-mesure-gauche" style={{ minWidth: 0, marginTop: RM_SOUS_PLAQUE }}>
+        <div className="o-mesure-nom o-gab-nom" style={NOM_MESURE}>{v.nom}</div>
+        {/* La phrase de la carte LARGE, dans son cadre (`o-mesure-phrases`, index.css) : elle rétrécit de 12 à 11 px d'après sa
+          * largeur estimée (`--o-larg`), puis cède sa place à sa forme de repli — « Idéal · 47 % », « Confiné » —, écrite une
+          * seconde fois et tue au lecteur d'écran : la première, même effacée, reste lue en entier. */}
+        <div className="o-mesure-phrases o-seul-large">
+          <div className="o-mesure-phrase" data-longue={v.phraseRepli ? '' : undefined} style={{ ...RM_SUB, color: encre, '--o-larg': emPhrase(v.phrase) }}>{v.phrase}</div>
+          {v.phraseRepli && <div aria-hidden="true" className="o-mesure-phrase" data-repli="" style={{ ...RM_SUB, color: encre, '--o-larg': emPhrase(v.phrase), '--o-larg-repli': emPhrase(v.phraseRepli) }}>{v.phraseRepli}</div>}
         </div>
-        {v.chiffre != null && <ChiffreMesure chiffre={v.chiffre} unite={v.unite} famille={famille} />}
-        {/* Sans chiffre, la carte large garde ce qu'elle mesure à sa place, en petites capitales (audit du 12/11). */}
-        {v.chiffre == null && v.libelle && <span aria-hidden="true" className="o-seul-large" style={{ ...etiquette(10), flex: '0 1 auto', minWidth: 0, maxWidth: '50%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.libelle}</span>}
+        {/* Sur une carte étroite, la phrase de la grille commune, sous sa forme courte s'il y en a une : « Idéal », sans l'humidité
+          * de l'appareil — elle a sa carte, et sa pastille dans la pièce. */}
+        <div className="o-mesure-phrase-courte o-gab-phrase o-seul-etroit" style={{ ...RM_SUB, color: encre, '--o-n': Math.max(1, (v.phraseCourte || v.phrase).length) }}>{v.phraseCourte || v.phrase}</div>
       </div>
       {v.barre && <BarreMesure barre={v.barre} />}
     </div>
   );
 }
 
-/* Le chiffre : « 21,4 » en 25 px / 800 et son unité en 13, à droite du nom et de la phrase, aligné sur leur bas ;
- * dessous, sa famille en petites capitales : TEMPÉRATURE, HUMIDITÉ, CO₂… La surface le dit déjà. La carte large seule
- * l'écrit : une carte étroite écrit son chiffre en haut (`ChiffreHaut`), et sa famille dessous.
- * Il passe en premier tant qu'il y a la place ; un mot du nom plus large que sa colonne le fait CÉDER (correction bis,
- * point 6) : sa colonne rétrécit, et sa ligne — un conteneur large de sa taille estimée (`emLigne` : le chiffre, 3 px et
- * l'unité en 13 px, à 0,3 px près), qui ne dépasse jamais la colonne — l'écrit à la taille qui y tient, de 25 à 14 px, son
- * unité à 0,52 de lui (`o-mesure-ligne`, index.css).
- * Sa colonne a un PLANCHER (correction bis 2, point 4 ; à 1 280 px, « Schlafzimmerluftqualität CO2 » la menait à 0, et
- * « 1.659 ppm » sortait de la carte) : le chiffre en 14 px, sa plus petite taille. Au-delà, c'est le nom qui cède (la carte
- * pose `--o-plancher`). Sa famille, plus large que la colonne, peut prendre 8 des 10 px de l'écart, jamais plus : au-delà, elle
- * finit en « … » — elle passait sinon sur la phrase. */
+/* Le chiffre : « 21,4 » en 25 px / 800 et son unité en 13, dans le coin du haut à droite (`RM_COIN`, ADR 0450) ; dessous, sa famille en
+ * petites capitales : TEMPÉRATURE, HUMIDITÉ, CO₂… La surface le dit déjà. La carte large seule l'écrit : une carte étroite écrit le
+ * sien avec `ChiffreHaut`. Une valeur très longue rétrécit dans la place que laisse la plaque : sa ligne est un conteneur large de sa
+ * taille estimée (`emLigne` : le chiffre, 3 px et l'unité en 13 px, à 0,3 px près), qui l'écrit de 25 à 14 px, son unité à 0,52 de
+ * lui (`o-mesure-ligne`, index.css) ; 14 px est son plancher. */
 const emLigne = (v, u) => Math.round(([...String(v)].reduce((s, c) => s + (/\d/.test(c) ? .6 : EM_CHIFFRE[c] || .98), 0)
   + (u ? (3 + 13 * [...String(u)].reduce((s, c) => s + (EM_UNITE[c] || .98), 0)) / 25 : 0)) * 1000) / 1000;
 const plancherChiffre = (chiffre, unite) => Math.ceil(emLigne(chiffre, unite) * 14);
 function ChiffreMesure({ chiffre, unite, famille }) {
   const em = emLigne(chiffre, unite);
   return (
-    <span aria-hidden="true" className="o-mesure-chiffre o-seul-large"
-      style={{ flex: '0 1 auto', minWidth: plancherChiffre(chiffre, unite), display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1, whiteSpace: 'nowrap' }}>
+    <span aria-hidden="true" data-coin="" className="o-mesure-chiffre o-seul-large" style={{ ...RM_COIN, flexShrink: 1, minWidth: plancherChiffre(chiffre, unite), whiteSpace: 'nowrap' }}>
       <span className="o-mesure-ligne" style={{ display: 'block', width: Math.ceil(em * 25) + 'px', maxWidth: '100%', '--o-em': em }}>
         <span style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'baseline', gap: '.12em', fontWeight: 800, color: 'var(--o-text)' }}>
           <span style={{ fontSize: '1em', letterSpacing: '-.02em' }}>{chiffre}</span>
           {unite && <span className="o-mesure-unite" style={{ fontSize: '.52em' }}>{unite}</span>}
         </span>
       </span>
-      {famille && <span className="o-mesure-famille" style={{ ...etiquette(10), marginTop: 5, maxWidth: 'calc(100% + 8px)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{famille}</span>}
+      {/* `flexShrink: 0` : coupée en largeur, elle peut aussi rétrécir en HAUTEUR, et la colonne de 38 px la couperait à mi-lettre. */}
+      {famille && <span className="o-mesure-famille" style={{ ...etiquette(10), flexShrink: 0, marginTop: 5, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{famille}</span>}
     </span>
   );
 }
 
 /* Les repères qui toucheraient leur voisin sur la carte étroite la plus serrée (chantier Capteurs, tâche 4 bis) : 104 px
  * de contenu, une vue personnelle au téléphone de 320 px, les chiffres en 11 px (audit du 10/12, H3 ; 9,5 px avant) — un
- * chiffre fait 0,6 em, un séparateur de milliers 0,2 em ; gardés dans la barre comme la feuille les garde (`demi`), et 2 px
- * d'air au moins. De gauche à
+ * chiffre fait 7 px et un séparateur de milliers 2,8 (mesurés en Figtree ; Manrope est un peu plus étroite) ; gardés dans la barre comme la
+ * feuille les garde (`demi`), et 2 px d'air au moins — 5,5 quand l'un des deux a des milliers : leur espace en fait déjà 2,8, et « 1 400 » puis
+ * « 1 600 » se lisaient d'un bloc (ADR 0452). Pas 6 : « 40 096 », sous la jauge d'un monoxyde en µg/m³, en a 5,8 sur 188 px. De gauche à
  * droite : un repère qui toucherait le dernier gardé se tait (`data-serre`, index.css, sous 120 px de contenu). Compté
  * aussi sur 120 px (`largeur`), pour toute carte étroite (`data-serre-moyen`, sous 188 px) : en 11 px, « 1 400 » et
  * « 1 600 » se toucheraient à 360 px. */
 const REPERES_SERRES = 104;
 const REPERES_ETROITS = 120;
-/* Et sur 188 px, la carte large la plus étroite (`data-serre-large`, sous 220 px) : depuis que la jauge du CO₂ part de 400 ppm (ADR 0424),
- * « 1 400 » et « 1 600 » s'y toucheraient. */
+/* Et sur 188 px, la carte large la plus étroite (`data-serre-large`, sous 260 px) : depuis que la jauge du CO₂ part de 400 ppm (ADR 0424),
+ * « 1 400 » n'y a pas la place ; dès 260 px, ses quatre paliers sont séparés. */
 const REPERES_LARGES = 188;
 // La moitié d'un caractère en 11 px, marge comprise : un repère reste dans la barre.
 const DEMI_CHIFFRE = 3.7;
 function reperesSerres(reperes, largeur = REPERES_SERRES) {
-  let fin = -Infinity;
+  let fin = -Infinity, milliers = false;
   return reperes.map(r => {
-    const l = [...r.t].reduce((s, c) => s + (/\d/.test(c) ? 6.6 : 2.2), 0), demi = r.t.length * DEMI_CHIFFRE;
+    const l = [...r.t].reduce((s, c) => s + (/\d/.test(c) ? 7 : 2.8), 0), demi = r.t.length * DEMI_CHIFFRE, grand = /\D/.test(r.t);
     const x = Math.max(demi, Math.min(largeur - demi, r.pos / 100 * largeur));
-    if (x - l / 2 < fin + 2) return true;
+    if (x - l / 2 < fin + (grand || milliers ? 5.5 : 2)) return true;
     fin = x + l / 2;
+    milliers = grand;
     return false;
   });
 }

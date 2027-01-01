@@ -8,13 +8,12 @@
  *    bascule ; la barre de 1 à 100 % (variable et vivante seulement : muette,
  *    elle n'est pas dessinée), « 1 % » et « 100 % » dessous. Glisser sur une
  *    lampe éteinte l'allume (L7).
- *  - Couleur (une lampe qui a des blancs ou des couleurs) : les puces Blancs /
- *    Couleurs, ouvertes sur le mode du moment — éteinte, sur celui que le carnet
- *    connaît (B13) ; le curseur du blanc et les quatre blancs nommés, ou le
- *    curseur de teinte et les six couleurs (L9) — et la puce « Blanc » d'un
- *    ruban `hs + white` (B6). Choisir allume la lampe ; un curseur commande au
- *    relâcher. Sous 20 % de saturation, la lampe est « Blanc » et aucune
- *    couleur n'est cerclée (B1).
+ *  - Couleur. Une lampe à couleurs a un disque (ADR 0444) : un blanc au centre,
+ *    six tons pâles, douze couleurs ; dessous, ses autres blancs, et « Réglage
+ *    fin » déplie les curseurs de teinte et du blanc. Une lampe à blancs seuls
+ *    garde son curseur et ses quatre blancs nommés (L9). Choisir allume la
+ *    lampe ; un curseur commande au relâcher. Sous 20 % de saturation, la lampe
+ *    est « Blanc » et aucune couleur n'est cerclée (B1).
  *  - Les rangées : Effet (les effets que l'ampoule publie, nommés comme son
  *    intégration les nomme ; B4), Minuteur (celui des prises, tel quel),
  *    L'appareil.
@@ -40,11 +39,12 @@ import { texteRefus, raisonEchec } from './refus.js';
 import { dureePrise } from './prises.js';
 import { finMinuteur, poserMinuteurs, useHorloge } from './prisesetat.js';
 import { DUREES_MINUTEUR, AJOUTS_MINUTEUR, journalDuJour, PASTILLES_QUI, VEILLE_MS, personnesDe, motQui } from './prisesfiche.js';
-import { AutreDuree } from './minuteurlibre.jsx';
+import { AutreDuree, MinuteurEnMarche } from './minuteurlibre.jsx';
+import DisqueCouleur from './disquecouleur.jsx';
 import { minuitLocal } from './jourstat.js';
-import { capacitesLumiere, rgbDuBlanc, rgbDeLaTeinte, MODES_COULEUR, lumieresDe } from './lumieres.js';
+import { capacitesLumiere, rgbDuBlanc, lumieresDe } from './lumieres.js';
 import { useEtatLumieres } from './lumieresetat.js';
-import { BLANCS_NOMMES, COULEURS_NOMMEES, ecartTeintes, reglageLumiere, bornesBlanc, blancBorne, degradeBlanc, degradeTeinte, encreBlancs, typeLumiere, phraseFiche,
+import { blancsDe, reglageLumiere, bornesBlanc, blancBorne, degradeBlanc, degradeTeinte, arcEnCiel, pastillesCouleur, estPastille, estPale, rgbPastille, majuscule, encreBlancs, typeLumiere, phraseFiche,
   phraseMinuteur, minutesAllumee, texteDuree, fonduDe, effetsLumiere, niveauBlanc, sourcesAlimentation } from './lumieresfiche.js';
 import { cfgVal, cfgSet, compteOrdinaire, ctxLumieres, LOGGIA_INDEX, nomZoneDe, entitesAppareilDe } from './state.js';
 // Ce que tire la lampe allumée (lot D, ADR 0406, C19).
@@ -53,6 +53,7 @@ import { CLE_ALIMENTATION, alimentationsDe, alimentees, poserAlimentation } from
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
 import { PANNEAU, RANGEE, EN_BOUTON, TITRE, SOUS, ALERTE } from './fichekit.js';
 
+const BLANC_DU_CENTRE = 4000;   // le blanc neutre, au centre du disque
 const PETIT = { fontSize: 11, fontWeight: 700, color: 'var(--o-text3)' };
 // Une puce de sa maquette (`ChipButton`) : 40 px de haut, le gris doux, sans bordure ; inerte à .4 ; choisie, le bleu plein et le blanc.
 const PUCE = (peut = true, choisie = false) => ({ height: 40, padding: '0 8px', borderRadius: 10, border: 'none', fontFamily: 'inherit', fontSize: 12, fontWeight: 700,
@@ -283,7 +284,8 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
   // La fiche ouverte, le carnet et les minuteurs se relisent toutes les 15 s.
   const { minuteurs } = useEtatLumieres(true, { rapide: true });
   const vivant = useVivant();
-  const [mode, setMode] = useState(null);
+  // « Réglage fin » : les deux curseurs, repliés sous le disque.
+  const [deplie, setDeplie] = useState(false);
   const [errMinuteur, setErrMinuteur] = useState('');
   // Un appel du minuteur est parti : les puces attendent sa réponse — le serveur AJOUTE à ce qui reste (chantier Prises, B3).
   const [minuteurEnVol, setMinuteurEnVol] = useState(false);
@@ -295,15 +297,13 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
    * liseré. La rangée « Alimentée par », elle, reste : c'est là que cela se règle. */
   const inerte = v.muette || !!v.coupee;
   const connue = !!(H && H.states && H.states[id]);
-  const reglage = v.on ? reglageLumiere(a) : null;
+  // Ce que la lampe dit d'elle, la couleur qu'on vient de choisir devant (`vus`, ADR 0444) : le disque, le mot et la phrase la prennent ensemble.
+  const vus = v.vus || a;
+  const reglage = v.on ? reglageLumiere(vus) : null;
   // Le mot du réglage suit le doigt (U40), écrit dans la page sans redessiner la fiche ; sans aperçu, celui de la lampe.
   const motReglage = useRef(null), motVrai = useRef('');
   motVrai.current = reglage ? reglage.etiquette : '';
   const direReglage = (x) => { const r = x && reglageLumiere(x); if (motReglage.current) motReglage.current.textContent = r ? r.etiquette : motVrai.current; };
-  // Éteinte, le mode que le carnet garde d'elle (B13) : un blanc, ou une couleur — `white` compris, sa puce vit avec les couleurs.
-  const modeCarnet = v.dernierMode === 'color_temp' ? 'blancs' : v.dernierMode === 'white' || MODES_COULEUR.includes(v.dernierMode) ? 'couleurs' : null;
-  // Le mode montré : celui qu'on a choisi, sinon celui du moment, sinon celui du carnet, sinon les blancs s'il y en a.
-  const blancs = cap.blancs && (!cap.couleurs || (mode || (reglage && reglage.mode) || modeCarnet || 'blancs') === 'blancs');
   const bornes = bornesBlanc(a);
   const encre = encreBlancs();
   /* Les effets (B4), à deux conditions (retouches du 19/10, R1, R2) : la lampe ANNONCE la fonction effet — `peut` lit la règle
@@ -312,20 +312,57 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
   const annonces = effetsLumiere(a);
   const publies = peut(H, id, 'set_effect') ? annonces : null;
   const effets = publies && !v.on ? { ...publies, courant: null } : publies;
-  // Choisir un blanc, une couleur ou un effet allume la lampe : le geste d'abord (L9, B4).
-  const blanc = (k) => { v.avancer(true); commander(H, id, 'set_color_temp', k); };
-  const teinte = (h) => { v.avancer(true); commanderService(H, id, 'light', 'turn_on', { entity_id: id, hs_color: [h, 100] }); };
+  // Choisir un blanc, une couleur ou un effet allume la lampe : le geste d'abord (L9, B4) — la marche, et la couleur demandée (`colorer`).
+  const demander = (x) => { v.avancer(true); if (v.colorer) v.colorer(x); };
+  const blanc = (k) => { demander(k); commander(H, id, 'set_color_temp', k); };
+  const teinte = (h, s) => { demander([h, s]); commanderService(H, id, 'light', 'turn_on', { entity_id: id, hs_color: [h, s] }); };
   // Le blanc du mode `white` (B6) : `light.turn_on` avec `white: <niveau>`, par le moteur (`set_white`, actions.js).
-  const blancPur = () => { v.avancer(true); commander(H, id, 'set_white', niveauBlanc(a, v.dernier)); };
+  const blancPur = () => { demander('white'); commander(H, id, 'set_white', niveauBlanc(a, v.dernier)); };
   /* `ListeChoix` rappelle `onChange` même sur la valeur déjà choisie (ui.jsx, `choisir`) : la fiche, elle, n'envoie rien pour
    * rien — ni l'effet déjà en cours, ni « Aucun » quand aucun ne tourne. Éteinte, « Aucun » est la valeur : il ne l'allume jamais ;
    * un effet, lui, l'allume (R2). */
   const effet = (nom) => {
     if (!effets || nom === (effets.courant || effets.aucun || '')) return;
-    v.avancer(true); commander(H, id, 'set_effect', nom);
+    demander(null); commander(H, id, 'set_effect', nom);
   };
   // En mode `white` : « Blanc » sans teinte ; un pastel garde sa teinte (B1) — ni l'un ni l'autre ne cercle une couleur.
   const enBlancPur = !!reglage && reglage.blanc && reglage.teinte == null;
+  /* Le disque (30/12, ADR 0444). Au centre, un blanc : le neutre d'une lampe qui règle ses blancs — les autres sont dessous —, le mode
+   * `white` d'un ruban, sinon le blanc que font ses couleurs. Autour, six tons pâles, puis douze couleurs. L'anneau : la couleur du
+   * moment, ou l'arc-en-ciel d'une lampe éteinte. */
+  const sesBlancs = blancsDe(bornes);
+  const auCentre = sesBlancs.find(([k]) => k === BLANC_DU_CENTRE) || sesBlancs[sesBlancs.length - 1];
+  const enBlanc = (k) => !!reglage && reglage.mode === 'blancs' && Math.abs(reglage.kelvin - blancBorne(k, bornes)) < 150;
+  const rgb = (c) => 'rgb(' + c.join(',') + ')';
+  const centre = cap.blancs ? { nom: majuscule(auCentre[2]), fond: rgb(rgbDuBlanc(blancBorne(auCentre[0], bornes))), choisi: enBlanc(auCentre[0]), choisir: () => blanc(blancBorne(auCentre[0], bornes)) }
+    : { nom: tr('Blanc'), fond: rgb(rgbDuBlanc(6500)), choisi: !!reglage && reglage.blanc, choisir: cap.blanc ? blancPur : () => teinte(0, 0) };
+  const points = [{ cle: 'blanc', rang: 0, angle: 0, ...centre }].concat(pastillesCouleur().map((p) => ({ cle: p.h + '-' + p.s, rang: p.rang, angle: p.h, nom: p.nom, fond: rgb(p.rgb),
+    choisi: v.on && estPastille(p, vus), choisir: () => teinte(p.h, p.s) })));
+  // Une pastille est cerclée : l'anneau a sa couleur, même quand l'ampoule en rend une voisine (ADR 0448). Sinon, la vraie.
+  const cerclee = points.find((p) => p.choisi);
+  const anneau = !reglage ? null : cerclee && cerclee.rang ? cerclee.fond : reglage.mode === 'blancs' ? rgb(rgbDuBlanc(reglage.kelvin)) : reglage.blanc ? rgb(rgbDuBlanc(6500)) : rgb(rgbPastille(reglage.teinte, vus.hs_color[1]));
+  const pucesBlancs = (liste) => (
+    <div className="o-lumiere-blancs-grille" style={{ display: 'grid', gridTemplateColumns: 'repeat(' + liste.length + ', minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
+      {liste.map(([k, puce]) => (
+        <button key={k} type="button" className="o-lumiere-blanc" data-teinte aria-pressed={enBlanc(k)} onClick={() => blanc(blancBorne(k, bornes))}
+          style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, minWidth: 0, padding: '0 4px',
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: rgb(rgbDuBlanc(blancBorne(k, bornes))), color: encre }}>{puce}</button>
+      ))}
+    </div>);
+  /* Le curseur de teinte garde la force d'un ton pâle : glisser d'un vert pâle au bleu donne un bleu pâle. Depuis un blanc, il donne un
+   * bleu vif : Home Assistant publie aussi la couleur d'un blanc, et 4 000 K y ressemble à un orange pâle (01/01, ADR 0448). */
+  const enCouleur = !!reglage && reglage.mode === 'couleurs' && !reglage.blanc;
+  const force = enCouleur && estPale(vus.hs_color) ? vus.hs_color[1] : 100;
+  const curseurTeinte = (
+    <CurseurPeint label={tr('Teinte')} min={0} max={360} pas={5} unite="°" piste={degradeTeinte()}
+      valeur={enCouleur ? Math.round(reglage.teinte) : null} etat={v.on ? null : tr('Éteinte')} onCommit={(n) => teinte(n, force)}
+      onApercu={(n) => direReglage(n == null ? null : { color_mode: 'hs', hs_color: [n, force] })} />);
+  const curseurBlanc = (<>
+    <CurseurPeint label={tr('Température du blanc')} min={bornes.min} max={bornes.max} pas={50} unite="K" piste={degradeBlanc(bornes)}
+      valeur={reglage && reglage.mode === 'blancs' ? reglage.kelvin : null} etat={v.on ? null : tr('Éteinte')} onCommit={blanc}
+      onApercu={(n) => direReglage(n == null ? null : { color_mode: 'color_temp', color_temp_kelvin: n })} />
+    <div aria-hidden="true" style={{ ...PETIT, display: 'flex', justifyContent: 'space-between', marginTop: 2 }}><span>{tr('Plus chaud')}</span><span>{tr('Plus froid')}</span></div>
+  </>);
 
   const minuteur = (msg) => {
     if (volMinuteur.current || !H || typeof H.callWS !== 'function') return;
@@ -410,55 +447,32 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
             <span style={{ ...PETITES_CAPITALES, flex: 1 }}>{tr('Couleur')}</span>
             {reglage && <span ref={motReglage} style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--o-text2)' }}>{reglage.etiquette}</span>}
           </div>
-          {cap.blancs && cap.couleurs && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8, marginTop: 12 }}>
-              <button type="button" aria-pressed={blancs} onClick={() => setMode('blancs')} style={PUCE(true, blancs)}>{tr('Blancs')}</button>
-              <button type="button" aria-pressed={!blancs} onClick={() => setMode('couleurs')} style={PUCE(true, !blancs)}>{tr('Couleurs')}</button>
+          {/* Une lampe à couleurs (30/12, ADR 0444) : tout sur un disque, les blancs dessous, les deux curseurs repliés. Une lampe à blancs
+            * seuls garde son curseur et ses quatre puces. */}
+          {cap.couleurs ? (<>
+            <DisqueCouleur label={tr('Couleurs')} points={points} arc={arcEnCiel()} anneau={anneau} />
+            {cap.blancs && sesBlancs.length > 1 && <div role="group" aria-label={tr('Blancs')} className="o-lumiere-blancs">{pucesBlancs(sesBlancs.filter((w) => w !== auCentre))}</div>}
+            {/* Le blanc du mode `white` (B6), quand le centre est pris par un blanc réglable. */}
+            {cap.blanc && cap.blancs && (
+              <button type="button" aria-pressed={enBlancPur} onClick={blancPur} style={{ ...PUCE(true, enBlancPur), width: '100%', marginTop: 8 }}>{tr('Blanc')}</button>
+            )}
+            <button type="button" aria-expanded={deplie} aria-controls={'fin-' + id} onClick={() => setDeplie(o => !o)}
+              style={{ ...EN_BOUTON, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', minHeight: 44, marginTop: 6, padding: 0 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--o-text2)' }}>{tr('Réglage fin')}</span>
+              <Fi i={deplie ? 'angle-small-up' : 'angle-small-down'} size={16} color="var(--o-text3)" />
+            </button>
+            <div id={'fin-' + id} hidden={!deplie}>
+              <div aria-hidden="true" style={PETIT}>{tr('Teinte')}</div>
+              {curseurTeinte}
+              {cap.blancs && <div aria-hidden="true" style={{ ...PETIT, marginTop: 8 }}>{tr('Température du blanc')}</div>}
+              {cap.blancs && curseurBlanc}
+            </div>
+          </>) : (
+            <div className="o-lumiere-blancs">
+              <div style={{ marginTop: 14 }}>{curseurBlanc}</div>
+              {pucesBlancs(sesBlancs)}
             </div>
           )}
-          {/* Les deux palettes partagent la même case : la fiche garde la hauteur de la plus grande d'un mode à
-            * l'autre, sans hauteur fixe (retour du 19/09 : deux lampes, deux hauteurs de fiche). */}
-          <div style={{ display: 'grid' }}>
-          {cap.blancs && (<div className="o-lumiere-blancs" aria-hidden={!blancs} style={{ gridArea: '1 / 1', visibility: blancs ? 'visible' : 'hidden' }}>
-            <div style={{ marginTop: 14 }}>
-              <CurseurPeint label={tr('Température du blanc')} min={bornes.min} max={bornes.max} pas={50} unite="K" piste={degradeBlanc(bornes)}
-                valeur={reglage && reglage.mode === 'blancs' ? reglage.kelvin : null} etat={v.on ? null : tr('Éteinte')} onCommit={blanc}
-                onApercu={(n) => direReglage(n == null ? null : { color_mode: 'color_temp', color_temp_kelvin: n })} />
-            </div>
-            <div aria-hidden="true" style={{ ...PETIT, display: 'flex', justifyContent: 'space-between', marginTop: 2 }}><span>{tr('Plus chaud')}</span><span>{tr('Plus froid')}</span></div>
-            <div className="o-lumiere-blancs-grille" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-              {BLANCS_NOMMES().map(([k, puce]) => {
-                const kb = blancBorne(k, bornes);
-                const choisi = !!reglage && reglage.mode === 'blancs' && Math.abs(reglage.kelvin - kb) < 150;
-                return (
-                  <button key={k} type="button" className="o-lumiere-blanc" data-teinte aria-pressed={choisi} onClick={() => blanc(kb)}
-                    style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 12.5, fontWeight: 700, minWidth: 0, padding: '0 4px',
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: 'rgb(' + rgbDuBlanc(kb).join(',') + ')', color: encre }}>{puce}</button>
-                );
-              })}
-            </div>
-          </div>)}
-          {cap.couleurs && (<div aria-hidden={blancs} style={{ gridArea: '1 / 1', visibility: blancs ? 'hidden' : 'visible' }}>
-            {/* Le blanc d'un ruban `hs + white` (B6) : une fois en couleur, il ne savait plus revenir au blanc. */}
-            {cap.blanc && (
-              <button type="button" aria-pressed={enBlancPur} onClick={blancPur} style={{ ...PUCE(true, enBlancPur), width: '100%', marginTop: 12 }}>{tr('Blanc')}</button>
-            )}
-            <div style={{ marginTop: 14 }}>
-              <CurseurPeint label={tr('Teinte')} min={0} max={360} pas={5} unite="°" piste={degradeTeinte()}
-                valeur={reglage && reglage.mode === 'couleurs' ? Math.round(reglage.teinte) : null} etat={v.on ? null : tr('Éteinte')} onCommit={teinte}
-                onApercu={(n) => direReglage(n == null ? null : { color_mode: 'hs', hs_color: [n, 100] })} />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 8, marginTop: 12 }}>
-              {COULEURS_NOMMEES().map(([h, nom]) => {
-                const choisie = !!reglage && reglage.mode === 'couleurs' && !reglage.blanc && reglage.teinte != null && ecartTeintes(reglage.teinte, h) < 8;
-                return (
-                  <button key={h} type="button" data-teinte aria-label={nom} title={nom} aria-pressed={choisie} onClick={() => teinte(h)}
-                    style={{ height: 44, borderRadius: 12, border: 'none', cursor: 'pointer', padding: 0, minWidth: 0, background: 'rgb(' + rgbDeLaTeinte(h).join(',') + ')' }} />
-                );
-              })}
-            </div>
-          </div>)}
-          </div>
         </div>
       )}
 
@@ -489,7 +503,9 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
             // au bout finissaient 4 px plus à droite que tout le reste (revue du 14/10, R10).
             <div style={{ ...RANGEE, padding: '12px 18px', flexDirection: 'column', alignItems: 'stretch', borderTop: filet(effets ? 1 : 0) }}>
               <span><span style={TITRE}>{tr('Minuteur')}</span>
-                <span style={SOUS}>{enMarche ? phraseMinuteur(fin, t) : v.on ? tr('Éteint la lumière au bout du temps choisi.') : tr('Disponible une fois la lumière allumée.')}</span></span>
+                <span style={SOUS}>{v.on ? tr('Éteint la lumière au bout du temps choisi.') : tr('Disponible une fois la lumière allumée.')}</span></span>
+              {/* Il tourne : l'arc se vide, l'heure de fin au centre (31/12, ADR 0445) — le sous-titre ne la redit pas. */}
+              {enMarche && <MinuteurEnMarche fin={fin} maintenant={t} phrase={phraseMinuteur(fin, t)} />}
               {enMarche ? (
                 <div style={{ display: 'flex', gap: 8 }}>
                   {AJOUTS_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={inerte(libre)} onClick={() => { if (libre) minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n }); }} style={PUCE(libre)}>{'+' + dureePrise(n)}</button>)}
@@ -498,7 +514,7 @@ export default function FicheLumiereContent({ id, vue: v, piece = null, epingle 
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
                   {DUREES_MINUTEUR.map(n => <button key={n} type="button" aria-disabled={inerte(v.on && libre)} onClick={() => { if (v.on && libre) minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n }); }} style={PUCE(v.on && libre)}>{dureePrise(n)}</button>)}
-                  {/* Une durée libre, comme la télé (24/12, audit des utilisateurs, U15 ; ADR 0418). */}
+                  {/* Une durée libre, comme la télé (24/12, audit des utilisateurs, U15 ; ADR 0418), sur un arc (31/12, ADR 0445). */}
                   <AutreDuree peut={v.on} libre={libre} onDemarrer={(n) => minuteur({ type: 'loggia/minuteurs/poser', entity_id: id, minutes: n })} />
                 </div>
               )}

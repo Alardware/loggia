@@ -71,10 +71,12 @@ import { commanderChauffage } from '../chauffageetat.js';
 import { poserEtatEnfant } from '../enfantetat.js';
 import { uniteTemp, wattsDe } from '../unites.js';
 import { CarteTel, LignesTel, LigneTel, ChoixTel, BasculeTel, btnTel, lienTel, pasTel } from './partel.jsx';
+import PasVoitures from './pasvoitures.jsx';
 import { Panneau, Ligne, Pastille, GrilleCartes, CarteGens, CAPITALES, MONO, FILET, btnPrimaire, btnSecondaire, btnDiscret, btnDanger } from './parcommun.jsx';
 import { useTailleTexte } from '../tailletexte.js';
 import { accepteSauvegarde, donneesInstall } from '../miseajour.js';
 import { planInstallation, phraseOrdre, installerEnOrdre, texteEtape } from '../ordremaj.js';
+import { policesAffichees } from '../polices.js';
 
 /* « Verre des cartes » : l'écriture, ici et pas dans verre.js — le démarrage
  * n'a besoin que de lire (ADR 0284). La classe suit sur-le-champ. Exportée
@@ -806,6 +808,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
               <BasculeTel on={!!cfg.appareils[k]} cb={() => basculerAppareil(k)} nom={t} />
             </LigneTel>
           ))}
+          <PasVoitures Rang={LigneTel} />
         </LignesTel>
       </CarteTel>
       <CarteTel titre={tr('La maison réagit')} desc={tr('Sur un danger, sans attendre personne. Puis tout revient comme avant, sauf la vanne.')}>
@@ -894,6 +897,7 @@ function AlertesTele({ hass, tel = false, tailleTitre = 34 }) {
             <Tgl on={!!cfg.appareils[k]} cb={() => basculerAppareil(k)} label={t} />
           </Ligne>
         ))}
+        <PasVoitures Rang={Ligne} />
       </Panneau>
 
       {/* La moitié « action » de §18 : sur un danger, la maison réagit
@@ -3716,8 +3720,10 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
         const peutDiag = isAdmin && !!hass && typeof hass.callWS === 'function' && !(typeof window !== 'undefined' && window.__loggiaDemo);
         const telechargerDiag = () => telechargerDiagnostics(hass)
           .catch((err) => alerter({ titre: tr('Diagnostics'), texte: tr('Téléchargement impossible : ') + motifEchec(err) }));
-        // Des noms propres, qui ne se traduisent pas.
-        const POLICES = 'Manrope · Newsreader';
+        // Les polices du thème affiché (31/12, ADR 0447) : des noms propres, qui ne se traduisent pas — sauf celle de l'appareil, qui n'en a pas.
+        const lues = policesAffichees();
+        const polices = [...lues.noms, ...(lues.appareil || !lues.noms.length ? [tr('Celle de l’appareil')] : [])].join(' · ');
+        const policesDesc = lues.noms.length && !lues.ailleurs ? tr('Auto-hébergée, sans CDN') : tr('Rien à télécharger');
         const valeur = { ...MONO, fontSize: 13, fontWeight: 700, color: 'var(--o-text)', whiteSpace: 'nowrap' };
         const texte = { fontSize: 13.5, fontWeight: 700, color: 'var(--o-text1)', whiteSpace: 'nowrap' };
         return avecRail ? (
@@ -3760,7 +3766,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             </div>}>
             {hass && hass.config && hass.config.version && <Ligne titre="Home Assistant"><span style={valeur}>{hass.config.version}</span></Ligne>}
             <Ligne titre={tr('Socle')} desc={tr('Construit et servi depuis Home Assistant')}><span style={texte}>React + Vite</span></Ligne>
-            <Ligne titre={tr('Typographie')} desc={tr('Auto-hébergée, sans CDN')}><span style={texte}>{POLICES}</span></Ligne>
+            <Ligne titre={tr('Typographie')} desc={policesDesc}><span style={texte}>{polices}</span></Ligne>
             <Ligne titre={tr('Cache de cet écran')} desc={tr('Les états et les réglages gardés ici')}>
               <span style={valeur}>{cacheKb != null ? (cacheKb >= 1024 ? nombre(cacheKb / 1024) + ' ' + tr('Mo') : nombre(cacheKb) + ' ' + tr('Ko')) : '—'}</span>
             </Ligne>
@@ -3806,7 +3812,7 @@ export function ParametresContent({ themeMode, loggiaTheme = '', haTheme, onMode
             <LignesTel>
               {hass && hass.config && hass.config.version && <LigneTel titre="Home Assistant"><span style={valeur}>{hass.config.version}</span></LigneTel>}
               <LigneTel titre={tr('Socle technique')} desc={tr('Construit et servi depuis Home Assistant')}><span style={texte}>React + Vite</span></LigneTel>
-              <LigneTel titre={tr('Typographie')} desc={tr('Auto-hébergée, sans CDN')}><span style={texte}>{POLICES}</span></LigneTel>
+              <LigneTel titre={tr('Typographie')} desc={policesDesc}><span style={texte}>{polices}</span></LigneTel>
               <LigneTel titre={tr('Cache local')} desc={tr('États des entités et réglages de cet appareil')}>
                 <span style={valeur}>{cacheKb != null ? (cacheKb >= 1024 ? nombre(cacheKb / 1024) + ' ' + tr('Mo') : nombre(cacheKb) + ' ' + tr('Ko')) : '—'}</span>
               </LigneTel>

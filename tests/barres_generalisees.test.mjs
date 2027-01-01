@@ -86,7 +86,8 @@ test('barre du haut, en clair — sur un ciel clair, la date et l’heure prenne
   const claire = 'html.loggia-light main.o-ciel-la .loggia-hdr .o-noel-entete { color: var(--o-text) !important; }';
   const foncee = '  html.loggia-light main.o-ciel-la .loggia-hdr .o-noel-entete { color: color-mix(in srgb, var(--o-text) 60%, #000) !important; }';
   assert.ok(bloc.includes('html.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-date,\nhtml.loggia-light main.o-ciel-la .loggia-hdr .o-hdr-date *,\n' + claire));
-  const sombre = 'html.loggia-light main.o-ciel-sombre .loggia-hdr .o-hdr-date,';
+  // ASSERTION MODIFIÉE (31/12, ADR 0447) : la date suit le haut du ciel, sombre avec l'horizon et une demi-heure de plus le matin.
+  const sombre = 'html.loggia-light main.o-ciel-bas .loggia-hdr .o-hdr-date,';
   assert.ok(bloc.includes(claire), 'sans bande, une encre douce se perd dans le bleu du ciel');
   assert.ok(bloc.includes('@supports (color: color-mix(in srgb, red, blue)) {') && bloc.includes(foncee));
   // À poids égal, l'ordre tranche : la règle du ciel sombre vient APRÈS.

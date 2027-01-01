@@ -82,7 +82,7 @@ function monterFixture(cas) {
 function jouer(cas) {
   const { fx, noms } = monterFixture(cas);
   const index = indexOf(fx);
-  setLoggiaState({ index, ent: {}, cfg: cas.cuves ? { [C.CLE_CUVES]: cas.cuves } : {}, resolved: null });
+  setLoggiaState({ index, ent: {}, cfg: { ...(cas.cuves ? { [C.CLE_CUVES]: cas.cuves } : {}), ...(cas.pas_voitures ? { loggia_pas_voitures: cas.pas_voitures } : {}) }, resolved: null }); // `pas_voitures` : ADR 0443
   try {
     const S = fx.states;
     const tablette = T.tablettesBasses(S, index).map(t => [Object.keys(noms).find(k => noms[k] === t.nom), t.niveau]);

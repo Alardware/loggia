@@ -34,7 +34,7 @@ test('la carte capteur : une mesure de la table a sa carte ; la carte de base ga
   assert.ok(!c.includes('cleMesure(') && !c.includes('jaugeMesure(') && !c.includes('ligneVerdict') && !c.includes('<JaugeMesure'), 'la carte de base ne lit plus la table : la carte d’une mesure le fait');
   // ASSERTION MODIFIÉE (audit du 19/10, point 14) : UNE source de noms, confort.js (`nomClasse`), plus `MESURES_NOMS`.
   assert.ok(c.includes("sub = (nc && !nomDitFamille(nom, nc) ? nc : '') || unite || tr('Mesure');"), 'sans regle : le nom de la mesure, rien d’invente');
-  // ASSERTION MODIFIÉE (12/11, audit) : la valeur d'une mesure générique s'écrit sur la ligne du nom sur la carte large (`ChiffreMesure`), en haut sur la carte étroite (`ChiffreHaut`) — E13 ; les barres de la pile descendent au pied.
+  // ASSERTION MODIFIÉE (12/11, audit) : la valeur d'une mesure générique s'écrit sur la ligne du nom sur la carte large (`ChiffreMesure`), en haut sur la carte étroite (`ChiffreHaut`) — E13 ; depuis le 01/01 (ADR 0450), en haut à droite sur les deux ; les barres de la pile descendent au pied.
   assert.ok(c.includes("(dom === 'sensor' && mesure && !mort)") && c.includes('<ChiffreHaut v={mesure.v} u={mesure.u || null} />') && c.includes('<ChiffreMesure chiffre={mesure.v} unite={mesure.u} famille={null} />'), 'la valeur en grand');
   assert.ok(c.includes("{barres && !mort && <div style={{ marginTop: 'auto', position: 'relative', pointerEvents: 'none' }}><JaugePile barres={barres} /></div>}"), 'les barres de la pile, au pied');
   const m = bloc('function RoomMesureCard(', NL + 'function ');

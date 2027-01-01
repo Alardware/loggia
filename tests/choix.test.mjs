@@ -173,15 +173,13 @@ test('seules les feuilles à onglets gardent une hauteur fixe', () => {
   // la fontaine, qui partagent sa coquille (`FicheCompose`), gardent la hauteur de leur contenu.
   assert.ok(APP.includes("<BottomSheet onClose={onClose} onglets={c.genre === 'voiture'}>"), 'la voiture seule, des appareils composés, a ses onglets');
   assert.equal((APP.match(/<BottomSheet[^>]* onglets/g) || []).length, 7, 'une feuille sans onglets a pris une hauteur fixe');
-  // La lampe blancs + couleurs : ses deux palettes partagent la même case — la
-  // fiche prend la hauteur de la plus grande, sans les 760 px (19/09 : « pourquoi
-  // cette différence entre ces deux lumières »).
-  // ASSERTION MODIFIÉE (chantier Lumières, tâche 8) : la feuille d'une lumière est la coquille d'App.jsx ; sa fiche, chargée à la demande, garde ses deux palettes dans la même case.
+  // La fiche d'une lampe prend la hauteur de son contenu, sans les 760 px (19/09 : « pourquoi cette différence entre ces deux lumières »).
+  // ASSERTION MODIFIÉE (chantier Lumières, tâche 8) : la feuille d'une lumière est la coquille d'App.jsx.
+  // ASSERTION MODIFIÉE (30/12, ADR 0444) : plus deux palettes dans la même case, un disque ; rien n'y change de hauteur d'une couleur à l'autre.
   const lampe = lire('src', 'fichelumiere.jsx');
   const coquille = APP.slice(APP.indexOf('\nfunction FicheLumiere('), APP.indexOf('\n}\n', APP.indexOf('\nfunction FicheLumiere(')));
   assert.ok(coquille.includes('<BottomSheet onClose={onClose}>'), 'la lampe a retrouvé une hauteur fixe');
-  assert.equal((lampe.match(/gridArea: '1 \/ 1'/g) || []).length, 2, 'les deux palettes ne partagent plus leur case');
-  assert.ok(lampe.includes("visibility: blancs ? 'visible' : 'hidden'") && lampe.includes("visibility: blancs ? 'hidden' : 'visible'"));
+  assert.equal((lampe.match(/<DisqueCouleur /g) || []).length, 1, 'une seule palette, le disque');
   const CSS = lire('src', 'index.css');
   assert.ok(CSS.includes('.o-sheet-onglets { height: min(760px, 88vh); }'), 'la hauteur des feuilles à onglets');
   assert.ok(CSS.includes('html.loggia-tactile .o-sheet-onglets { height: min(760px, calc(94vh - var(--o-navh, 60px))); }'), 'au doigt, au-dessus de la barre du bas');

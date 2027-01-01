@@ -59,6 +59,7 @@ export default function CarteEau({ id, hass, nom = null, chip = false, onOpen = 
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {chiffre != null && <ChiffreNommeHaut v={chiffre} u="°" nom={tr('Eau')} />}
+        {chiffre != null && <ChiffreNomme v={chiffre} u="°" nom={tr('Eau')} />}
       </div>
       {/* Le nom 14 px sous la plaque, comme sur toutes les cartes (audit du 12/11, `RM_MILIEU`) : 10 partout le posait 4 px plus haut
         * que celui d'une lumière ; la carte étroite garde ses 10 (`--o-milieu-haut`). Sa colonne reste en haut (`RM_GAUCHE`). */}
@@ -67,7 +68,6 @@ export default function CarteEau({ id, hass, nom = null, chip = false, onOpen = 
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {chiffre != null && <ChiffreNomme v={chiffre} u="°" nom={tr('Eau')} />}
       </div>
     </div>
   );

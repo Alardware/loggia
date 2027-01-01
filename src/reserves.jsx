@@ -115,13 +115,13 @@ export function CarteReserve({ c, hass, nom = null, chip = false, onOpen = null,
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         {plaque(RM_ICO(fond, encre), 17)}
         {ch && <ChiffreNommeHaut v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
+        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
       </div>
       <div style={RM_MILIEU}>
         <div style={RM_GAUCHE}>
           <div className="o-gab-nom" style={{ ...RM_NAME, fontSize: 15 }}>{v.nom}</div>
           <div className="o-gab-phrase" style={{ ...RM_SUB, color: v.phrase.encre, '--o-n': Math.max(1, v.phrase.texte.length) }}>{v.phrase.texte}</div>
         </div>
-        {ch && <ChiffreNomme v={ch.v} u={ch.u} nom={ch.nom} couleur={ch.couleur} />}
       </div>
       {jauges.length > 0 && (
         <div data-jauges="" style={{ marginTop: 'auto', paddingTop: 10, display: 'flex', gap: 6 }}>

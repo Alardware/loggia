@@ -2,6 +2,8 @@
 
 *30 octobre 2026 — appliqué (v3.96.0) (audit de consolidation du 28/10, lot 7 : V1 à V7, et V9)*
 
+*Le voile V3 est retiré le 1er janvier 2027 par l'ADR [0451](0451-pas-de-bande-derriere-les-chiffres.md).*
+
 ## Le problème
 
 L'audit a mesuré, dans la démo, ce qui gênait au doigt et à l'œil sur un

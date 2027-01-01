@@ -6,7 +6,8 @@
  *    kilométrique : un `sensor` de classe `distance`, en kilomètres ou en miles) ET ce qu'une voiture est seule à avoir — un
  *    verrou, une prise, des portières, des pneus, une batterie de traction ou un carburant nommés par leur clé. Une position et une
  *    pile ne prouvent rien : un collier GPS les a, et la PRÉCISION de sa position est une distance, en mètres (ADR 0422). Pas un
- *    robot : une tondeuse a un compteur et une position, mais son appareil porte un `lawn_mower`. Aucun nom de marque : les clés de traduction, lues dans le code des intégrations (Tesla Fleet, Teslemetry, Tessie, Renault, Volvo,
+ *    robot : une tondeuse a un compteur et une position, mais son appareil porte un `lawn_mower`. Pas un appareil qu'un administrateur a
+ *    sorti des voitures — un vélo électrique publie parfois tout cela (`loggia_pas_voitures`, ADR 0443). Aucun nom de marque : les clés de traduction, lues dans le code des intégrations (Tesla Fleet, Teslemetry, Tessie, Renault, Volvo,
  *    Škoda, Subaru, Kia et Hyundai, Mercedes), ne servent qu'à TRIER les rôles quand la classe ne suffit pas — la batterie de
  *    traction contre celle de 12 V, le compteur contre l'autonomie, le verrou des portes contre celui de la trappe de charge.
  *  — LA LITIÈRE et LA FONTAINE, par leurs clés de traduction (Litter-Robot, du cœur de Home Assistant ; les deux intégrations
@@ -20,7 +21,7 @@
 import { tr } from './i18n.js';
 import { PLATEFORMES_ANIMAUX } from './composesboot.js';
 import { electromenagerDe, electroActif, alertesElectro } from './electromenager.js';
-import { cfgVal, TRACEURS_OBJETS } from './state.js';
+import { cfgVal, TRACEURS_OBJETS, CLE_PAS_VOITURES, pasUneVoiture } from './state.js';
 import { CLE_CUVES, reglageCuve, pourcentDeDistance } from './cuves.js';
 
 const MUETS = ['unavailable', 'unknown'];
@@ -259,9 +260,9 @@ let CACHE = { index: null, plein: false, cuves: null, liste: [] };
 export function composesDe(index, S = {}) {
   let plein = false;
   for (const k in S || {}) { if (k) { plein = true; break; } }
-  // Les cuves désignées (lot C2) : leur clé change, la liste se refait.
+  // Les cuves désignées (lot C2), les appareils sortis des voitures (ADR 0443) : leur clé change, la liste se refait.
   // Comparées par leur contenu (27/12, U37) : sans serveur, dans la démo, chaque lecture rend un objet neuf, et rien n'était gardé.
-  const cuves = cfgVal(CLE_CUVES, null), marque = JSON.stringify(cuves);
+  const cuves = cfgVal(CLE_CUVES, null), marque = JSON.stringify([cuves, cfgVal(CLE_PAS_VOITURES, null)]);
   if (CACHE.index === index && CACHE.plein === plein && CACHE.cuves === marque) return CACHE.liste;
   const table = index && index.entityMeta;
   const par = new Map();
@@ -278,7 +279,7 @@ export function composesDe(index, S = {}) {
   const visites = [];
   par.forEach((ids, appareil) => {
     ids.sort();
-    const c = voitureDe(ids, S || {}, m) || animalDe(ids, m) || electromenagerDe(ids, S || {}, m) || imprimanteDe(ids, S || {}, m) || cuveDe(ids, S || {}, m, cuves ? reglageCuve(cuves, appareil) : null);
+    const c = (pasUneVoiture(appareil) ? null : voitureDe(ids, S || {}, m)) || animalDe(ids, m) || electromenagerDe(ids, S || {}, m) || imprimanteDe(ids, S || {}, m) || cuveDe(ids, S || {}, m, cuves ? reglageCuve(cuves, appareil) : null);
     if (c) {
       const d = index.deviceMeta && index.deviceMeta.get ? index.deviceMeta.get(appareil) : null;
       liste.push({ appareil, nom: (d && d.name) || null, ...c });

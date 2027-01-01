@@ -224,7 +224,7 @@ function Header() {
           * tablette, le champ n'avait que 90 px pour 227 — « Recherc… ». Un seul des deux s'affiche, et c'est lui qui fait le nom. */}
         <span className="o-recherche-long" style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--o-text2)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('Rechercher une pièce, une scène…')}</span>
         <span className="o-recherche-court" style={{ flex: 1, minWidth: 0, fontSize: 14, color: 'var(--o-text2)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tr('Rechercher…')}</span>
-        <span className="o-hdr-kbd" style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: 'var(--o-text2)', background: 'var(--o-bd2)', border: '1px solid var(--o-bd2)', borderRadius: 10, padding: '2px 7px' }}>{IS_MAC ? '⌘K' : tr('Ctrl K') /* « Strg K » sur un clavier allemand, comme « Rechercher (Ctrl+K) » (audit du 03/10) */}</span>
+        <span className="o-hdr-kbd" style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: 'var(--o-text1)', background: 'var(--o-bd2)', border: '1px solid var(--o-bd2)', borderRadius: 10, padding: '2px 7px' }}>{IS_MAC ? '⌘K' : tr('Ctrl K') /* « Strg K » sur un clavier allemand, comme « Rechercher (Ctrl+K) » (audit du 03/10) */}</span>
       </div>
       <div style={{ flex: 1 }} />
       {/* Chip « n allumées » : l'état lumineux de la maison, d'un regard, où

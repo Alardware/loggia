@@ -13,7 +13,7 @@
 import { useState, Suspense } from 'react';
 import { tr, locale } from './i18n.js';
 import { Fi, BottomSheet } from './ui.jsx';
-import { LOGGIA_INDEX, nomZoneDe } from './state.js';
+import { LOGGIA_INDEX, nomZoneDe, pasUneVoiture } from './state.js';
 import { relTime } from './format.js';
 import { couleurPile } from './attention.js';
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
@@ -26,6 +26,7 @@ import { FicheAppareil, BoutonEpingle } from './appareils/fiches.jsx';
 import { clesTraceur } from './cartetraceur.jsx';
 import { lazyRecharge } from './recharge.js';
 import { coordDe } from './cartegeo.js';
+import ReglagePasVoiture from './pasvoiture.jsx';
 
 // « Voir sur la carte » (lot 16 du 31/10, ADR 0321) : la carte de HA, centrée sur lui, chargée à la demande, Leaflet compris.
 const FeuilleCarte = lazyRecharge(() => import('./feuillecarte.jsx'));
@@ -54,6 +55,7 @@ export function FicheTraceurContent({ id, hass, onFiche = null, onCarte = null, 
     traduire: hass && typeof hass.formatEntityState === 'function' ? (st) => hass.formatEntityState(st) : null });
   const piece = nomZoneDe(id);
   const genre = tr('traceur d’objet');
+  const appareil = ((LOGGIA_INDEX && LOGGIA_INDEX.entityMeta && LOGGIA_INDEX.entityMeta.get(id)) || {}).deviceId || null;
   const exact = v.signal != null ? new Date(v.signal).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
   return (
     <div>
@@ -95,6 +97,8 @@ export function FicheTraceurContent({ id, hass, onFiche = null, onCarte = null, 
             <Fi i="angle-small-right" size={16} color="var(--o-text3)" />
           </button>
         )}
+        {/* Sorti des voitures par un administrateur (ADR 0443) : la rangée qui l'y remet. */}
+        {pasUneVoiture(appareil) && <ReglagePasVoiture hass={hass} appareil={appareil} nom={v.nom} />}
       </div>
     </div>
   );

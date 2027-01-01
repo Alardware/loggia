@@ -48,6 +48,11 @@ const RM_MILIEU = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto',
 const RM_SOUS_PLAQUE = 'var(--o-milieu-haut, 14px)';
 const RM_CARD_HAUT = { ...RM_CARD, justifyContent: 'flex-start' };
 const RM_GAUCHE = { minWidth: 0, alignSelf: 'flex-start' };
+/* LE COIN DU HAUT À DROITE (son choix du 01/01, ADR 0450) : une carte large y écrit son chiffre, comme la carte étroite, quand rien
+ * n'y est — ni bascule, ni dessin, ni pastille. Une lumière, un volet, un chauffage et une prise l'ont pris : leur chiffre reste à
+ * droite du nom (`RM_MILIEU`). Haut comme la plaque, pour ne pas agrandir la ligne : le chiffre et son nom (25 + 5 + 14 px) la dépassent
+ * de 6 px, dans les 14 qui la séparent du nom de la carte. */
+const RM_COIN = { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', height: 38, lineHeight: 1, flexShrink: 0 };
 
 /* LA TOUCHE D'UN BOUTON N'EST PAS CELLE DE SA CARTE (audit du 03/10).
  *
@@ -352,4 +357,4 @@ const GlypheCarte = ({ id, size = 19, anime = false, selon = null, children }) =
   return mien ? <Ico name={selon ? selon(mien) : mien} size={size} anime={anime} /> : children;
 };
 
-export { RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_ICO, RM_BTN, RM_NAME, RM_SUB, RM_MILIEU, RM_AMBRE, railBascule, RmBascule, EM_CHIFFRE, EM_UNITE, emPhrase, emChiffre, ChiffreHaut, RmJauge, BIN_ETATS, FAMILLES_BINAIRES, PileRepere, JaugePile, ROOM_GENERIQUES, GlypheCarte };
+export { RM_CARD, RM_CARD_HAUT, RM_SOUS_PLAQUE, RM_GAUCHE, RM_COIN, RM_ICO, RM_BTN, RM_NAME, RM_SUB, RM_MILIEU, RM_AMBRE, railBascule, RmBascule, EM_CHIFFRE, EM_UNITE, emPhrase, emChiffre, ChiffreHaut, RmJauge, BIN_ETATS, FAMILLES_BINAIRES, PileRepere, JaugePile, ROOM_GENERIQUES, GlypheCarte };

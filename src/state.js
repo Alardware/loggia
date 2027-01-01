@@ -1403,8 +1403,13 @@ export function estEtatPoele(id) {
  * Tile, Tractive (collier) et Traccar Server (chantier du 20/11, F3 ; ADR 0381) : domaines lus dans leurs manifestes.
  * Restent dehors Traccar Client (`traccar`, une application de téléphone) et Bermuda, qui suit aussi les téléphones. */
 export const TRACEURS_OBJETS = ['invoxia', 'invoxia_biotracker', 'tile', 'tractive', 'traccar_server'];
-/** Un traceur d'objet — un sac, un vélo, un chien —, reconnu à sa plateforme : un `device_tracker` qui n'est pas une personne (ADR 0318). */
-export const estTraceur = (id) => String(id).indexOf('device_tracker.') === 0 && TRACEURS_OBJETS.indexOf(plateformeDe(id)) >= 0;
+/* Les appareils qu'un administrateur a sortis des voitures (30/12, ADR 0443), clé commune : `{ appareil: true }`. */
+export const CLE_PAS_VOITURES = 'loggia_pas_voitures';
+export const pasUneVoiture = (appareil) => { const t = cfgVal(CLE_PAS_VOITURES, null); return !!appareil && !!t && t[appareil] === true; };
+/** Un traceur d'objet — un sac, un vélo, un chien —, reconnu à sa plateforme : un `device_tracker` qui n'est pas une personne (ADR 0318) ;
+ *  ou celui d'un appareil sorti des voitures (ADR 0443). */
+export const estTraceur = (id) => String(id).indexOf('device_tracker.') === 0
+  && (TRACEURS_OBJETS.indexOf(plateformeDe(id)) >= 0 || pasUneVoiture(((LOGGIA_INDEX && LOGGIA_INDEX.entityMeta && LOGGIA_INDEX.entityMeta.get(id)) || {}).deviceId));
 
 export function enHaids() {
   const r = LOGGIA_RESOLVED && LOGGIA_RESOLVED.energy;

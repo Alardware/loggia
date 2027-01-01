@@ -40,6 +40,7 @@ import { lireStats, conseilMesure, journeeMesure, motsBarre, dernierSignal } fro
 import { EnteteFiche, PETITES_CAPITALES, filet } from './fichecommune.jsx';
 import { useJournee, bandesDuJour, depuisDuJour, resumeJour, heure, BandeJour } from './journee.jsx';
 import { CLASSES_MOUVEMENT, couleurPile } from './attention.js';
+import { detectionCoupee } from './groupes.js';
 import { cfgSet } from './state.js';
 import { CLE_NON_JUGEES } from './horsair.js';
 import { PANNEAU, RANGEE_SERREE, EN_BOUTON, TITRE, SOUS } from './fichekit.js';
@@ -270,9 +271,11 @@ export function RoomBinarySheet({ id, hass, briques, piece = null, famille = nul
   /* `enPanne`, comme sa carte (05/10) : un capteur `unknown` y est « Indisponible ». */
   const mort = enPanne(id, st);
   const on = !mort && st.state === 'on';
-  const mot = mort ? tr('Indisponible') : e ? (on ? e[0] : e[1]) : (on ? tr('Détecté') : tr('RAS'));
+  /* Une détection coupée dans l'application de sa caméra (30/12, ADR 0442) : « Désactivée », et ce qu'on sait — pas une panne. */
+  const coupee = detectionCoupee(id, S, soeursDe(id));
+  const mot = coupee ? tr('Désactivée') : mort ? tr('Indisponible') : e ? (on ? e[0] : e[1]) : (on ? tr('Détecté') : tr('RAS'));
   const danger = on && !!(e && e[2]);
-  const encre = mort || danger ? 'var(--o-bad)' : !on ? 'var(--o-text)' : CLASSES_MOUVEMENT.indexOf(a.device_class) >= 0 ? 'var(--o-accent-soft)' : 'var(--o-warn)';
+  const encre = coupee ? 'var(--o-text2)' : mort || danger ? 'var(--o-bad)' : !on ? 'var(--o-text)' : CLASSES_MOUVEMENT.indexOf(a.device_class) >= 0 ? 'var(--o-accent-soft)' : 'var(--o-warn)';
   const j = useJournee(hass, [id]);
   const lu = j && j !== 'erreur' ? j : null;
   /* Une entité que l'historique ignore (un enregistreur qui l'exclut) n'a pas de journée : ni bande, ni « depuis » — `[]` la
@@ -285,10 +288,11 @@ export function RoomBinarySheet({ id, hass, briques, piece = null, famille = nul
   return (
     <div className="rb-fiche" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <EnteteFiche nom={a.friendly_name || id} epingle={epingle} plaque={plaque} sousNom={[piece, famille].filter(Boolean).join(' · ')} />
-      <div className={mort ? 'o-panne' : undefined} style={{ ...PANNEAU, padding: 18, background: danger ? 'rgba(var(--o-bad-rgb),.08)' : 'var(--o-s3)' }}>
+      <div className={mort && !coupee ? 'o-panne' : undefined} style={{ ...PANNEAU, padding: 18, background: danger ? 'rgba(var(--o-bad-rgb),.08)' : 'var(--o-s3)' }}>
         {/* Le grand mot se coupe s'il le faut : « Sicherheitswarnung » débordait à 320 px. */}
         <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15, color: encre, overflowWrap: 'anywhere' }}>{mot}</div>
-        {depuis != null && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6, color: 'var(--o-text2)' }}>{tr('depuis {h}', { h: heure(depuis, locale()) })}</div>}
+        {coupee && <div style={{ ...SOUS, marginTop: 8 }}>{tr('La caméra répond, cette détection non : elle est sans doute coupée dans son application.')}</div>}
+        {depuis != null && !coupee && <div style={{ fontSize: 14, fontWeight: 700, marginTop: 6, color: 'var(--o-text2)' }}>{tr('depuis {h}', { h: heure(depuis, locale()) })}</div>}
         {etats
           ? <BandeJour bandes={bandesDuJour(etats, lu.debut, maintenant == null ? Date.now() : maintenant)} resume={resumeJour(a.device_class, etats)} />
           : !lu && <div style={{ ...SOUS, marginTop: 10 }}>{j === 'erreur' ? tr('Historique indisponible pour le moment') : tr('Chargement…')}</div>}

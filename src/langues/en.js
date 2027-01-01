@@ -370,6 +370,14 @@ export default {
   'Profil par défaut': 'Default profile',
   'Communauté': 'Community',
   'Auto-hébergée, sans CDN': 'Self-hosted, no CDN',
+  'Celle de l’appareil': 'The device’s own',
+  'Rien à télécharger': 'Nothing to download',
+  // Une alarme en chemin (01/01, ADR 0448)
+  'Délai d’entrée': 'Entry delay',
+  'Désactivation…': 'Disarming…',
+  'Alerte dans {n} s': 'Alert in {n} s',
+  'Alarme · délai d’entrée': 'Alarm · entry delay',
+  'Alarme · désactivation…': 'Alarm · disarming…',
   'Interrupteurs traités comme lumières': 'Switches treated as lights',
   'Tout est à jour': 'Everything is up to date',
   'Thème': 'Theme',
@@ -702,6 +710,7 @@ export default {
   'Position': 'Position',
   'Voir le flux': 'View the stream',
   'En direct': 'Live',
+  'Enregistrement': 'Recording',
   'Déverrouillage…': 'Unlocking…',
   'Bloquée': 'Jammed',
   'Vitesse {n} %': 'Speed {n}%',
@@ -1305,6 +1314,7 @@ export default {
   'Mode privé': 'Privacy mode',
   'Objectif occulté : plus aucune image ne sort.': 'Lens covered: no image leaves the camera.',
   'Réglage de la caméra': 'Camera setting',
+  'Fiche de la caméra': 'Camera details',
   'Toutes les caméras': 'All cameras',
   'La vue Sécurité les montre côte à côte.': 'The Security view shows them side by side.',
   // Vue Objets, une seule vue filtree (maquette du 14/09)
@@ -5334,4 +5344,27 @@ export default {
   'la lecture ne reprend pas': 'playback does not resume',
   'la lecture continue': 'playback continues',
   // Les petits restes de l’audit (29/12, ADR 0441) — fin
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443)
+  '{n} détection désactivée': '{n} detection turned off',
+  '{n} détections désactivées': '{n} detections turned off',
+  'désactivée': 'turned off',
+  'Désactivée': 'Turned off',
+  'La caméra répond, cette détection non': 'The camera responds, this detection does not',
+  'La caméra répond, cette détection non : elle est sans doute coupée dans son application.': 'The camera responds, this detection does not: it is probably turned off in the camera’s app.',
+  'l’appareil répond, sans donner son niveau': 'the device responds, without giving its level',
+  'Ce n’est pas une voiture': 'This is not a car',
+  'C’est une voiture': 'This is a car',
+  'Un vélo, une trottinette : Loggia en fait un appareil ordinaire, et ne rappelle plus de le brancher.': 'A bike, a scooter: Loggia treats it as an ordinary device, and no longer reminds you to plug it in.',
+  '{nom} n’est plus une voiture': '{nom} is no longer a car',
+  '{nom} est de nouveau une voiture': '{nom} is a car again',
+  '{nom} : c’est une voiture': '{nom}: this is a car',
+  'Vous avez dit que ce n’est pas une voiture.': 'You said this is not a car.',
+  // Fausses pannes, et « Ce n’est pas une voiture » (30/12, ADR 0442 et 0443) — fin
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444)
+  'Vert citron': 'Lime green',
+  'Vert menthe': 'Mint green',
+  'Azur': 'Azure',
+  '{couleur} pâle': 'pale {couleur}',
+  'Réglage fin': 'Fine adjustment',
+  // Le disque de couleurs d’une lampe (30/12, ADR 0444) — fin
 };

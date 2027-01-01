@@ -25,7 +25,8 @@ test('la tuile Alarme : l’etat et le mode, l’icone du mode, la couleur — o
   assert.deepEqual(tuileAlarme({ state: 'armed_home' }), { texte: 'Armée · Maison', icone: 'home', couleur: 'var(--o-accent-soft)', rgb: 'var(--o-accent-rgb)' });
   assert.deepEqual(tuileAlarme({ state: 'armed_vacation' }), { texte: 'Armée · Vacances', icone: 'umbrella-beach', couleur: 'var(--o-warn2)', rgb: 'var(--o-warn2-rgb)' });
   assert.deepEqual(tuileAlarme({ state: 'arming' }), { texte: 'Activation…', icone: 'shield', couleur: 'var(--o-warn)', rgb: 'var(--o-warn-rgb)' });
-  assert.deepEqual(tuileAlarme({ state: 'pending' }).texte, 'Activation…');
+  // ASSERTION MODIFIÉE (01/01, ADR 0448) : `pending`, c'est quelqu'un qui vient d'entrer, pas une alarme qui s'arme.
+  assert.deepEqual(tuileAlarme({ state: 'pending' }).texte, 'Délai d’entrée');
   assert.deepEqual(tuileAlarme({ state: 'triggered' }), { texte: 'Déclenchée', icone: 'bell-ring', couleur: 'var(--o-bad)', rgb: 'var(--o-bad-rgb)' });
   assert.deepEqual(tuileAlarme({ state: 'armed_custom_bypass' }), { texte: 'Armée', icone: 'shield-check', couleur: 'var(--o-warn2)', rgb: 'var(--o-warn2-rgb)' }, 'un mode inconnu reste une alarme armee');
   assert.equal(tuileAlarme({ state: 'unavailable' }), null);

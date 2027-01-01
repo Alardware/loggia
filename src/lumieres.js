@@ -170,12 +170,61 @@ export function kelvinDe(a) {
   return Number(x.color_temp) > 0 ? Math.round(1000000 / Number(x.color_temp)) : null;
 }
 
+/* Les bornes que Home Assistant prend pour une lampe sans `color_temp`, qui n'en publie pas. */
+const HA_KELVINS = [2000, 6535];
+/**
+ * Les kelvins du blanc qu'une lampe fait en ce moment, ou null. Un ruban `rgbww` n'a pas de mode `color_temp` : en blanc il reste en
+ * `rgbww`, ses trois couleurs à zéro, et la part de ses deux blancs dit la température — le calcul de Home Assistant, à l'envers
+ * (`color_temperature_to_rgbww`). Sans cela, « Blanc neutre » finissait en « Orange pâle » (01/01, ADR 0448).
+ */
+export function kelvinBlanc(a) {
+  const x = a || {};
+  if (x.color_mode === 'color_temp') return kelvinDe(x);
+  const c = x.color_mode === 'rgbww' && Array.isArray(x.rgbww_color) ? x.rgbww_color.map(Number) : [];
+  if (c.length !== 5 || c[0] || c[1] || c[2] || !(c[3] + c[4] > 0)) return null;
+  const chaud = 1e6 / (Number(x.min_color_temp_kelvin) || HA_KELVINS[0]), froid = 1e6 / (Number(x.max_color_temp_kelvin) || HA_KELVINS[1]);
+  return Math.round(1e6 / (chaud - (chaud - froid) * c[3] / (c[3] + c[4])));
+}
+
 /* Sous ce seuil de saturation (`hs_color[1]`, de 0 à 100), une lampe en mode couleur est BLANCHE : un pastel réglé depuis
  * l'application Home Assistant (`[30, 12]`) n'est pas « orange », et aucune puce ne se cercle (audit du 19/10, A6 / B1).
  * 20 % : en HSV à pleine valeur, c'est `[255, 204, 204]` pour un rouge — un blanc à peine teinté ; au-dessus, la teinte se voit. */
 export const SEUIL_BLANC = 20;
+/* Et sous celui-ci, une couleur se dit pâle (ADR 0444). */
+export const SEUIL_PALE = 55;
 /** Un `hs_color` dont la saturation est sous le seuil ; sans saturation lue, une couleur. */
 export const estBlanche = (hs) => Array.isArray(hs) && hs.length === 2 && isFinite(Number(hs[1])) && Number(hs[1]) < SEUIL_BLANC;
+
+/** L'écart de deux teintes, le tour du cercle compris. */
+export const ecartTeintes = (a, b) => { const d = Math.abs((Number(a) || 0) - (Number(b) || 0)) % 360; return Math.min(d, 360 - d); };
+
+/* Pour l'œil, trois couleurs vont plus loin que ne le dit la roue : le rouge jusque vers 20°, le vert vers 140°, le bleu vers 260°. Une
+ * ampoule qui ne sait pas faire le bleu de l'écran éclaire le sien, tout aussi bleu, et Home Assistant le lit à 255° : on touchait
+ * « Bleu », Loggia disait « Violet » six secondes plus tard (01/01, ADR 0448). Un second repère, à côté de la teinte de la roue. */
+const SECOND_REPERE = { 0: 12, 120: 136, 240: 255 };
+/** L'écart entre la teinte `h` d'une lampe et une couleur nommée, `nommee`, par son repère le plus proche. */
+export const ecartCouleur = (h, nommee) => Math.min(ecartTeintes(h, nommee), nommee in SECOND_REPERE ? ecartTeintes(h, SECOND_REPERE[nommee]) : 360);
+/** Jusqu'où une teinte EST cette couleur : les couleurs nommées vont tous les 30°, aucune ne mord sur sa voisine. */
+export const PRES = 14;
+
+/**
+ * La couleur demandée, telle que la lampe la dira : ce que la carte et la fiche montrent en attendant sa réponse (ADR 0444). `[teinte,
+ * saturation]`, des kelvins, ou `'white'` pour le blanc d'un ruban.
+ */
+export function couleurVoulue(x) {
+  if (Array.isArray(x)) return { color_mode: 'hs', hs_color: x, rgb_color: rgbDeHs(x[0], x[1]) };
+  return x === 'white' ? { color_mode: 'white' } : { color_mode: 'color_temp', color_temp_kelvin: x };
+}
+/** La lampe a-t-elle pris la couleur demandée ? À peu près : elle arrondit, change parfois de mode (`hs` demandé, `xy` rendu), et rend une
+ *  couleur vive un peu moins vive — un jaune de l'écran à 75 % de saturation —, jamais pâle. */
+export function couleurPrise(voulue, a) {
+  const x = a || {};
+  if (voulue.color_mode === 'white') return x.color_mode === 'white';
+  if (voulue.color_mode === 'color_temp') return Math.abs((kelvinBlanc(x) || 0) - voulue.color_temp_kelvin) < 150;
+  if (!MODES_COULEUR.includes(x.color_mode) || !Array.isArray(x.hs_color)) return false;
+  const [h, s] = voulue.hs_color;
+  return Math.abs(Number(x.hs_color[1]) - s) < (s < SEUIL_PALE ? 25 : 40) && (s < SEUIL_BLANC || ecartCouleur(x.hs_color[0], h) < PRES);
+}
 
 /* ── La teinte de la vraie lumière (L6, § 5) ───────────────────────────────── */
 
@@ -231,7 +280,7 @@ export function rgbDeHs(h, s) {
  */
 export function teinteLumiere(a, dernier = null, kMax = Infinity) {
   const x = a || {};
-  const k = x.color_mode === 'color_temp' ? kelvinDe(x) : null;
+  const k = kelvinBlanc(x);
   if (k) return rgbDuBlanc(Math.min(k, kMax));
   if (MODES_COULEUR.includes(x.color_mode) && Array.isArray(x.rgb_color) && x.rgb_color.length === 3) {
     return x.rgb_color.map(v => Math.max(0, Math.min(255, Math.round(Number(v) || 0))));
@@ -319,7 +368,7 @@ const CHAUD = [15, 65];      // la teinte, en degrés : de l'orangé au jaune (l
 const SANS_TEINTE = 0.12;    // la saturation sous laquelle une couleur est un blanc
 function barreDeLOr(a, dernier) {
   const x = a || {}, d = dernier || {};
-  if (x.color_mode ? x.color_mode === 'color_temp' && !!kelvinDe(x) : d.mode === 'color_temp' && Number(d.kelvin) > 0) return true;
+  if (x.color_mode ? !!kelvinBlanc(x) : d.mode === 'color_temp' && Number(d.kelvin) > 0) return true;
   const t = teinteLumiere(a, dernier);
   if (!t) return false;      // l'or lui-même : déjà traité par l'appelant
   const [r, v, b] = t, max = Math.max(r, v, b), ecart = max - Math.min(r, v, b);
